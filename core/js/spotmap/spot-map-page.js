@@ -428,7 +428,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // Instant "I heard" from the app's WSJT-X decodes (see pollHeard), only when
     // the callsign came from WSJT-X: then its decodes are this station's.
     const useHeard = !!heardUrl && source === `from ${programName}`;
-    let heardSeq = 0, heardCount = 0, heardUp = false;
+    // heardRun goes up each time the app restarts: its decode numbers start
+    // again from 1, and the store must not take them for ones already seen.
+    let heardSeq = 0, heardRun = 0, heardCount = 0, heardUp = false;
     // The Call button: asks WSJT-X to answer a station it decoded.
     const useCall = useHeard && !!callUrl;
     $('states').hidden = !useHeard;
@@ -834,7 +836,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     function addHeard(i, grid, country = null) {
         const added = store.add('iHeard', {
             sc: i.call, sl: grid, rc: CALL, rl: station.grid || '',
-            f: i.f, md: i.md, rp: i.rp, t: i.t, st: i.st, to: i.to, sq: country ? `ws${i.seq}~` : `ws${i.seq}`,
+            f: i.f, md: i.md, rp: i.rp, t: i.t, st: i.st, to: i.to, sq: `ws${heardRun}.${i.seq}${country ? '~' : ''}`,
             ...(country ? { ll: [country.lat, country.lon], approx: country.name } : {}),
         });
         if (added) { if (country || !i.approxShown) heardCount++; scheduleDraw(); }
@@ -888,7 +890,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             if (!r.ok) throw new Error(r.status);
             const d = await r.json();
             heardUp = !!d.connected;
-            if (d.seq < heardSeq) { heardSeq = 0; return; }   // the app restarted: start again
+            if (d.seq < heardSeq) { heardSeq = 0; heardRun++; return; }   // the app restarted: start again
             // A station whose grid WSJT-X hasn't heard yet goes on at its
             // country's centre (from the callsign), and waits here until a
             // spot from PSK Reporter (either kind) shows where it really is.
