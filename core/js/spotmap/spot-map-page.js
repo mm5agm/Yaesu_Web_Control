@@ -31,6 +31,7 @@ import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint,
 } from './spot-data.js';
+import { decodeRegions, gridFor } from './map-overlays.js';
 
 // Spot colours, changeable on the page (Colours). The standard set stays apart
 // for normal sight and for red-green and blue-yellow colour blindness: the
@@ -78,6 +79,12 @@ const CSS = `
   font: inherit; padding: 2px 6px; }
 .sm-bar button { cursor: pointer; }
 .sm-bar button[aria-pressed="true"] { background: #2d4f6e; border-color: #3db4ff; }
+.sm-maplabel { pointer-events: none; }
+.sm-maplabel span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    font: 600 11px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
+.sm-region span { color: #c3cad6; letter-spacing: .03em; }
+.sm-grid span { color: #c9bfff; font-size: 12px; }
+.sm-grid2 span { font-size: 16px; opacity: .75; }
 .sm-bar a { color: #8bd; }
 .sm-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .sm-dot.sm-approx { background: transparent !important; border: 2px dashed currentColor; width: 7px; height: 7px; }
@@ -239,6 +246,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
         <button type="button" data-sm="greyBtn" aria-pressed="true" title="Show or hide the grey line: the night side of the Earth, shaded">Grey line</button>
+        <button type="button" data-sm="statesBtn" aria-pressed="true" title="Show or hide state and province borders and names (USA, Canada, Australia and other big countries) when zoomed in">States</button>
+        <button type="button" data-sm="gridBtn" aria-pressed="false" title="Show or hide Maidenhead grid squares: fields zoomed out, squares and then subsquares as you zoom in">Grid</button>
         <button type="button" data-sm="bestBtn" aria-pressed="true" title="Show or hide the furthest station each way">Best DX</button>
         <button type="button" data-sm="bandsBtn" aria-pressed="true" title="Show or hide the stations per band">Bands</button>
         <button type="button" data-sm="listBtn" aria-pressed="true" title="Show or hide the spot list">List</button>
@@ -478,6 +487,87 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     showGrey(load('greyShown', true) !== false);
     greyBtn.addEventListener('click', () => showGrey(!map.hasLayer(night)));
     setInterval(() => { if (map.hasLayer(night)) drawGreyLine(); }, GREY_LINE_MS);
+
+    // ---- States and provinces, and grid squares ----
+    // Under the grey line and the spots, and never in the way of the mouse.
+    // Both show more as you zoom in: state abbreviations, then full names;
+    // grid fields, then squares, then subsquares.
+    for (const [pane, z] of [['smRegions', 320], ['smGrid', 330], ['smMapLabels', 340]]) {
+        map.createPane(pane).style.zIndex = z;
+        map.getPane(pane).style.pointerEvents = 'none';
+    }
+    const statesBtn = $('statesBtn'), gridBtn = $('gridBtn');
+    const regionLines = L.layerGroup(), regionLabels = L.layerGroup(), gridLayer = L.layerGroup();
+    const regionRenderer = L.canvas({ pane: 'smRegions', padding: 0.5 });
+    const gridRenderer = L.canvas({ pane: 'smGrid', padding: 0.5 });
+    const REGION_ZOOM = 3, REGION_ABBR_ZOOM = 3.5, REGION_NAME_ZOOM = 5, GRID_COLOUR = '#9d8cff';
+    let regions = null, regionsLoading = null, statesOn = false, gridOn = false;
+    // The outlines (about 80 kB) load only when States is first switched on.
+    const loadRegions = () => regionsLoading ??= import('./region-data.js').then(m => {
+        regions = decodeRegions(m.REGIONS);
+        for (const shift of COPIES) {
+            for (const r of regions) {
+                L.polygon(r.rings.map(ring => ring.map(([la, lo]) => [la, lo + shift])), {
+                    renderer: regionRenderer, color: '#aab4c4', weight: 1, opacity: 0.55, fill: false, interactive: false,
+                }).addTo(regionLines);
+            }
+        }
+    }).catch(() => { regionsLoading = null; });
+    const mapLabel = (lat, lon, text, cls) => L.marker([lat, lon], {
+        icon: L.divIcon({ className: 'sm-maplabel ' + cls, html: `<span>${esc(text)}</span>`, iconSize: null }),
+        pane: 'smMapLabels', interactive: false, keyboard: false,
+    });
+    function drawOverlays() {
+        const z = map.getZoom(), b = map.getBounds().pad(0.1);
+        const view = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
+        const inView = (lat, lon) => lat >= view.south && lat <= view.north && lon >= view.west && lon <= view.east;
+        regionLabels.clearLayers();
+        if (statesOn && regions && z >= REGION_ZOOM) {
+            regionLines.addTo(map);
+            regionLabels.addTo(map);
+            if (z >= REGION_ABBR_ZOOM) {
+                for (const shift of COPIES) {
+                    for (const r of regions) {
+                        if (!inView(r.lat, r.lon + shift)) continue;
+                        const text = z >= REGION_NAME_ZOOM || !r.abbr ? r.name : r.abbr;
+                        mapLabel(r.lat, r.lon + shift, text, 'sm-region').addTo(regionLabels);
+                    }
+                }
+            }
+        } else {
+            regionLines.remove();
+            regionLabels.remove();
+        }
+        gridLayer.clearLayers();
+        if (gridOn) {
+            const g = gridFor(view, z);
+            for (const line of g.lines) {
+                L.polyline(line, { renderer: gridRenderer, color: GRID_COLOUR, weight: 1, opacity: 0.45, interactive: false }).addTo(gridLayer);
+            }
+            for (const l of g.labels) mapLabel(l.lat, l.lon, l.text, 'sm-grid sm-grid' + g.level.chars).addTo(gridLayer);
+            gridLayer.addTo(map);
+        } else {
+            gridLayer.remove();
+        }
+    }
+    const showStates = async on => {
+        statesOn = on;
+        statesBtn.setAttribute('aria-pressed', String(on));
+        save('statesShown', on);
+        if (on) await loadRegions();
+        drawOverlays();
+    };
+    const showGrid = on => {
+        gridOn = on;
+        gridBtn.setAttribute('aria-pressed', String(on));
+        save('gridShown', on);
+        drawOverlays();
+    };
+    statesBtn.addEventListener('click', () => showStates(!statesOn));
+    gridBtn.addEventListener('click', () => showGrid(!gridOn));
+    map.on('moveend', drawOverlays);
+    showGrid(load('gridShown', false) === true);
+    showStates(load('statesShown', true) !== false);
     const layers = { heardMe: L.layerGroup().addTo(map), iHeard: L.layerGroup().addTo(map) };
     const markers = new Map();   // kind:call -> marker, for a click in the list
     const store = new SpotStore();
