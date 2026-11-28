@@ -42,6 +42,8 @@ const DEFAULT_COLOURS = {
     cq: '#ffe14d', you: '#ffffff', qso: '#6f747c', fin: '#5ee6d0',
 };
 const COLOURS = { ...DEFAULT_COLOURS };
+// Short tags for the list, where width is tight. The tooltip has the full words.
+const STATE_SHORT = { cq: 'CQ', you: 'You', qso: 'QSO', fin: '73' };
 const STATE_HELP = {
     cq: 'calling CQ or QRZ: free to call',
     you: 'calling you',
@@ -570,6 +572,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         setTimeout(() => { drawPending = false; draw(); }, 300);
     };
     redraw = scheduleDraw;
+    map.on('popupclose', () => { if (drawWaiting) scheduleDraw(); });
 
     // ---- "No spots yet" notice ----
     // Shown once the history has been asked for and nothing at all is on the
@@ -594,7 +597,12 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         el.hidden = false;
     }
 
+    // A redraw rebuilds every marker, which would close an open Call popup and
+    // its message. So drawing waits while one is open, and runs when it closes.
+    let drawWaiting = false;
     function draw() {
+        if ([...markers.values()].some(m => m.isPopupOpen?.())) { drawWaiting = true; return; }
+        drawWaiting = false;
         const now = Date.now() / 1000;
         const windowSecs = Number(windowSel.value);
         if (!home && store.gridFromSpots) home = gridToLatLon(store.gridFromSpots);
@@ -708,13 +716,13 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             const cls = age < FRESH_SECS ? 'sm-fresh' : age > 3600 ? 'sm-old' : '';
             const approx = r.approx !== undefined;
             const where = approx ? `${r.approx}, approximate position from the callsign` : r.grid;
-            const tip = `${KIND_LABEL[r.kind]} · ${r.mode} · ${where} · ${ago(r.t)}${st ? ' · ' + stateText(r, st) : ''}`;
             const st = spotState(r, now);
             const col = COLOURS[st || r.kind];
+            const tip = `${KIND_LABEL[r.kind]} · ${r.mode} · ${where} · ${ago(r.t)}${st ? ' · ' + stateText(r, st) : ''}`;
             const dot = approx
                 ? `<span class="sm-dot sm-approx" style="color:${col}" aria-label="${KIND_LABEL[r.kind]}, approximate position"></span>`
                 : `<span class="sm-dot" style="background:${col}" aria-label="${KIND_LABEL[r.kind]}"></span>`;
-            const tag = st ? `<span class="sm-state">${esc(STATE_LABEL[st])}</span>` : '';
+            const tag = st ? `<span class="sm-state" title="${esc(STATE_LABEL[st])}">${STATE_SHORT[st]}</span>` : '';
             const km = formatDistance(r.km, miles);
             return `<tr class="${cls}" data-key="${esc(r.kind + ':' + r.call)}" title="${esc(tip)}">`
                 + `<td>${dot}${esc(r.call)}${tag}</td>`
