@@ -574,7 +574,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         setTimeout(() => { drawPending = false; draw(); }, 300);
     };
     redraw = scheduleDraw;
-    map.on('popupclose', () => { if (drawWaiting) scheduleDraw(); });
+    // The station whose Call popup is open. A redraw rebuilds every marker,
+    // which closes it, so draw() opens it again on the new marker.
+    let openCall = '', redrawing = false;
+    map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.pop ?? ''; });
+    map.on('popupclose', () => { if (!redrawing) openCall = ''; });
 
     // ---- "No spots yet" notice ----
     // Shown once the history has been asked for and nothing at all is on the
@@ -599,12 +603,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         el.hidden = false;
     }
 
-    // A redraw rebuilds every marker, which would close an open Call popup and
-    // its message. So drawing waits while one is open, and runs when it closes.
-    let drawWaiting = false;
     function draw() {
-        if ([...markers.values()].some(m => m.isPopupOpen?.())) { drawWaiting = true; return; }
-        drawWaiting = false;
         const now = Date.now() / 1000;
         const windowSecs = Number(windowSel.value);
         if (!home && store.gridFromSpots) home = gridToLatLon(store.gridFromSpots);
@@ -617,6 +616,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (worldMode && home && worldLon !== home[1]) fitWorld();
         showEmpty(now);
         const shown = kindsShown();
+        const reopen = openCall;
+        redrawing = true;
         markers.clear();
         for (const kind of KINDS) {
             layers[kind].clearLayers();
@@ -659,6 +660,16 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     if (shift === 0) markers.set(kind + ':' + s.call, m);
                 }
             }
+        }
+        redrawing = false;
+        const again = reopen ? markers.get('iHeard:' + reopen) : null;
+        if (again?.getPopup()) {
+            const p = again.getPopup();
+            p.options.autoPan = false;   // don't move the map under the mouse
+            again.openPopup();
+            p.options.autoPan = true;
+        } else {
+            openCall = '';
         }
         drawList(now, windowSecs, shown);
         drawBands(now, windowSecs, shown);
@@ -871,20 +882,28 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             const doing = st ? `<p>${esc(stateText(s, st))}.</p>` : `<p class="sm-popnote">Last decoded ${ago(s.t)}.</p>`;
             body = `${doing}<button type="button" data-call="${call}">Call ${call}</button>`;
         }
+        const last = callMsgs.get(s.call);
+        const note = last && Date.now() - last.t < 60000 ? last.text
+            : `Like double-clicking its last decode in ${programName}: `
+            + `${programName} then transmits if Enable Tx is on, or if its settings turn it on. `
+            + `Double-clicking a station calls it straight away.`;
         return `<div class="sm-pop" data-pop="${call}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
-            + `<p class="sm-popnote" data-callmsg>Like double-clicking its last decode in ${esc(programName)}: `
-            + `${esc(programName)} then transmits if Enable Tx is on, or if its settings turn it on. `
-            + `Double-clicking a station calls it straight away.</p></div>`;
+            + `<p class="sm-popnote" data-callmsg>${esc(note)}</p></div>`;
     }
     // Asks the program to answer a station: from the Call button, or a
     // double-click on its dot or its row. The answer shows in its popup.
     let calling = false;
+    const callMsgs = new Map();   // call -> its last result, kept through redraws
     async function sendCall(call) {
         if (!useCall || calling) return;
         calling = true;
         // The newest popup for this station: a closing one can still be fading out.
         const pop = () => [...root.querySelectorAll('.sm-pop')].filter(p => p.dataset.pop === call).at(-1);
-        const say = text => { const m = pop()?.querySelector('[data-callmsg]'); if (m) m.textContent = text; };
+        const say = text => {
+            callMsgs.set(call, { text, t: Date.now() });
+            const m = pop()?.querySelector('[data-callmsg]');
+            if (m) m.textContent = text;
+        };
         const btn = pop()?.querySelector('button[data-call]');
         if (btn) btn.disabled = true;
         say(`Sending to ${programName}…`);
