@@ -12,6 +12,38 @@ a different and much older format.
 
 ---
 
+## 2026-11-28 - v2.5.6-pre52 (pre-release)
+
+*The Spot Map shows what each station you hear is doing, calls a station when you double-click it, and adds state borders and grid squares. Everything in v2.5.6-pre51 is included. Install it over v2.5.5 or any pre-release; your settings are kept.*
+
+**Spot Map: I heard, straight from WSJT-X** ([#485](https://github.com/mm5agm/Yaesu_Web_Control/pull/485), [manual](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter))
+
+- Stations you decode now appear as **I heard** within seconds, taken straight from WSJT-X (or WS, WSJT-Z, JTDX) over UDP. Before, they came in bursts a few minutes apart, when WSJT-X's reports reached PSK Reporter. This works when the callsign comes from WSJT-X. The top bar shows **WSJT-X decodes: N**.
+
+**What each station is doing, in colour**
+
+- Each station you decoded takes a colour for its last message: **CQ**, **Calling you**, **In QSO** or **73 sent**. After 2 minutes it goes back to blue. The list shows a short tag (CQ, You, QSO, 73), and the station's tooltip says it in words.
+- **Colours** at the top lets you choose your own colours. The standard set is chosen to stay apart for red-green and blue-yellow colour blindness.
+
+**Call a station from the map**
+
+- **Double-click** a station you decoded, on the map or in the list, and WSJT-X calls it. It's the same as double-clicking its decode in WSJT-X: WSJT-X sets up the QSO and transmits on the next period if **Enable Tx** is on, or if its settings turn it on.
+- A single click opens a box with a **Call** button. For a station that's **In QSO**, it says **Call anyway**, as it's better to wait for its 73.
+- WSJT-X needs **Accept UDP requests** ticked (Settings, Reporting tab), as for the FT8 Tiles.
+
+**States and grid squares on the map**
+
+- **States** (on to start with): zoom in and the borders of the US states, Canadian provinces, Australian states and the regions of Russia, Brazil, China, India, Indonesia and South Africa appear, with abbreviations (TX, ON, NSW) and then full names.
+- **Grid** (off to start with): the Maidenhead grid, labelled: fields (FN, IO), then squares (FN31) as you zoom in, then subsquares (FN31pr).
+
+**Spot Map fixes** ([#481](https://github.com/mm5agm/Yaesu_Web_Control/pull/481), [#482](https://github.com/mm5agm/Yaesu_Web_Control/pull/482), [#484](https://github.com/mm5agm/Yaesu_Web_Control/pull/484))
+
+- **World** no longer cuts off the south (South Africa, South America, Australia) on a wide window.
+- An empty map now says why: a **No spots yet** notice says when PSK Reporter last heard you, if it knows, and how spots will arrive.
+- Pressing **Spot Map** again reuses the Spot Map window instead of opening another one.
+
+See the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md) for earlier pre-releases.
+
 ## 2026-11-28 - v2.5.6-pre51 (pre-release)
 
 *FT8 Tiles: Call CQ stops by itself, and the status line shows your transmit levels. Everything in v2.5.6-pre50 is included. Install it over v2.5.5 or any pre-release; your settings are kept.*
