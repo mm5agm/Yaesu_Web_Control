@@ -634,7 +634,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 const where = approx ? `${esc(s.approx)}, approximate position (from the callsign)` : esc(s.grid);
                 const doing = st ? `<br>${esc(stateText(s, st))}` : '';
                 const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${doing}`
-                    + (useCall && s.ws ? '<br><i>Click for the Call button</i>' : '');
+                    + (useCall && s.ws ? '<br><i>Double-click to call</i>' : '');
                 for (const shift of COPIES) {
                     const at = [ll[0], ll[1] + shift];
                     if (home) {
@@ -651,7 +651,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                         radius: fresh ? 11 : 7, color: fresh ? '#fff' : '#111', weight: fresh ? 2 : 1,
                         fillColor: col, fillOpacity: 0.9,
                     }).bindTooltip(tip).addTo(layers[kind]);
-                    if (useCall && s.ws) m.bindPopup(() => callPopup(s), { maxWidth: 280 });
+                    if (useCall && s.ws) {
+                        m.bindPopup(() => callPopup(s), { maxWidth: 280 });
+                        // Double-click calls straight away, without zooming the map.
+                        m.on('dblclick', e => { L.DomEvent.stop(e); m.openPopup(); sendCall(s.call); });
+                    }
                     if (shift === 0) markers.set(kind + ':' + s.call, m);
                 }
             }
@@ -754,6 +758,13 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (m.getPopup()) m.openPopup(); else m.openTooltip();
     };
     $('rows').addEventListener('click', e => findOnMap(e.target.closest('tr')?.dataset.key));
+    $('rows').addEventListener('dblclick', e => {
+        const key = e.target.closest('tr')?.dataset.key ?? '';
+        if (!useCall || !markers.get(key)?.getPopup()) return;
+        window.getSelection?.()?.removeAllRanges();
+        findOnMap(key);
+        sendCall(key.slice(key.indexOf(':') + 1));
+    });
     $('bestRows').addEventListener('click', e => findOnMap(e.target.closest('button')?.dataset.key));
     const pickBand = band => { bandFilter = band === bandFilter ? '' : band; draw(); };
     $('bandRows').addEventListener('click', e => {
@@ -860,29 +871,45 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             const doing = st ? `<p>${esc(stateText(s, st))}.</p>` : `<p class="sm-popnote">Last decoded ${ago(s.t)}.</p>`;
             body = `${doing}<button type="button" data-call="${call}">Call ${call}</button>`;
         }
-        return `<div class="sm-pop"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
+        return `<div class="sm-pop" data-pop="${call}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
             + `<p class="sm-popnote" data-callmsg>Like double-clicking its last decode in ${esc(programName)}: `
-            + `${esc(programName)} then transmits if Enable Tx is on, or if its settings turn it on.</p></div>`;
+            + `${esc(programName)} then transmits if Enable Tx is on, or if its settings turn it on. `
+            + `Double-clicking a station calls it straight away.</p></div>`;
     }
-    // Popups stop clicks bubbling, so this listens on the way down.
-    root.addEventListener('click', async e => {
-        const btn = e.target.closest?.('button[data-call]');
-        if (!btn || !useCall) return;
-        const msg = btn.closest('.sm-pop')?.querySelector('[data-callmsg]');
-        btn.disabled = true;
+    // Asks the program to answer a station: from the Call button, or a
+    // double-click on its dot or its row. The answer shows in its popup.
+    let calling = false;
+    async function sendCall(call) {
+        if (!useCall || calling) return;
+        calling = true;
+        // The newest popup for this station: a closing one can still be fading out.
+        const pop = () => [...root.querySelectorAll('.sm-pop')].filter(p => p.dataset.pop === call).at(-1);
+        const say = text => { const m = pop()?.querySelector('[data-callmsg]'); if (m) m.textContent = text; };
+        const btn = pop()?.querySelector('button[data-call]');
+        if (btn) btn.disabled = true;
+        say(`Sending to ${programName}…`);
         try {
             const r = await fetch(callUrl, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ call: btn.dataset.call }),
+                body: JSON.stringify({ call }),
             });
             const d = await r.json().catch(() => ({}));
-            if (msg) msg.textContent = r.ok
-                ? `Sent to ${programName}. If it doesn't start calling ${btn.dataset.call}, its Band Activity may no longer have that decode: double-click it there instead.`
-                : `Not sent: ${d.error || r.status}`;
+            say(r.ok
+                ? `Sent to ${programName}. If it doesn't start calling ${call}, its Band Activity may no longer have that decode: double-click it there instead.`
+                : `Not sent: ${d.error || r.status}`);
         } catch {
-            if (msg) msg.textContent = 'Not sent: no answer from YWC.';
+            say('Not sent: no answer.');
         }
-        setTimeout(() => { btn.disabled = false; }, 3000);
+        setTimeout(() => {
+            calling = false;
+            const b = pop()?.querySelector('button[data-call]');
+            if (b) b.disabled = false;
+        }, 3000);
+    }
+    // Popups stop clicks bubbling, so this listens on the way down.
+    root.addEventListener('click', e => {
+        const btn = e.target.closest?.('button[data-call]');
+        if (btn) sendCall(btn.dataset.call);
     }, true);
     async function pollHeard() {
         try {
