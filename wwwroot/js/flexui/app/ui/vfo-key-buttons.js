@@ -75,8 +75,15 @@ function isFt991a() {
     return radioModel().toUpperCase() === "FT-991A";
 }
 
+// 2 m and 70 cm instead of 4 m: the FT-991A, the FT-847 and the FT-817/818/857/897
+// (RadioCapabilities.HasTwoMetresAndSeventyCm).
+function hasTwoMetresAndSeventyCm() {
+    const m = radioModel().toUpperCase();
+    return ["FT-991A", "FT-847", "FT-817", "FT-818", "FT-857", "FT-897"].includes(m);
+}
+
 function bandOptions() {
-    return isFt991a()
+    return hasTwoMetresAndSeventyCm()
         ? BAND_OPTIONS.filter((b) => b.id !== "4m")
         : BAND_OPTIONS.filter((b) => b.id !== "2m" && b.id !== "70cm");
 }

@@ -48,6 +48,7 @@
    - 6.8 [Remote Audio](#68-remote-audio)
    - 6.9 [Radio Display](#69-radio-display)
    - 6.10 [CW Reader Mode](#610-cw-reader-mode)
+   - 6.11 [Transmit alerts (high SWR, high ALC)](#611-transmit-alerts-high-swr-high-alc)
 7. [Application Setup](#7-application-setup)
    - 7.1 [External App Buttons](#71-external-app-buttons)
    - 7.2 [WSJT-X UDP Settings](#72-wsjt-x-udp-settings)
@@ -64,6 +65,8 @@
    - 9.2 [JTAlert](#92-jtalert)
    - 9.3 [Log4OM](#93-log4om)
    - 9.4 [GridTracker](#94-gridtracker)
+   - 9.5 [N1MM Logger+](#95-n1mm-logger)
+   - 9.6 [Spot Map (PSK Reporter)](#96-spot-map-psk-reporter)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -159,6 +162,11 @@
     - 23.4 [Keyer and sidetone](#234-keyer-and-sidetone)
     - 23.5 [Keying the radio](#235-keying-the-radio)
     - 23.6 [Troubleshooting](#236-troubleshooting)
+24. [FT8 Tiles](#24-ft8-tiles)
+    - 24.1 [Setting up WSJT-Z](#241-setting-up-wsjt-z)
+    - 24.2 [Using the tiles](#242-using-the-tiles)
+    - 24.3 [Voice Access and switches](#243-voice-access-and-switches)
+    - 24.4 [Troubleshooting](#244-troubleshooting)
 
 ---
 
@@ -187,7 +195,7 @@ The **shipped installer** is for **Windows 10/11 (64-bit)** and includes the ful
 | CW Reader ([§20](#20-cw-reader)) | Yes | Yes | Yes |
 | CW Send ([§21](#21-cw-send)) | Yes | Yes | Yes |
 | RTTY tuner and reader ([§22](#22-rtty)) | Yes | Yes | Yes |
-| Launch WSJT-X / JTAlert / etc. from YWC | Yes (Windows paths) | Buttons exist but target Windows-style paths — run those apps yourself and point them at YWC's rigctld | Same — use host/network apps |
+| Launch WSJT-X / JTAlert / etc. from YWC | Yes (Windows paths) | Buttons exist but target Windows-style paths — run those apps yourself and point them at YWC's rigctld | Hidden in Docker, because a container can't start programs on your desktop *(new in v2.5.6-pre14)*. Run the apps on the host and point them at YWC ([§2.3](#23-linux-docker-including-raspberry-pi)). From source they need Linux paths |
 | Serial port form | `COM3`, `COM4`, … | `/dev/cu.*` | `/dev/ttyUSB*` / `/dev/ttyACM*` (pass device into the container for Docker) |
 | USB serial driver | **Windows / macOS:** if the radio's COM / `/dev/cu.*` ports are missing or CAT never answers, install [Silicon Labs CP210x VCP](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and **reboot** ([§2.4](#24-usb-serial-driver-windows--macos--linux)). **Linux:** usually skip — the kernel already includes CP210x support. |
 | Settings / logs folder | `%APPDATA%\MM5AGM\Yaesu Web Control\` | `~/.config/MM5AGM/Yaesu Web Control/` | Volume `./data/ywc` → `/data/MM5AGM/Yaesu Web Control/` (Docker); same `~/.config/…` path when run from source |
@@ -208,6 +216,9 @@ Supported radios:
 | FTdx10 | 100 W | Single |
 | FT-710 | 100 W | Single |
 | FT-991A | 100 W (50 W on 2 m and 70 cm) | Single |
+| FT-847 | 100 W (50 W on 2 m and 70 cm) | Single (see below) |
+| FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single (see below) |
+| FT-857 / FT-897 | 100 W (50 W on 2 m, 20 W on 70 cm) | Single (see below) |
 
 The app runs as a small host process and is accessed through any web browser — on the same machine, a tablet, or any device on your home network.
 
@@ -241,6 +252,42 @@ The application was written for operators who want a large, clean, touchscreen-f
 - Full screen reader support — compatible with NVDA and Windows Narrator
 - Windows High Contrast mode support for all gauge displays
 - Customisable accessible labels (band names, meter names, control names) for any language
+
+### The FT-847
+
+*New, and not yet tested on a real FT-847.* It was built from the FT-847 operating manual. If you have one, please try it and tell me on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+
+The FT-847 is older than the other radios here. Its CAT can set and read the main VFO's frequency and mode, read the S-meter and the power meter, and see whether the radio is transmitting. It can't read or set anything else: no AF or RF gain, AGC, filters, noise blanker, clarifier, split, power, keyer or memories over CAT. So when **Radio Model** is **FT-847**, YWC hides those controls on every page (Classic, Flex UI, the Radio panel and RTTY Contest) and shows only what works.
+
+What still works in full is everything YWC does on the computer itself: the spectrum and waterfall from an SDR, the CW reader, the RTTY tuner, DX spots, voice control and YWC's own memories. **VFO B** is kept in YWC only, because the radio's sub VFO isn't on its CAT.
+
+**Setting it up**
+
+- Use the radio's **CAT** socket on the back, with a **null-modem** serial cable (or a USB serial adapter and a null-modem cable).
+- Set **Baud Rate** in YWC to match the radio's **menu 37 (CAT RATE)**. The radio's default is 4800.
+- YWC never raises DTR or RTS on the FT-847's port.
+- YWC does not key the FT-847 over CAT. Key it as you do now, with your PTT switch, footswitch or VOX.
+
+The FT-847 doesn't tell the computer when you turn the knob, so YWC asks it for the frequency and mode a few times a second. Some very early FT-847s don't answer these questions at all; if the frequency never appears in YWC, please say so on Discussions with your serial number.
+
+### The FT-817, FT-818, FT-857 and FT-897
+
+*New in v2.5.6-pre10, and not yet tested on a real radio.* They were built from the radios' operating manuals. If you have one, please try it and tell me on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+
+These radios use the same older CAT as the FT-847, so YWC treats them the same way: it sets and reads the frequency and mode, reads the S-meter and the power meter, and sees whether the radio is transmitting. Controls their CAT can't reach aren't shown at all: the receive knobs and keys (AGC, NB, ATT, IPO, DNR, notch and so on), the clarifier, the VFO keys (A▸B, A⇄B, SPLIT and the rest) and every meter except PO. On the FT-857 and FT-897 the CAT can't read which VFO (A or B) the radio is on, so the Radio page shows one VFO, labelled A, and tunes whichever VFO the radio is on. YWC's own VFO B is just a frequency YWC remembers; it is never sent to the radio. The FT-817 and FT-818 get VFO A and B; see below. Pick **FT-817** (for the FT-817 and FT-817ND), **FT-818**, **FT-857** (for the FT-857 and FT-857D) or **FT-897** (for the FT-897 and FT-897D) as the **Radio Model**.
+
+- **Data modes.** DATA, RTTY and PSK go out in the radio's **DIG** mode. Choose the kind of DIG mode (USER-U, USER-L, RTTY and so on) in the radio's own menu. DATA-FM goes out as **PKT**.
+- **FM-N** is on the FT-857 and FT-897 only. On the FT-817 and FT-818, FM-N goes out as FM.
+- **The meters** on these radios have fewer steps than the FT-847's, so the S-meter and power meter move in bigger jumps. On the FT-817 and FT-818, YWC reads the power the way Hamlib does, and the PO meter on the Radio page reads 0 to 5 W (FT-818: 0 to 6 W) instead of 0 to 200 W *(v2.5.6-pre24)*.
+- **Front-panel lock.** On these radios the CAT commands that switch CAT on and off on the FT-847 lock and unlock the front panel instead. YWC never sends them.
+- **VFO A and B on the FT-817 and FT-818** *(new in v2.5.6-pre12)*. The radio's manual has no command that says which VFO it's on, but the radio keeps it in its own memory, and YWC reads it from there. Hamlib has read it the same way for years. So the Radio page shows **VFO-A** and **VFO-B**, and the **VFO A / B** key swaps between them, as the radio's own A/B key does. If you press A/B on the radio, YWC follows. The VFO the radio is on is live. The other one shows the frequency and mode it had when the radio was last on it, so YWC swaps to it and back once when it connects, to fill it in. The **Home** page shows both VFOs too, with a frame round the one the radio is on, and its **RX A / B** keys swap between them *(new in v2.5.6-pre26)*. A band key, frequency or mode for the VFO the radio isn't on swaps to that VFO, sets it and swaps back, as Hamlib does, so the radio stays on the VFO it was on *(new in v2.5.6-pre26)*. YWC never swaps while you're transmitting. YWC only ever reads the radio's memory; it never writes to it. The FT-857 and FT-897 keep this in a different place, and some can't be read, so they still show one VFO.
+
+**Setting it up**
+
+- **FT-817 and FT-818:** the CAT cable (a CT-62 or similar) goes in the **ACC** jack. Set **Baud Rate** in YWC to match **menu 14 (CAT RATE)**. The radio's default is 4800.
+- **FT-857 and FT-897:** the CAT cable goes in the **CAT/LINEAR** jack. Set **Baud Rate** to match **menu 019 (CAT RATE)**, default 4800, and set **menu 020 (CAT/LIN/TUN)** to **CAT**.
+- YWC never raises DTR or RTS on these radios' ports, and does not key them over CAT. Key them as you do now, with your PTT switch, footswitch or VOX.
+- YWC doesn't switch these radios on or off.
 
 ---
 
@@ -355,6 +402,10 @@ Open `http://<host>:8080`. Settings and logs persist under `./data/ywc` by defau
 
 **CW paddle keying in Docker.** Keying uses the radio's second USB port, the Standard port, as well as the CAT port, so the container needs that one too. In `docker-compose.yml`, uncomment the `YWC_KEY_DEVICE` line under `devices:` and set it to the port (`ls /dev/serial/by-id/` shows both: `if00` is the Enhanced port, which carries CAT, and `if01` the Standard port). Use the `/dev/serial/by-id/...` paths for both ports if you can: `ttyUSB` numbers can change when the radio is switched off and on, and the by-id names don't. If the container still loses the ports after a power-cycle, add `device_cgroup_rules: ["c 188:* rmw"]` to the `ywc:` service (188 is the major number of USB serial ports), as Fabio suggested. Paddle keying hasn't been tested on Linux yet, so watch the timing summary on the CW Paddle page.
 
+**WSJT-X, GridTracker2 and loggers with Docker.** The buttons that start other programs are hidden in Docker *(new in v2.5.6-pre14)*. They'd try to start the program inside the container, which has no desktop and none of your programs. Start WSJT-X or JTDX, GridTracker2 and your logger from the desktop as usual, and point them at YWC: Hamlib **NET rigctl** on `<host>:4532` for rig control (publish port 4532 in `docker-compose.yml`), and UDP multicast `239.255.0.1` port 2237 for the decodes. Multicast doesn't pass through Docker's normal bridge network, so for the decodes run the container with `network_mode: host`: it's in `docker-compose.yml`, commented out, so uncomment that one line *(new in v2.5.6-pre25)*. In host mode YWC uses the host's own network, so 8080, 8443, rigctld on 4532 and the N1MM CAT port on 4535 are on the host's address with nothing to publish, and the `ports:` section is ignored. Glenn confirmed it works on Ubuntu ([#390](https://github.com/mm5agm/Yaesu_Web_Control/issues/390)). For N1MM on a Windows PC, also tick **Allow N1MM on another PC** ([§9.5](#95-n1mm-logger)).
+
+**Two radios with Docker.** Run one container per radio, each with its own `container_name`, `YWC_DATA_DIR` and `YWC_SERIAL_DEVICE`. Only one of them can use host mode; give the other bridge ports that don't clash, for example `YWC_HTTP_PORT=8081`, `YWC_HTTPS_PORT=8444` and `"4533:4532"` for rigctld. The comments in `docker-compose.yml` show where.
+
 **Updating to a new release.** Run `docker compose pull` and then `docker compose up -d`; your settings are kept. `docker compose down` and `up -d` on their own restart the version you already have. The new image appears a few minutes after the release is announced, once its build has finished, so if `pull` still gives you the old version, wait a little and pull again.
 
 **Shortcuts for the Docker host (optional).** Mick, W8BE, has published a set of shell aliases for the Pi or Linux host: short commands to show the container's status, ports and logs, with the output in colour using the `grc` and `jq` tools. They are in [Discussion #219](https://github.com/mm5agm/Yaesu_Web_Control/discussions/219), with the files and how to install them, and Mick keeps them up to date there. They run on the host, not inside the image, so you need to install `grc` and `jq` yourself (`sudo apt install grc jq` on Raspberry Pi OS or Debian). Nothing in YWC depends on them.
@@ -393,8 +444,9 @@ Before the app can communicate with your radio you need to tell it which serial 
    - **macOS:** use the menu-bar status item (Open), or check the console log.
    - **Linux / Docker:** use the URL printed at startup, or `http://<host>:8080` from another device on the LAN.
 2. Click the **Settings** link in the navigation bar.
-3. Set **Radio Model** to your transceiver: **FTdx101MP** (200 W, dual receiver), **FTdx101D** (100 W, dual receiver), **FTDX3000** (100 W, single receiver), **FTdx10** (100 W, single receiver), **FT-710** (100 W, single receiver), or **FT-991A** (100 W, 50 W on 2 m and 70 cm, single receiver).
+3. Set **Radio Model** to your transceiver: **FTdx101MP** (200 W, dual receiver), **FTdx101D** (100 W, dual receiver), **FTDX3000** (100 W, single receiver), **FTdx10** (100 W, single receiver), **FT-710** (100 W, single receiver), **FT-991A** (100 W, 50 W on 2 m and 70 cm, single receiver), **FT-847** (100 W, 50 W on 2 m and 70 cm, frequency, mode and meters only; see [The FT-847](#the-ft-847)), or **FT-817**, **FT-818**, **FT-857** or **FT-897** (frequency, mode and meters only; see [The FT-817, FT-818, FT-857 and FT-897](#the-ft-817-ft-818-ft-857-and-ft-897)).
 4. Set **Serial Port** to the radio's **Enhanced** (CAT) virtual port — not the Standard / TX-control port if two appear:
+   - The list shows each port with the name your computer gives it, so you can tell the radio from a keyer or another radio. The port that looks like a Yaesu's CAT port is marked **★ Yaesu CAT port (Enhanced)**, and a line under the box points to it. YWC only reads the names; it doesn't open any port to find out, and you still choose. If you pick the Standard port by mistake, the line under the box says so.
    - **Windows:** a COM port (e.g. `COM3`). Use **Diagnostics → Ports** or Device Manager (*Silicon Labs Dual CP210x… Enhanced COM Port*).
    - **macOS:** prefer a `/dev/cu.*` device (e.g. `ls /dev/cu.usbserial-*` in Terminal). Try the other `cu.usbserial-…` node if Test Connection fails.
    - **Linux / Docker:** `/dev/ttyUSB0`, `/dev/ttyACM0`, or a stable `/dev/serial/by-id/…` path. In Docker the path inside the container should match what you passed via `YWC_SERIAL_DEVICE`.
@@ -423,7 +475,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ### Windows
 
-Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself).
+Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on **Settings**, so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
 
 A small **YWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -436,7 +488,7 @@ A small **YWC tray icon** appears in the Windows system tray (down by the clock,
 | Open Yaesu Web Control | Opens YWC in your default browser. |
 | About — version vX.Y.Z | Shows version, release date, and licence. The browser About page (top nav bar) has full details and a Copy diagnostics button. |
 | Open user data folder | Opens `%APPDATA%\MM5AGM\Yaesu Web Control\` in File Explorer — handy for grabbing the backup zip after export, or inspecting/editing JSON files. |
-| Exit Yaesu Web Control | Confirms then shuts the app down cleanly. WSJT-X / Log4OM / JTAlert / GridTracker / Fldigi lose their CAT connection until you restart YWC. |
+| Exit Yaesu Web Control | Confirms then shuts the app down cleanly. If a front panel setting changed since your last save of the radio menu, it offers to save first. WSJT-X / Log4OM / JTAlert / GridTracker / Fldigi lose their CAT connection until you restart YWC. |
 
 ![YWC tray icon with right-click menu open, showing Open / About / Open user data folder / Exit](pictures/SystemTrayIcon.png)
 
@@ -457,8 +509,9 @@ If the radio is powered on and the serial connection is correct, a brief "Initia
 **Closing the app:**
 
 1. **Tray / menu-bar Exit** (Windows / macOS) — cleanest shutdown.
-2. **Close the browser and walk away** — when **Automatically exit when no browser is connected** is enabled (default on desktop hosts), YWC waits ~30 seconds then exits. Turn that setting **off** (or use Docker, which forces it off) to keep the CAT host running with no browser open.
-3. **Force-quit** — Task Manager on Windows; Activity Monitor or Ctrl+C on macOS/Linux; `docker compose down` for containers. Use this only if something has hung.
+2. **Close YWC from the browser** — **Close YWC** in the Radio page's menu (under **EXIT**), in the Classic page's top bar, or the red button at the top right of the FT8 Tiles page opens a page with two big buttons: **Close YWC** and **Cancel**. Close YWC shuts the app down the same way as the tray's Exit, from any browser, including a tablet on the LAN, and frees the radio's COM port so another program (HRD, for example) can open it. If **Turn the radio off when Yaesu Web Control closes** is ticked in Settings, the page says the radio will switch off too. To start YWC again, use its desktop shortcut on the PC it runs on. In Docker the button is greyed out: use `docker compose down`.
+3. **Close the browser and walk away** — when **Automatically exit when no browser is connected** is enabled (default on desktop hosts), YWC waits ~30 seconds then exits. Turn that setting **off** (or use Docker, which forces it off) to keep the CAT host running with no browser open.
+4. **Force-quit** — Task Manager on Windows; Activity Monitor or Ctrl+C on macOS/Linux; `docker compose down` for containers. Use this only if something has hung.
 
 **Accessing the app from another device:** If you set **Network Interface** to `0.0.0.0 (all interfaces)` in Settings (the default), the app is also accessible from any device on your local network. The Settings page shows the full URL for each network interface — bookmark one of these on your tablet or phone.
 
@@ -466,9 +519,11 @@ If the radio is powered on and the serial connection is correct, a brief "Initia
 
 ## 5. Main Control Panel
 
+**Sliders and the mouse wheel.** Every slider on this page moves one step for each notch of the mouse wheel while the mouse is over it, with **Shift** held ten steps, for finer adjustment than dragging. Scrolling the page past a slider doesn't change it: if the page was scrolling a moment before, the wheel keeps scrolling the page. The sliders that set a transmit level (Power, MIC Gain, PROC Level, Mon level, the VOX sliders and the remote audio TX gain) only take the wheel after you click or tab to them, so a stray wheel can't raise the power.
+
 ### 5.1 Top Bar
 
-The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Yaesu Web Control v2.5.5**) are shown in the top-left corner.
+The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Yaesu Web Control v2.5.6**) are shown in the top-left corner.
 
 **Update notification** — on startup the app silently checks the GitHub releases page for a newer version. If one is available, a small banner appears in the bottom-right corner listing what has changed, with a **Download** link that opens the releases page in your browser, and a **Dismiss** button. No banner appears if you are already on the newest version or if the internet is not available.
 
@@ -677,6 +732,8 @@ The height is remembered per VFO across browser reloads, and A and B are indepen
 
 **Speed slider** — Controls how fast the waterfall scrolls, from **Full** speed down to **1/128**. Drag it left to slow the waterfall down if signal trails are scrolling past faster than you can read them; the spectrum trace above it keeps updating live regardless of this setting. Set independently per VFO and remembered across browser reloads.
 
+**Look** — beside Smooth. **Sharp** (the default) draws the spectrum the way the audio waterfall does: a sharp thin line with no smoothing and no shading, and a black, blue, yellow, red and white waterfall whose colours cover the same levels as the trace, so a signal's colour matches its height. Smooth is greyed out in Sharp. **Classic** is the smoothed trace with a shaded area under it. **When to use Classic:** Sharp shows each signal crisply, and strong and medium signals stand out far more. Classic smooths the noise and keeps it nearly black, so the very faintest traces stand out a little better there. If you're hunting a weak DX station that could be in the noise, try Classic. Its smoothed trace is also calmer for watching SSB. Set per VFO and remembered across browser reloads. The Radio panel has the same choice in its SCOPE panel ([§5.23](#523-radio-panel)).
+
 **Smooth slider** — Averages neighbouring FFT bins together to flatten the noise floor's bin-to-bin grass, from **Off** up to 8 bins either side (default 2). Drag it right for a calmer, smoother-looking floor; drag it left for peaks that keep their full height. **If you are working CW, set this to Off.** A CW signal is a single carrier occupying roughly one FFT bin, so averaging it against its neighbours costs it real amplitude — at the old default of 6 (a 13-bin window, about 3.2 kHz at a 250 kHz span) a CW station could be plainly visible in the waterfall and have no peak at all in the trace above it. SSB is wide enough not to suffer this. Set independently per VFO and remembered across browser reloads.
 
 **DX cluster spots** — If you have configured a DX cluster server in Settings (see §6.6), incoming spots are overlaid as small yellow callsign labels along the top of the spectrum at each spot's frequency. Clicking on a spot (within a few pixels of its marker) tunes VFO A exactly to that frequency. Spots outside the current span are not drawn; spots older than the configured age (default 15 minutes) are removed automatically.
@@ -782,6 +839,8 @@ You can enter digits by clicking the on-screen buttons **or by typing on your ph
 | Key | Action |
 |-----|--------|
 | **0–9** | Enter a digit at the cursor position and advance the cursor one place to the right |
+| **.** | Decimal point: the digits typed so far are the megahertz, and the rest is zeroed. Type **3 . 6 3** for 3.630 MHz, or **1 4 . 0 7 4** for 14.074 MHz |
+| **000** | Zero the last three digits (the hertz) |
 | **◀ / ▶** | Move the cursor left or right without changing any digit |
 | **⌫** | Zero the digit at the cursor and move the cursor left |
 | **CLR** | Reset all digits to zero |
@@ -789,7 +848,7 @@ You can enter digits by clicking the on-screen buttons **or by typing on your ph
 | **✕** (title bar) | Close the keyboard without changing the frequency |
 | **Esc** | Close the keyboard without changing the frequency |
 
-The same actions are available from the physical keyboard: digit keys type digits; **← →** move the cursor; **Backspace** zeros the current digit; **Delete** clears all digits; **Enter** sends the frequency; **Esc** closes the keyboard.
+The same actions are available from the physical keyboard: digit keys type digits; **.** or **,** is the decimal point; **← →** move the cursor; **Backspace** zeros the current digit; **Delete** clears all digits; **Enter** sends the frequency; **Esc** closes the keyboard.
 
 If you enter a frequency outside the radio's range (0.030–75.000 MHz) an error message appears and the frequency is not sent.
 
@@ -910,6 +969,8 @@ With **Radio Model** set to **FT-991A**, every plan also has **2m** and **70cm**
 | RTTY | 14.080 MHz | RTTY-L |
 
 RTTY is RTTY-L on every band, including above 10 MHz. On the FTdx101 the dial sits on the upper tone in RTTY-U as well, so in RTTY-U the radio's own decoder reads normal amateur RTTY with mark and space swapped and prints rubbish.
+
+On **2 m** and **70 cm** the segments are CW, FT8, SSB and FM, at your region's calling frequencies: in Region 1 SSB 144.300 / 432.200 and FM 145.500 / 433.500, in Region 2 SSB 144.200 / 432.100 and FM 146.520 / 446.000, in Region 3 (VK as the reference) SSB 144.100 / 432.100 and FM 146.500 / 439.000. Japan has CW and FM (145.00 / 433.00) only for now. If your country uses other spots, edit `bandplan.default.json` in the install folder. *(New in v2.5.6-pre15.)*
 
 The last segment you used on each band is remembered, so when you return to a band the dropdown re-selects your previous segment.
 
@@ -1313,6 +1374,44 @@ When you expand the card it reads the current settings from the radio, so it ope
 
 **MULTI** — collapsed by default. Expand it if you use the radio's MULTI layout (scope + oscilloscope + AF-FFT). There is no CAT command to turn MULTI on, so press it on the TFT first; then **AF-FFT** ATT (0 / 10 / 20 dB) and **OSC** ATT / timebase apply. YWC remembers whether you left the group open.
 
+**Audio scope (FTdx101MP/D and FTdx10 with the ACC board)** — with the [ACC board](#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental) plugged into the PC that runs YWC, the MULTI group also shows the radio's own audio scope for **Main** and **Sub**: the AF-FFT from 0 to 4 kHz, and under it an audio waterfall made from the AF-FFT. The waterfall shows about 16 seconds, so a whole FT8 cycle fits: each station is a stripe, and the gaps between cycles are dark lines across it. Its colours follow the signals, so the noise stays dark. Tick **Oscilloscope in place of the waterfall** for the radio's oscilloscope instead; YWC remembers your choice. The line under them shows the attenuators and timebase. The radio has one setting of each for both receivers, so changing one changes both. The audio scope is taken before AF GAIN, so turning the volume down doesn't change it. YWC only reads the board while the group is open and on screen, and lets it go when you close it. The audio scope is there only when the ACC scope is the source for at least one spectrum (Settings → spectrum source): with an SDR on both, MULTI doesn't show it. Main and Sub appear once the board sends its first frames; if the board isn't plugged in or is lost, they hide again and the line says why. On an FTdx10, which has one receiver, there is only **Main** *(new in v2.5.6-pre16)*. Its line shows the attenuators and timebase too, which Eugene YO9VA found in the FTdx10's frames *(new in v2.5.6-pre17)*.
+
+![The MULTI group with the ACC board's audio scope on FT8: Main on 14,074 kHz on the left and Sub on 18,100 kHz on the right, each AF-FFT above its audio waterfall, where the stations are stripes and the gaps between cycles are dark lines across](pictures/acc-audio-scope.png)
+
+**For the best audio scope, turn the AGC on and open the filter.** With the AGC off, the oscilloscope fills its box on a busy band and the AF-FFT shows less: on FT8, the tones stood 42–63 steps above the floor with the AGC off and 71–77 with it on. SLOW was best, by a little. The AF-FFT shows only what the receive filter lets through, so set the width to 4000 Hz to see the whole 0–4 kHz. The measurements are in [Getting the best picture](https://github.com/mm5agm/Yaesu_ACC_Spectrum/blob/main/docs/best-picture.md#5-for-the-audio-scope-turn-the-agc-on-and-open-the-filter).
+
+> I've checked the audio scope on my FTdx101MP on receive, with test tones on Main and Sub. The radio sends it whatever its own screen shows: it came through with the radio's scope in MONO, with MULTI not showing.
+
+**AUDIO (the radio's USB audio, with mode guesses)** *(new in v2.5.6-pre5, for testing)* — the **AUDIO** group under MULTI shows a waterfall of the radio's USB receive audio: the same audio WSJT-X decodes, from 0 to 4 kHz. It needs no ACC board, only the radio's **RX device** set in Settings > Remote Audio. A spectrum line sits above the waterfall, which shows about 17 seconds. The bins are 5.9 Hz wide, so FT8's tones and Piccolo's 20 Hz comb show as separate lines. Both use a fixed scale in dBFS, marked every 20 dB on the line, so you can see the level: with the aerial out, the radio's hiss sits low and dark, and a live band comes up higher. **REF** under the waterfall sets the top of the scale (−30 dB to start, the bottom 60 dB lower) in 5 dB steps: press **+** if it all looks too bright, **−** if it's too dim. Where signals sit depends on the radio's USB audio output level. Each browser remembers its REF *(new in v2.5.6-pre7)*. The waterfall shows only what gets through the radio's IF filter: at RTTY widths of 300–500 Hz you see that one slice and nothing else, so open **WIDTH** to 2.4 or 3 kHz to see the band. When the width is under 1 kHz the line under the waterfall says so *(new in v2.5.6-pre7)*. The [ACC scope](#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental) doesn't have this limit, because it looks at the band before the IF filter.
+
+Over each signal is a label saying what mode it looks like, and the list under the waterfall gives each signal's frequencies and the reason for the guess. YWC looks at the last 32 seconds and updates the guesses every 2 seconds. The first guesses come after 16 seconds, once a whole FT8 cycle has been heard. It can name:
+
+- **FT8** and **FT4**, by their bursts on the 15 s and 7.5 s clock. On a busy band the signals run together into one wide block, so YWC looks for the quiet at the end of each cycle instead: the block is labelled "many FT8 signals" when enough of it goes quiet in the last second of every 15 s cycle. Your PC clock or a station may be up to a second out.
+- **RTTY**, by two tones 85, 170, 200, 425, 450 or 850 Hz apart
+- **CW**, keyed, and **Carrier**, steady
+- **PSK31**, **PSK63** and **PSK125**, by their width
+- **Piccolo** (6 or 12 tones 20 Hz apart), **MFSK16** (16 tones 15.6 Hz apart), and **Olivia** or **Contestia** (tones 31.25 or 62.5 Hz apart)
+- **Voice?**, for anything 300 Hz wide or more that's none of these
+- **Multi-tone**, for evenly spaced tones that match none of the modes above, and **Unknown** for the rest
+
+Nothing is labelled past the edge of the radio's receive filter, where the noise drops away.
+
+**Every radio: the Audio Waterfall page** *(new in v2.5.6-pre5)* — the AUDIO group is only on the radios with a CAT scope, but the same waterfall is on a page of its own for every radio: click **Audio Waterfall** in the menu bar (or in the **MENU** on the Radio and RTTY Contest pages), or open `/audio-waterfall`. On the RTTY Contest page, **AUDIO** on the POP OUT bar opens it in a window of its own *(new in v2.5.6-pre6)*. On the Radio page, **AUDIO** beside **SCOPE** in the corner of the waterfall does the same *(new in v2.5.6-pre13)*. It needs only the radio's **RX device** set in Settings > Remote Audio.
+
+**Click a signal to tune to it** *(new in v2.5.6-pre5)* — click a signal in the waterfall or the spectrum line and YWC moves the dial so the signal sits on the dashed orange line.
+
+- In RTTY, DATA and SSB the orange line is the RTTY tuner's mark-space midpoint: 2210 Hz with the usual 2125 Hz mark and 170 Hz shift. Change the mark or shift in the RTTY tuner and the line follows.
+- In CW it's your CW pitch, and the signal lands on it.
+- A click on or within 25 Hz of a bracketed signal takes the middle of the bracket, so an RTTY pair lands centred on the line even if you click one of its tones.
+- It works in LSB, USB, CW-L, CW-U, RTTY-L, RTTY-U, DATA-L and DATA-U. In other modes the status line says so in amber and the dial is left alone.
+- It moves the VFO you're listening to: VFO A, or VFO B on a single-receiver radio when B is in use.
+- **Moving the VFO moves your transmit frequency too**, unless you're working split. That's what you want for search and pounce, not when you're running a frequency.
+- YWC never transmits from here, and it won't move the dial while the radio is transmitting.
+
+A label with **?** is a guess. When WSJT-X has decoded something at a signal's frequency in the last 30 seconds, the label is green and has no **?**, because WSJT-X knows. The guesses come from measuring the signal, not from decoding it, so they can be wrong, especially on weak or fading signals and where two signals overlap. If the group says why it can't start, the reason is the same as the Remote Audio bar would give: usually no RX device set. YWC only listens while the group is open and on screen.
+
+> On the air the guesses have only been tried on a busy 20 m FT8 band so far, where they read FT8. The other modes have only been tested with made-up signals.
+
 #### Two behaviours that look like bugs and are not
 
 **The span button can change on its own when you switch display mode.** The radio stores a *separate span for each display mode*. I confirmed this over ten consecutive mode changes: W/F held 20 kHz and 3DSS held 1 MHz, each returning reliably. So the highlight moving is the radio reporting its own setting, and YWC deliberately does not "correct" it — re-sending the old span would overwrite a choice you made.
@@ -1359,6 +1458,7 @@ The Experimental UI is a dark workspace made of panels: **VFO A**, **VFO B**, **
 
 - **Arranging panels.** Drag a panel by its tab to move it. Drop it on the edge of another panel to dock it beside it, or in the middle to put the two together as tabs. Drag the dividers between panels to resize them.
 - **Popping a panel out.** The **Popout selected tab** button at the right of a panel's tab bar moves the panel into a window of its own, which you can put on another screen. It works there just as it did in the main page, and resizing the window resizes the panel. Close the window to bring the panel back into the main page. It comes back as a tab, but not always in the place it left; **Reset Layout** puts every panel back in its usual place.
+- **Spectrum Look.** Spectrum A and Spectrum B have **Look** beside Smooth, as on the Classic page: **Classic** or **Sharp**.
 - **Showing and hiding panels.** The **Panels** menu in the toolbar shows or hides each one, so a panel you have closed can be brought back.
 - **UI size.** The **Size** box (Extra small to Large) changes the size of the text and controls without moving the panels.
 - **Layouts.** The layouts menu in the toolbar, which shows the name of the layout in use, holds named arrangements. **Save current as…** saves what is on screen under a name, and **Manage layouts…** renames or deletes them. Layouts are saved in YWC itself, not in the browser, so another browser or PC using the same YWC sees the same list. Once a named layout is chosen, changes to it are saved as you make them. **Default** is the built-in arrangement and is never overwritten: changes made to it are kept by this browser only, until you save them under a name.
@@ -1383,7 +1483,9 @@ Everything on it works the radio: the keys, the knobs, the main dial and the win
   - **Click** to tune there, or turn the **mouse wheel** to tune one step a notch. A thin line and a readout follow the mouse and show exactly the frequency a click would send. While the dial moves under a still mouse, the readout keeps showing the frequency now under it. In RTTY the readout also shows **→ dial**, because the dial is set half the shift away from where you click, so that the signal lands in the middle of the filter ([§22](#22-rtty)).
   - **Shift+click** drops a marker; Shift+click on it again to clear it. Markers are not saved.
   - **Why the passband is not centred on the dial.** The dial shows the carrier frequency, not the middle of what you hear. In **USB** and **DATA-U** the radio passes the band just above the dial, so the shading starts 100 Hz above the dial and runs upward for the IF width. On 14.074 with a 4 kHz width it covers roughly 14.0741 to 14.0781, which is where the FT8 signals are, and a signal 1,500 Hz above the dial comes out of the speaker as a 1,500 Hz tone. **LSB** and **DATA-L** are the mirror image, with the shading just below the dial. On the FTdx101, **DATA-U** and **DATA-L** are shaded around the radio's **DATA SHIFT** menu (1500 Hz by default) above or below the dial, because that is where the radio centres its DATA filter; a narrow DATA filter is a narrow band 1500 Hz from the dial, not one beside it. **CW**, **AM** and **FM** are shaded evenly either side of the dial. The 100 Hz gap is drawn as the usual low edge of a voice filter, not read from the radio. The span (5 kHz, 10 kHz and so on) is the width of the whole display, not the passband.
-  - In the waterfall's bottom-left corner are the **span** list, **REFINE** (only for the ACC scope, [§6.3](#63-sdr-spectrum-display)), **HOLD**, and **SCOPE**, which sets the range, speed, brightness, smoothing and passband shading.
+  - In the waterfall's bottom-left corner are the **span** list, **REFINE** (only for the ACC scope, [§6.3](#63-sdr-spectrum-display)), **HOLD**, and **SCOPE**, which sets the look, range, speed, brightness, smoothing and passband shading.
+  - **AUDIO**, at the end of that row, opens the Audio Waterfall ([§5.20](#520-radio-scope--the-radios-own-display-ftdx101mpd-and-ftdx10)) in a window of its own: the radio's receive audio, 0 to 4 kHz, with a guess at each signal's mode. It's a quick way to see how wide a signal really is. Click a signal there to tune to it. The key lights while the window is open; click it again, or **CLOSE** in the window, to close it. It needs the radio's **RX device** set in Settings > Remote Audio. *New in v2.5.6-pre13.*
+  - **Look** in the SCOPE panel picks how the spectrum is drawn. **Sharp** (the default) draws it the way the audio waterfall does: a sharp thin line with no smoothing and no shading, dB labels up the left side, and a black, blue, yellow, red and white waterfall whose colours cover the same levels as the trace, so a signal's colour matches its height. Smooth is greyed out in Sharp. **Classic** is a smoothed trace with a shaded area under it. **When to use Classic:** Sharp shows each signal crisply, and strong and medium signals stand out far more. Classic smooths the noise and keeps it nearly black, so the very faintest traces stand out a little better there. If you're hunting a weak DX station that could be in the noise, try Classic. Its smoothed trace is also calmer for watching SSB. Each spectrum keeps its own Look, and the browser remembers it.
   - The **⇱** key opens the spectrum in a browser window of its own, for a second screen. It works as the spectrum on the panel does: **click** to tune there, and turn the **mouse wheel** to move the dial by the panel's **STEP** a notch. The line and readout follow the mouse there too, with **→ dial** in RTTY.
 - **Radio screen.** The **SDR / Radio screen** switch in the corner of the waterfall swaps the spectrum for the picture of the radio's own display, the same one the Radio Display panel shows ([§19](#19-radio-display)). It needs a capture device chosen in that panel on the Classic page first. The picture is stretched to fill the box, so it is a little wider than on the radio. It works as it does on the Radio Display page: click the radio's spectrum to tune there, click the readouts along the ANT…AGC row to change them, and click the meters to choose which TX meters the radio shows. Hold the mouse over a digit of the radio's frequency, and a box appears round it; the mouse wheel then moves that digit up or down. On the RTTY and PSK decode screen the meters, the frequency and the ANT…AGC row still work; the rest of the picture is not clickable there.
 - **The top strip** has lamps for the connection to the radio (**CAT**), the SDR and the DX cluster: green is working, amber is connecting, red is a fault. **Click CAT** to disconnect from the radio, and again to connect, as **Connect** does on the Classic page; while it is disconnected YWC lets go of the COM port, so another program can use it. Beside the lamps are WSJT-X's transmit state and a UTC clock. **F** fills the screen with the panel; Esc goes back. **MENU**, at the right-hand end, drops down YWC's other pages: Settings, Application Setup, Memories, Labels, Meter Calibration and Diagnostics, then the User Manual and About. Each opens in a new tab, so the panel keeps running behind it. Click elsewhere or press Esc to close the list without choosing.
@@ -1428,7 +1530,7 @@ Everything on it works the radio: the keys, the knobs, the main dial and the win
 - **RX SETUP**: the audio filter ([§5.18](#518-audio-filter-popout)), IF shift and notch, the squelch, NB and DNR levels, and the FM repeater settings.
 - **TX SETUP**: VOX on and off, with its gain, delay and anti-VOX. A **TX TIMEOUT**, which puts up a warning banner once you have been transmitting for longer than the limit you set; it only warns and does not unkey the radio, and **DISMISS** clears it. The **ATU**, with **ATU ON** and **THRU**. **TUNE** there makes the radio transmit a carrier, so it asks for a second press, as the TUNE key on the left does.
 
-The CW Reader, CW Send, the RTTY tuner and the DX spots each have a **⇱** key that opens them in a browser window of their own. Unlike a window on the panel, that one can go on another screen. In the CW and RTTY windows, **⇱ WINDOW** in the title bar does the same for the whole window. Only three things in the windows make the radio transmit, and each is marked in red: the Remote Audio TX key, CW Send's Send key and keyer memories, and the ATU's TUNE. The TUNE key on the left of the panel is the fourth.
+The CW Keyer, Memories, Reader and Send, the RTTY tuner and the DX spots each have a **⇱** key that opens them in a browser window of their own. Unlike a window on the panel, that one can go on another screen, so the CW panels can each sit on a different monitor. In the CW and RTTY windows, **⇱ WINDOW** in the title bar does the same for the whole window; a popped-out CW window keeps a **⇱** on each panel. **REATTACH**, or closing the window with **×**, puts a panel back where it came from. Only three things in the windows make the radio transmit, and each is marked in red: the Remote Audio TX key, CW Send's Send key and keyer memories, and the ATU's TUNE. The TUNE key on the left of the panel is the fourth.
 
 **Theme and size.** The two boxes at the right of the top strip choose the colours and the size. **Dark console** is the usual look; **Night (red)**, **Silver classic**, **Daylight**, **Green display** and **High contrast** are the others, and **Match computer** follows Windows' light or dark setting. **Fit** makes the whole panel fit the window; the percentages fix its size and let you scroll. Or drag the grip in the panel's bottom-right corner to any size; the size box then lists it as a percentage and keeps it. Both are remembered by this browser, so a tablet and a PC can each have their own.
 
@@ -1481,12 +1583,14 @@ Under the strip is a row of band keys for MAIN, and on the FTdx101MP and FTdx101
 - **RANGE** is how many dB the trace covers. **FIT** sets it so the strongest signal of the last few seconds just fits, as does a double-click on the bar between the spectrum and the waterfall.
 - **WF BRIGHT** brightens the waterfall, so weak signals show up more. **+** and **−** go in 6 dB steps from **OFF** to +60. The spectrum trace is not changed. It is kept for each receiver, as REF and RANGE are, and the waterfall windows follow it. It works like **Bright** in the Radio panel's SCOPE box, but is kept separately. *New in v2.5.5, as Bruce VK2RT asked.*
 - **WF ON TOP** puts the waterfall above the spectrum.
+- **CLASSIC** / **SHARP** shows the spectrum look and switches it. **SHARP** (lit, the default) draws the spectrum the way the audio waterfall does: a thin line with no smoothing and no shading, and the audio waterfall's colours spread over the same levels as the trace. **CLASSIC** is the filled trace; the faintest traces in the noise stand out a little better there, so try it when hunting weak DX. One setting for the page, both receivers.
 - **FIXED** holds the spectrum still while the dial moves. Click a signal and only the passband and the dial line move, so the stations stay where you saw them. The spectrum moves on only when the passband goes past the edge of the screen, or you change the span or the band. Tuning past an edge turns the page: the next stretch of band comes up with the passband near the opposite edge, so tuning up the band carries on from left to right. A jump of more than a screen width, such as a band change or a typed frequency, centres the passband instead. With an SDR on the radio's IF the picture is filled to both edges. Off, the spectrum is centred as described under Tuning.
 - **STEP** is how far one notch of the mouse wheel moves the dial over the spectrum, 1 Hz to 1 kHz.
 - **TRACE** is how thick the spectrum's line is: 0.5, 0.8 (the start), 1.2 or 2.
 - **BANDS** chooses the band keys and whether SUB shows (above).
 - **MEM** lists your memories, to tune to one (above).
 - **POP OUT** opens the spectrum, the waterfall, or both, in a window of their own.
+- **AUDIO**, on the same bar, opens the Audio Waterfall ([§5.20](#520-radio-scope--the-radios-own-display-ftdx101mpd-and-ftdx10)) in a window of its own: the radio's receive audio with a guess at each signal's mode. Click a signal there to tune it onto the orange line. The key lights while the window is open; click it again, or **CLOSE** in the window, to close it. Layouts remember it like the other windows. *New in v2.5.6-pre6.*
 
 **Tuning**
 
@@ -1558,6 +1662,14 @@ Drag the right edge, the bottom edge or the bottom-right corner of the spectrum,
 
 Access Settings from the navigation bar or by clicking the settings icon. Changes take effect only after clicking **Save Settings**.
 
+**The Settings window.** Click **Settings** in the menu bar and the settings open in a window of their own, the way **File > Settings...** does in WSJT-X. Click **Settings** again and the window comes to the front, with anything you've typed still there. If your browser blocks the window, or you Ctrl-click the link, Settings opens in the main window as before.
+
+A row of tabs along the top groups the settings: **Overview**, **Radio**, **Audio & SDR**, **Programs & Spots**, **CW & RTTY**, **Voice & Accessibility**, **Network** and **Backup**. Click a tab to see just that group, with its sections open. **All settings** shows the whole page in one list, as it was before the tabs. The arrow keys move between tabs too. **Save Settings**, **Test Connection** and **Close** stay at the bottom of the window as you scroll.
+
+The window remembers the last tab you used, and an address such as `/Settings#tab-radio` opens a tab directly. **Save Settings** always saves every setting, whichever tab is showing. A search looks in every tab, and choosing a result opens the tab that holds it. **Overview** also has links to the other setup pages: Application Setup (WSJT-X UDP, FT8 Tiles, program buttons), Accessibility Labels, Meter Calibration and Diagnostics. These open in the main window.
+
+![The Settings window, with the Radio tab chosen](pictures/Settings_Tabs.png)
+
 **Finding a setting.** The search box at the top of the page finds a setting by its name, by words in its help text, or by a word you might try for it, such as *debug* or *PTT*. Matching settings are listed under the box and the sections with no match are hidden while you search. Choose a result to open its section and jump to it; press Esc to clear the search and put the page back as it was. Each setting also has its own link, such as `/Settings#detailed-logging` added to your YWC address, which you can bookmark or send to someone.
 
 At the top of the page, the **Network Access URLs** card lists the addresses you can use to reach YWC from this PC and from other devices on the LAN; the **Current Configuration** card on the right shows a one-line summary of what YWC is using right now (radio model, serial port, baud rate, network interface, web port, SDR device). The web port shown here is whichever port YWC actually managed to bind — usually 8080 but possibly 8081–8089 if 8080 was already in use on your PC.
@@ -1578,8 +1690,8 @@ Clicking **Restart Now** stops YWC and (when running as the installed exe) autom
 
 | Setting | Description |
 |---------|-------------|
-| Radio Model | **FTdx101MP** (200 W, dual RX), **FTdx101D** (100 W, dual RX), **FTDX3000** (100 W, single RX), **FTdx10** (100 W, single RX), **FT-710** (100 W, single RX), or **FT-991A** (100 W, 50 W on 2 m / 70 cm, single RX) |
-| Serial Port | Path to the radio's **Enhanced** (CAT) USB/serial port. **Windows:** `COM3`, `COM4`, … (Device Manager: *Enhanced COM Port*). **macOS:** `/dev/cu.usbserial-…` (prefer `cu.*` over `tty.*`). **Linux / Docker:** `/dev/ttyUSB0`, `/dev/ttyACM0`, or `/dev/serial/by-id/…`. If ports are missing or CAT never answers on Windows/macOS, install the [Silicon Labs CP210x VCP driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and reboot — [§2.4](#24-usb-serial-driver-windows--macos--linux). Linux can normally skip that. |
+| Radio Model | **FTdx101MP** (200 W, dual RX), **FTdx101D** (100 W, dual RX), **FTDX3000** (100 W, single RX), **FTdx10** (100 W, single RX), **FT-710** (100 W, single RX), **FT-991A** (100 W, 50 W on 2 m / 70 cm, single RX), **FT-847** (100 W, 50 W on 2 m / 70 cm; frequency, mode and meters only), or **FT-817**, **FT-818**, **FT-857** or **FT-897** (frequency, mode and meters only) |
+| Serial Port | Path to the radio's **Enhanced** (CAT) USB/serial port. The list names each port and marks the one that looks like a Yaesu CAT port with ★. **Windows:** `COM3`, `COM4`, … (Device Manager: *Enhanced COM Port*). **macOS:** `/dev/cu.usbserial-…` (prefer `cu.*` over `tty.*`). **Linux / Docker:** `/dev/ttyUSB0`, `/dev/ttyACM0`, or `/dev/serial/by-id/…`. If ports are missing or CAT never answers on Windows/macOS, install the [Silicon Labs CP210x VCP driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and reboot — [§2.4](#24-usb-serial-driver-windows--macos--linux). Linux can normally skip that. |
 | Baud Rate | Must match the radio's CAT Rate setting. Default: 38400 |
 | Turn the radio off when Yaesu Web Control closes | Off by default. Switches the radio off when YWC closes, whether you choose **Exit** from the tray icon or YWC exits by itself after the last browser has gone. **Restart Now** leaves the radio on. YWC always switches the radio on when it starts, so you don't need a setting for that. *New in v2.5.4.* |
 | Meter Poll Interval (ms) | Minimum cycle period for CAT meter polls (delay between cycle starts). Default: **200** ms. Valid range: 50–1000. The next cycle starts after this interval minus the time the previous cycle took, so the setting is a target period rather than a raw wait after each poll. Lower values give a faster S-meter update rate but increase CAT bus traffic — if you share the port with WSJT-X or rigctld, reducing this below ~100 ms raises the chance of collisions where both programs try to read the bus at the same time. Raise it (e.g. to 500) if you see erratic readings or CAT timeouts when running digital modes. |
@@ -1677,7 +1789,7 @@ If you have two SDRs (typically two SDRplay RSPs) and a dual-receiver radio (FTd
 
 If you only have one SDR, set it in the **VFO A SDR** slot and leave **VFO B SDR** as *(none)*. The main page will show only the VFO A panel exactly as in single-SDR setups before v2.3.0.
 
-One SDR can only feed one VFO. If you pick the same source for both slots, both lists go red with *A and B can't use the same source*, a warning shows under them, and Settings won't save until you change one of them. On an FTdx101 with the ACC scope, choose **ACC scope, Main** for VFO A and **ACC scope, Sub** for VFO B. Saved that way, whichever VFO opened the SDR first kept it, and the other panel showed *SDR device unavailable*.
+One SDR can only feed one VFO. If you pick the same source for both slots, both lists go red with *A and B can't use the same source*, a warning shows under them, and Settings won't save until you change one of them. On an FTdx101 with the ACC scope, choose **ACC scope, Main** for VFO A and **ACC scope, Sub** for VFO B (an FTdx10 has only ACC scope, Main, for VFO A). Saved that way, whichever VFO opened the SDR first kept it, and the other panel showed *SDR device unavailable*.
 
 > **Note on SDRplay devices specifically:** the SDRplay API service only allows one device per host process. YWC works around this by launching a separate background process (`Yaesu_Sdr_Worker.exe`) for each SDR you configure — you'll see them in Task Manager when YWC is streaming. They start and stop automatically; no user action needed. See [docs/decisions/0001-dual-sdr-architecture.md](docs/decisions/0001-dual-sdr-architecture.md) on GitHub if you're curious about the why.
 
@@ -1808,15 +1920,15 @@ The FT-710 has no IF output, but it can send its own spectrum scope to the compu
 
 #### FTdx101: the radio's own scope from its ACC socket *(experimental)*
 
-The FTdx101MP and FTdx101D send their own Main and Sub scope out of the rear **ACC** socket. A small board I built, the **ACC board** (an ESP32-S3), passes that to the computer over USB. YWC can show it in the spectrum panels, so you don't need an SDR, a splitter or a T/R switch, and nothing is at risk when you transmit. The board, its wiring and its firmware are in [Yaesu_ACC_Spectrum](https://github.com/mm5agm/Yaesu_ACC_Spectrum).
+The FTdx101MP and FTdx101D send their own Main and Sub scope out of the rear **ACC** socket, and the FTdx10 sends its Main scope the same way *(the FTdx10 is new in v2.5.6-pre16, thanks to [Eugene YO9VA](https://github.com/Eugen68), who worked out its frames on his own radio)*. A small board I built, the **ACC board** (an ESP32-S3), passes that to the computer over USB. YWC can show it in the spectrum panels, so you don't need an SDR, a splitter or a T/R switch, and nothing is at risk when you transmit. The board, its wiring and its firmware are in [Yaesu_ACC_Spectrum](https://github.com/mm5agm/Yaesu_ACC_Spectrum).
 
-> I've checked this on my FTdx101MP on receive: Main's signals land at their true frequency, and the span buttons change the radio's scope span. I haven't checked it while transmitting yet.
+> I've checked this on my FTdx101MP on receive: Main's signals land at their true frequency, and the span buttons change the radio's scope span. I haven't checked it while transmitting yet. I don't have an FTdx10: its frames are decoded from Eugene's captures, and YWC on an FTdx10 is waiting for someone to try it. Please say how it goes.
 
 **Setting it up:**
 
 1. Build and wire the ACC board as described in [Yaesu_ACC_Spectrum](https://github.com/mm5agm/Yaesu_ACC_Spectrum), and plug its socket marked **USB** into the PC that runs YWC. **ACC Spectrum Viewer**, from the same place, checks the wiring.
 2. Close ACC Spectrum Viewer and ACC Firmware Flasher. Only one program can have the board at a time.
-3. In **Settings → SDR Spectrum Display**, with the radio model set to FTdx101MP or FTdx101D and saved, press **Scan** under **SDR Devices**. Then open the **VFO A SDR** list and choose **ACC scope, Main**, and in the **VFO B SDR** list choose **ACC scope, Sub**. Save. Each spectrum then says where it comes from: **Spectrum — VFO A · ACC scope** on Classic and Experimental, **MAIN · ACC SCOPE** on the Radio panel, its pop-out spectrum and RTTY Contest.
+3. In **Settings → SDR Spectrum Display**, with the radio model set to FTdx101MP, FTdx101D or FTdx10 and saved, press **Scan** under **SDR Devices**. Then open the **VFO A SDR** list and choose **ACC scope, Main**, and on an FTdx101, in the **VFO B SDR** list choose **ACC scope, Sub**. The FTdx10 has one receiver, so it has no ACC scope, Sub: leave VFO B at (none) or give it an SDR. Save. Each spectrum then says where it comes from: **Spectrum — VFO A · ACC scope** on Classic and Experimental, **MAIN · ACC SCOPE** on the Radio panel, its pop-out spectrum and RTTY Contest.
 
 YWC finds the board by itself. It only looks at the board's own kind of USB port (Espressif, USB ID 303A), so it never opens the radio's CAT ports.
 
@@ -1825,6 +1937,7 @@ YWC finds the board by itself. It only looks at the board's own kind of USB port
 - **The span is the radio's.** The span buttons set the radio's scope span over CAT, for that panel's receiver, as the Scope window does. If you change it on the radio, the panel follows at once. The radio has no 15 kHz, 30 kHz, 40 kHz or 2 MHz span, so the SPAN list on the Radio panel, its pop-out spectrum and RTTY Contest leaves them out, and any such button does nothing on this panel.
 - **CENTER, CURSOR and FIX all work.** Each frame from the radio says where its picture sits.
 - **One board feeds both panels.** YWC lets go of the board when no panel is using it.
+- **The audio scope comes too.** The radio's AF-FFT for Main and Sub, with an audio waterfall or the oscilloscope under it, is in the **MULTI** group of the Radio Scope controls, while the ACC scope is the source for a spectrum and the board is sending. See [§5.20](#520-radio-scope--the-radios-own-display-ftdx101mpd-and-ftdx10).
 - **Refine.** Each frame from the radio is a separate snapshot, 25 a second, and its noise floor is rough. YWC draws a refined trace: each point averaged over the last few frames, so the floor settles into a thin line and weak signals stand up out of it. The **Refine** slider, beside Bright on a panel showing the ACC scope, sets how much, from **Raw** (the frames exactly as the radio sends them) to **5**. Higher is calmer but slower to follow a signal that comes and goes; the default, **3**, adds about a quarter of a second before a new signal reaches full height, and **5** about half a second. Tuning doesn't smear the trace, because the average moves with the dial; a new span or a big jump starts it again. Each panel has its own setting, and it is kept in YWC, so every view and browser sees the same trace. On the Radio panel, its pop-out spectrum and RTTY Contest the same setting is a **REFINE** list beside **SPAN**. An SDR's spectrum is averaged already, so Refine only appears on a panel showing the ACC scope.
   On 20 m FT8 I measured how far signals stand out of the floor's roughness: about 2½ times as far with Refine at 3 as raw.
 - **Set the radio's scope Level.** The ACC scope sends the radio's own display, after its scope **Level**, so too low a Level sits the noise floor on the bottom of the radio's scale and weak signals there are lost. It looks just like a quiet band. When that happens the panel's label says **LEVEL too low**; raise Level on the radio, or in the Radio Scope panel (§5.20), until it goes. On an FTdx101MP, +23.5 kept the floor clear on every band from 160 m to 10 m, and +05 didn't on 160 m or 10 m. The radio keeps Level **for each band**, so set it on every band you use. If strong signals reach the top of the scale the label says **LEVEL too high**. The radio's PEAK and SPEED settings make no difference to the ACC scope.
@@ -1882,6 +1995,7 @@ This is one of only two parts of YWC that need an **internet connection** (the o
 | Cluster host | Hostname or IP of the DX cluster, e.g. `dxspider.co.uk` |
 | Port | TCP port. Most clusters use 7300, 23, or 8000 |
 | Login callsign | Your amateur callsign — sent to the cluster when it prompts for login. Most clusters require a valid licensed call |
+| Password | Only for clusters that ask for one after the callsign. Leave blank otherwise. It is sent in plain text, like every telnet cluster login, so don't reuse a password from anywhere else. **Test cluster connection** sends it too. |
 | Spot age-off (minutes) | Spots older than this are removed automatically. Typical 15–30 minutes |
 | Post-login commands | DXSpider commands to send after the callsign is accepted (one per line). See subsection below. |
 
@@ -1948,14 +2062,14 @@ If the connection drops, the app reconnects automatically after 15 seconds. Disa
 
 | | Backup & Restore | Radio Menu |
 |---|---|---|
-| **What it saves** | YWC's own settings: COM port, band plan, memories, DX cluster, per-band memory and the rest | The radio's own menu settings: what you see when you press **FUNC** and touch **MENU** on the radio |
+| **What it saves** | YWC's own settings: COM port, band plan, memories, DX cluster, per-band memory and the rest | The radio's own menu settings: what you see when you press **FUNC** and touch **MENU** on the radio. Also the front panel settings (RF GAIN, AGC, IPO, NB, MIC GAIN, PROC, RF POWER and the rest) |
 | **Where those settings live** | On this PC, in `%APPDATA%\MM5AGM\Yaesu Web Control` | Inside the radio |
 | **Button** | **Export full backup** | **Save radio menu to file** |
 | **File** | `ywc-backup-YYYYMMDD-HHMMSS.zip`, in `%APPDATA%\MM5AGM\Yaesu Web Control\Backups` | `YWC radio menu <model> <date> <time>.ini`, in `%APPDATA%\MM5AGM\Yaesu Web Control\Radio menus` |
 | **Open it with** | Unzip it; the files inside are JSON | Notepad, or any text editor |
 | **Putting it back** | **Import full backup…**, then restart YWC | **Load this one** or **Load from another file…**, then tick what to send |
 | **Changing one setting** | Change it on the Settings page | **Change radio settings…**, pick the new value, then send |
-| **Does it change the radio?** | No | Saving only reads the radio. Loading changes only the items you tick |
+| **Does it change the radio?** | No | Saving reads the radio, and switches the mode to read the front panel settings, then puts it back. Loading changes only the items you tick |
 
 Use **Backup & Restore** to move YWC to a new PC or undo a change to YWC's settings. Use **Radio Menu** to keep a record of how the radio itself is set up, for example before a factory reset or a firmware update, or to keep one file for contesting and another for everyday use. Neither save includes the other: the backup zip has no radio menu settings in it, and the radio menu file has none of YWC's settings.
 
@@ -2010,7 +2124,7 @@ The quickest way to change one of the radio's menu items is **Change radio setti
 
 **Save radio menu to file**
 
-Click **Save radio menu to file** in the **Radio Menu** section of the Settings page. YWC reads every item of the radio's menu, about 190 items, a few seconds, and writes the file. Available for the FTdx101MP and FTdx101D.
+Click **Save radio menu to file** in the **Radio Menu** section of the Settings page. YWC reads every item of the radio's menu, 150 to 300 items depending on the model, then the front panel settings (below), and writes the file. It takes about 15 seconds. Available for the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A. The FTDX10, FT-710 and FT-991A are new and need testers: if you have one, please try it and tell us on GitHub how it went. The FT-991A menu is numbered 001 to 153, so its file shows three-digit menu numbers.
 
 The file goes in `%APPDATA%\MM5AGM\Yaesu Web Control\Radio menus`, with YWC's other files, on the PC that runs YWC. The page shows the full path after each save, and **Open that folder** opens it in Explorer. If you use YWC from a browser on another PC, pick the file under **Saved files** and click **Download a copy** to get it on that PC.
 
@@ -2029,7 +2143,41 @@ MY CALL TIME = 1 s                       ; 040102 = 01
 - **`(no answer)`** means the radio did not reply for that item, usually because it does not apply to the radio's current setup.
 - Save as many files as you like and rename them for how you use the radio, for example `YWC radio menu contest.ini`.
 
-Saving only reads the radio. Nothing on the radio changes.
+**Front panel settings.** Many settings are not in the radio's menu but on its knobs and buttons. YWC saves all of them except the volume (AF GAIN) and the frequency, for the main band. The radio keeps them in four ways, and YWC saves each the way the radio keeps it:
+
+| Kept | Settings | Saved |
+|---|---|---|
+| Once for the radio | RF GAIN, SQUELCH, NB LEVEL, APF FREQ, KEY SPEED, KEY PITCH, BREAK-IN DELAY, VOX DELAY, ANTI VOX | once |
+| Per band | IPO, ATT, NB, NR, NR LEVEL | for the band you are on |
+| Per band and mode | AGC, NAR, WIDTH, DNF (not FM), NOTCH, NOTCH FREQ, CONTOUR, CONTOUR FREQ, APF (CW only) | for the band you are on, in each mode |
+| Per mode | MIC GAIN (not CW or RTTY, which have no mic), AMC LEVEL, PROC, PROC LEVEL, MIC EQ, RF POWER, MONITOR, MONITOR LEVEL, VOX GAIN, BREAK-IN and KEYER (CW only) | in each mode |
+
+WIDTH is saved as the radio's step number (0 to 23; 0 to 21 on the FT-991A, where 0 is the mode's default width), because what each step means depends on the mode. The modes are LSB, USB, CW-U, CW-L, AM, FM, DATA-L, DATA-U, RTTY-L, RTTY-U and PSK (no PSK on the FT-991A). The FT-710 saves the same front panel settings as the FTdx101. The FT-991A has no AMC LEVEL or ANTI VOX command, its ATT is OFF/ON, and its BREAK-IN DELAY, VOX DELAY and VOX GAIN are menu items, so they are saved with the menu instead. On the FT-991A, 2m and 70cm are bands of their own. To save the per-band settings for another band, go to that band and save again, to another file if you like. The settings go at the end of the file: those kept once or per band in `[Front panel]`, then one section per mode:
+
+```ini
+[Front panel]
+RF GAIN = 255                            ; RG0 = 255
+IPO (20m) = AMP 1                        ; PA0 = 1 @ 20m
+
+[Front panel > USB]
+AGC (20m) = SLOW                         ; GT0 = 3 @ 20m
+MIC GAIN = 50                            ; MG = 050  [TX]
+PROC = OFF                               ; PR0 = 0  [TX]
+RF POWER = 100 W                         ; PC = 100  [TX]
+```
+
+To read them, YWC switches the main band through those modes, a few seconds, and then puts it back in the mode it was in. Nothing else changes. YWC never changes mode while the radio transmits: if you are transmitting, it does not start, and if transmit starts part way through, it stops and puts the mode back when the radio returns to receive. Don't transmit from WSJT-X or another program while it saves. Saving otherwise only reads the radio.
+
+**Reminder to save.** When YWC starts and the radio is connected, a banner at the top of the page asks you to save if:
+
+- there is no saved file for this radio yet;
+- your newest file is 30 days old or more;
+- a front panel setting is not what your newest file holds, in the mode and on the band you are on now, for example *MIC GAIN changed from 50 to 0 in USB* or *IPO changed from AMP 1 to IPO on 20m*;
+- your newest file was saved by an older YWC and has no front panel settings.
+
+**Save now** saves straight away, exactly like the button above. **Not now** hides the banner until YWC starts again. For the 30-day and changed reminders it also waits a week; if there is no save at all, YWC asks again at the next start. The same line shows under **Save radio menu to file** whenever it applies. To check, YWC reads only the mode, the band and the settings there: it never changes mode or sets anything. Changes made in the radio's own menu are not checked, which is why the 30-day reminder is there.
+
+**Asking when you close YWC.** If a front panel setting is not what your newest file holds, in the mode you are in or in any mode where you changed a setting while YWC was running, closing YWC asks first. The **Close YWC** page shows what changed and adds a green **Save and close** button: it saves, then closes. **Close YWC** closes without saving and **Cancel** keeps YWC running. The tray's **Exit Yaesu Web Control** asks the same: **Yes** saves then stops, **No** stops without saving, **Cancel** keeps YWC running. A setting you change and then change back is not a change. YWC can't ask when Windows shuts down, or when you close the console window or the browser tab, so close YWC from the tray or the Close YWC page if you want to be asked.
 
 **Loading a file**
 
@@ -2039,8 +2187,10 @@ Pick a file from **Saved files** and click **Load this one**, or click **Load fr
 - Items already the same are hidden. Tick **Show items that are already the same** to see them.
 - Items that cannot be loaded say why in the Note column, for example a value the radio does not offer.
 - **232C RATE, 232C TIME OUT TIMER, CAT RATE, CAT TIME OUT TIMER and CAT RTS are never loaded.** A wrong one would cut YWC off from the radio. Change them on the radio if you need to.
+- Front panel settings show with their mode and band, for example **MIC GAIN (USB)** or **AGC (USB, 20m)**. Those that change how the radio transmits are marked **TX** and start unticked; receive settings such as AGC and NB start ticked. A setting saved for another band is skipped, with a note. To compare them, YWC switches modes the same way as when saving and puts your mode back; it sets nothing until you send.
+- A file saved by an older YWC has no front panel settings. It still loads the menu as before, and a note says to save a new file to include them.
 
-Press **Send ticked items to the radio** and confirm. YWC sends each ticked item, reads it back, and shows **Sent and read back** or what went wrong.
+Press **Send ticked items to the radio** and confirm. YWC sends each ticked item, reads it back, and shows **Sent and read back** or what went wrong. Ticked front panel settings are set one mode at a time, and then the radio goes back to the mode it was in.
 
 **Editing the file.** You can change a value in Notepad before loading it. Change the text after `=`, as the radio's screen would show it, and leave the part after `;` alone. For example, to turn on the first band of the processor-on equaliser at 300 Hz:
 
@@ -2050,7 +2200,7 @@ P PRMTRC EQ1 FREQ = 300 Hz               ; 030312 = 00  [TX]
 
 The value after `=` is what counts; the number after `;` is only used when you have not changed the value. Capitals, spaces and a leading `+` do not matter, and you can leave the unit off (`300` works as well as `300 Hz`). The value must be one the radio offers: `ON` is not, because this item's settings are OFF and 100 to 700 Hz. If you type something the radio does not offer, the Note column says so and lists what the item takes. MY CALL takes up to 12 letters, numbers and symbols, except `;`.
 
-A file saved from an FTdx101MP can be loaded into an FTdx101D, and the other way round. YWC warns you, and any power setting above the D's 100 W is refused.
+A file saved from an FTdx101MP can be loaded into an FTdx101D, and the other way round. YWC warns you, and any power setting above the D's 100 W is refused. An FTDX10 menu is different: the same menu number is a different item. So menu items in a file from an FTdx101 are never loaded into an FTDX10, or the other way round. The preview lists them as not loaded. Front panel settings that suit the radio still load, and any power above the FTDX10's 100 W is refused. The FT-710 and FT-991A menus are their own too, so menu items only load into the same model.
 
 ---
 
@@ -2061,8 +2211,8 @@ A file saved from an FTdx101MP can be loaded into an FTdx101D, and the other way
 | Setting | Description |
 |---------|-------------|
 | Enable remote audio | Opt-in. When off, no audio devices are opened and the Index bar is hidden. |
-| Radio RX device (capture) | PortAudio input used for what you **hear** in the browser — usually the Yaesu USB **recording** endpoint (`Microphone (USB Audio CODEC)` / `Line (USB Audio CODEC)`, or a name you gave it in the OS). **Required** when remote audio is enabled (no system-default fallback). On Windows the list is limited to **WASAPI** endpoints so the same USB CODEC is not repeated under MME / DirectSound / WDM-KS. Names that look like a USB codec are sorted to the top and marked with a radio icon (📻). |
-| Radio TX device (playback) | PortAudio output for browser **mic → radio** — usually Yaesu USB **Speakers** / playback (`Speakers (USB Audio CODEC)`). **Required** when enabled. Do **not** leave blank or pick PC speakers / headphones: that loops the browser mic into the room and never reaches the radio. Same WASAPI-only listing and radio-icon hint as RX. |
+| Radio RX device (capture) | The sound **from** the radio: what you **hear** in the browser. The radio's USB cable carries sound as well as CAT, and Windows sees it as a sound card called **USB AUDIO CODEC**; pick its recording side, usually `Line (USB AUDIO  CODEC)` or `Microphone (USB AUDIO  CODEC)`, or a name you gave it. When YWC can see that a sound card sits inside your Yaesu (on the same USB hub as its COM ports), it marks it **★** and a green line under the box points to it; it never chooses for you *(new in v2.5.6)*. Other names that look like a USB codec, such as an Icom's or a capture box, are marked 📻. **Required** when remote audio is enabled. If you use neither Remote Audio nor the RX audio in the filter display, leave it empty. On Windows only **WASAPI** devices are listed, so the same codec is not repeated. |
+| Radio TX device (playback) | The sound going **to** the radio: your browser microphone. Pick the same sound card's playback side, usually `Speakers (USB AUDIO  CODEC)`, marked **★** like the RX one. **Required** when enabled. Do **not** pick your PC speakers or headphones: that plays the browser mic into the room and never reaches the radio. |
 | RX / TX gain | Software gain in the bridge (0.05–4). Adjusted live via **Mic & Gain** on the Index Remote Audio bar (or inline on the pop-out) — not on the Settings page. |
 | Audio codec | Chosen on the Index **Mic & Gain** dialog or the pop-out (not a host setting). **Opus** (default) compresses speech to ~32 kb/s per direction; **PCM16** is uncompressed ~768 kb/s. See [§18.6](#186-audio-codecs-opus-vs-pcm16). |
 
@@ -2101,9 +2251,28 @@ I have set the default to 250 Hz because that is what fixed it on my own bench. 
 
 ---
 
+### 6.11 Transmit alerts (high SWR, high ALC)
+
+A large red box at the top of the page when you transmit into a high SWR, or overdrive a data mode. It is there for the times when another program is keying the radio (N1MM, WSJT-X, a logger) and you are not watching the meters. It shows on every Yaesu Web Control page and pop-out window, whichever program put the radio into transmit, as long as one of those pages is open.
+
+While the reading is over your limit the box pulses and shows the reading. When it drops back, or you stop transmitting, the box stays with the peak and the time, so you can still see what happened if you were looking away. **Dismiss** closes it in every open tab; the next high reading opens a new one. An alert you don't dismiss goes by itself after five minutes. Each alert is also written to the log as a warning.
+
+Yaesu Web Control only reads the meters. It never stops the transmission or changes the power: what to do about the alert is up to you.
+
+| Setting | Description |
+|---------|-------------|
+| Show transmit alerts | Default **on**. Turns both alerts off together. |
+| SWR alert above | Default **2.5 : 1**, from 1.5 to 5.0. In every mode. YWC reads the SWR meter through your meter calibration ([§10](#10-meter-calibration)), so the figure in the box is the one on the SWR gauge. |
+| Alert on high ALC in DATA and PSK modes | Default **on**. Only in DATA-L, DATA-U, DATA-FM and PSK, where the PC's audio drives the radio and ALC means the audio is too high. Not in RTTY (the radio's FSK keys it, there is no audio), and not in SSB, where some ALC on voice peaks is normal. |
+| ALC alert above | Default **50%** of the meter, from 10 to 100. For a clean data signal, turn the audio from the PC down until the ALC barely moves. |
+
+The reading has to stay over the limit for 0.4 seconds before the box appears, so the brief kick an amplifier or tuner can give at the start of a transmission doesn't set it off.
+
+---
+
 ## 7. Application Setup
 
-Access Application Setup from the navigation bar. This page configures the external application buttons and the WSJT-X UDP connection.
+Open Application Setup from **Settings**: it is a tile on the **Overview** tab of the Settings window. This page configures the external application buttons and the WSJT-X UDP connection.
 
 > **Windows-oriented.** The launch buttons run executables on the machine hosting YWC. On macOS/Linux the defaults are Windows paths — either leave the buttons hidden or point them at apps installed on that host. You can still run WSJT-X (etc.) on another PC and connect via YWC's **rigctld** server over the LAN.
 
@@ -2410,7 +2579,7 @@ If you want a "one click for FT8" workflow in the app, the recommended approach 
 
 The app integrates with WSJT-X in two ways:
 
-1. **CAT control via rigctld** — the app runs a rigctld-compatible server on TCP port 4532. WSJT-X connects to this to control the radio (frequency, mode, PTT).
+1. **CAT control via rigctld** — the app runs a rigctld-compatible server on TCP port 4532. WSJT-X connects to this to control the radio (frequency, mode, PTT). If another program has port 4532 when YWC starts, YWC tries again every 2 seconds, and the log names the program holding the port. **Settings → WSJT-X and loggers (rigctld)** shows whether YWC is listening and how many programs are connected *(new in v2.5.6-pre46)*. If WSJT-X says **Rig failure** or "connection refused", look there first.
 2. **UDP status sync** — WSJT-X sends status packets (frequency, mode, TX state) to the app via UDP. The app uses these to keep VFO A in sync.
 
 **Configuring WSJT-X for use with this app:**
@@ -2429,6 +2598,13 @@ The default command line (`--rig-name=WebApp`) causes WSJT-X to use a separate c
 - Click OK.
 
 ![WSJT-X Radio tab settings](pictures/WSJT-X_Radio.png)
+
+**Audio tab:**
+- Input: your radio's USB codec, for example **Line (USB AUDIO CODEC)** on the FTdx101. Channel: **Mono** suits most radios. Pick **Left** or **Right** if your radio puts a different receiver on each channel.
+- Output: **Speakers (USB AUDIO CODEC)**, channel **Both**.
+- Click OK.
+
+Don't skip this tab. A new WebApp profile starts on your PC's default sound devices, so WSJT-X plays its transmit audio through your PC speakers, and the radio keys up with no power.
 
 **Reporting tab:**
 - UDP Server: `239.255.0.1`
@@ -2471,15 +2647,17 @@ In JTAlert, go to **Settings → Logging → Log4OM V2** and set:
 
 ### 9.3 Log4OM
 
-Log4OM can receive QSO data from WSJT-X and JTAlert via UDP multicast, log QSOs with the correct frequency automatically, and (with one current limitation) display the radio's live frequency in its own status bar.
+Log4OM can receive QSO data from WSJT-X and JTAlert via UDP multicast, log QSOs with the correct frequency automatically, and show the radio's live frequency and mode through YWC's rigctld bridge.
 
 **Do not use Omni-rig.** Yaesu Web Control owns the serial port. If Omni-rig is also configured for the same radio it will conflict with the app and one will fail.
 
-**Known limitation — live frequency display in Log4OM:** Log4OM NextGen's live frequency readout in its main window does not currently update from YWC's rigctld bridge — Log4OM's **CAT Status: OFFLINE** indicator stays red even after the Hamlib settings below are configured. **This is cosmetic only**: when WSJT-X logs a QSO, the correct frequency is captured from the ADIF record and stored in Log4OM's log book without any user action. So the workflow "run WSJT-X, work stations, see them appear correctly in Log4OM's log" works end-to-end; you just don't see a live tuning readout inside Log4OM itself. Tracking on [Issue #18](https://github.com/mm5agm/Yaesu_Web_Control/issues/18); see that issue if you want to follow progress on enabling the live readout.
+**Live frequency in Log4OM (since v2.5.6-pre19):** with the Hamlib settings in Step 3, Log4OM's **CAT Status** goes green and its frequency and mode follow the radio. Before v2.5.6-pre19 it stayed **OFFLINE**: Log4OM asks rigctld in Hamlib's *extended* format (`;V ?`, then `+\get_vfo_info VFOA` and `VFOB` every 0.6 s), and YWC answered those with an error, so Log4OM gave up. If yours still says OFFLINE, update YWC and restart Log4OM. Only VFO A can be tuned from Log4OM; it can read VFO B. ([#387](https://github.com/mm5agm/Yaesu_Web_Control/issues/387), [#18](https://github.com/mm5agm/Yaesu_Web_Control/issues/18))
 
-![Log4OM Hamlib settings showing CAT Status OFFLINE — the documented limitation, not a setup error](pictures/Log4OM_Hamlib.png)
+![Log4OM Hamlib settings (taken before v2.5.6-pre19, so CAT Status still shows OFFLINE)](pictures/Log4OM_Hamlib.png)
 
 **Workaround — getting a live frequency in Log4OM (raised by Bill, W1WRH; confirmed and documented by Jacek, SP3L):**
+
+> Since v2.5.6-pre19 you don't need this for a live frequency: the rigctld settings in Step 3 give one. It's kept here for anyone already running it with OmniRig.
 
 If you specifically want Log4OM's own live frequency readout — for example when you're logging SSB by hand rather than through WSJT-X — there is a setup that gives *every* program, Log4OM included, a live, synchronised frequency. It sidesteps the rigctld path above entirely and instead uses **VSPE** (Virtual Serial Port Emulator) to split the radio's real COM port into two virtual ports: one for YWC and one for OmniRig. Neither application touches the physical port directly — the splitter feeds both.
 
@@ -2543,7 +2721,7 @@ To make this concrete, here is the full logging chain end-to-end. At the end of 
 
 ![WSJT-X Log QSO confirmation dialog — the single click that kicks off the chain that ends with the QSO in Log4OM](pictures/Log4OM_Confirm_Log.png)
 
-Once confirmed, the QSO immediately appears **in progress** in Log4OM — note the red OFFLINE CAT indicator top-left, yet the QSO panel is fully populated from the ADIF stream:
+Once confirmed, the QSO immediately appears **in progress** in Log4OM. (This screenshot is from before v2.5.6-pre19, so the CAT indicator top-left is a red OFFLINE; the QSO panel is filled from the ADIF stream either way.)
 
 ![Log4OM showing a QSO in progress with CAT OFFLINE — proof the ADIF logging path works independently of the missing live freq display](pictures/Log4OM_QSO_in_progress.png)
 
@@ -2595,7 +2773,7 @@ This allows JTAlert to exchange control messages with Log4OM bidirectionally.
 
 #### Step 3 — CAT interface (Hamlib)
 
-Configure Log4OM's CAT interface to point at YWC's rigctld bridge. This is the configuration that *should* show the live radio frequency in Log4OM's status bar — see the "Known limitation" callout above for the current state.
+Configure Log4OM's CAT interface to point at YWC's rigctld bridge. This shows the live radio frequency and mode in Log4OM (v2.5.6-pre19 or later).
 
 Go to **Hardware Configuration → CAT interface → Settings**:
 
@@ -2665,11 +2843,113 @@ GridTracker is a separate desktop app that draws a live world map of WSJT-X grid
 
 ---
 
+### 9.5 N1MM Logger+
+
+*New in v2.5.6-pre21, for testing. Off unless you turn it on.*
+
+N1MM Logger+ wants a CAT port of its own, and Yaesu Web Control already has the radio's COM port. So Yaesu Web Control offers N1MM a **TCP CAT port** instead: N1MM connects to it as if it were the radio, and Yaesu Web Control passes N1MM's commands to the radio and its answers back. No port splitter or virtual COM port is needed.
+
+**In Yaesu Web Control:** open **Settings**, then **N1MM Logger+**. Tick **Turn on the CAT port for N1MM** and click **Save Settings**. The port is **4535** unless you change it. It starts within a few seconds, with no restart.
+
+**In N1MM:** open **Config, Configure Ports, Mode Control, Winkey, etc.** On the **Hardware** tab, on the radio's line:
+
+- **Port**: **TCP**.
+- **Radio**: your radio's own model, for example **FTDX101D** for an FTdx101MP or D.
+- **IP Addr:Port**: `127.0.0.1:4535`.
+
+**What N1MM can do:** whatever it can do with the radio on its own COM port, transmit included (N1MM keys the radio by CAT, as with a splitter). Yaesu Web Control never sends N1MM's voice-memory or transmit commands itself. Two safety nets: if N1MM's connection drops while it has the radio keyed, or it holds transmit for over 3 minutes, Yaesu Web Control sends receive.
+
+**Start Yaesu Web Control first**, then N1MM. N1MM connects to the CAT port when it starts, and Yaesu Web Control opens the port a few seconds after it starts, before the radio is even connected. If N1MM was already running, close it and start it again.
+
+**CW macros:** N1MM keys CW itself on the radio's second (Standard) COM port, not through the CAT port. In Configure Ports give that port its own line with **CW/Other** ticked, and in its **Set** window choose the pin for CW (usually **RTS**, with **DTR** for PTT). Then set the radio's **PC KEYING** (in the radio's CW menu) to the same pin. If the macros key PTT but send no CW, PC KEYING is on the other pin.
+
+**Click a call, and N1MM has it** *(new in v2.5.6-pre53)*: in a contest, N1MM users pick calls from the band map: a click puts the call in the call-frame above the callsign box, and a double-click puts it in the callsign box. Now a call you click in the CW Reader goes to N1MM's band map too, one key press from the callsign box. N1MM takes no callsign from other programs, but it does take spots, the way it takes them from CW Skimmer. So Yaesu Web Control can run a small spot feed for N1MM:
+
+1. In Yaesu Web Control, **Settings**, **N1MM Logger+**, tick **Turn on the spot feed for N1MM** and click **Save Settings**. The port is **7373** unless you change it.
+2. In N1MM, open the **Telnet** window and go to its **Clusters** tab. Click **Edit List** and add `127.0.0.1:7373`, the host and port separated by a colon, as you would add `127.0.0.1:7300` for CW Skimmer. Put your callsign in **Logon with**. Choose `127.0.0.1:7373` from the list and click **Connect**. The Telnet window shows *Hello* with your call, and then the spots.
+3. In the **CW Reader**, click a callsign. It goes to N1MM as a spot on the radio's frequency and mode, and the reader's status line says **Sent DL1ABC to N1MM**. It's in N1MM's band map, and as the radio is on its frequency, N1MM puts it in the call-frame just above the callsign box. Press the **space bar** to pull it into the callsign box. From there it's the same as any spot in the band map.
+
+The calls are only clickable while the spot feed is on, and nothing is ever sent without your click. N1MM's Telnet window connects to one cluster at a time, so with **Pass on the DX cluster's spots too** ticked, the spots from the DX cluster in Settings ([§6.6](#66-dx-cluster)) come through the feed as well. Untick it if you don't use YWC's DX cluster. The feed only sends text to N1MM: it never touches the radio. **Allow N1MM on another PC** opens the spot feed to the network too: in N1MM use this PC's address instead of `127.0.0.1`.
+
+If a spot shows in N1MM's Telnet window greyed out, N1MM's own filters stopped it: check the **Filters** and **Bands/Modes** tabs of the Telnet window (for example **Show only spots that are in call history**, or a mode or spot origin filter).
+
+**Notes:**
+
+- **Auto information stays on.** Yaesu Web Control needs the radio's auto information to hear frequency changes, so N1MM's AI commands aren't passed on, and N1MM is told AI is off. N1MM polls, as it does by default.
+- **Keying on the Standard port.** N1MM keys CW and FSK with DTR and RTS on the radio's second (Standard) COM port. Yaesu Web Control only opens that port while it is keying CW itself (the CW Send and CW Paddle pages), so otherwise N1MM can open it.
+- **N1MM on another PC:** tick **Allow N1MM on another PC**, and in N1MM use this PC's address instead of `127.0.0.1`. Leave it off otherwise, since any PC on your network could then control the radio.
+- **The five-byte CAT radios** (FT-847, FT-817, FT-818, FT-857, FT-897) don't get the port: their CAT isn't the text that N1MM sends to the newer radios.
+- If N1MM sends something that isn't Yaesu CAT, the log says so once. Check that N1MM's Radio is your Yaesu model.
+
+### 9.6 Spot Map (PSK Reporter)
+
+*New in v2.5.6-pre41.*
+
+The Spot Map shows who hears you, and who you hear, on a world map and in a list, live from [PSK Reporter](https://pskreporter.info). It is made for a second monitor. Open it from **Spot Map** in the Radio page menu (under **RECEIVE**), or in the Classic page's menu bar; it opens in a new window.
+
+![The Spot Map: a dark world map with the grey line shaded and Maidenhead grid squares, stations coloured for CQ, calling you, in QSO and 73 sent, lines back to your location, a Best DX box, the Bands panel, and a list of callsigns with band, SNR, distance and UTC time](pictures/Spot_Map.png)
+
+**Your callsign and grid** come from WSJT-X (or WS, JTDX) over the UDP link in [9.1](#91-wsjt-x), so there is nothing to set up. If WSJT-X isn't running, the page asks for them once and remembers them in that browser. **Change callsign** at the top changes them. If you start WSJT-X after opening the page, or change its callsign, the page follows within 15 seconds.
+
+**Your program must send spots to PSK Reporter.** In WSJT-X that is **Settings, Reporting, Enable PSK Reporter Spotting**. The map can show only what PSK Reporter has been told.
+
+**The map:**
+
+- **Orange**: stations that heard you. **Blue**: stations you heard. **Yellow**: you. Stations you decoded can also take a colour for what they are doing (below). **Colours** at the top changes any of them.
+- Each station shows once, at its latest spot, with a line from you. Spots from the last 3 minutes are drawn bigger.
+- Hold the mouse over a dot for the callsign, band, mode, SNR and how long ago.
+- **The grey line** (*new in v2.5.6-pre49*): the night side of the Earth is shaded, with a thin yellow line where the sun is rising or setting. Grey-line paths often open up along it. The ☀ marks where the sun is overhead. It moves with the time, and **Grey line** at the top hides or shows it.
+- **States and provinces** (*new in v2.5.6-pre52*): zoom in and the borders of the US states, Canadian provinces, Australian states and the regions of Russia, Brazil, China, India, Indonesia and South Africa appear, with their abbreviations (TX, ON, NSW), then their full names as you zoom in further. **States** at the top hides or shows them.
+- **Grid squares** (*new in v2.5.6-pre52*): **Grid** at the top shows the Maidenhead grid: fields (FN, IO) on the whole map, squares (FN31) as you zoom in, then subsquares (FN31pr) when zoomed right in. It starts off; the page remembers your choice.
+- **One whole world** (*new in v2.5.6-pre50*): the map opens with exactly one world across the window, centred on you, and keeps it fitted when you resize the window or the right-hand side. On a very wide window, such as a wide second monitor, it zooms out a little so that everything from Svalbard down to Cape Horn fits top to bottom, so South Africa, Australia and South America are never cut off (*v2.5.6-pre52*). The map then repeats at the left and right edges, spots included. The mouse wheel and the **+** and **−** buttons zoom in small steps. Pan or zoom, and the page opens on that view next time. **World** at the top brings back the whole world.
+- **No spots yet** (*new in v2.5.6-pre52*): if PSK Reporter has nothing for your callsign in the last 24 hours, a notice on the map says so, instead of leaving an empty world. Spots appear as soon as they arrive: **Heard me** when someone hears you transmit, **I heard** as soon as WSJT-X decodes a station whose grid is known (see **How quickly spots appear** below). PSK Reporter's history sometimes runs behind: it may know when you were last heard but send no spots. If it gives that time, the notice shows it.
+
+**The list** (right-hand side): **Who**, **Band**, **SNR**, **Distance** and **Time UTC**, newest first. Click a column heading to sort by it, and again to reverse it. Click a row to go to that station on the map. **List** at the top hides or shows it.
+
+**Best DX** (top of the right-hand side, *new in v2.5.6-pre49*): your furthest station each way, the one that heard you and the one you heard, with band, time and distance. It follows **Last** and a band picked in the band panel. Click one to go to it on the map. **Best DX** at the top hides or shows it. It needs your grid square, from WSJT-X or typed in.
+
+**The band panel** (above the list, *new in v2.5.6-pre48*): how many stations heard you, and how many you heard, on each band, over the **Last** time you picked. The orange and blue bars make the busiest band easy to spot. A station heard on two bands counts on both, so the bands can add up to more than the totals at the top. Click a band to show only that band on the map, in the list and in the totals; click it again, or **All bands**, to see every band. **Bands** at the top hides or shows the panel.
+
+Drag the bar between the map and the right-hand side to resize them.
+
+**At the top:** the **UTC clock** (*new in v2.5.6-pre49*) shows the time from your PC's clock. **Show** picks both kinds, or only one. **Last** picks how far back (5 minutes to 24 hours). **km**/**miles** sets the distance units. All of these are remembered.
+
+**How quickly spots appear** (*new in v2.5.6-pre52*):
+
+- **I heard: within seconds.** YWC gets every decode from WSJT-X (or WS, JTDX) over the UDP link, so a station you decode goes on the map a second or two after the end of the period, without waiting for PSK Reporter. The top bar counts them, for example "WSJT-X decodes: 12". YWC needs the station's grid square to place it on the map. A station sends its grid in its CQ ("CQ K1ABC FN42") or in its first reply to someone ("W9XYZ K1ABC FN42"), and YWC remembers it. A station heard only in the middle of a QSO ("W9XYZ K1ABC -10") goes on straight away at an **approximate position**: the middle of its country, worked out from the callsign (JY4CH goes in the middle of Jordan). It is drawn as a **hollow, dashed ring** with a dashed line, its tooltip says "approximate position (from the callsign)", and the list shows its distance with a **~** in front. As soon as its real grid is known, from a PSK Reporter spot (for example, if it also heard you) or when YWC hears its grid later, it moves there and turns into a normal dot. Approximate stations never count for **Best DX**, because the middle of a big country says little about how far the signal went. This works only when the callsign comes from WSJT-X, not when you typed one in.
+- **Heard me: in bursts, every few minutes.** Only PSK Reporter knows who heard you. Each station that hears you sends its spots to PSK Reporter in a batch, usually every 5 minutes, and the live feed passes them on within seconds. So orange dots arrive in bursts, with quiet gaps of a minute or more. That's normal, and pskreporter.info and other sites have the same delay.
+- **Why another site can look faster.** Some sites, such as HamSpots, also take your decodes straight from your PC (through JTAlert or their own uploader) and mark them separately: HamSpots shows them as **S** and PSK Reporter's spots as **P**. Their **P** spots are as late as YWC's.
+- **Only the WSJT modes are instant.** The instant "I heard" comes from WSJT-X's decodes: FT8, FT4 and the other WSJT modes. CW, RTTY and PSK31 spots reach the map only through PSK Reporter, from programs such as fldigi and CW skimmers that report to it, with the same batch delay. YWC's own CW and RTTY decoders don't add anything to the map, because a CW or RTTY signal doesn't say where the station is.
+- With **Last** set to 5 minutes, the map thins out just before each burst. 15 minutes gives a steadier picture.
+
+**What each station is doing** (*new in v2.5.6-pre52*): a station you decoded takes a colour for its last message, for 2 minutes after it. Then it goes back to blue.
+
+| Colour | Shown as | Its last message |
+|---|---|---|
+| Yellow | **CQ** | CQ or QRZ: free to call |
+| White | **Calling you** | your callsign is in it |
+| Grey | **In QSO** | a QSO with someone else: wait for its 73 |
+| Turquoise | **73 sent** | RR73, RRR or 73: free to call |
+
+The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**), and the tooltip says who it is working, for example "In QSO with DL1ABC", so nothing depends on the colour alone. This needs WSJT-X (or WS, JTDX) connected over the UDP link; PSK Reporter doesn't say what a station was doing.
+
+**Colours** (*new in v2.5.6-pre52*): click **Colours** at the top to change the colour of any kind of spot. Your colours are kept in that browser. **Standard colours** puts them back. The standard colours were picked to stay apart for people with red-green or blue-yellow colour blindness, as well as for normal sight.
+
+**Calling a station** (*new in v2.5.6-pre52*): **double-click** a station you decoded, on the map or in the list, to call it straight away. A single click opens its popup with a **Call** button, which does the same. Either way, it does the same as double-clicking that station's last decode in WSJT-X's Band Activity: WSJT-X sets up the QSO and, if **Enable Tx** is on (or its settings turn it on), **starts transmitting** on the next period. If the station is **In QSO**, the button says "Call anyway": it's better manners to wait for its 73. A double-click calls an In QSO station too, so check its colour first. WSJT-X can answer only a decode still in its Band Activity window, and YWC won't send a call for a decode older than 30 minutes. If WSJT-X doesn't start calling, double-click the station in WSJT-X instead. Stations seen only through PSK Reporter have no Call button.
+
+**Notes:**
+
+- **History:** when the page opens it loads the last 24 hours. PSK Reporter allows one query about every 5 minutes, so "heard me" loads at once and "I heard" about 5½ minutes later.
+- The page needs the internet for the map and the spots. It never touches the radio itself. The **Call** button asks WSJT-X to answer a station, and WSJT-X may then transmit.
+- Data from PSK Reporter by Philip Gladstone. Live spots come from mqtt.pskreporter.info, run by Tom Fanning M0LTE.
+
+---
+
 ## 10. Meter Calibration
 
 The calibration page lets you adjust the scale of each meter gauge to match your radio's actual output. This is useful if the meter readings seem inaccurate.
 
-Access calibration from **Meter Calibration** in the navigation bar.
+Open calibration from **Settings**: **Meter Calibration** is a tile on the **Overview** tab of the Settings window.
 
 ![The Meter Calibration page — one panel per meter, each with its table of raw-to-display calibration points](pictures/Calibration.png)
 
@@ -2775,7 +3055,9 @@ These are lower-priority for most users than the S-Meter and Power calibrations.
 
 ## 11. Diagnostics
 
-Access the Diagnostics page from the navigation bar. It is primarily used when something is not working as expected.
+Open the Diagnostics page from **Settings**: it is a tile on the window's **Overview** tab. It is primarily used when something is not working as expected.
+
+**PC and YWC load** — the panel near the top of the page, always visible. **PC** is how busy the whole computer is, and **YWC** is YWC's own share. **Wait** is how long YWC's work waits for its turn to run: a few milliseconds is normal. Over 2 seconds means YWC isn't getting time to run, and pages freeze, even though the radio and the cable are fine. Underneath is a list of every freeze, busy spell (the PC over 90% for 10 seconds) and sleep since YWC started, with the time of each, and every time YWC's meter poll got stuck. **If YWC froze or went slow, click Copy to clipboard and paste it into the GitHub issue or discussion.** The same lines are in the log.
 
 **COM Ports button** — Opens a list of all serial ports currently detected on your PC. Use this if you are unsure which port the radio is connected to.
 
@@ -2992,7 +3274,7 @@ That gives me everything needed to reproduce your setup — including a callsign
 
 ![The About page — version + release date at top, Resources section, Diagnostics block with the user's environment summary, and the Copy diagnostics + Report a bug buttons that send everything straight into a GitHub bug-report form](pictures/AboutPage.png)
 
-**2. Report a bug on GitHub button** *(recommended)*. Right below the Diagnostics block. Clicking it opens a pre-filled bug-report form on GitHub in a new browser tab. The new tab takes a second or two to load while it negotiates with GitHub — be patient, don't keep clicking. Once it lands you'll see the form with the Diagnostics section already populated; you only need to type a description of what went wrong and, ideally, the steps to reproduce. Submit when ready.
+**2. Report a bug button** *(recommended)*. Right below the Diagnostics block. Clicking it opens a pre-filled bug-report form on GitHub in a new browser tab. The new tab takes a second or two to load while it negotiates with GitHub — be patient, don't keep clicking. Once it lands you'll see the form with the Diagnostics section already populated; you only need to type a description of what went wrong and, ideally, the steps to reproduce. Submit when ready.
 
 ![GitHub new-issue page after clicking the Report-a-bug button — the bug-report template is selected and the Diagnostics section is pre-filled](pictures/GitHubCreateIssue.png)
 
@@ -3000,7 +3282,7 @@ If you're not already signed in to GitHub, you'll be asked to sign in first — 
 
 **3. Copy diagnostics button**. The alternative path for anyone who'd rather paste the diagnostics somewhere else — an email to me (mm5agm@outlook.com), a GitHub Discussion, a Groups.io reply, etc. Clicking it puts the same diagnostics block onto your clipboard; you can then paste with Ctrl+V into wherever you're writing.
 
-**Going to GitHub manually?** When you click **New issue** on the GitHub Issues page, you'll be offered a template picker — pick **Bug report** and the new-issue editor pre-fills with a structured skeleton: *Describe the bug · Steps to reproduce · Expected behaviour · Actual behaviour · Diagnostics · Screenshots / logs · Anything else*. Fill in each section as best you can. Paste the diagnostics block into the **Diagnostics** section. (The **Report a bug on GitHub** button does all of this automatically — recommended.)
+**Going to GitHub manually?** When you click **New issue** on the GitHub Issues page, you'll be offered a template picker — pick **Bug report** and the new-issue editor pre-fills with a structured skeleton: *Describe the bug · Steps to reproduce · Expected behaviour · Actual behaviour · Diagnostics · Screenshots / logs · Anything else*. Fill in each section as best you can. Paste the diagnostics block into the **Diagnostics** section. (The **Report a bug** button does all of this automatically — recommended.)
 
 If you've got an F12 → Console error message, paste that into the **Screenshots / logs** section too — JavaScript errors are often the smoking gun for UI bugs that don't reproduce in the backend logs.
 
@@ -3092,7 +3374,8 @@ Up to and including v2.4.2 — and in the v2.4.3 pre-releases up to pre3 — the
 **App shuts down unexpectedly after closing the browser**
 
 - This is normal behaviour. When the last browser tab is closed, the app waits 30 seconds for a reconnection before exiting. **Any** page counts as an open tab, including the Remote Audio and Radio Display pop-out windows, so listening on Remote Audio alone will not let the app quit underneath you.
-- If you want the app to keep running with no browser open at all — while WSJT-X is using it via rigctld, say — turn off **Automatically exit when no browser is connected** in **Settings**, and quit it from the system tray on Windows or with Ctrl+C in the console on macOS and Linux. (In Docker the app ignores the setting and always stays up.) Otherwise, just leave any one tab open.
+- YWC also stays open while WSJT-X, a logger or N1MM is connected to it (rigctld on port 4532 or the N1MM CAT port), even with no browser open. It closes about 30 seconds after the last of them disconnects *(new in v2.5.6-pre46)*.
+- If you want the app to keep running with nothing connected at all, turn off **Automatically exit when no browser is connected** in **Settings**, and quit it from the system tray on Windows or with Ctrl+C in the console on macOS and Linux. (In Docker the app ignores the setting and always stays up.) Otherwise, just leave any one tab open.
 - If you need to force-quit immediately without waiting, open Windows Task Manager (**Ctrl+Shift+Esc**), find **Yaesu_Web_Control.exe**, and click **End Task**.
 
 **Cannot access the app from a tablet**
@@ -3107,7 +3390,7 @@ Up to and including v2.4.2 — and in the v2.4.3 pre-releases up to pre3 — the
 
 ### 15.1 WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode
 
-This is the most common digital-mode setup pitfall and it's not a YWC problem — it's a one-time radio menu setting that has to be done on the radio itself. Yaesu radios ship with the rear DATA/ACC jack as the default audio input for DATA modes, **not** the USB codec that WSJT-X is sending audio to. Until you switch the radio over, DATA-mode TX produces silence.
+This is the most common digital-mode setup pitfall, and it's not a YWC problem. The usual cause is a one-time radio menu setting that has to be done on the radio itself. Yaesu radios ship with the rear DATA/ACC jack as the default audio input for DATA modes, **not** the USB codec that WSJT-X is sending audio to. Until you switch the radio over, DATA-mode TX produces silence. If the menus are already right, work through the checklist after the table.
 
 **Fix on the radio menu:**
 
@@ -3125,6 +3408,15 @@ This is the most common digital-mode setup pitfall and it's not a YWC problem �
 The radio remembers this across power cycles, so it's a once-only change. **Why not configure it from YWC?** An earlier version of YWC tried to send the CAT commands for these menu items automatically, but testing revealed the commands were writing to the wrong menu addresses and never actually worked — the radio appeared to be correctly configured only because operators had set it manually at first install. The auto-config feature was removed rather than ship something misleading.
 
 If you can't find these menu items, your operating manual's index under "DATA MOD SOURCE" or "REAR SELECT" is the authoritative reference for your firmware version.
+
+**Menus right but still no power?** Work down this list. It applies to WSJT-X and to programs built on it, such as WSJT-Z and WS. A quick test first: if CW gives power, and so does SSB when you whistle into the mic, the transmitter is fine and the problem is in one of these steps.
+
+1. **The radio is in DATA-U, not USB.** In USB the radio takes its audio from the SSB input, normally the microphone, so it ignores WSJT-X. WSJT-X sets DATA-U itself when **Settings → Radio → Mode** is **Data/Pkt**. If you then press USB on a YWC page, the radio stays in USB until you change it back.
+2. **The mic gain and AMC level aren't at the bottom.** On the FTdx101 both affect SSB, AM and DATA, but not CW, so CW gives full power while DATA gives none. In DATA-U, turn the **MIC/SPEED** knob, then the outer **PROC/PITCH** knob (the AMC level, with the speech processor off). Each value shows on the screen for a moment. About 50 for each is a good start. Menu Clear doesn't reset either of them. Also check the USB input level menu, RPORT GAIN, is about 50. On other radios, check the mic gain and the USB input level menu.
+3. **The WSJT-X Audio tab** has the codec as Output, with channel **Both** (see [§9.1](#91-wsjt-x)).
+4. **The Pwr slider** at the right of the WSJT-X main window is at the top.
+5. **Windows:** in **Settings → System → Sound**, the codec's Speakers device isn't muted and its volume is 100. Under **Volume mixer**, WSJT-X's Output device should be **Default** or the codec, not your PC speakers. The Windows default output doesn't need to be the codec; leave it on your speakers.
+6. **The WSJT-X audio has stuck.** Sometimes WSJT-X keys the radio but sends no audio, even with every setting right. Open **File → Settings → Audio**, select the Output device again and click **OK**. If that doesn't help, close WSJT-X and start it again. Changing any Windows sound device has the same effect, which can make that change look like the fix.
 
 ---
 
@@ -3417,7 +3709,7 @@ Every control in the app — band buttons, meters, VFO controls, the on-screen f
 
 **Editing labels:**
 
-1. Click **Accessibility Labels** in the navigation bar.
+1. Click **Settings**, then the **Accessibility Labels** tile on the **Overview** tab.
 2. The page shows all labels grouped by section. Edit the text in any **Label** field.
 3. Click **Save Labels**.
 4. Switch back to the main page — the new labels take effect automatically without needing to reload.
@@ -3715,7 +4007,7 @@ The Settings page → Voice Control section has a **Diagnostics** block that sho
 
 The voice command grammar is **data, not code** — it lives at `%APPDATA%\MM5AGM\Yaesu Web Control\Grammars\<culture>\Commands.<culture>.json` and is edited live from **Settings → Voice Control → Voice Phrases**:
 
-- **Voice Phrases editor.** Every command family from the [§17.1](#171-what-you-can-say) table is listed with its trigger phrases in an editable grid — add, remove, or reword phrases, one or more per row, comma-separated. **Save phrases** writes immediately and takes effect with no restart; **Validate** checks for empty/duplicate entries before you save; **Reset to defaults** restores the built-in English (UK) set.
+- **Voice Phrases editor.** Every command family from the [§17.1](#171-what-you-can-say) table is listed with its trigger phrases in an editable grid — add, remove, or reword phrases, one or more per row, comma-separated. **Save phrases** writes immediately and takes effect with no restart; **Validate** checks for empty/duplicate entries before you save. A phrase you say on its own (a trigger, a simple command or a custom command) must belong to one command only. A value word said after a trigger, such as **off** in "attenuator off", "preamp off" and "A G C off", can be used by several commands, so the editor doesn't flag it *(fixed in v2.5.6: earlier versions warned about "off" in the built-in set)*; **Reset to defaults** restores the built-in English (UK) set.
 - **Test this pack.** A dry-run tester — speak a command and see what's recognised without sending anything to the radio, useful for checking a reworded phrase actually matches before trusting it live. A command that transmits shows **Say confirm** in the Trace and goes no further until you say "confirm", dry run or not.
 - **Version history.** Every save (and every pack import) snapshots the previous version — up to the last 5 — so a bad edit or import can be undone from **Show version history**.
 - **Export / import as a language pack.** **Export language pack** bundles the current phrases, a generated `.srgs` reference copy, and author/description metadata into `YWC-VoicePack-<culture>-vN.zip` — share it on the [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) group. **Preview import** lets you inspect another pack's contents before installing it.
@@ -3754,7 +4046,7 @@ Remote Audio streams **radio RX → browser speakers** and **browser microphone 
 
 1. Open **Settings → Remote Audio**.
 2. Enable **remote audio**.
-3. Pick **Radio RX device** (capture / what you hear) and **Radio TX device** (playback / where mic audio goes). Both are **required** when the feature is on — YWC will not fall back to the PC’s default mic/speakers (blank TX previously caused browser-mic feedback into the room). Use **Refresh device list** after plugging the radio in. On Windows only **WASAPI** devices are shown. Entries that look like a USB codec are sorted first and marked with a radio icon (📻); renamed devices stay in the full list without the icon.
+3. Pick **Radio RX device** (capture / what you hear) and **Radio TX device** (playback / where mic audio goes). Both are **required** when the feature is on — YWC will not fall back to the PC’s default mic/speakers (blank TX previously caused browser-mic feedback into the room). Use **Refresh device list** after plugging the radio in. On Windows only **WASAPI** devices are shown. The sound card inside your Yaesu is marked **★**: pick its recording side (Line or Microphone) for RX and its playback side (Speakers) for TX. Other entries that look like a USB codec are sorted first and marked 📻; renamed devices stay in the full list without a mark.
 4. **Save Settings**. RX/TX software gain is adjusted later via **Mic & Gain** on Home (or the pop-out), not on this page.
 
 Setting **Radio RX device** on its own — with remote audio left off — is enough for the Filter Function Display on the main page to show the receiver's audio spectrum (§5.7); the **Show the radio's RX audio in the Filter Function Display** switch on this card turns that off.
@@ -3834,17 +4126,17 @@ Radio Display captures the radio's **external video output** (or any USB UVC web
 
 **This feature is Fabio Valente's (CR7CDC) work, not mine.** He designed it, wrote it and carried it through three pull requests (#97, #117 and #120). All I did was test it on my FTdx101MP and make a couple of suggestions along the way. If it is useful to you, he is the one to thank.
 
-**Two videos** made by other radio amateurs that explain the problem with the Yaesu DVI to monitor connection and how to overcome it:
+**Two videos** made by other radio amateurs, both on the [M8KHC YouTube channel](https://www.youtube.com/@M8KHC), that explain the problem with the Yaesu DVI to monitor connection and how to overcome it:
 
 - **Yaesu DVI-D to HDMI — investigation:** <https://www.youtube.com/watch?v=dtlziYEsXxE> — the possible problems with taking video off the radio's DVI-D socket. Watch this one *before* you plug anything in.
 - **Capturing Yaesu video:** <https://www.youtube.com/watch?v=1EY7m5e91TI> — the feature in action: the radio's screen in the browser, with the CAT scope controls driving it.
 
-**What I use.** These are the two parts on my bench, and the ones the videos were made with. Other cables and capture sticks may well work, but these are the ones I can vouch for:
+**What I use.** These are the two parts on my bench. Other cables and capture sticks may well work, but these are the ones I can vouch for:
 
 - **DVI-D to HDMI cable:** <https://www.amazon.co.uk/dp/B0002GRUIC?th=1>
 - **HDMI to USB capture card:** <https://www.amazon.co.uk/dp/B0C4STMPS2?th=1>
 
-![The Radio Display card on the main page with the radio's screen showing, and the scope Controls column docked beside it](pictures/Radio_Display_Docked.png)
+![The Radio Display card on the main page with the radio's screen showing, and the scope Controls column docked beside it, its MULTI group open with the Main and Sub audio scopes from the ACC board](pictures/Radio_Display_Docked.png)
 
 ### 19.1 Hardware chain
 
@@ -3923,7 +4215,7 @@ Yaesu Web Control does **not** supply or electrically protect video adapters or 
 
 - Verify that any **DVI-D→HDMI** cable or adapter is electrically suitable for **your** radio model before connecting.
 - Do **not** assume every passive DVI-D→HDMI adapter is safe on every Yaesu transceiver.
-- Follow the radio manufacturer's guidance and published investigations of Yaesu video-output interfaces. My own investigation video (<https://www.youtube.com/watch?v=dtlziYEsXxE>) goes through what I found on the FTdx101MP's DVI-D socket — watch it before connecting anything.
+- Follow the radio manufacturer's guidance and published investigations of Yaesu video-output interfaces. The investigation video on the M8KHC YouTube channel (<https://www.youtube.com/watch?v=dtlziYEsXxE>), made by another radio amateur, goes through the possible problems with the DVI-D socket — watch it before connecting anything.
 - Treat the capture chain as an external accessory under your responsibility.
 
 ### 19.3 Settings and Index panel
@@ -3970,7 +4262,9 @@ The controls change what the radio draws: Center / Cursor / Fix, 3DSS vs waterfa
 
 **FTdx10** and **FTdx101MP/D** show **Controls**. **FTdx101** also has MAIN / SUB (two independent scopes). **FTdx10** is a single receiver, so that row is omitted. **FT-710** stays off until the `SS` writes have been probed on that radio.
 
-**MULTI** (scope + oscilloscope + AF-FFT on the TFT) has no CAT command on any supported radio. The MULTI group in YWC is collapsed by default — expand it for AF-FFT ATT (0 / 10 / 20 dB) and OSC ATT / timebase, which apply once MULTI is already showing on the radio. Press MULTI on the TFT; YWC cannot turn it on.
+**MULTI** (scope + oscilloscope + AF-FFT on the TFT) has no CAT command on any supported radio. The MULTI group in YWC is collapsed by default — expand it for AF-FFT ATT (0 / 10 / 20 dB) and OSC ATT / timebase, which apply once MULTI is already showing on the radio. Press MULTI on the TFT; YWC cannot turn it on. The radio keeps the three in one CAT setting, so YWC reads them first and changes only the one you pressed. If the radio doesn't answer that read, YWC takes the other two from the ACC board's frames, or from what it last read or set itself, rather than setting them to 0 *(fixed in v2.5.6-pre17: on an FTdx10, each button set the other two back to 0)*.
+
+The FTdx10 doesn't answer any scope read, so YWC doesn't ask it *(since v2.5.6-pre18)*. Its scope controls show what YWC last set rather than what the radio has. YWC saves the three AF-FFT and oscilloscope values when it changes them, so after a restart it starts from the last values it set, not 0. With the ACC board running, the board's frames show the radio's real settings and take priority. Without the board, a change made on the radio's own screen while YWC wasn't running isn't seen: press the button once in YWC, or set them on the radio again.
 
 SPAN, display mode, and SPEED on the front panel live-sync the highlighted buttons while the controls are visible (docked column or floating panel).
 
@@ -4478,7 +4772,7 @@ There are four different kinds of answer, and the status line distinguishes them
 
 > **Why one tone out of range gets its own answer.** It is the one failure that does not look like one. With both tones present, a signal Auto cannot read gives a low score and is refused. With only one tone present, it measures that tone against the loudest thing left beside it — which is a piece of the same tone's own skirt — and the keying in it fits a speed beautifully, so the answer comes back *confident* and wrong: on the bench a true 450 Hz shift at 50 baud was reported as 115 Hz at 100 baud, and scored 0.92 out of 1. It no longer writes anything at all in this case, and says which case it is, because the dial correction it makes from the tone it can hear is usually enough that a second press gets it right.
 
-Auto measures rather than choosing from a list, so a station on no standard shift or speed is reported as it is, shown in the box labelled *measured*, and used that way. It will also tick or untick **Rev** for you. It does **not** write the mark or shift to the radio's own RTTY menu, as typing them does ([§22.2](#222-mark-shift-speed-and-rev)): the radio transmits FSK on that shift, so a 425 written for a utility station you were listening to would go out on your next contest call. Type the shift if you want the radio's own decoder on it, and **From radio** puts the tuner back on the menu's figures. Up to v2.5.3 Auto did write them.
+Auto measures rather than choosing from a list, so a station on no standard shift or speed is reported as it is, shown in the box labelled *measured*, and used that way. It will also tick or untick **Rev** for you, and when it does, its message says so in a sentence of its own. If Auto ticks Rev on your own signal, check the Rev setting in the program you send with. It does **not** write the mark or shift to the radio's own RTTY menu, as typing them does ([§22.2](#222-mark-shift-speed-and-rev)): the radio transmits FSK on that shift, so a 425 written for a utility station you were listening to would go out on your next contest call. Type the shift if you want the radio's own decoder on it, and **From radio** puts the tuner back on the menu's figures. Up to v2.5.3 Auto did write them.
 
 **And when it is sure of what it heard, it tunes the signal in.** The dial moves so that the mark tone arrives on the tuner's **Mark** — 2125 Hz unless you have changed it — and the status line says which way it went and by how much: *"Moved the dial 66 Hz down to put the mark on 2125 Hz - it was arriving at 2191 Hz."* The figure then redraws upright, because the signal is now where the filters are.
 
@@ -4662,6 +4956,76 @@ To go on the air:
 | The adapter stops answering after sitting idle | Unplug it and plug it back in. If it keeps happening, turn off USB selective suspend in the Windows power plan. |
 | Keying arrives but the radio doesn't transmit | Set **PC KEYING = DTR** on the radio's own menu, check that the radio is in CW, and check that Key line is the **Standard** port, not the CAT port. |
 | Morse on the air is choppy | The log says when the network went over the 150 ms buffer. Use a wired connection or a closer Wi-Fi access point. |
+
+---
+
+## 24. FT8 Tiles
+
+*New in v2.5.6-pre3, for testing. Off unless you turn it on (from v2.5.6-pre4).*
+
+**FT8 Tiles** (`/ft8-tiles`, or **FT8 Tiles** in the menu bar once it's turned on) is a page of large tiles for working FT8 and FT4 with a switch, an eye-gaze tablet or Windows Voice Access instead of a mouse and keyboard. Every tile is one click. Nothing needs holding down, typing or double-clicking. It was made for an operator in [#332](https://github.com/mm5agm/Yaesu_Web_Control/issues/332).
+
+The stations you can call come from WSJT-Z's decodes:
+
+- **CQ**: stations calling CQ or QRZ.
+- **Just finished**: stations that have just sent RR73, RRR or 73, so they've finished a QSO and are often happy to take another.
+- **Calling you**: stations sending your callsign. These go first, with an orange border.
+
+One click on a station's tile asks WSJT-Z to answer it, exactly as if you'd double-clicked that line in WSJT-Z. **If Enable Tx is on in WSJT-Z, it will transmit**, the same as a double-click would.
+
+The page works best with **WSJT-Z** ([sq9fve/wsjt-z](https://github.com/sq9fve/wsjt-z)). Standard WSJT-X only answers CQ and QRZ stations this way and ignores clicks on **Just finished** stations, and it has no Auto Call.
+
+### 24.1 Setting up WSJT-Z
+
+WSJT-Z is set up the same way as WSJT-X in [§9.1](#91-wsjt-x): **Rig** set to **Hamlib NET rigctl** on `localhost:4532`, so that WSJT-Z controls the radio through YWC. Then, on WSJT-Z's **Reporting** tab:
+
+- **UDP Server** and **UDP Server port** the same as YWC's (`239.255.0.1` and `2237` unless you've changed them in YWC's Settings).
+- Tick **Accept UDP requests**. Without it, WSJT-Z ignores every tile.
+- Untick **Accepted UDP request restores window**, or WSJT-Z jumps in front of everything on the shack PC each time you click a tile.
+
+Click **Settings** in YWC's menu bar, then the **Application Setup** tile on the **Overview** tab. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
+
+### 24.2 Using the tiles
+
+| Tile | What it does |
+|---|---|
+| **Call 1** to **Call 9** | Answers that station. Its tile gets a blue border while WSJT-Z is working it. |
+| **Stop transmit** | Stops transmitting at once and turns Enable Tx off, like WSJT-Z's **Halt Tx** button. From v2.5.6-pre41 it also turns WSJT-Z's Auto CQ and Auto Call off, so nothing starts again next period. |
+| **Auto Call on** | Turns on WSJT-Z's Auto Call. |
+| **Call CQ** | Turns on WSJT-Z's Auto CQ at the start of the next period, so the first CQ goes out in full; until then the tile reads **CQ next period**. WSJT-Z calls CQ every other period until a station answers, then works it. Auto Call goes off. Click **Stop transmit** to end it. While CQ is going out the tile turns orange and reads **Calling CQ**, whatever started it. Call CQ needs WSJT-Z; WS and standard WSJT-X ignore it. From v2.5.6-pre41, in place of the old **Auto Call off** tile. From v2.5.6-pre51 it **stops by itself** after 6 CQs in a row that nobody answered, so it never calls all night if you nod off: the tile counts them (**Calling CQ 3 of 6**), lets the last CQ finish, then turns Auto CQ and Enable Tx off and reads **stopped after 6, no answer**. When a station answers, WSJT-Z works them as usual and the count starts again. Change the number in **Settings → Call CQ stops after**; 0 calls until you click **Stop transmit**. |
+| **Next page** | Shows the next nine stations when there are more than nine. |
+| **Change band** | Opens a page of band tiles. Choose a band to put the radio on its FT8 frequency (FT4 if WSJT-Z is in FT4), or **Back** to stay where you are. WSJT-Z follows the radio within a few seconds. |
+| **Sort** | Puts the stations in a new order, once, and steps to the next order each time you click it: **as heard**, **by strength** (strongest first), **newest first** (most recently heard first) and **by callsign**. Stations calling you stay first in every order. The tile shows the order in use, and the page remembers it. From v2.5.6-pre38. |
+| **Main page** | Goes to YWC's Radio page. From v2.5.6-pre38. |
+
+The bar at the top shows the frequency, band and mode, who WSJT-Z is working, and whether WSJT-Z is **Receiving**, **Waiting to transmit** (Enable Tx on, between transmissions) or **Transmitting** (red).
+
+Under it, the status line says the same in words, with what WSJT-Z is sending, for example **Transmitting to G4ABC · sending G4ABC MM5AGM R-10** or **Not transmitting · last sent G4ABC MM5AGM RR73**. On its right is the last QSO: **Last QSO: G4ABC · logged ✓** once WSJT-Z logs it, or **not logged** if WSJT-Z moved on without logging it. The message text needs a WSJT-Z or WSJT-X recent enough to send it (WSJT-X 2.6 or later); with an older one the line still says whether it is transmitting. From v2.5.6-pre38.
+
+The status line also shows your **transmit levels** (from v2.5.6-pre51): **ALC 4% · SWR 1.2:1** while you transmit, then **Last TX: ALC 4% good · SWR 1.2:1** for 10 minutes afterwards. These are the highest readings in each transmission, after the first second. For FT8 the ALC should sit at or near 0%. If it reaches the ALC limit of the TX alert (Settings, 50% unless you changed it), it turns red and says **too high: turn Pwr down in WSJT-Z**: pull WSJT-Z's **Pwr** slider down a step or two and watch the next transmission. SWR at or over the alert's SWR limit shows **high** in red. Your transmit audio level can be checked this way from any room, without the radio in front of you.
+
+When WSJT-Z logs a QSO, a green banner under the top bar shows it for 30 seconds, for example **Logged ✓ G4ABC · 14.075.512 · FT8 · sent -10 rcvd -12**. WSJT-Z's **Log QSO** window can't be clicked from the tiles, so to log without going to the shack PC, untick **Prompt me to log QSO** on WSJT-Z's Reporting tab. WSJT-Z then logs each QSO as soon as it ends, passes it on to your logger as usual, and the banner tells you it went in.
+
+A station keeps its tile from one cycle to the next, so it's still there when you reach it. **Sort** moves the stations only when you click it; after that each keeps its new tile, and new stations take the empty tiles. A station that goes quiet fades after one cycle and its tile empties after two. A station that starts a QSO with someone else goes at once.
+
+You can open the page on the tablet's own browser. Use the address in the **Network Access (Tablets/Phones)** line at the top of YWC's **Settings** page ([§6](#6-settings-page)), with `/ft8-tiles` on the end, for example `http://192.168.1.20:8080/ft8-tiles`. Go by the port that line shows: YWC uses 8080 unless another program has it, and then takes the next free port up to 8089, so a saved shortcut can stop working if that changes. A browser on the tablet works better than a remote-desktop view of the shack PC, because WSJT-Z can't cover it.
+
+### 24.3 Voice Access and switches
+
+Every tile has a short fixed name, so **Windows Voice Access** can click it: say *"click Call 3"*, *"click Call CQ"*, *"click Stop transmit"*, *"click Change band"*, then *"click 20 m"*. The station tiles are always numbered 1 to 9 on every page, so the names stay one digit.
+
+Switch-scanning and eye-gaze software see the tiles as ordinary buttons. A tile is clicked once on the press, so a dwell click or a single switch press is enough.
+
+### 24.4 Troubleshooting
+
+| Symptom | What to try |
+|---|---|
+| The top bar says *WSJT-Z not connected* | WSJT-Z isn't sending to YWC. Check the UDP Server and port on WSJT-Z's Reporting tab against YWC's Settings, and that WSJT-X integration is on in YWC. |
+| Stations show but clicking does nothing | Tick **Accept UDP requests** in WSJT-Z. |
+| Clicking a **Just finished** station does nothing | That's standard WSJT-X. Use WSJT-Z. |
+| *no longer in the list* | The station dropped off between seeing it and clicking. Pick another. |
+| The QSO ends but no **Logged** banner appears | WSJT-Z is waiting in its **Log QSO** window. Click OK there, or untick **Prompt me to log QSO** on WSJT-Z's Reporting tab so it logs by itself. |
+| **Change band** moves the radio, then it goes back | WSJT-Z isn't controlling the radio through YWC. Set its Rig to Hamlib NET rigctl, `localhost:4532` ([§9.1](#91-wsjt-x)). |
 
 ---
 

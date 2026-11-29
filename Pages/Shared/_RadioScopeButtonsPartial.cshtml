@@ -1,4 +1,5 @@
 @model string
+@inject Yaesu_Web_Control.Services.ISettingsService AccAudioSettings
 @{
     // Shared CAT scope buttons: span, display type/placement/size, speed,
     // Level, Peak, Marker, Color, MULTI (disabled until a CAT command exists),
@@ -16,6 +17,14 @@
     var hasMulti     = Yaesu_Web_Control.Services.RadioCapabilities.SupportsScopeMulti(radioModel);
     var hasNbColor   = Yaesu_Web_Control.Services.RadioCapabilities.SupportsScopeNarrowBandColor(radioModel);
     var hasHold      = Yaesu_Web_Control.Services.RadioCapabilities.SupportsScopeHold(radioModel);
+    // The FTdx101 also sends its audio scope from the ACC socket, through the
+    // ACC board: drawn here by js/ui/acc-audio-scope.js while the group is open.
+    // Only when the ACC scope is a spectrum source; the panes stay hidden
+    // until the board sends frames, so no board means no audio scope.
+    var accAudioCfg  = AccAudioSettings.GetCachedSettings();
+    var hasAccAudio  = Yaesu_Web_Control.Services.Sdr.AccScope.AudioScopeWanted(radioModel, accAudioCfg.SdrDeviceKeyA, accAudioCfg.SdrDeviceKeyB);
+    // The FTdx10 has one receiver: no Sub audio pane.
+    var hasAccSubAudio = Yaesu_Web_Control.Services.Sdr.AccScope.ModelHasAccSub(radioModel);
     var spans = new (string Value, string Label)[]
     {
         ("0", "1k"), ("1", "2k"), ("2", "5k"), ("3", "10k"), ("4", "20k"),
@@ -182,6 +191,30 @@
                 Press MULTI on the radio's TFT — there is no CAT command for it.
                 AF-FFT and OSC apply once that layout is showing.
             </div>
+            @if (hasAccAudio)
+            {
+                @* Needs the ACC board (Yaesu ACC Spectrum) on this PC. Subscribed
+                   only while this group is open and on screen. *@
+                <div class="acc-audio" role="group" aria-label="Audio scope from the ACC board">
+                    <div class="acc-audio-panes" hidden>
+                        <figure class="acc-audio-pane" data-receiver="main">
+                            <figcaption>Main audio</figcaption>
+                            <canvas class="acc-audio-canvas" role="img"
+                                    aria-label="Main receiver: AF-FFT 0 to 4 kHz above its audio waterfall or the oscilloscope"></canvas>
+                        </figure>
+                        @if (hasAccSubAudio)
+                        {
+                        <figure class="acc-audio-pane" data-receiver="sub">
+                            <figcaption>Sub audio</figcaption>
+                            <canvas class="acc-audio-canvas" role="img"
+                                    aria-label="Sub receiver: AF-FFT 0 to 4 kHz above its audio waterfall or the oscilloscope"></canvas>
+                        </figure>
+                        }
+                    </div>
+                    <label class="acc-audio-osc-label form-check small mb-0" hidden title="Show the radio's oscilloscope under each AF-FFT, in place of the audio waterfall"><input type="checkbox" class="acc-audio-osc form-check-input"> Oscilloscope in place of the waterfall</label>
+                    <div class="acc-audio-status form-text">Audio scope from the ACC board.</div>
+                </div>
+            }
             @if (hasMulti)
             {
                 <div class="radio-scope-row">
@@ -223,4 +256,17 @@
         </div>
     </details>
 }
+
+@* Not just the FTdx101 with the ACC board: the USB RX audio WSJT-X decodes, 0 to 4 kHz, drawn by
+   js/ui/radio-audio-waterfall.js with a guess at each signal's mode. Holds
+   the capture only while this group is open and on screen. Found by class,
+   never id: the card and the dialog can share a page. *@
+<details class="radio-scope-multi radio-audio-fall-group">
+    <summary class="radio-scope-multi-toggle"
+             data-bs-toggle="tooltip" data-bs-placement="top"
+             data-bs-title="A waterfall of the radio's USB audio, the same audio WSJT-X decodes, with a guess at the mode of each signal in it. Click a signal to tune it onto the orange line.">AUDIO</summary>
+    <div class="radio-scope-multi-body">
+        <partial name="_AudioWaterfallPartial" />
+    </div>
+</details>
 </div>

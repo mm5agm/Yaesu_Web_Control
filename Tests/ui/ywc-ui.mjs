@@ -157,6 +157,29 @@ test('/RadioWindow?g=mem: the window draws and its hub connects', async () => {
     } finally { await page.close(); }
 });
 
+// CW's panels each pop out alone (Rick W2JAZ, 2026-11-24): keyer and memories
+// at /RadioWindow?g=cw&p=..., showing that panel and nothing else.
+test('/RadioWindow?g=cw&p=keyer and p=cwMem: one panel alone; a bad panel says so', async () => {
+    for (const [p, title] of [['keyer', 'KEYER'], ['cwMem', 'MEMORIES']]) {
+        const page = await open('/RadioWindow?g=cw&p=' + p, { settleMs: 2500 });
+        try {
+            const r = await page.eval(`({ ids: [...document.querySelectorAll('.rp-wpanel')].map(b => b.dataset.panel), title: document.title, started: __rwcTest.started })`);
+            expect(r.ids.join() === p, `panels drawn: ${r.ids.join()}`);
+            expect(r.title.startsWith('CW · ' + title), `title: ${r.title}`);
+            expect(r.started, 'hub never started');
+            expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+        } finally { await page.close(); }
+    }
+    // The whole CW window keeps a ⇱ on each panel (Colin, 2026-11-25).
+    const whole = await open('/RadioWindow?g=cw', { settleMs: 2500 });
+    try {
+        const keys = await whole.eval(`[...document.querySelectorAll('.rp-wpanel-head button')].filter(b => b.textContent === '⇱').map(b => b.closest('.rp-wpanel').dataset.panel).join()`);
+        expect(keys === 'keyer,cwMem,cwReader,cwSend', `⇱ keys in the whole window: ${keys}`);
+    } finally { await whole.close(); }
+    const bad = await open('/RadioWindow?g=cw&p=nope', { settleMs: 1500 });
+    try { expect(/No such panel/.test(await bad.eval('document.body.textContent')), 'a bad panel id drew something'); } finally { await bad.close(); }
+});
+
 // Classic's Memory Keyer on /radio: the CW window's MEMORIES panel. Writes are
 // stubbed, so M1 here never reaches the radio.
 test('/RadioWindow?g=cw: MEMORIES shows M1-M5, saves, and a key sends its slot', async () => {
@@ -614,8 +637,12 @@ test('/rtty-contest: a typed frequency tunes, and DX SPOTS hides the spot tags',
 
 // Bruce VK2RT, #250 2026-11-14: a SPOTS window, a 15 kHz span, and a
 // brightness control for the waterfall.
+// The SDR's span list. Without this the list follows the app's own setup: an ACC
+// scope has only the radio's spans, so no 15 kHz (spectrum-refine.js).
+const SDR_SOURCE = `__rwcTest.getOverrides['/api/sdr/refine'] = { available: true, source: 'SDRplay RSP1B', level: 0, max: 8 };`;
+
 test('/rtty-contest: SPOTS opens the spots window, SPAN has 15 kHz, and WF BRIGHT is kept', async () => {
-    const page = await open('/rtty-contest', { settleMs: 1500 });
+    const page = await open('/rtty-contest', { settleMs: 1500, before: SDR_SOURCE });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the contest hub handler' });
         const saved = await page.eval(`localStorage.getItem('ywc.rttyContest.levels.A')`);
@@ -650,7 +677,7 @@ test('/rtty-contest: SPOTS opens the spots window, SPAN has 15 kHz, and WF BRIGH
 test('/rtty-contest: a span the server keeps from changing does not stay showing in SPAN', async () => {
     // Colin 2026-11-14: 15 kHz picked on the ACC scope, which kept 10 kHz,
     // still read "SPAN 15 kHz". The span write is stubbed, so the frames stay at 10 kHz.
-    const page = await open('/rtty-contest', { settleMs: 1500 });
+    const page = await open('/rtty-contest', { settleMs: 1500, before: SDR_SOURCE });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the contest hub handler' });
         await page.state('FrequencyA', 14_080_000);
@@ -1141,7 +1168,9 @@ test('/rtty-contest: a part in its own window leaves the page, and comes back wh
         wins.push(await open('/RttyTuner?contest=true', { settleMs: 1500 }));
         await main.waitFor(`!document.querySelector('.rc-tnote').hidden`, { what: 'the tuner note' });
         expect(await main.eval(`document.getElementById('rttyTunerDialog').hidden`), 'the docked tuner is still showing');
-        expect(await text(main, '.rc-pop-tuner') === 'DOCK', 'the tuner key does not say DOCK');
+        // Out, the page keeps no DOCK of its own: the tuner's POP OUT hides and
+        // the window has the DOCK (Bruce VK2RT, #250 2026-11-01).
+        expect(!(await visible(main, '.rc-pop-tuner')), 'the POP OUT key of the tuner still shows while the tuner is out');
         expect(await wins.at(-1).eval(`document.getElementById('rttyTunerDialog').classList.contains('rtty-contest')`), 'the tuner window shows more than the Tune section');
         const w = await main.writes();
         expect(w.some(x => x.path.startsWith('/api/rtty/tuner/stop')), `the docked tuner was not stopped: ${JSON.stringify(w.map(x => x.path))}`);
@@ -1263,15 +1292,15 @@ test('/rtty-contest: DECODE swaps the VFO wheel for the decoded text and starts 
         // The text pops out by itself: the tuner stays, the window has the
         // text and no tuner.
         wins.push(await open('/RttyTuner?contest=true&decode=true', { settleMs: 1500 }));
-        await page.waitFor(`document.querySelector('.rc-pop-decode').textContent === 'DOCK'`, { what: 'the decode key to say DOCK' });
+        await page.waitFor(`document.querySelector('.rc-pop-decode').hidden`, { what: 'the decode POP OUT key to hide' });
         expect(await page.eval(`document.querySelector('.rtty-decode').hidden && !document.querySelector('.rc-dbox .rc-tnote').hidden && !document.getElementById('rttyTunerDialog').hidden`),
             'with the text out the page still shows it, has no note, or lost the tuner');
-        expect(await page.eval(`document.querySelector('.rc-pop-tuner').textContent`) === 'POP OUT', 'the tuner went out with the text');
+        expect(await visible(page, '.rc-pop-tuner'), 'the tuner went out with the text');
         expect(await wins[0].eval(`(e => !!e && e.offsetParent !== null)(document.getElementById('rttyReaderOut')) && document.getElementById('rttyTunerCanvas').offsetParent === null`),
             'the decode window does not show the text alone');
         expect(!(await wins[0].writes()).some(x => x.path.startsWith('/api/rtty/tuner/start')), 'the decode window started a tuner');
         await wins.pop().close();
-        await page.waitFor(`document.querySelector('.rc-pop-decode').textContent === 'POP OUT'`, { what: 'the text to come back', timeoutMs: 5000 });
+        await page.waitFor(`!document.querySelector('.rc-pop-decode').hidden`, { what: 'the text to come back', timeoutMs: 5000 });
         expect(await shown(), 'the text did not come back when its window went');
 
         await page.clearWrites();
@@ -1286,7 +1315,7 @@ test('/rtty-contest: DECODE swaps the VFO wheel for the decoded text and starts 
         // until its window goes.
         await page.click('.rc-decode');
         wins.push(await open('/RttyTuner?contest=true&decode=true', { settleMs: 1500 }));
-        await page.waitFor(`document.querySelector('.rc-pop-decode').textContent === 'DOCK'`, { what: 'the decode key to say DOCK' });
+        await page.waitFor(`document.querySelector('.rc-pop-decode').hidden`, { what: 'the decode POP OUT key to hide' });
         await page.clearWrites();
         await page.click('.rc-decode');
         await sleep(300);
@@ -1294,7 +1323,7 @@ test('/rtty-contest: DECODE swaps the VFO wheel for the decoded text and starts 
         expect(await posts('stop') === 0, 'VFO WHEEL stopped the decoder with the text in its window');
         expect(await wins[0].eval(`(e => !!e && e.offsetParent !== null)(document.getElementById('rttyReaderOut'))`), 'the decode window went with VFO WHEEL');
         await wins.pop().close();
-        await page.waitFor(`document.querySelector('.rc-pop-decode').textContent === 'POP OUT'`, { what: 'the decode window to close', timeoutMs: 5000 });
+        await page.waitFor(`!document.querySelector('.rc-pop-decode').hidden`, { what: 'the decode window to close', timeoutMs: 5000 });
         await sleep(300);
         expect(await posts('stop') === 1, 'the decoder did not stop when its window went with the wheel showing');
         expect(!(await shown()) && await wheel(), 'closing the decode window did not leave the wheel');
@@ -1312,7 +1341,7 @@ test('/rtty-contest: the VFO wheel pops out to a window of its own that tunes, a
     try {
         wins.push(await open('/rtty-contest/window?p=wheel', { settleMs: 1500 }));
         const win = wins[0];
-        await page.waitFor(`document.querySelector('.rc-pop-wheel').textContent === 'DOCK'`, { what: 'the wheel key to say DOCK' });
+        await page.waitFor(`document.querySelector('.rc-pop-wheel').hidden`, { what: 'the wheel POP OUT key to hide' });
         expect(!(await visible(page, '.rc-wbox .rp-dial')) && await visible(page, '.rc-wnote'), 'with the wheel out the page still shows it, or has no note');
         expect(await visible(win, '.rc-wbox .rp-dial') && !(await visible(win, '.rc-stack')) && !(await visible(win, '.rc-scope')),
             'the wheel window does not show the wheel alone');
@@ -1336,7 +1365,7 @@ test('/rtty-contest: the VFO wheel pops out to a window of its own that tunes, a
         await sleep(300);
         expect(await visible(page, '.rc-wnote'), 'VFO WHEEL with the wheel out has no note');
         await wins.pop().close();
-        await page.waitFor(`document.querySelector('.rc-pop-wheel').textContent === 'POP OUT'`, { what: 'the wheel to come back', timeoutMs: 5000 });
+        await page.waitFor(`!document.querySelector('.rc-pop-wheel').hidden`, { what: 'the wheel to come back', timeoutMs: 5000 });
         expect(await visible(page, '.rc-wbox .rp-dial'), 'the wheel did not come back when its window went');
         for (const p of [page, ...wins]) expect(p.exceptions.length === 0, `uncaught exceptions:\n${p.exceptions.join('\n')}`);
     } finally {
@@ -1396,6 +1425,25 @@ const typeSearch = (page, q) => page.eval(`(i => { i.value = ${JSON.stringify(q)
 const resultNames = page => page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsSearchResults button')).map(b => b.dataset.target))`).then(JSON.parse);
 const sectionState = (page, name) => page.eval(`(s => s.open + ' ' + getComputedStyle(s).display)(document.querySelector('details[data-setting="${name}"]'))`);
 
+test('The built-in voice phrases show no duplicate warning ("off" is fine in several commands)', async note => {
+    const page = await open('/Settings');
+    try {
+        if (!(await page.eval(`typeof ywcResetPhrases === 'function' && !!document.getElementById('voicePhrasesEditor')`))) {
+            note('no Voice Phrases editor on this build (Voice Control is Windows-only)');
+            return;
+        }
+        // Loads the defaults into the editor only; nothing is saved without Save phrases.
+        await page.eval(`(async () => { window.confirm = () => true; await ywcResetPhrases(); })()`);
+        await sleep(500);
+        const warn = await page.eval(`(document.getElementById('phrasesDuplicateWarning') || {}).textContent || ''`);
+        expect(warn.trim() === '', `the defaults are flagged: ${warn}`);
+        expect(await page.eval(`document.querySelectorAll('#voicePhrasesEditor input[data-path*=".vocab."]').length`) > 0, 'the editor shows no value words');
+        expect(page.exceptions.length === 0, `uncaught exceptions: ${page.exceptions.join(' / ')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('Settings search finds a setting by a word that is not on the page', async note => {
     const page = await open('/Settings');
     try {
@@ -1453,6 +1501,109 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('Radio RX and TX device boxes mark the sound card inside the Yaesu, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned device list, so the test is the same on every PC; no device is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            const dev = (name, likely, mine) => ({ name, displayName: name + ' [Windows WASAPI]', key: name + ' [Windows WASAPI]', hostApiName: 'Windows WASAPI', likelyRadio: likely, inYaesu: mine });
+            window.fetch = (url, opts) => String(url).endsWith('/api/audio/devices')
+                ? Promise.resolve(new Response(JSON.stringify({
+                    inputs: [dev('Microphone (USB Audio Device)', true, false), dev('Line (USB AUDIO  CODEC)', true, true), dev('Microphone (Realtek Audio)', false, false)],
+                    outputs: [dev('Speakers (Realtek Audio)', false, false), dev('Speakers (USB AUDIO  CODEC)', true, true)],
+                }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            document.getElementById('audioRadioRxDevice').setAttribute('data-selected', '');
+            document.getElementById('audioRadioTxDevice').setAttribute('data-selected', 'Speakers (Realtek Audio) [Windows WASAPI]');
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshAudioDevices').click()`);
+        await sleep(300);
+        const rx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioRxDevice').options).map(o => o.textContent))`));
+        const tx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioTxDevice').options).map(o => o.textContent))`));
+        expect(/^★ Line \(USB AUDIO  CODEC\)/.test(rx[1] || ''), `the Yaesu's RX device is not first and starred: ${rx.join(' | ')}`);
+        expect(rx.filter(t => t.startsWith('★')).length === 1, `more than one RX device starred: ${rx.join(' | ')}`);
+        expect(rx.some(t => t.startsWith('📻 Microphone (USB Audio Device)')), 'the other USB codec lost its 📻 mark');
+        expect(/^★ Speakers \(USB AUDIO  CODEC\)/.test(tx[1] || ''), `the Yaesu's TX device is not first and starred: ${tx.join(' | ')}`);
+        expect(await page.eval(`document.getElementById('audioRadioRxDevice').value`) === '', 'an RX device was chosen for the user');
+        expect(await page.eval(`document.getElementById('audioRadioTxDevice').value`) === 'Speakers (Realtek Audio) [Windows WASAPI]', 'the saved TX device was changed for the user');
+        expect(/Line \(USB AUDIO  CODEC\).*sound from the radio/.test(await page.eval(`document.getElementById('audioRxHint').textContent`)), 'no pointer to the RX device');
+        expect(/Speakers \(USB AUDIO  CODEC\).*sound to the radio/.test(await page.eval(`document.getElementById('audioTxHint').textContent`)), 'no pointer to the TX device');
+        expect(await page.eval(`!!document.getElementById('audioDeviceHelp')`), 'no "Which do I pick?" help');
+        await page.eval(`(s => { s.value = 'Speakers (USB AUDIO  CODEC) [Windows WASAPI]'; s.dispatchEvent(new Event('change')); })(document.getElementById('audioRadioTxDevice'))`);
+        expect(await page.eval(`document.getElementById('audioTxHint').hidden`), 'the pointer stays up once the Yaesu device is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('The Settings window has one Save Settings button, always in view', async () => {
+    const page = await open('/Settings?window=settings');
+    try {
+        const n = await page.eval(`document.querySelectorAll('#settingsForm button[type=submit], button[type=submit][form=settingsForm]').length`);
+        expect(n === 1, `expected one Save Settings button, found ${n}`);
+        expect(await page.eval(`getComputedStyle(document.getElementById('settingsActions')).position`) === 'sticky', 'the Save bar does not stay at the bottom');
+    } finally {
+        await page.close();
+    }
+});
+
+test('Serial Port box names each port and marks the Yaesu CAT port, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned port list, so the test is the same on every PC; no port is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            window.fetch = (url, opts) => String(url).endsWith('/api/ports')
+                ? Promise.resolve(new Response(JSON.stringify({ ports: ['COM1', 'COM3', 'COM4', 'COM8'], com6Present: false, details: [
+                    { port: 'COM1', description: 'Communications Port (COM1)', role: null },
+                    { port: 'COM3', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM3)', role: 'yaesu-standard' },
+                    { port: 'COM4', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)', role: 'yaesu-cat' },
+                    { port: 'COM8', description: 'IC-7300MK2 Serial Port A (CI-V) (COM8)', role: null },
+                ] }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            const s = document.getElementById('Settings_SerialPort');
+            if (!Array.from(s.options).some(o => o.value === 'COM1')) s.add(new Option('COM1', 'COM1'));
+            s.value = 'COM1';
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshSerialPorts').click()`);
+        await sleep(300);
+        const opts = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('Settings_SerialPort').options).map(o => [o.value, o.textContent]))`));
+        const label = v => (opts.find(o => o[0] === v) || [])[1] || '';
+        expect(/★/.test(label('COM4')) && /CAT/.test(label('COM4')), `COM4 is not marked as the CAT port: ${label('COM4')}`);
+        expect(/Standard/.test(label('COM3')) && !/★/.test(label('COM3')), `COM3 is not shown as the Standard port: ${label('COM3')}`);
+        expect(/IC-7300MK2/.test(label('COM8')) && !/\(COM8\)/.test(label('COM8')), `COM8 does not carry its Windows name: ${label('COM8')}`);
+        expect(await page.eval(`document.getElementById('Settings_SerialPort').value`) === 'COM1', 'the saved port was changed for the user');
+        expect(/COM4 looks like your Yaesu/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'no pointer to the CAT port');
+        await page.eval(`(s => { s.value = 'COM3'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(/Standard port.*COM4/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'choosing the Standard port gives no warning');
+        await page.eval(`(s => { s.value = 'COM4'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(await page.eval(`document.getElementById('serialPortHint').hidden`), 'the pointer stays up once the CAT port is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('Application Setup, Accessibility Labels, Meter Calibration and Diagnostics open from the Settings window, not the menu bar', async () => {
+    let page = await open('/');
+    try {
+        const inBar = await page.eval(`Array.from(document.querySelectorAll('body > header a')).map(a => a.getAttribute('href') || '').filter(h => /ApplicationSetup|Labels|MeterCalibration|Diagnostics/i.test(h)).join(', ')`);
+        expect(inBar === '', `the menu bar still links to: ${inBar}`);
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings?window=settings');
+    try {
+        for (const href of ['/ApplicationSetup', '/Labels', '/MeterCalibration', '/Diagnostics']) {
+            expect(await page.eval(`!!document.querySelector('a.settings-link-tile[href="${href}"]')`), `the Settings window has no tile for ${href}`);
+        }
+    } finally {
+        await page.close();
+    }
+});
+
 test('Saving during a settings search shows every section again', async () => {
     const page = await open('/Settings');
     try {
@@ -1463,6 +1614,117 @@ test('Saving during a settings search shows every section again', async () => {
             document.getElementById('settingsForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         })()`);
         expect(await page.eval(`document.querySelectorAll('.settings-search-filtered').length`) === 0, 'sections stayed hidden, so validation could not reach them');
+    } finally {
+        await page.close();
+    }
+});
+
+// Settings tabs (core/js/settings/settings-tabs.js). Nothing here posts the form.
+const tabNow = page => page.eval(`window.SettingsTabs.current()`);
+const shownEl = (page, sel) => page.eval(`(e => !!e && e.getClientRects().length > 0)(document.querySelector(${JSON.stringify(sel)}))`);
+const sectionTitled = text => `Array.from(document.querySelectorAll('details.settings-section')).find(d => d.querySelector('summary').textContent.includes(${JSON.stringify(text)}))`;
+
+test('Settings tabs show one group at a time and keep every setting in the form', async () => {
+    const page = await open('/Settings');
+    try {
+        await page.eval(`localStorage.removeItem('rwc.settings.tab')`);
+        await page.goto(BASE + '/Settings');
+        expect(!(await page.eval(`document.getElementById('settingsTabs').hidden`)), 'the tiles are hidden');
+        expect(await tabNow(page) === 'overview', `first visit opened ${await tabNow(page)}, not Overview`);
+        const orphans = await page.eval(`JSON.stringify(Array.from(document.querySelectorAll('details.settings-section'))
+            .filter(d => !(d.dataset.tab || '').split(' ').some(t => document.querySelector('#settingsTabs [data-show-tab="' + t + '"]:not([hidden])')))
+            .map(d => d.querySelector('summary').textContent.trim()))`);
+        expect(orphans === '[]', `sections under no tile: ${orphans}`);
+        expect(await page.eval(`document.querySelector('[data-show-tab="developer"]').hidden === !document.getElementById('developerSection')`), 'the Developer tile does not follow the Developer section');
+        const fields = `new FormData(document.getElementById('settingsForm')).getAll ? Array.from(new FormData(document.getElementById('settingsForm')).keys()).length : 0`;
+        const before = await page.eval(fields);
+
+        await page.click('[data-show-tab="radio"]');
+        expect(await tabNow(page) === 'radio', 'the Radio tile did not select Radio');
+        expect(await page.eval(`(${sectionTitled('Radio & CAT')}).getClientRects().length > 0 && (${sectionTitled('Radio & CAT')}).open`), 'Radio & CAT is not shown open');
+        expect(!(await page.eval(`(${sectionTitled('Voice Control')}).getClientRects().length > 0`)), 'Voice Control shows under Radio');
+        expect(await page.eval(`location.hash`) === '#tab-radio', `the address says ${await page.eval('location.hash')}`);
+        expect(await page.eval(`localStorage.getItem('rwc.settings.tab')`) === 'radio', 'the tab was not remembered');
+        expect(await shownEl(page, '#saveSettingsBtn'), 'Save Settings is hidden');
+        expect(await page.eval(fields) === before, 'hiding a tab changed what the form would save');
+
+        for (const tab of await page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsTabs [data-show-tab]:not([hidden])')).map(b => b.dataset.showTab))`).then(JSON.parse)) {
+            await page.click(`[data-show-tab="${tab}"]`);
+            const n = await page.eval(`Array.from(document.querySelectorAll('[data-tab]')).filter(e => e.getClientRects().length > 0).length`);
+            expect(n > 0, `the ${tab} tile shows nothing`);
+        }
+        await page.click('[data-show-tab="all"]');
+        expect(await page.eval(`Array.from(document.querySelectorAll('details.settings-section')).every(d => d.getClientRects().length > 0)`), 'All settings does not show every section');
+
+        await page.click('[data-show-tab="cw"]');
+        await page.goto(BASE + '/Settings');
+        expect(await tabNow(page) === 'cw', `a reload opened ${await tabNow(page)}, not the tab last used`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('Settings search looks in every tab, and a result or a link opens its tab', async () => {
+    let page = await open('/Settings');
+    try {
+        await page.eval(`window.SettingsTabs.select('cw')`);
+        await typeSearch(page, 'debug');
+        expect((await resultNames(page)).includes('detailed-logging'), 'a search on the CW tile did not find a setting under another tile');
+        await page.eval(`document.querySelector('#settingsSearchResults button[data-target="detailed-logging"]').click()`);
+        expect(await tabNow(page) !== 'cw', 'choosing a result left the CW tile showing');
+        expect(await shownEl(page, '[data-setting="detailed-logging"]'), 'the setting chosen is not on view');
+        await typeSearch(page, 'PTT');
+        // The results list covers the tiles while it is open, so press the tile as the keyboard would.
+        await page.eval(`document.querySelector('[data-show-tab="voice"]').click()`);
+        expect(await page.eval(`document.getElementById('settingsSearchInput').value`) === '', 'choosing a tile did not end the search');
+        expect(await page.eval(`document.querySelectorAll('.settings-search-filtered').length`) === 0, 'choosing a tile left sections filtered');
+
+        // A value the browser rejects, under a tile out of view, brings its tile up.
+        const port = `document.querySelector('#settingsForm [data-tab="network"] input[type="number"]')`;
+        expect(await page.eval(`!!${port}`), 'no number box under Network to test with');
+        await page.eval(`${port}.dispatchEvent(new Event('invalid', { cancelable: true }))`);
+        expect(await tabNow(page) === 'network', 'a rejected value did not bring up its tile');
+
+        // Arrow keys move along the tiles.
+        await page.eval(`document.querySelector('[data-show-tab="network"]').focus()`);
+        await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
+        expect(await tabNow(page) === 'voice', `ArrowLeft went to ${await tabNow(page)}`);
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings#tab-network');
+    try {
+        expect(await tabNow(page) === 'network', `#tab-network opened ${await tabNow(page)}`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('Settings opens in a window of its own, with the tabs along the top and Save in view', async () => {
+    let page = await open('/');
+    try {
+        // Stub window.open so the test sees what the menu link asks for.
+        await page.eval(`window.__opened = []; window.open = (u, n, f) => { window.__opened.push([u, n, f]); return { location: { href: 'about:blank' }, focus() {} }; }`);
+        await page.eval(`document.querySelector('a[data-settings-window]').click()`);
+        const opened = JSON.parse(await page.eval(`JSON.stringify(window.__opened)`));
+        expect(opened.length === 1 && opened[0][1] === 'ywc-settings' && /popup/.test(opened[0][2]), `the Settings link did not open the Settings window: ${JSON.stringify(opened)}`);
+        expect(!(await page.eval(`location.pathname`)).startsWith('/Settings'), 'the main window went to Settings as well');
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings?window=settings');
+    try {
+        expect(!(await page.eval(`document.querySelector('body > header').getClientRects().length > 0`)), 'the Settings window shows the menu bar');
+        expect(await visible(page, '#settingsTabs'), 'the Settings window has no tabs');
+        expect(await visible(page, '#settingsCloseBtn'), 'the Settings window has no Close button');
+        const tabsTop = await page.eval(`document.getElementById('settingsTabs').getBoundingClientRect().top`);
+        const searchTop = await page.eval(`document.getElementById('settingsSearchInput').getBoundingClientRect().top`);
+        expect(tabsTop < searchTop, 'the tabs are not the top row');
+        await page.eval(`window.SettingsTabs.select('all'); window.scrollTo(0, document.body.scrollHeight / 2)`);
+        await sleep(300);
+        expect(await page.eval(`(r => r.top >= 0 && r.top < 20)(document.getElementById('settingsTabs').getBoundingClientRect())`), 'the tabs scrolled away');
+        expect(await page.eval(`(r => r.bottom <= innerHeight + 1 && r.top > 0)(document.getElementById('saveSettingsBtn').getBoundingClientRect())`), 'Save scrolled out of view');
+        expect(await page.eval(`document.getElementById('settingsForm').getAttribute('action') === null`), 'the form no longer posts back to the Settings window');
     } finally {
         await page.close();
     }

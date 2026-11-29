@@ -33,6 +33,39 @@
         public bool PowerOffAtExit { get; set; } = false;
 
         /// <summary>
+        /// The high SWR / high ALC pop-up on every page (Discussion #257).
+        /// On by default: it only appears while transmitting into a bad load
+        /// or overdriving a data mode, which is exactly when to be told.
+        /// SWR limit is a ratio (1.5-5.0); the ALC limit is a percentage of
+        /// the meter's scale (10-100) and is only watched in DATA and PSK
+        /// modes. See core Services/TxAlert/TxAlertMonitor.
+        /// </summary>
+        public bool TxAlertEnabled { get; set; } = true;
+        public double TxAlertSwrLimit { get; set; } = 2.5;
+        public bool TxAlertAlcEnabled { get; set; } = true;
+        public double TxAlertAlcPercent { get; set; } = 50;
+
+        /// <summary>
+        /// The TCP CAT port for N1MM Logger+ (Services/N1mm/N1mmCatServer).
+        /// Off by default: it passes N1MM's commands, transmit included, to
+        /// the radio. Port 1024-65535. AllowNetwork listens on every
+        /// interface instead of this PC only, for N1MM on another PC.
+        /// </summary>
+        public bool N1mmCatServerEnabled { get; set; } = false;
+        public int N1mmCatServerPort { get; set; } = 4535;
+        public bool N1mmCatServerAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
+        /// calls clicked in the CW Reader, and the DX cluster's spots when
+        /// RelayCluster is on, land in N1MM's band map. Off by default. Uses
+        /// N1mmCatServerAllowNetwork too.
+        /// </summary>
+        public bool N1mmSpotFeedEnabled { get; set; } = false;
+        public int N1mmSpotFeedPort { get; set; } = 7373;
+        public bool N1mmSpotFeedRelayCluster { get; set; } = true;
+
+        /// <summary>
         /// When true, the SDR workers stop about 3 s after the last browser
         /// disconnects, so another program can open the SDR straight away,
         /// and start again when a browser reconnects. Default false: the SDRs
@@ -78,12 +111,20 @@
         public string GridtrackerCommandLine { get; set; } = @"""C:\Program Files\GridTracker2\GridTracker2.exe""";
         public string FldigiCommandLine { get; set; } = @"""C:\Program Files\Fldigi-4.2.11\fldigi.exe""";
 
-        // External Applications - Custom Names (user can rename buttons)
-        public string App1Name { get; set; } = "WSJT-X";
-        public string App2Name { get; set; } = "JTAlert";
-        public string App3Name { get; set; } = "Log4OM";
-        public string App4Name { get; set; } = "GridTracker";
-        public string App5Name { get; set; } = "Fldigi";
+        // External Applications - Custom Names (user can rename buttons).
+        // A blank name means the default: the Applications page shows the
+        // default as grey placeholder text in an empty box, so a box saved
+        // empty looked filled in and gave a button with no text, a thin red
+        // line on Home (#420). Settings saved that way are mended on load.
+        private string _app1Name = "WSJT-X", _app2Name = "JTAlert", _app3Name = "Log4OM",
+                       _app4Name = "GridTracker", _app5Name = "Fldigi";
+        public string App1Name { get => _app1Name; set => _app1Name = NameOr(value, "WSJT-X"); }
+        public string App2Name { get => _app2Name; set => _app2Name = NameOr(value, "JTAlert"); }
+        public string App3Name { get => _app3Name; set => _app3Name = NameOr(value, "Log4OM"); }
+        public string App4Name { get => _app4Name; set => _app4Name = NameOr(value, "GridTracker"); }
+        public string App5Name { get => _app5Name; set => _app5Name = NameOr(value, "Fldigi"); }
+        private static string NameOr(string? value, string fallback) =>
+            string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
         // External Applications - Show/Hide buttons (optional apps)
         public bool ShowWsjtxButton { get; set; } = true;
@@ -104,6 +145,17 @@
         // it free for another WSJT-X tool. Default true (unchanged behaviour) —
         // see WsjtxUdpService, which returns early when this is off.
         public bool WsjtxIntegrationEnabled { get; set; } = true;
+
+        // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off by default:
+        // its tiles ask WSJT-Z to answer stations, so an operator turns it on
+        // knowingly. While off, the menu item is hidden and the page's actions
+        // are refused.
+        public bool Ft8TilesEnabled { get; set; } = false;
+
+        // FT8 Tiles Call CQ stops by itself after this many CQs in a row with
+        // no answer (Mike 2E0UMF, 2026-11-28). An answer starts the count
+        // again. 0 = call until Stop transmit.
+        public int Ft8TilesCqLimit { get; set; } = 6;
 
         // Last Radio State (persisted between sessions)
         public RadioState LastRadioState { get; set; } = new();
@@ -262,6 +314,8 @@
         public string? DxClusterHost { get; set; } = "";
         public int DxClusterPort { get; set; } = 7300;
         public string? DxClusterLoginCallsign { get; set; } = "";
+        // Some clusters ask for a password after the callsign. Blank = none.
+        public string? DxClusterPassword { get; set; } = "";
         public int DxSpotAgeMinutes { get; set; } = 15;
 
         // Cluster commands to send each time we log in. One per line.

@@ -3,7 +3,8 @@ namespace Yaesu_Web_Control.Services.RadioMenu;
 /// <summary>
 /// One item of a radio's menu, reached with EX.
 /// </summary>
-/// <param name="Address">P1 P2 P3, six digits, e.g. "010306".</param>
+/// <param name="Address">P1 P2 P3, six digits, e.g. "010306"; on the FT-991A one
+/// three-digit menu number, e.g. "057".</param>
 /// <param name="Section">P1's name on the radio, e.g. "RADIO SETTING".</param>
 /// <param name="Group">P2's name, e.g. "MODE FM".</param>
 /// <param name="Function">The item's name as the radio shows it.</param>
@@ -34,7 +35,7 @@ public sealed record RadioMenuReading(RadioMenuItem Item, string? Raw)
 
 /// <summary>
 /// EX traffic for the menu save and load. A read is "EX" plus the six-digit
-/// address and nothing else, and <see cref="ReadCommand"/> refuses anything
+/// address (three digits on the FT-991A) and nothing else, and <see cref="ReadCommand"/> refuses anything
 /// that is not exactly that. A set adds the value; <see cref="SetCommand"/>
 /// only takes values that <see cref="RadioMenuLoad"/> has checked.
 /// </summary>
@@ -45,13 +46,34 @@ public static class RadioMenuCat
     {
         "FTdx101MP" => Ftdx101Menu.Items,
         "FTdx101D" => Ftdx101Menu.ItemsD,
+        "FTdx10" => Ftdx10Menu.Items,
+        "FT-710" => Ft710Menu.Items,
+        "FT-991A" => Ft991aMenu.Items,
         _ => null,
+    };
+
+    /// <summary>
+    /// True when a file saved from <paramref name="fileRadio"/> can have its
+    /// menu lines loaded into <paramref name="radioModel"/>. The FTdx101MP and
+    /// FTdx101D share one menu; the FTDX10 menu uses the same EX addresses for
+    /// different items (010101 is AGC FAST DELAY on one, AF TREBLE GAIN on the
+    /// other), so a file never crosses between them. A file with no radio named
+    /// is let through, as before.
+    /// </summary>
+    public static bool SameMenu(string? fileRadio, string? radioModel) =>
+        string.IsNullOrWhiteSpace(fileRadio) || MenuFamily(fileRadio) == MenuFamily(radioModel);
+
+    private static string? MenuFamily(string? radioModel) => radioModel?.Trim().ToUpperInvariant() switch
+    {
+        "FTDX101MP" or "FTDX101D" => "FTdx101",
+        null => null,
+        var other => other,
     };
 
     public static string ReadCommand(string address)
     {
-        if (address.Length != 6 || !address.All(char.IsAsciiDigit))
-            throw new ArgumentException($"Not a six-digit EX address: '{address}'", nameof(address));
+        if (address.Length is not (3 or 6) || !address.All(char.IsAsciiDigit))
+            throw new ArgumentException($"Not a three- or six-digit EX address: '{address}'", nameof(address));
         return $"EX{address};";
     }
 

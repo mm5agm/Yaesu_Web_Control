@@ -554,8 +554,8 @@
                                 aria-label="Receive on VFO B - not available on this radio over CAT">B</button>
                         }
                     </div>
-                    <span class="small text-nowrap ms-1">TX</span>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Transmit VFO">
+                    <span class="small text-nowrap ms-1 tx-vfo-select">TX</span>
+                    <div class="btn-group btn-group-sm tx-vfo-select" role="group" aria-label="Transmit VFO">
                         <button type="button" id="txVfoA" class="btn btn-outline-secondary py-0" data-tx="A" aria-label="Transmit on VFO A">A</button>
                         <button type="button" id="txVfoB" class="btn btn-outline-secondary py-0" data-tx="B" aria-label="Transmit on VFO B">B</button>
                     </div>
@@ -912,7 +912,7 @@
 
     <!-- Radio Display — USB UVC / HDMI capture MJPEG; visible when Settings enable it -->
     <div id="radioDisplayContainer" class="row mt-3" style="display:none;"
-         data-radio-model="@Model.RadioModel" data-dual-receiver="@(isSingleReceiver ? "false" : "true")">
+         data-radio-model="@Model.RadioModel" data-max-hz="@maxTunableHz" data-dual-receiver="@(isSingleReceiver ? "false" : "true")">
         <div class="col-12">
             <div class="card border-dark">
                 <div class="card-header bg-dark text-white d-flex flex-wrap align-items-center gap-2 py-2">
@@ -1130,6 +1130,11 @@
                         <label class="text-nowrap mb-0 ms-2" title="Spatial smoothing — averages neighbouring FFT bins to flatten the noise floor's grass. Higher = calmer floor but blunter peaks. A CW signal is only one bin wide, so smoothing hides it: set this to 0 when working CW.">Smooth</label>
                         <input type="range" class="spectrum-smooth-slider" data-vfo="A" min="0" max="8" step="1" value="2" aria-label="VFO A spectrum spatial smoothing, in FFT bins. Zero is off; raise to flatten the noise floor at the cost of narrow peaks such as CW." style="flex:1; min-width:60px; height:16px;">
                         <span class="text-monospace spectrum-smooth-label" data-vfo="A" style="min-width:3.5em; text-align:right;">2</span>
+                        <label class="text-nowrap mb-0 ms-2" title="Sharp (the default): a thin line with no smoothing, and the audio waterfall colours, spread over the same levels as the trace. Classic: a smoothed trace with a shaded area under it; the faintest traces in the noise stand out a little better, so try it when hunting weak DX.">Look</label>
+                        <select class="form-select form-select-sm spectrum-look-select" data-vfo="A" aria-label="VFO A spectrum look" style="width:auto; padding-top:0; padding-bottom:0;">
+                            <option value="classic">Classic</option>
+                            <option value="audio">Sharp</option>
+                        </select>
                         <span class="spectrum-refine-group" data-vfo="A" style="display:none;">
                             <label class="text-nowrap mb-0 ms-2" title="Refine - how much the FTdx101's own scope is averaged before it is drawn. Each frame from the radio's ACC socket is a separate snapshot with a rough floor; averaging a few lets the floor settle into a thin line and weak signals stand out of it. Raw is the radio's frames as they come; higher is calmer but slower to follow a signal that comes and goes. Only shown when this panel shows the ACC scope.">Refine</label>
                             <input type="range" class="spectrum-refine-slider" data-vfo="A" min="0" max="5" step="1" value="3" aria-label="VFO A ACC scope averaging. Zero is the radio's raw frames; higher is a calmer trace that is slower to follow." style="flex:1; min-width:60px; height:16px;">
@@ -1221,6 +1226,11 @@
                         <label class="text-nowrap mb-0 ms-2" title="Spatial smoothing — averages neighbouring FFT bins to flatten the noise floor's grass. Higher = calmer floor but blunter peaks. A CW signal is only one bin wide, so smoothing hides it: set this to 0 when working CW.">Smooth</label>
                         <input type="range" class="spectrum-smooth-slider" data-vfo="B" min="0" max="8" step="1" value="2" aria-label="VFO B spectrum spatial smoothing, in FFT bins. Zero is off; raise to flatten the noise floor at the cost of narrow peaks such as CW." style="flex:1; min-width:60px; height:16px;">
                         <span class="text-monospace spectrum-smooth-label" data-vfo="B" style="min-width:3.5em; text-align:right;">2</span>
+                        <label class="text-nowrap mb-0 ms-2" title="Sharp (the default): a thin line with no smoothing, and the audio waterfall colours, spread over the same levels as the trace. Classic: a smoothed trace with a shaded area under it; the faintest traces in the noise stand out a little better, so try it when hunting weak DX.">Look</label>
+                        <select class="form-select form-select-sm spectrum-look-select" data-vfo="B" aria-label="VFO B spectrum look" style="width:auto; padding-top:0; padding-bottom:0;">
+                            <option value="classic">Classic</option>
+                            <option value="audio">Sharp</option>
+                        </select>
                         <span class="spectrum-refine-group" data-vfo="B" style="display:none;">
                             <label class="text-nowrap mb-0 ms-2" title="Refine - how much the FTdx101's own scope is averaged before it is drawn. Each frame from the radio's ACC socket is a separate snapshot with a rough floor; averaging a few lets the floor settle into a thin line and weak signals stand out of it. Raw is the radio's frames as they come; higher is calmer but slower to follow a signal that comes and goes. Only shown when this panel shows the ACC scope.">Refine</label>
                             <input type="range" class="spectrum-refine-slider" data-vfo="B" min="0" max="5" step="1" value="3" aria-label="VFO B ACC scope averaging. Zero is the radio's raw frames; higher is a calmer trace that is slower to follow." style="flex:1; min-width:60px; height:16px;">
@@ -2430,7 +2440,9 @@
         <button class="fkb-key fkb-num" data-digit="2" aria-label="2" title="2" data-a11y-key="keyboard.digit2">2</button>
         <button class="fkb-key fkb-num" data-digit="3" aria-label="3" title="3" data-a11y-key="keyboard.digit3">3</button>
         <button class="fkb-key fkb-backspace" id="freqKbBackspace" aria-label="Backspace" title="Backspace" data-a11y-key="keyboard.backspace">⌫</button>
+        <button class="fkb-key fkb-point" id="freqKbPoint" aria-label="Decimal point" title="Decimal point: the digits typed so far are megahertz" data-a11y-key="keyboard.point">.</button>
         <button class="fkb-key fkb-num" data-digit="0" aria-label="0" title="0" data-a11y-key="keyboard.digit0">0</button>
+        <button class="fkb-key fkb-zeros" id="freqKbZeros" aria-label="Zero the last three digits" title="Zero the last three digits" data-a11y-key="keyboard.zeros">000</button>
         <button class="fkb-key fkb-clear" id="freqKbClear" aria-label="Clear all digits"  title="Clear all digits"  data-a11y-key="keyboard.clear">CLR</button>
         <button class="fkb-key fkb-enter" id="freqKbEnter" aria-label="Enter frequency"   title="Enter frequency"   data-a11y-key="keyboard.enter">↵ Enter</button>
     </div>
@@ -2738,6 +2750,7 @@
         import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { attachSliderWheel }    from "/js/controls/slider-wheel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         // Side-effect import: publishes window.radioFeatureSetup, which the
@@ -2793,6 +2806,11 @@
         });
         document.addEventListener('DOMContentLoaded', function () {
             initFreqKeyboard();
+            // The wheel over a slider moves it a step (#145). Transmit levels only
+            // take it once clicked or tabbed to, so a stray wheel can't raise power.
+            attachSliderWheel(document, { focusOnly: ['powerSlider', 'powerSliderA', 'powerSliderB',
+                'micGainSlider', 'procLevelSlider', 'monLevelSlider', 'voxGainSlider', 'voxDelaySlider',
+                'antiVoxSlider', 'remoteAudioTxGain'] });
             initMemoriesPanel();
 
             // Radio-scope CAT controls. Bind each host (standalone card and/or
@@ -3871,6 +3889,13 @@
                     label.textContent = formatSmooth(r);
                     panel.setSpectrumSmooth(r);
                 });
+
+                // Look: Classic or Sharp. Sharp never smooths, so Smooth rests.
+                const look = document.querySelector(`.spectrum-look-select[data-vfo="${vfo}"]`);
+                if (!look) return;
+                const showLook = () => { look.value = panel.getLook(); slider.disabled = look.value === "audio"; };
+                showLook();
+                look.addEventListener('change', () => { panel.setLook(look.value); showLook(); });
             });
 
             // Refine — how much the FTdx101's ACC scope is averaged before it

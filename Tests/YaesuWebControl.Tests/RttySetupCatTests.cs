@@ -100,5 +100,25 @@ namespace YaesuWebControl.Tests
             Assert.Equal("https://localhost:8443/rtty-contest",
                          Yaesu_Web_Control.Services.LaunchPage.At("https://localhost:8443/"));
         }
+
+        [Fact]
+        public void A_new_installation_opens_on_Settings()
+        {
+            Assert.Equal("http://localhost:8080/Settings",
+                         Yaesu_Web_Control.Services.LaunchPage.FirstRunAt("http://localhost:8080/"));
+            Assert.Equal("http://localhost:8080/Settings",
+                         Yaesu_Web_Control.Services.LaunchPage.FirstRunAt("http://localhost:8080"));
+        }
+
+        [Fact]
+        public void The_launcher_sends_a_new_installation_to_Settings_unless_a_page_was_named()
+        {
+            var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+            while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Yaesu_Web_Control.csproj")))
+                dir = dir.Parent;
+            var src = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "Services", "BrowserLauncher.cs"));
+            Assert.Contains("_settings.IsFirstRun && LaunchPage.Path is null", src);
+            Assert.Contains("LaunchPage.FirstRunAt(url)", src);
+        }
     }
 }

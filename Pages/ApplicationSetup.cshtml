@@ -20,6 +20,14 @@
     </div>
     <div class="card-body">
         <p class="text-muted">Configure up to 5 external application launcher buttons. You can customize the button name and command line for each.</p>
+        @if (Model.InContainer)
+        {
+            <div class="alert alert-info" id="appButtonsDockerNote">
+                YWC is running in Docker, so these buttons are hidden: a container can't start programs on your desktop.
+                Start WSJT-X, JTDX, GridTracker2 and your logger from the desktop, and point them at YWC
+                (Hamlib NET rigctl on port 4532, UDP multicast 239.255.0.1 port 2237).
+            </div>
+        }
 
         <form method="post">
             <div class="row g-4">
@@ -153,6 +161,32 @@
                     When on, YWC listens on the WSJT-X UDP port below (default 2237) to show WSJT-X status.
                     Turn it <strong>off</strong> if another WSJT-X program needs that port — YWC will then leave it free.
                     <strong>Restart YWC after changing.</strong>
+                </div>
+            </div>
+
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" asp-for="Ft8TilesEnabled" id="ft8TilesEnabled" />
+                <label class="form-check-label" for="ft8TilesEnabled">
+                    <strong>Show the FT8 Tiles page</strong>
+                </label>
+                <div class="form-text">
+                    Big one-click tiles for calling stations from WSJT-Z, for operators using a switch, eye gaze or
+                    Windows Voice Access (<a href="https://github.com/mm5agm/Yaesu_Web_Control/blob/main/USER_MANUAL.md#24-ft8-tiles" target="_blank" rel="noopener">manual §24</a>).
+                    When on, <strong>FT8 Tiles</strong> appears in the menu bar. Needs WSJT-X integration on, and
+                    <strong>Accept UDP requests</strong> ticked in WSJT-Z.
+                </div>
+            </div>
+
+            <div class="mb-3" style="max-width: 32rem;">
+                <label class="form-label" for="ft8TilesCqLimit"><strong>Call CQ stops after</strong></label>
+                <div class="input-group" style="max-width: 14rem;">
+                    <input class="form-control" type="number" min="0" max="99" step="1" asp-for="Ft8TilesCqLimit" id="ft8TilesCqLimit" />
+                    <span class="input-group-text">CQs</span>
+                </div>
+                <div class="form-text">
+                    The FT8 Tiles <strong>Call CQ</strong> tile stops by itself after this many CQs in a row that nobody
+                    answered. When a station answers, WSJT-Z works them and the count starts again. 0 keeps calling
+                    until you click <strong>Stop transmit</strong>.
                 </div>
             </div>
 

@@ -83,6 +83,10 @@ export function startYaesuRadioPanel(root, cfg) {
     // put the source in the name ("MAIN · ACC SCOPE").
     const sourceText = { A: 'SDR A', B: 'SDR B' };
     const maxPowerW = num(cfg.maxPowerW) || 100;
+    // PO's dial reads 0-200 W. A QRP radio (FT-817 5 W, FT-818 6 W) would
+    // barely move the needle on it, so below 100 W the dial is the radio's own
+    // 0-max and the needle is scaled to match (Felix DF3FX, D#379).
+    const poFullScale = maxPowerW < 100 ? maxPowerW : 200;
     // VDD and TEMP are read every two seconds in receive too (RM8 / RM9), on
     // the models whose Classic page shows them. The VDD dial is the model's
     // (40-55 V on the FTdx101MP, 10-16 V on the 13.8 V radios).
@@ -93,6 +97,16 @@ export function startYaesuRadioPanel(root, cfg) {
     const antennas = Array.isArray(cfg.antennas) ? cfg.antennas.map(String) : [];
     const roofing = Array.isArray(cfg.roofing) ? cfg.roofing.filter(o => o?.code) : [];
     const roofLabel = code => roofing.find(o => o.code === String(code))?.label ?? '';
+    // The FT-847's older CAT reaches frequency, mode, the S-meter, the PO
+    // meter and PTT, nothing else (RadioCapabilities.HasLimitedCat). The board
+    // leaves out every key and knob it cannot drive; limited-cat.css hides
+    // the clarifier, which the board always draws, and the windows it has no
+    // CAT for (the windows code expects all of them, so they are hidden).
+    const limitedCat = !!cfg.limitedCat;
+    // The FT-817 and FT-818 can say which VFO they're on (read from their
+    // EEPROM) and swap it, so they keep the VFO A / B key.
+    const mainsubKey = { id: 'mainsub', label: dual ? 'MAIN / SUB' : 'VFO A / B', title: dual ? 'Select MAIN or SUB: the keys, knobs and rows act on the selected receiver' : 'Select VFO A or VFO B' };
+    const bands = ['FT-991A', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(model) ? [...BANDS, '2m', '70cm'] : BANDS;
 
     let radioScreen = null;     // set just after mount; the panel may call onScreenView during it
     let win = null;             // likewise: windows restored from last time report during mount
@@ -105,16 +119,19 @@ export function startYaesuRadioPanel(root, cfg) {
         dual,
         views: cfg.views ?? [],
         menu: cfg.menu ?? [],
+        audioUrl: cfg.audioUrl,
         lamps: [{ id: 'cat', label: 'CAT', click: true, title: "The radio's CAT link: click to disconnect or connect, as Classic's Connect key" }, { id: 'sdr', label: 'SDR' }, { id: 'dx', label: 'DX' }],
         statusChips: [{ id: 'wsjtx', label: 'WSJT-X TX', title: 'Lit while WSJT-X is transmitting through YWC' }],
-        keys: [
-            { id: 'mainsub', label: dual ? 'MAIN / SUB' : 'VFO A / B', title: dual ? 'Select MAIN or SUB: the keys, knobs and rows act on the selected receiver' : 'Select VFO A or VFO B' },
+        keys: limitedCat ? (cfg.vfoSelect ? [mainsubKey] : []) : [
+            mainsubKey,
             { id: 'proc', label: 'PROC', title: 'Speech processor on / off (transmit audio only)' },
             { id: 'vox', label: 'VOX', title: 'VOX on / off: while on, your microphone keys the transmitter. Gain and delay are in TX SETUP' },
             { id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' },
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
         ],
-        rxGroups: {
+        // With no groups the board draws its plain knob row, here empty.
+        knobs: [],
+        rxGroups: limitedCat ? undefined : {
             knobs: [
                 { id: 'afrf', label: 'AF / RF·SQL', turn: true, title: 'Inner: AF gain (volume). Outer: RF gain' + U },
                 { id: 'shiftwidth', label: 'SHIFT / WIDTH', turn: true, title: 'Inner: IF shift. Outer: IF width' + U },
@@ -140,11 +157,14 @@ export function startYaesuRadioPanel(root, cfg) {
         // The dial: on the FTdx101 the outer ring tunes MAIN and the inner
         // knob SUB, as on the radio.
         dualDial: true,
-        clarTurn: true,
-        meters: ['PO', 'SWR', 'ALC', 'COMP', 'IDD', ...(vddDial ? ['VDD'] : []), ...(paTemp ? ['TEMP'] : [])],
-        meterScales: vddDial ? { VDD: rangeLegends(vddDial.min, vddDial.max) } : {},
+        clarTurn: !limitedCat,
+        meters: limitedCat ? ['PO'] : ['PO', 'SWR', 'ALC', 'COMP', 'IDD', ...(vddDial ? ['VDD'] : []), ...(paTemp ? ['TEMP'] : [])],
+        meterScales: {
+            ...(vddDial ? { VDD: rangeLegends(vddDial.min, vddDial.max) } : {}),
+            ...(poFullScale !== 200 ? { PO: rangeLegends(0, poFullScale) } : {}),
+        },
         liveMeters: ['VDD', 'TEMP'],
-        vfoKeys: [
+        vfoKeys: limitedCat ? [] : [
             { id: 'ab', label: 'A▸B', title: 'Copy VFO A to VFO B' }, { id: 'ba', label: 'B▸A', title: 'Copy VFO B to VFO A' },
             { id: 'swap', label: 'A⇄B', title: 'Swap VFO A and VFO B' },
             { id: 'split', label: 'SPLIT', title: 'Split on / off: receive on A, transmit on B' },
@@ -157,21 +177,21 @@ export function startYaesuRadioPanel(root, cfg) {
         // M▸VFO and VFO▸M act on the radio's current memory channel (MC).
         // VFO▸M overwrites it, so it takes a second press, naming the channel.
         memKeys: [
-            { id: 'vm', label: 'V/M', title: 'Switch between VFO and memory' },
+            ...(limitedCat ? [] : [{ id: 'vm', label: 'V/M', title: 'Switch between VFO and memory' },
             { id: 'mtovfo', label: 'M▸VFO', title: "Copy the radio's current memory channel to the selected receiver" },
             { id: 'vfotom', label: 'VFO▸M', title: "Write VFO-A over the radio's own current memory channel (not YWC's Memories) - press twice" },
             { id: 'qmbsto', label: 'QMB STO', title: 'Quick memory bank: store the current frequency and mode' },
-            { id: 'qmbrcl', label: 'QMB RCL', title: 'Quick memory bank: recall; each press steps to the next stored one' },
+            { id: 'qmbrcl', label: 'QMB RCL', title: 'Quick memory bank: recall; each press steps to the next stored one' }]),
             { id: 'mstore', label: 'M.STORE', sub: 'bank', title: "Save the selected receiver into one of YWC's memory banks: press, then click the bank" },
         ],
         // CLR zeroes the offset and leaves RX / TX clarifier as they are, as the
         // radio's CLEAR does.
-        clarKeys: [
+        clarKeys: limitedCat ? [] : [
             { id: 'rxclar', label: 'RX', title: 'RX clarifier on / off: offsets the receive frequency' },
             { id: 'txclar', label: 'TX', title: 'TX clarifier on / off: offsets the transmit frequency' },
             { id: 'clrclar', label: 'CLR', title: 'Clear the clarifier offset to zero' },
         ],
-        bands: BANDS.map(b => ({ id: b, label: b.replace('m', '') })),
+        bands: bands.map(b => ({ id: b, label: b.replace(/c?m$/, '') })),
         modes: MODES.map(m => ({ id: m, label: m })),
         // One spectrum per SDR, as on Classic and the pop-out: SDR A follows
         // VFO-A (MAIN), SDR B follows VFO-B (SUB).
@@ -219,7 +239,7 @@ export function startYaesuRadioPanel(root, cfg) {
         const name = (dual ? (id === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + id) + ' · SDR ' + id;
         renameForSource(id, name, n => { sourceText[id] = ''; panel.setSpectrumName(id, n); panel.setSpectrumSource({ label: '' }, id); });
     }
-    radioScreen = startRadioScreen(panel.screenSlot('tft'), { model, dual, scopeCat: !!cfg.scopeCat });
+    radioScreen = startRadioScreen(panel.screenSlot('tft'), { model, dual, scopeCat: !!cfg.scopeCat, maxHz: num(cfg.maxHz) || undefined });
     if (panel.screenView() === 'tft') radioScreen.show();
 
     // ---- the slice of radio state the panel derives things from ----------
@@ -789,7 +809,9 @@ export function startYaesuRadioPanel(root, cfg) {
         const from = w.to ?? r.freq[vfo];
         if (!from || !deltaHz) return;
         const to = from + deltaHz;
-        if (to < 30000 || to > 75000000) return;
+        // The radio's own top frequency: 470 MHz on an FT-817, so the dial,
+        // the digit wheel and a spectrum click work on 2 m and 70 cm too.
+        if (to < 30000 || to > (num(cfg.maxHz) || 75_000_000)) return;
         w.to = to;
         w.until = Date.now() + 700;
         r.freq[vfo] = to;
@@ -864,6 +886,7 @@ export function startYaesuRadioPanel(root, cfg) {
             COMP: Math.max(0, Math.min(20, calibrateNumeric('Compression', num(raw.COMP)))),
             IDD: calibrateNumeric('IDD', num(raw.IDD)),
         };
+        v.PO *= 200 / poFullScale;   // txMeterFraction's PO is out of 200 W
         for (const [k, val] of Object.entries(v)) panel.setTxMeter(k, txMeterFraction(k, val));
     }
 
@@ -1074,7 +1097,7 @@ export function startYaesuRadioPanel(root, cfg) {
 // meters). It needs the radio's scope span for click-to-tune, so a
 // RadioScopeControl is kept here with no visible controls. It reads the
 // radio when the Radio screen is shown, not at page load.
-function startRadioScreen(slot, { model, dual, scopeCat } = {}) {
+function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
     if (!slot) return null;
     const img = document.createElement('img');
     img.alt = '';
@@ -1143,7 +1166,7 @@ function startRadioScreen(slot, { model, dual, scopeCat } = {}) {
         scope = new RadioScopeControl(root);
     }
     ensureHotspotStyle();
-    const hotspots = new RadioDisplayHotspots(img, { debug: false, radioModel: model, dualReceiver: dual, getScopeControl: () => scope });
+    const hotspots = new RadioDisplayHotspots(img, { debug: false, radioModel: model, dualReceiver: dual, maxHz, getScopeControl: () => scope });
 
     return {
         show() {

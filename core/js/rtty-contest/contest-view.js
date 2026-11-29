@@ -102,7 +102,7 @@ const DEFAULT_STEP_HZ = 10;
 // heavy here, so the view starts thinner.
 export const TRACE_CHOICES_PX = [0.5, 0.8, 1.2, 2];
 const DEFAULT_TRACE_PX = 0.8;
-export const POPOUT_PARTS = ['spectrum', 'waterfall', 'both', 'tuner', 'decode', 'wheel'];
+export const POPOUT_PARTS = ['spectrum', 'waterfall', 'both', 'tuner', 'decode', 'wheel', 'audio'];
 const POPOUT_SIZES = {
     spectrum: { width: 1100, height: 380 },
     waterfall: { width: 1100, height: 520 },
@@ -110,11 +110,12 @@ const POPOUT_SIZES = {
     tuner: { width: 380, height: 620 },
     decode: { width: 560, height: 420 },
     wheel: { width: 560, height: 330 },
+    audio: { width: 1000, height: 600 },
 };
-const POPOUT_LABELS = { spectrum: 'SPECTRUM', waterfall: 'WATERFALL', both: 'BOTH', tuner: 'RTTY TUNER', decode: 'POP OUT', wheel: 'POP OUT' };
+const POPOUT_LABELS = { spectrum: 'SPECTRUM', waterfall: 'WATERFALL', both: 'BOTH', tuner: 'RTTY TUNER', decode: 'POP OUT', wheel: 'POP OUT', audio: 'AUDIO' };
 // What each part is called in a sentence and on a key of its own.
-const PART_NAMES = { both: 'spectrum and waterfall', decode: 'decoded text', wheel: 'VFO wheel' };
-const PART_KEYS = { tuner: 'TUNER', decode: 'DECODE', wheel: 'VFO WHEEL' };
+const PART_NAMES = { both: 'spectrum and waterfall', decode: 'decoded text', wheel: 'VFO wheel', audio: 'audio waterfall' };
+const PART_KEYS = { tuner: 'TUNER', decode: 'DECODE', wheel: 'VFO WHEEL', audio: 'AUDIO' };
 
 /**
  * What the main page still draws, given which windows are out:
@@ -362,6 +363,9 @@ body>#rttyTunerDialog{width:100% !important;height:100vh;border:0 !important;bor
  * @param {() => void} [opts.onDock]  the window's DOCK key
  * @param {(part:string) => string} [opts.windowUrl]  the main page: the window for a part;
  *        without it there are no pop-outs
+ * @param {string} [opts.audioUrl]  the main page: the app's audio waterfall page (the radio's
+ *        receive audio, with a click to tune). With it and windowUrl, POP OUT has an AUDIO
+ *        key that opens it in a window of its own, saved in layouts like the other windows
  * @param {string} [opts.windowName='rtty-contest-']  names the pop-outs, their channels and places
  * @param {(out:boolean) => void} [opts.onTunerOut]  the tuner window opened or closed: the
  *        docked tuner must stand still while it is out, or the two fight over the audio
@@ -549,6 +553,10 @@ export function mountContestView(root, opts) {
         brightVal,
         key('+', 'Brighter waterfall: weak signals show up more', () => nudgeBright(BRIGHT_STEP_DB), 'rc-pm rc-bright-up'));
     brightGrp.title = 'Lifts weak signals in the waterfall only, in dB. The spectrum trace is not changed';
+    // The Sharp look (spectrum-view.js, value 'audio'): a sharp thin line and the audio
+    // waterfall's colours. One setting for the page, both receivers.
+    let look = store.get(own + 'look', 'audio') === 'classic' ? 'classic' : 'audio';   // Sharp unless Classic was picked
+    const lookKey = key('CLASSIC', 'The spectrum look. Press to switch. SHARP draws it like the audio waterfall: a thin line with no smoothing, and the audio waterfall colours spread over the same levels as the trace (the default). CLASSIC is the filled trace; the faintest traces in the noise stand out a little better there', () => setLook(look === 'audio' ? 'classic' : 'audio'), 'rc-look');
     const fitKey = key('FIT', 'Fit the range to the strongest signal of the last few seconds (or double-click the bar between the spectrum and the waterfall)', () => fitNow(), 'rc-fit');
     const swapKey = key('WF ON TOP', 'Put the waterfall above the spectrum', () => setOrder(!wfFirst), 'rc-swap');
     // Bruce VK2RT: a station is remembered by where it sits, so the screen
@@ -572,6 +580,7 @@ export function mountContestView(root, opts) {
     traceSel.addEventListener('change', () => setTrace(Number(traceSel.value), true));
     if (part !== 'waterfall') scope.append(refGrp, autoKey, rangeGrp, fitKey);
     if (part !== 'spectrum') scope.append(brightGrp);
+    scope.append(lookKey);
     if (isMain || part === 'both') scope.append(swapKey);
     scope.append(fixedKey);
     scope.append(stepSel);
@@ -592,6 +601,10 @@ export function mountContestView(root, opts) {
         for (const p of ['spectrum', 'waterfall', 'both']) {
             popBtns[p] = key(POPOUT_LABELS[p], '', () => togglePopout(p), 'rc-pop-' + p);
             popGrp.append(popBtns[p]);
+        }
+        if (opts.audioUrl) {
+            popBtns.audio = key(POPOUT_LABELS.audio, '', () => togglePopout('audio'), 'rc-pop-audio');
+            popGrp.append(popBtns.audio);
         }
         popGrp.style.marginLeft = 'auto';
         scope.append(popGrp);
@@ -1017,9 +1030,16 @@ export function mountContestView(root, opts) {
         const l = levels[r.id];
         pane.setLevels({ auto: l.auto, ref: l.ref });
         if (l.range != null) pane.setSettings({ range: l.range });
-        pane.setSettings({ bright: l.bright });
+        pane.setSettings({ bright: l.bright, look });
         panes[r.id] = pane;
         holders[r.id] = holder;
+    }
+
+    function setLook(v) {
+        look = v;
+        store.set(own + 'look', v);
+        for (const p of Object.values(panes)) p.setSettings({ look });
+        drawScope();
     }
 
     function setTrace(px, keep) {
@@ -1092,6 +1112,9 @@ export function mountContestView(root, opts) {
         swapKey.setAttribute('aria-pressed', wfFirst ? 'true' : 'false');
         fixedKey.classList.toggle('on', fixed);
         fixedKey.setAttribute('aria-pressed', fixed ? 'true' : 'false');
+        lookKey.textContent = look === 'audio' ? 'SHARP' : 'CLASSIC';
+        lookKey.classList.toggle('on', look === 'audio');
+        lookKey.setAttribute('aria-pressed', look === 'audio' ? 'true' : 'false');
     }
     function setLevel(patch) {
         const l = levels[receiver] = tidyLevels({ ...levels[receiver], ...patch });
@@ -1127,7 +1150,7 @@ export function mountContestView(root, opts) {
     }
     // The pop-outs (main page only).
     const hosts = {};
-    const out = { spectrum: false, waterfall: false, both: false, tuner: false, decode: false, wheel: false };
+    const out = { spectrum: false, waterfall: false, both: false, tuner: false, decode: false, wheel: false, audio: false };
     function drawOut() {
         // A window shows its own part; the main page what has not gone out.
         const left = part === 'wheel' ? 'none' : part ?? partsLeft(out);
@@ -1136,6 +1159,11 @@ export function mountContestView(root, opts) {
         for (const g of stackGrabs) g.hidden = left === 'none';
         for (const [p, b] of Object.entries(popBtns)) {
             b.classList.toggle('on', out[p]);
+            if (p === 'audio') {
+                b.title = out.audio ? 'The audio waterfall is in its window: click to close it'
+                    : "Open the radio's receive audio in a waterfall window: click a signal there to tune it onto the target line";
+                continue;
+            }
             b.title = out[p] ? `The ${p === 'both' ? 'spectrum and waterfall are' : p + ' is'} in a window: click to dock`
                 : `Open the ${p === 'both' ? 'spectrum and waterfall' : p} in a window of its own, for another monitor`;
         }
@@ -1244,9 +1272,12 @@ export function mountContestView(root, opts) {
             if (p === 'tuner' && !opts.tuner) continue;
             if (p === 'decode' && !decodePop) continue;
             if (p === 'wheel' && !wheelPop) continue;
+            if (p === 'audio' && !opts.audioUrl) continue;
             hosts[p] = new PopoutHost({
                 name: winName + p,
-                url: opts.windowUrl(p),
+                // The audio waterfall is the app's own page, told which window it is.
+                url: p === 'audio' ? opts.audioUrl + (opts.audioUrl.includes('?') ? '&' : '?') + 'window=' + encodeURIComponent(winName + p)
+                    : opts.windowUrl(p),
                 defaultSize: POPOUT_SIZES[p],
                 onChange: o => {
                     if (o) recallClashing(p);

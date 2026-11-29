@@ -79,6 +79,10 @@ namespace Yaesu_Web_Control.Controllers
             {
                 var soapy = scan.Devices;
 
+                // One driver crashed and the others were scanned on their own
+                // (#404): the note names it.
+                if (scan.Message != null) notes.Add(scan.Message);
+
                 // Always record the raw enumerate result — a plain device count plus
                 // the driver of each hit. When a user reports "my RTL-SDR works in
                 // other apps but not here", this one line separates "SoapySDR saw it
@@ -156,6 +160,7 @@ namespace Yaesu_Web_Control.Controllers
             if (AccScope.ModelHasAcc(_settings.GetCachedSettings().RadioModel))
             {
                 all.Add(new SdrDeviceInfo(AccScope.MainKey, AccScope.MainLabel, "radio"));
+                if (AccScope.ModelHasAccSub(_settings.GetCachedSettings().RadioModel))
                 all.Add(new SdrDeviceInfo(AccScope.SubKey,  AccScope.SubLabel,  "radio"));
             }
 
@@ -198,6 +203,24 @@ namespace Yaesu_Web_Control.Controllers
                 }
                 all.Add(new SdrDeviceInfo(key, label, driver));
                 _logger.LogDebug("SDR: surfaced active worker device {Key} (VFO {Vfo}) — direct enumeration hid it", key, vfo);
+            }
+
+            // An RSPduo is listed once per tuner, but while one tuner streams
+            // the API hides the whole box, so its other tuner vanished from
+            // the list too (#165, Bruce VK2RT on #161). Put it back, so a
+            // receiver can be switched to the other socket, and say why the
+            // two can't run at once: YWC runs an RSPduo on one tuner at a
+            // time (USER_MANUAL 15.3).
+            foreach (var key in inUseKeys.ToList())
+            {
+                var other = SdrplayDevice.OtherRspDuoTunerKey(key);
+                if (other == null || inUseKeys.Contains(other))
+                    continue;
+                if (!all.Any(d => string.Equals(d.Key, other, StringComparison.OrdinalIgnoreCase)))
+                    all.Add(new SdrDeviceInfo(other, SdrplayDevice.LabelForKey(other), "sdrplay"));
+                notes.Add($"{SdrplayDevice.LabelForKey(key)} is streaming now. To use the RSPduo's other " +
+                          "socket, choose its other tuner for the same receiver. YWC runs an RSPduo on " +
+                          "one tuner at a time, so it can't feed both VFO A and VFO B yet.");
             }
 
             // Only surface the "no SDRplay devices found" / "no devices detected"

@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <style>html, body { margin: 0; height: 100%; background: #0b0d10; overflow: hidden; }</style>
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </head>
 <body>
     <div id="rttyContest"></div>
@@ -63,6 +64,7 @@
         startYaesuRttyContest(document.getElementById('rttyContest'), {
             conn,
             model: '@Model.RadioModel',
+            limitedCat: @(Model.LimitedCat ? "true" : "false"),
             dual: @(Model.IsDual ? "true" : "false"),
             sdrB: @(sdrB ? "true" : "false"),
             maxPowerW: @Model.MaxPower,
@@ -79,6 +81,9 @@
             windowUrl: p => p === 'tuner' ? '/RttyTuner?contest=true'
                 : p === 'decode' ? '/RttyTuner?contest=true&decode=true'
                 : '/rtty-contest/window?p=' + p,
+            // AUDIO on the POP OUT bar: the radio's receive audio in a
+            // waterfall window, a click on a signal tunes it onto the line.
+            audioUrl: '/audio-waterfall',
             // Named layouts, kept on the server apart from Experimental's.
             layoutsApi: '/api/rttycontestlayouts',
             onTunerOut: out => {
@@ -113,6 +118,9 @@
                     { label: 'Labels', href: '/Labels' },
                     { label: 'Meter Calibration', href: '/MeterCalibration' },
                     { label: 'Diagnostics', href: '/Diagnostics' },
+                ] },
+                { group: 'RECEIVE', items: [
+                    { label: 'Audio Waterfall', href: '/audio-waterfall', title: "The radio's USB audio with mode guesses; click a signal to tune to it" },
                 ] },
                 { group: 'CW', items: [
                     { label: 'CW Paddle', href: '/CwPaddle', title: 'Key the radio from a paddle on a MIDI adapter' },

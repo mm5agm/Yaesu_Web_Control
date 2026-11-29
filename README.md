@@ -1,7 +1,7 @@
 
 # Yaesu Web Control
 
-![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.5-blue?style=flat-square)
+![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.6-blue?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Yaesu_Web_Control/latest/Yaesu_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-blue?style=flat-square)
 
@@ -15,7 +15,7 @@ Yaesu Web Control (YWC) runs a Yaesu HF transceiver from a browser on your PC, t
 
 I wrote YWC because I can't see the FTdx101MP's controls without using a magnifying glass. The Classic page was written specifically with partially sighted operators in mind, so that they can operate the radio with a screen reader and voice control. Everything else has grown from there.
 
-![The Classic page: meters, the radio's screen over HDMI with its scope controls, an SDR spectrum for each receiver, and a card for each VFO](pictures/Classic.png)
+![The Classic page: meters, the radio's screen over HDMI with its scope controls and each receiver's audio scope from the ACC board, a spectrum and waterfall for each receiver with the FT8 signals, and a card for each VFO](pictures/Classic.png)
 
 ## What it does
 
@@ -29,6 +29,7 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 **See the band**
 
 - **[SDR spectrum and waterfall](USER_MANUAL.md#63-sdr-spectrum-display)** from an SDR on the radio's IF output, one per receiver on an FTdx101. Spans run from 1 kHz to 2 MHz, the IF passband is drawn on the trace, and a click tunes to the signal. Please read the [SDR safety warning](#sdr-safety) first. **The FT-710 needs no SDR:** it can [send its own scope over the USB lead](USER_MANUAL.md#ft-710-the-radios-own-scope-no-sdr-needed-experimental). **Nor does the FTdx101MP or FTdx101D:** a small ESP32-S3 board on the rear ACC socket [brings in the radio's own Main and Sub scope](USER_MANUAL.md#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental), with **Refine** to settle the noise floor so weak signals stand out. *Experimental, and Windows only.*
+- **[Sharp look](USER_MANUAL.md#523-radio-panel)** for every spectrum, the default: a crisp thin trace and a waterfall that shows far more. **Classic**, the smoothed trace, is a click away. The very faintest traces stand out a little better there, so try it when you're hunting weak DX.
 - **[Radio Display](USER_MANUAL.md#19-radio-display)**: the radio's own screen in the browser, captured from its DVI-D socket with an HDMI-to-USB stick. Click a signal to tune to it, and click the readouts and soft-buttons, with the radio's [scope controls](USER_MANUAL.md#194-cat-scope-controls) beside it. By Fabio. Please read the [DVI-D safety warning](#dvi-d-safety) first, and set the radio's EXT MONITOR PIXEL menu to 800x600.
 - **[DX spots](USER_MANUAL.md#517-dx-spots-list)** on the spectrum, and a [watch list](USER_MANUAL.md#514-dx-watch-panel) that alerts you when a callsign or prefix appears.
 
@@ -43,13 +44,13 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 - **[Memory banks](USER_MANUAL.md#8-radio-memories)** with ADIF import, **[pop-out windows](USER_MANUAL.md#521-pop-out-windows)** for a second monitor, and **[WSJT-X, Log4OM, JTAlert and GridTracker](USER_MANUAL.md#9-external-applications)** alongside.
 
 
-![The Radio Display: the radio's TFT captured over HDMI, with the scope controls docked beside it](pictures/Radio_Display_Docked.png)
+![The Radio Display: the radio's TFT captured over HDMI, with the scope controls docked beside it. Open in their MULTI group are the Main and Sub audio scopes from the ACC board: the AF-FFT from 0 to 4 kHz above an audio waterfall of the FT8 signals.](pictures/Radio_Display_Docked.png)
 
 ## Release Notes
 
-**v2.5.5 brings the FTdx101's own scope, from its ACC socket, and a much better SDR spectrum.** A small ESP32-S3 board on the FTdx101's rear ACC socket shows the radio's Main and Sub scope in YWC, with no SDR needed ([Yaesu ACC Spectrum](https://github.com/mm5agm/Yaesu_ACC_Spectrum)). The SDR spectrum shows its true 500 kHz span, runs at 25 frames a second at every span, and keeps weak signals on a busy band. RTTY Contest gains SPOTS and WF BRIGHT, and Settings has a search box.
+**v2.5.6 brings a Spot Map, FT8 Tiles, N1MM Logger+ sharing the radio, and an audio waterfall for every radio.** The Spot Map shows who hears you and who you hear, live, on a second monitor. FT8 Tiles works FT8 with one click per tile, for a switch, eye gaze or voice. The radio menu file saves the front panel too, four more radios can be chosen for testing, and Settings opens in a window of its own with tabs.
 
-[All of v2.5.5](RELEASE_HISTORY.md#2026-11-15---v255) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
+[All of v2.5.6](RELEASE_HISTORY.md#2026-11-29---v256) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
 
 ## Supported transceivers
 
@@ -61,6 +62,9 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 | FT-710 | 100 W | Single | Two VFOs; no rear-panel IF output, but can show its own scope over USB with no SDR (experimental) |
 | FTDX3000 | 100 W | Single | Two VFOs; no memory tag (MT) command |
 | FT-991A | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; C4FM; new in v2.5.3 — built from the 991A's CAT manual and still being tested on a real radio |
+| FT-847 | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; its older CAT reaches frequency, mode, the S-meter and the power meter only, so YWC hides the other controls. New, built from the FT-847 manual and not yet tested on a real radio — see [the FT-847 notes](USER_MANUAL.md#the-ft-847) |
+| FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT as the FT-847: frequency, mode and meters only. New in v2.5.6-pre10, built from the manuals and not yet tested on a real radio — see [the FT-817, FT-818, FT-857 and FT-897 notes](USER_MANUAL.md#the-ft-817-ft-818-ft-857-and-ft-897) |
+| FT-857 / FT-897 | 100 W (50 W on 2 m, 20 W on 70 cm) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT: frequency, mode and meters only. New in v2.5.6-pre10, not yet tested on a real radio |
 | FTDX5000MP | 200 W | Dual | New — available to test; power meter calibration still being refined |
 | FTDX5000D | 200 W | Dual | New — available to test; power meter calibration still being refined |
 

@@ -1,3 +1,4 @@
+@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
@@ -11,6 +12,7 @@
     <script type="importmap">{}</script>
 
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/limited-cat.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme-yaesu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/gauge-debug.css" />
     <link rel="stylesheet" href="~/css/closer-to-raw-power.css" asp-append-version="true" />
@@ -39,7 +41,7 @@
         window.MeterFormatters = MeterFormatters;
     </script>
 </head>
-<body class="ywc-flex-body">
+<body class="ywc-flex-body@(Yaesu_Web_Control.Services.RadioCapabilities.HasLimitedCat(LayoutRadioState.RadioModel) ? " ywc-limited-cat" : "")">
     <header class="ywc-flex-nav sticky-top">
         <a class="ywc-flex-brand" asp-area="" asp-page="/FlexUi">Yaesu Web Control
             <small class="text-muted fw-normal" style="font-size:0.6em;">v@(AppVersion.Display)</small>
@@ -48,6 +50,7 @@
             <a asp-area="" asp-page="/Index">Classic Home</a>
             <a asp-area="" asp-page="/FlexUi" aria-current="page"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i> Experimental UI</a>
             <a asp-area="" asp-page="/RadioPanel"><i class="bi bi-broadcast" aria-hidden="true"></i> Radio</a>
+            <a asp-area="" asp-page="/AudioWaterfall">Audio Waterfall</a>
             <a asp-area="" asp-page="/CwPaddle">CW Paddle</a>
             <a asp-area="" asp-page="/Settings">Settings</a>
             <a asp-area="" asp-page="/Memories">Memories</a>
@@ -69,6 +72,7 @@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
     <script src="~/js/flexui/site.js" asp-append-version="true"></script>
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
     @* Puts the clicked movable dialog in front of the others. Shared with IWC,
        from core/js/dialogs/; same tag as _Layout.cshtml so the Flex and Classic
        pages stack dialogs the same way. *@

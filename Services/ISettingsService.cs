@@ -19,5 +19,12 @@ namespace Yaesu_Web_Control.Services
         /// <summary>Drop the in-memory cache so the next GetSettingsAsync re-reads from disk.
         /// Used after an import overwrites the file externally.</summary>
         void InvalidateCache();
+
+        /// <summary>
+        /// True when this start found no settings file: a new installation.
+        /// YWC then opens on the Settings page so the person can choose the
+        /// radio's port before anything else.
+        /// </summary>
+        bool IsFirstRun => false;
     }
 }

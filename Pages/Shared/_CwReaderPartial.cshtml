@@ -46,6 +46,12 @@
     #cwReaderDialog .cw-tok-rst  { color:#c9a6ff; }
     #cwReaderDialog .cw-tok-call { color:#ffd24a; font-weight:600; }
     #cwReaderDialog .cw-tok-call1 { color:#a08a3c; }
+    /* With the N1MM spot feed on (Settings, N1MM Logger+), a click on a call
+       spots it for N1MM's band map. */
+    #cwReaderDialog .cwr-spotfeed .cw-tok-call,
+    #cwReaderDialog .cwr-spotfeed .cw-tok-call1 { cursor:pointer; }
+    #cwReaderDialog .cwr-spotfeed .cw-tok-call:hover,
+    #cwReaderDialog .cwr-spotfeed .cw-tok-call1:hover { text-decoration:underline; }
     .cwr-legend { font-size: 0.72rem; color:#89a; }
     /* Shown only in the pop-out, which stays open when the mode leaves CW
        rather than vanishing off a second monitor. */

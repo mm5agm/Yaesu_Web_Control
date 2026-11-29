@@ -1,5 +1,14 @@
 ﻿@page
 @model Yaesu_Web_Control.Pages.SettingsModel
+@{
+    // The Settings link in the menu opens this page in a window of its own,
+    // like Settings... in WSJT-X: /Settings?window=settings, with no menu bar,
+    // the tabs along the top and Save always in view. /Settings on its own is
+    // the same page in the main window, as before.
+    var settingsWindow = Request.Query["window"] == "settings";
+    if (settingsWindow) ViewData["Popout"] = true;
+    ViewData["Title"] ??= "Settings";
+}
 
 <style>
     /* Collapsible Settings sections — native <details>/<summary> for
@@ -44,9 +53,35 @@
         padding: 1rem;
         border-top: 1px solid #dee2e6;
     }
+    /* The Settings window: tabs stuck to the top, search under them. One Save bar, always at the bottom. */
+    .ywc-popout .settings-tabs { position: sticky; top: 0; z-index: 1011; padding-top: .5rem; }
+    .ywc-popout .settings-search { top: var(--settings-tabs-h, 0); }
+    #settingsActions { position: sticky; bottom: 0; z-index: 1005; background: var(--bs-body-bg, #fff);
+        border-top: 1px solid #dee2e6; padding: .6rem 0; margin: 0 !important; }
+    .settings-link-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem; }
+    .settings-link-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; padding: .6rem .5rem;
+        border: 1px solid #dee2e6; border-radius: .5rem; background: var(--bs-tertiary-bg, #f8f9fa); color: var(--bs-body-color, #212529); font-weight: 600; }
+    .settings-link-tile i { font-size: 1.5rem; }
+    .settings-link-tile:hover { background: rgba(13,110,253,.12); }
 </style>
 
-<div class="mt-4">
+<div class="@(settingsWindow ? "mt-0" : "mt-4")">
+    @* Settings tabs: each section below says which tab it's under with
+       data-tab; core/js/settings/settings-tabs.js does the rest. Hidden until
+       that script runs, so without it the page is the long one. *@
+    <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
+        <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
+        <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
+        <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
+        <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
+        <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
+        <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+        <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
+        <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
+        <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
+        <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
+    </nav>
+
     <div id="settingsSearch"></div>
 
     @* Restart-required banner — shown when a setting like the radio model was
@@ -63,7 +98,7 @@
                     Most settings take effect immediately, but this one needs a restart so every part of the app — and any open browser tabs from before the change — picks up the new value cleanly.
                 </div>
             </div>
-            <form method="post" asp-page-handler="Restart" class="m-0">
+            <form method="post" asp-page-handler="Restart" asp-route-window="@(settingsWindow ? "settings" : null)" class="m-0">
                 <button type="submit" class="btn btn-warning fw-bold"
                         title="Stop the app and relaunch it. Your browser will briefly show the 'Yaesu Web Control has stopped' overlay; reload this tab when the app is back.">
                     <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Restart Now
@@ -73,7 +108,7 @@
     }
 
     <!-- Network Access URLs Card -->
-    <div class="row mb-4">
+    <div class="row mb-4" data-tab="overview network">
         <div class="col-lg-6 mb-4 mb-lg-0">
             <div class="card border-info h-100">
                 <div class="card-header bg-info text-white">
@@ -194,10 +229,23 @@
         </div>
     </div>
 
+    @* Setup that lives on pages of its own, so the Overview tab points at it. *@
+    <div class="card mb-4" data-tab="overview">
+        <div class="card-header"><h4 class="mb-0"><i class="bi bi-sliders" aria-hidden="true"></i> More setup pages</h4></div>
+        <div class="card-body">
+            <div class="settings-link-tiles">
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/ApplicationSetup"><i class="bi bi-sliders" aria-hidden="true"></i><span>Application Setup</span><small class="fw-normal">WSJT-X UDP, FT8 Tiles, program buttons</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/Labels"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accessibility Labels</span><small class="fw-normal">Names screen readers say</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window href="/MeterCalibration"><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Meter Calibration</span><small class="fw-normal">Line up the meters with the radio</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/Diagnostics"><i class="bi bi-activity" aria-hidden="true"></i><span>Diagnostics</span><small class="fw-normal">Logs and checks for a problem</small></a>
+            </div>
+        </div>
+    </div>
+
     <form method="post" id="settingsForm">
 
     <!-- Accessibility section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-universal-access" aria-hidden="true"></i>&nbsp;Accessibility</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -260,7 +308,7 @@
     @if (Model.IsWindowsHost)
     {
     <!-- Voice Control section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-mic-fill" aria-hidden="true"></i>&nbsp;Voice Control</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -368,19 +416,7 @@
                     the source of any language pack you import, or you're hand-authoring your own commands.
                 </div>
             </div>
-            <!-- Inline Save Settings: the Voice Control section is very long, so
-                 this lets the settings above be saved without scrolling all the
-                 way to the button at the bottom of the page. Same submit as the
-                 main button; the Voice Phrases below save separately. -->
-            <div class="mb-3 pt-2 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">
-                    Saves all settings on this page. The Voice Phrases below save
-                    separately with their own <em>Save phrases</em> button.
-                </span>
-            </div>
+            <div class="form-text mt-2">The Voice Phrases below have their own <em>Save phrases</em> button; everything else saves with <strong>Save Settings</strong> at the bottom.</div>
             <!-- Voice Phrases editor -->
             <div class="mb-3">
                 <label class="form-label fw-semibold">Voice Phrases</label>
@@ -1475,18 +1511,29 @@
             // (e.g. the same trigger word accidentally added to two
             // different commands, which SAPI would then match ambiguously).
             function ywcCheckDuplicatePhrases() {
-                const seen = new Map(); // lowercased phrase -> count
+                // A value word ("off" in setAttenuator.vocab.off) is only ever said
+                // after its command's trigger ("attenuator off", "preamp off"), so it
+                // can repeat across commands; it only clashes inside its own command.
+                // Triggers, simple commands and custom commands are said on their own,
+                // so they must be unique everywhere.
+                const scopeOf = input => {
+                    const path = input.getAttribute('data-path') || '';
+                    const i = path.indexOf('.vocab.');
+                    return i > 0 ? path.slice(0, i) : '';
+                };
+                const keyOf = (input, p) => scopeOf(input) + '|' + p.toLowerCase();
+                const seen = new Map(); // scope|lowercased phrase -> count
                 document.querySelectorAll('#voicePhrasesEditor input[data-path], #voicePhrasesEditor .macro-phrases').forEach(input => {
                     input.classList.remove('is-invalid');
                     for (const p of strToPhrases(input.value)) {
-                        const key = p.toLowerCase();
+                        const key = keyOf(input, p);
                         seen.set(key, (seen.get(key) || 0) + 1);
                     }
                 });
-                const dupes = [...seen.entries()].filter(([, count]) => count > 1).map(([p]) => p);
+                const dupeKeys = new Set([...seen.entries()].filter(([, count]) => count > 1).map(([k]) => k));
+                const dupes = [...new Set([...dupeKeys].map(k => k.slice(k.indexOf('|') + 1)))];
                 document.querySelectorAll('#voicePhrasesEditor input[data-path], #voicePhrasesEditor .macro-phrases').forEach(input => {
-                    const phrases = strToPhrases(input.value).map(p => p.toLowerCase());
-                    if (phrases.some(p => dupes.includes(p))) input.classList.add('is-invalid');
+                    if (strToPhrases(input.value).some(p => dupeKeys.has(keyOf(input, p)))) input.classList.add('is-invalid');
                 });
                 const warnEl = document.getElementById('phrasesDuplicateWarning');
                 if (warnEl) {
@@ -1788,7 +1835,7 @@
     }
 
     <!-- Radio & CAT -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="radio" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-broadcast" aria-hidden="true"></i>&nbsp;Radio &amp; CAT</summary>
         <div class="section-body">
                 <h5 class="mb-3">Radio Connection</h5>
@@ -1803,6 +1850,11 @@
                                 <option value="FTDX5000MP">FTDX5000MP</option>
                                 <option value="FTDX5000D">FTDX5000D</option>
                                 <option value="FT-991A">FT-991A</option>
+                                <option value="FT-847">FT-847</option>
+                                <option value="FT-817">FT-817 / FT-817ND</option>
+                                <option value="FT-818">FT-818ND</option>
+                                <option value="FT-857">FT-857 / FT-857D</option>
+                                <option value="FT-897">FT-897 / FT-897D</option>
                             </select>
                             <div class="form-text">
                                 <strong>FTdx101MP:</strong> 200W output, dual receivers (VFO A + VFO B shown by default)<br />
@@ -1812,7 +1864,10 @@
                                 <strong>FTDX3000:</strong> 100W output, single receiver, SDR IF output available (9 MHz)<br />
                                 <strong>FTDX5000MP:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
                                 <strong>FTDX5000D:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
-                                <strong>FT-991A:</strong> 100W output (50W on 2 m / 70 cm), single receiver, HF + 6 m + 2 m + 70 cm; new profile, testing in progress
+                                <strong>FT-991A:</strong> 100W output (50W on 2 m / 70 cm), single receiver, HF + 6 m + 2 m + 70 cm; new profile, testing in progress<br />
+                                <strong>FT-847:</strong> 100W output (50W on 2 m / 70 cm), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 37 (CAT RATE, 4800 by default) and use a null-modem cable; new profile, testing in progress<br />
+                                <strong>FT-817 / FT-818:</strong> 5W (FT-818: 6W), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 14 (CAT RATE, 4800 by default); the CAT cable goes in the ACC jack; new profile, testing in progress<br />
+                                <strong>FT-857 / FT-897:</strong> 100W (50W on 2 m, 20W on 70 cm), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 019 (CAT RATE, 4800 by default) and menu 020 to CAT; the CAT cable goes in the CAT/LINEAR jack; new profile, testing in progress
                             </div>
                             <span asp-validation-for="Settings.RadioModel" class="text-danger"></span>
                         </div>
@@ -1910,10 +1965,11 @@
                                     <span class="visually-hidden">Refresh</span>
                                 </button>
                             </div>
+                            <div id="serialPortHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                             @if (Model.IsWindowsHost)
                             {
                                 <div class="form-text">
-                                    Choose the radio's <strong>Enhanced</strong> (CAT) COM port — not Standard / TX-control if two appear.
+                                    Choose the radio's <strong>Enhanced</strong> (CAT) COM port, marked ★ in the list — not the Standard one.
                                     Use Refresh if you just plugged the radio in.
                                 </div>
                             }
@@ -1928,11 +1984,14 @@
                         </div>
                         <div class="mb-3">
                             <label asp-for="Settings.BaudRate" class="form-label">Baud Rate</label>
+                            @* No hard-coded "selected" here: asp-for marks the saved rate, and a
+                               second selected option (38400 came last) won in the browser, so
+                               every save turned 4800/9600/19200 into 38400 (Felix DF3FX, D#379). *@
                             <select asp-for="Settings.BaudRate" class="form-select">
                                 <option value="4800">4800</option>
                                 <option value="9600">9600</option>
                                 <option value="19200">19200</option>
-                                <option value="38400" selected>38400 (Default)</option>
+                                <option value="38400">38400 (Default)</option>
                                 <option value="57600">57600</option>
                                 <option value="115200">115200</option>
                             </select>
@@ -1999,18 +2058,159 @@
                                 from the frequency.
                             </div>
                         </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
+        </div>
+    </details>
+
+    <!-- Transmit alerts (Discussion #257) -->
+    <details class="settings-section" data-tab="radio" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>&nbsp;Transmit alerts (high SWR, high ALC)</summary>
+        <div class="section-body">
+                <p class="form-text mt-0">
+                    A large red box at the top of every page while you transmit into a high SWR, or overdrive a
+                    data mode. It works whichever program is keying the radio (N1MM, WSJT-X, a logger), as long as a
+                    Yaesu Web Control page is open. After the transmission it stays, with the peak, until you dismiss
+                    it. Yaesu Web Control only reads the meters; it never stops the transmission itself.
+                </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.TxAlertEnabled" />
+                    <label class="form-check-label" asp-for="Settings.TxAlertEnabled">Show transmit alerts</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.TxAlertSwrLimit" class="form-label">SWR alert above (: 1)</label>
+                    <input asp-for="Settings.TxAlertSwrLimit" class="form-control" type="number" min="1.5" max="5" step="0.1" style="max-width: 10em" />
+                    <div class="form-text">
+                        In every mode. Read from the SWR meter with your meter calibration.
+                        <br /><strong>Default:</strong> 2.5 &nbsp;|&nbsp; <strong>Range:</strong> 1.5&ndash;5.0
+                    </div>
+                </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.TxAlertAlcEnabled" />
+                    <label class="form-check-label" asp-for="Settings.TxAlertAlcEnabled">Alert on high ALC in DATA and PSK modes</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.TxAlertAlcPercent" class="form-label">ALC alert above (% of the meter)</label>
+                    <input asp-for="Settings.TxAlertAlcPercent" class="form-control" type="number" min="10" max="100" step="1" style="max-width: 10em" />
+                    <div class="form-text">
+                        Only in DATA-L, DATA-U, DATA-FM and PSK, where the audio from the PC drives the radio and ALC
+                        means too much audio. Not in RTTY (FSK keys the radio, there is no audio) and not in SSB, where
+                        some ALC is normal.
+                        <br /><strong>Default:</strong> 50% &nbsp;|&nbsp; <strong>Range:</strong> 10&ndash;100%
+                    </div>
+                </div>
+        </div>
+    </details>
+
+    <!-- rigctld port for WSJT-X and loggers: its state only, nothing to set -->
+    <details class="settings-section" data-tab="programs" id="rigctldSettings">
+        <summary><i class="bi bi-plug" aria-hidden="true"></i>&nbsp;WSJT-X and loggers (rigctld)</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                WSJT-X, JTDX, Log4OM and other Hamlib programs control the radio through Yaesu Web Control on
+                port <strong>@Yaesu_Web_Control.Services.RigctldServer.RigctldPort</strong>. In WSJT-X choose
+                <strong>Hamlib NET rigctl</strong> with <strong>localhost:@Yaesu_Web_Control.Services.RigctldServer.RigctldPort</strong>.
+                If another program has the port when YWC starts, YWC tries again every few seconds.
+            </p>
+            @if (Model.RigctldStatus is { } rs)
+            {
+                <p class="form-text mb-0" id="rigctldStatus">
+                    @if (rs.Listening)
+                    {
+                        <span><i class="bi bi-check-circle text-success" aria-hidden="true"></i>&nbsp;Listening on port @Yaesu_Web_Control.Services.RigctldServer.RigctldPort. Programs connected: @rs.Clients.</span>
+                    }
+                    else
+                    {
+                        <span><i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>&nbsp;Not listening. @(rs.Why ?? "Starting.")</span>
+                    }
+                </p>
+            }
+        </div>
+    </details>
+
+    <!-- N1MM Logger+ CAT port (YWC #394) -->
+    <details class="settings-section" data-tab="programs" id="n1mmSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-diagram-3" aria-hidden="true"></i>&nbsp;N1MM Logger+</summary>
+        <div class="section-body">
+                <p class="form-text mt-0">
+                    Lets N1MM Logger+ control the radio while Yaesu Web Control has its COM port, with no port
+                    splitter. In N1MM, open <strong>Config, Configure Ports</strong>. On the radio's line set
+                    <strong>Port</strong> to <strong>TCP</strong>, <strong>Radio</strong> to your radio's model
+                    (<strong>FTDX101D</strong> for an FTdx101MP or D) and <strong>IP Addr:Port</strong> to
+                    <code>127.0.0.1:</code> and the port below.
+                </p>
+                <p class="form-text">
+                    N1MM's commands go to the radio as N1MM sends them, transmit included, the same as with a
+                    splitter. If N1MM's connection drops while it has the radio keyed, or keeps it keyed for
+                    over 3 minutes, Yaesu Web Control sends receive.
+                </p>
+                <p class="form-text">
+                    <strong>Start Yaesu Web Control first</strong>, then N1MM. If N1MM was already running, close it
+                    and start it again so it connects. For N1MM's CW macros, N1MM keys the radio's Standard COM port:
+                    give that port its own line in Configure Ports with CW/Other ticked, and set the radio's
+                    <strong>PC KEYING</strong> (in its CW menu) to the same pin N1MM uses for CW, usually
+                    <strong>RTS</strong>.
+                </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmCatServerEnabled" />
+                    <label class="form-check-label" asp-for="Settings.N1mmCatServerEnabled">Turn on the CAT port for N1MM</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.N1mmCatServerPort" class="form-label">Port</label>
+                    <input asp-for="Settings.N1mmCatServerPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                    <div class="form-text">
+                        <strong>Default:</strong> 4535. Not 4532, which is the rigctld port for WSJT-X and loggers.
+                        @if (Model.N1mmStatus is { } st)
+                        {
+                            <br /><span id="n1mmStatus">@(st.Listening ? $"Listening on port {st.Port}. N1MM connections: {st.Clients}." : "Not listening.")</span>
+                        }
+                    </div>
+                </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmCatServerAllowNetwork" />
+                    <label class="form-check-label" asp-for="Settings.N1mmCatServerAllowNetwork">Allow N1MM on another PC</label>
+                    <div class="form-text">
+                        Off: only N1MM on this PC can connect. On: any PC on your network can, so leave it off
+                        unless N1MM runs elsewhere, and then use this PC's address instead of 127.0.0.1.
+                    </div>
+                </div>
+                <h6 class="mt-4" id="n1mmSpotFeed">Spots for N1MM's band map</h6>
+                <p class="form-text mt-0">
+                    Click a callsign in the <strong>CW Reader</strong> and it goes to N1MM as a spot on the radio's
+                    frequency. It's in N1MM's band map and in the call-frame just above the callsign box: press the
+                    space bar to pull it in. In N1MM, open the <strong>Telnet</strong> window, go to the
+                    <strong>Clusters</strong> tab, click <strong>Edit List</strong> and add <code>127.0.0.1:7373</code>
+                    (or the port below), as for CW Skimmer. Put your callsign in <strong>Logon with</strong>, choose
+                    the entry and click <strong>Connect</strong>.
+                </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmSpotFeedEnabled" />
+                    <label class="form-check-label" asp-for="Settings.N1mmSpotFeedEnabled">Turn on the spot feed for N1MM</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.N1mmSpotFeedPort" class="form-label">Spot feed port</label>
+                    <input asp-for="Settings.N1mmSpotFeedPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                    <div class="form-text">
+                        <strong>Default:</strong> 7373.
+                        @if (Model.N1mmSpotFeedStatus is { } sf)
+                        {
+                            <br /><span id="n1mmSpotFeedStatus">@(sf.Listening ? $"Listening on port {sf.Port}. N1MM connections: {sf.Clients}." : "Not listening.")</span>
+                        }
+                    </div>
+                </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmSpotFeedRelayCluster" />
+                    <label class="form-check-label" asp-for="Settings.N1mmSpotFeedRelayCluster">Pass on the DX cluster's spots too</label>
+                    <div class="form-text">
+                        N1MM's Telnet window connects to one cluster at a time. With this on, the spots from the
+                        DX cluster set up in <strong>DX Cluster</strong> (further down this page) come through the spot feed as well, so
+                        N1MM loses nothing.
+                    </div>
+                </div>
+            <div class="form-text mt-2">After Save Settings the port changes within a few seconds, no restart needed.</div>
         </div>
     </details>
 
     <!-- Web / HTTP -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="network" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe" aria-hidden="true"></i>&nbsp;Web / HTTP</summary>
         <div class="section-body">
                 <h5 class="mb-3">Web Server</h5>
@@ -2018,7 +2218,7 @@
                             <label class="form-label">Network Interface</label>
                             <select asp-for="Settings.WebAddress" class="form-select" id="webAddressSelect">
                                 <option value="localhost">localhost (This PC only)</option>
-                                <option value="0.0.0.0" selected>All Interfaces (Recommended - works with DHCP and Static IP)</option>
+                                <option value="0.0.0.0">All Interfaces (Recommended - works with DHCP and Static IP)</option>
                                 @if (Model.NetworkAddresses != null)
                                 {
                                     @foreach (var addr in Model.NetworkAddresses)
@@ -2130,18 +2330,11 @@
                             <strong>External Applications:</strong> Configure WSJT-X, JTAlert, and Log4OM on the
                             <a asp-page="/ApplicationSetup" class="alert-link">Application Setup</a> page.
                         </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
     <!-- Remote Audio (browser ↔ radio USB) -->
-    <details class="settings-section" id="remoteAudioSection" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="audio" id="remoteAudioSection" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;Remote Audio</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -2169,6 +2362,17 @@
                     can stay off. Takes effect the next time the main page is opened.
                 </div>
             </div>
+            <div class="alert alert-light border mb-3" id="audioDeviceHelp">
+                <strong>Which do I pick?</strong>
+                You only need these two boxes for <strong>Remote Audio</strong> or the RX audio in the filter display.
+                If you use neither, leave both empty.
+                <br />
+                The radio's USB cable carries sound as well as CAT, and the computer sees it as a sound card,
+                usually called <strong>USB AUDIO CODEC</strong>.
+                For <strong>RX</strong> pick its recording side (Line or Microphone, the sound coming <em>from</em> the radio);
+                for <strong>TX</strong> pick its playback side (Speakers, the sound going <em>to</em> the radio).
+                When YWC can see which sound card is inside your Yaesu, it marks it <strong>&#9733;</strong> in the list.
+            </div>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label" for="audioRadioRxDevice">Radio RX device (capture)</label>
@@ -2177,10 +2381,11 @@
                         <option value="">(Select radio USB recording…)</option>
                     </select>
                     <span asp-validation-for="Settings.AudioRadioRxDevice" class="text-danger"></span>
+                    <div id="audioRxHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                     <div class="form-text">
-                        Radio USB <em>recording</em> endpoint — what you hear in the browser.
-                        Factory names are often <strong>Microphone (USB Audio CODEC)</strong> or <strong>Line (USB Audio CODEC)</strong>;
-                        if you renamed it in the OS (e.g. “FTDX101”), pick that. On Windows only <strong>WASAPI</strong> devices are listed.
+                        The sound <em>from</em> the radio: what you hear in the browser.
+                        Usually <strong>Line (USB AUDIO CODEC)</strong> or <strong>Microphone (USB AUDIO CODEC)</strong>;
+                        if you renamed it in Windows (e.g. “FTDX101”), pick that.
                     </div>
                 </div>
                 <div class="col-md-6">
@@ -2190,10 +2395,11 @@
                         <option value="">(Select radio USB playback…)</option>
                     </select>
                     <span asp-validation-for="Settings.AudioRadioTxDevice" class="text-danger"></span>
+                    <div id="audioTxHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                     <div class="form-text">
-                        Radio USB <em>playback</em> / Speakers endpoint — where browser mic audio is sent.
-                        Often <strong>Speakers (USB Audio CODEC)</strong>. Do <strong>not</strong> pick your PC speakers / headphones
-                        (that causes mic feedback). On Windows only <strong>WASAPI</strong> devices are listed.
+                        The sound going <em>to</em> the radio: your browser microphone.
+                        Usually <strong>Speakers (USB AUDIO CODEC)</strong>. Do <strong>not</strong> pick your PC speakers or headphones,
+                        or the microphone feeds back.
                     </div>
                 </div>
             </div>
@@ -2203,17 +2409,11 @@
                     RX / TX software gain is adjusted live via <strong>Mic &amp; Gain</strong> on the Index Remote Audio bar (or inline on the pop-out), not here.
                 </div>
             </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
     <!-- Radio Display (USB UVC / HDMI capture → MJPEG) -->
-    <details class="settings-section" id="radioDisplaySection">
+    <details class="settings-section" data-tab="radio" id="radioDisplaySection">
         <summary><i class="bi bi-display" aria-hidden="true"></i>&nbsp;Radio Display</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -2232,19 +2432,13 @@
                 <input class="form-check-input" type="checkbox" asp-for="Settings.VideoDisplayEnabled" id="videoDisplayEnabled" />
                 <label class="form-check-label" asp-for="Settings.VideoDisplayEnabled">Enable radio display</label>
             </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
     @if (Model.IsWindowsHost)
     {
     <!-- SDR Spectrum Display -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="audio" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary>
             <i class="bi bi-broadcast-pin" aria-hidden="true"></i>&nbsp;SDR Spectrum Display
             <button type="button" class="btn btn-outline-secondary btn-sm ms-auto"
@@ -2303,6 +2497,7 @@
                             blank if that VFO has no SDR.
                             On an FTdx101MP or D, the radio's own scope is in these lists too: choose
                             <strong>ACC scope, Main</strong> for VFO A and <strong>ACC scope, Sub</strong> for VFO B.
+                            On an FTdx10 there is only <strong>ACC scope, Main</strong>, for VFO A.
                         </div>
 
                         <label for="sdrDeviceDropdownA" class="form-label small fw-semibold mb-1">VFO A SDR</label>
@@ -2507,16 +2702,9 @@
                                 onclick="clearSdrDevice()">
                             <i class="bi bi-x-circle"></i> Disable SDR / Clear Device
                         </button>
-                        <div class="form-text">Removes the saved device; the spectrum panel will be hidden.</div>
+                        <div class="form-text">Removes the saved device and saves the settings; the spectrum panel will be hidden.</div>
                     </div>
                 </div>
-            </div>
-            <!-- Inline Save Settings so this long section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
             </div>
         </div>
     </details>
@@ -2530,7 +2718,7 @@
     }
 
     <!-- DX Cluster -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="programs" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe2" aria-hidden="true"></i>&nbsp;DX Cluster</summary>
         <div class="section-body">
                     <p class="text-muted mb-3">
@@ -2585,6 +2773,19 @@
                                 </div>
                             </div>
                             <div class="mb-3">
+                                <label asp-for="Settings.DxClusterPassword" class="form-label">
+                                    Password
+                                </label>
+                                <input asp-for="Settings.DxClusterPassword" class="form-control" type="password"
+                                       value="@Model.Settings.DxClusterPassword"
+                                       placeholder="Only if your cluster asks for one" autocomplete="off" />
+                                <div class="form-text">
+                                    Sent after the callsign, for clusters that ask for a password. Leave blank
+                                    if yours doesn't. Cluster logins aren't encrypted, so don't reuse a password
+                                    from anywhere else.
+                                </div>
+                            </div>
+                            <div class="mb-3">
                                 <label asp-for="Settings.DxSpotAgeMinutes" class="form-label">
                                     Spot age-off (minutes)
                                 </label>
@@ -2623,13 +2824,6 @@
                             (without saving) and shows what it returns.
                         </small>
                     </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
@@ -2702,7 +2896,7 @@
     }
 
     <!-- CW Memory Messages -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-keyboard" aria-hidden="true"></i>&nbsp;CW Memory Messages (M1–M5)</summary>
         <div class="section-body">
                     <p class="text-muted small mb-3">
@@ -2726,7 +2920,7 @@
     </details>
 
     <!-- CW Reader Mode -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;CW Reader Mode</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -2768,7 +2962,7 @@
     </details>
 
     <!-- RTTY Tuner -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-activity" aria-hidden="true"></i>&nbsp;RTTY Tuner</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -2915,7 +3109,7 @@
         </script>
     }
 
-    <div class="mt-4 mb-4">
+    <div class="mt-4 mb-4" id="settingsActions">
         <button type="submit" id="saveSettingsBtn" class="btn btn-primary btn-lg" data-save-success="@(isSaveSuccess ? "1" : "0")">
             <i class="bi @(isSaveSuccess ? "bi-check-circle-fill" : "bi-save")" id="saveSettingsIcon"></i>
             <span id="saveSettingsLabel">@(isSaveSuccess ? "Saved" : "Save Settings")</span>
@@ -2923,14 +3117,23 @@
         <button type="button" class="btn btn-success btn-lg ms-2" onclick="testConnection()">
             <i class="bi bi-plug"></i> Test Connection
         </button>
+        @if (settingsWindow)
+        {
+            <button type="button" id="settingsCloseBtn" class="btn btn-secondary btn-lg ms-2" onclick="window.close()">
+                <i class="bi bi-x-circle"></i> Close
+            </button>
+        }
+        else
+        {
         <a asp-page="/Index" class="btn btn-secondary btn-lg ms-2">
             <i class="bi bi-x-circle"></i> Cancel
         </a>
+        }
     </div>
     </form>
 
     <!-- Backup / Restore — outside the main form so the import button doesn't trigger a save -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="backup" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-box-arrow-up" aria-hidden="true"></i>&nbsp;Backup &amp; Restore</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -2963,14 +3166,14 @@
     </details>
 
     <!-- Radio menu save — the radio's own EX menu, not YWC's settings -->
-    <details class="settings-section">
+    <details class="settings-section" data-tab="radio">
         <summary><i class="bi bi-list-columns" aria-hidden="true"></i>&nbsp;Radio Menu</summary>
         <div class="section-body">
             <p class="text-muted">
                 Save the radio's own menu settings (the MENU button on the radio) to a text file you can open in Notepad,
                 and load them back. It is like the radio's MENU SAVE and MENU LOAD with an SD card, but the file shows every item by name and value.
                 This is not the same as Backup &amp; Restore above, which saves YWC's own settings, not the radio's.
-                Available for the FTdx101MP and FTdx101D.
+                Available for the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A. The FTDX10, FT-710 and FT-991A are new: testers wanted.
             </p>
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <button type="button" class="btn btn-outline-primary" id="radioMenuEditBtn">
@@ -3022,8 +3225,14 @@
                 </button>
                 <span id="radioMenuSaveStatus" class="ms-2 small" role="status"></span>
             </div>
+            <div id="radioMenuReminderLine" class="small mt-1" hidden></div>
             <p class="text-muted small mt-2">
-                Saving only reads from the radio; nothing on the radio is changed. It takes a few seconds.
+                Saving reads the menu, then the front panel settings: RF GAIN, SQUELCH, AGC, IPO, ATT, NB, NR, NAR, WIDTH,
+                DNF, NOTCH, CONTOUR, APF, KEY SPEED, MIC GAIN, AMC, PROC, RF POWER, MONITOR, VOX and so on. Everything on the
+                front panel except the volume (AF GAIN) and the frequency. The radio keeps some of them per mode, so YWC switches
+                the main band through the modes and then puts your mode back. Those kept per band, such as IPO and AGC, are saved
+                for the band you are on. Nothing else on the radio is changed, and it never changes
+                mode while the radio transmits. Don't transmit from another program while it runs. It takes about 15 seconds.
                 The file goes in <code id="radioMenuFolder">%APPDATA%\MM5AGM\Yaesu Web Control\Radio menus</code>,
                 with YWC's other files.
                 <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="radioMenuOpenFolderBtn">Open that folder</button>
@@ -3046,6 +3255,8 @@
             <p class="text-muted small mt-2 mb-0">
                 Loading first shows what would change, and sends nothing. Tick the items you want and press
                 <strong>Send ticked items to the radio</strong>. Items marked TX change how the radio transmits and start unticked.
+                The front panel settings are listed as, for example, MIC GAIN (USB) or AGC (USB, 20m); checking or sending them
+                switches modes the same way and puts your mode back. One saved on another band is skipped.
                 The CAT rate, time-out and RTS items are never loaded, because a wrong one would cut YWC off from the radio.
                 You can edit the file in Notepad first: change the value after <code>=</code>, as the radio shows it.
             </p>
@@ -3078,6 +3289,38 @@
             </div>
         </div>
     </details>
+
+    @if (Model.IsDeveloper)
+    {
+        <!-- Developer tools: only shown when YWC_DEVELOPER=1 is set on this PC.
+             Bench tools live here, never as normal settings. Each one is stored
+             in this browser only, not in the settings file. -->
+        <details class="settings-section" data-tab="developer" id="developerSection">
+            <summary><i class="bi bi-tools" aria-hidden="true"></i>&nbsp;Developer</summary>
+            <div class="section-body">
+                <p class="text-muted">
+                    Bench tools for working on YWC. Users don't see this section: it only shows when
+                    <code>YWC_DEVELOPER=1</code> is set on this PC. These choices are kept in this browser only.
+                </p>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="devZoneBoxes">
+                    <label class="form-check-label" for="devZoneBoxes">Show screen zone boxes</label>
+                </div>
+                <p class="text-muted small mt-1">
+                    Draws the click zones over the radio's screen picture on the Radio page. Reload the Radio page after changing it.
+                </p>
+            </div>
+        </details>
+        <script>
+            (function () {
+                const KEY = 'ywc.radioDisplayHotspots.debug';
+                const box = document.getElementById('devZoneBoxes');
+                if (!box) return;
+                box.checked = localStorage.getItem(KEY) === '1';
+                box.addEventListener('change', () => localStorage.setItem(KEY, box.checked ? '1' : '0'));
+            })();
+        </script>
+    }
 </div>
 
 <script>
@@ -3097,7 +3340,7 @@
         if (!btn) return;
         btn.addEventListener('click', async () => {
             btn.disabled = true;
-            statusEl.textContent = 'Reading the radio menu…';
+            statusEl.textContent = 'Reading the radio menu, then the front panel settings in each mode…';
             statusEl.className = 'ms-2 small text-muted';
             try {
                 const r = await fetch('/api/radiomenu/save', { method: 'POST' });
@@ -3108,7 +3351,8 @@
                     return;
                 }
                 statusEl.textContent = `Saved to ${data.path}.` +
-                    (data.missing ? ` ${window.radioMenuUnanswered(data)} The file marks them (no answer).` : '');
+                    (data.missing ? ` ${window.radioMenuUnanswered(data)} The file marks them (no answer).` : '') +
+                    (data.knobsStopped ? ` Front panel settings not all saved: ${data.knobsStopped}` : '');
                 document.dispatchEvent(new CustomEvent('radiomenu-saved', { detail: data.name }));
                 statusEl.className = 'ms-2 small text-success';
             } catch (e) {
@@ -3232,6 +3476,20 @@
         listSaved();
         document.addEventListener('radiomenu-saved', listSaved);
 
+        // The same check as the start-up banner, always shown here (a "Not now" only hides the banner).
+        const reminderLine = document.getElementById('radioMenuReminderLine');
+        async function showReminder() {
+            try {
+                const r = await fetch('/api/radiomenu/reminder');
+                const d = await r.json();
+                reminderLine.hidden = !(d.supported && !d.pending && d.kind && d.kind !== 'ok');
+                reminderLine.textContent = d.message || '';
+                reminderLine.className = `small mt-1 text-${d.kind === 'changed' || d.kind === 'none' ? 'warning-emphasis' : 'muted'}`;
+            } catch { reminderLine.hidden = true; }
+        }
+        showReminder();
+        document.addEventListener('radiomenu-saved', () => setTimeout(showReminder, 500));
+
         document.getElementById('radioMenuOpenFolderBtn').addEventListener('click', async () => {
             const r = await fetch('/api/radiomenu/open-folder', { method: 'POST' });
             const data = await r.json().catch(() => ({}));
@@ -3266,7 +3524,7 @@
             const file = { name: fileName };
             preview.hidden = true;
             applyStatus.textContent = '';
-            setStatus(statusEl, `Reading the radio to compare with "${file.name}"… Nothing is sent yet.`, 'muted');
+            setStatus(statusEl, `Reading the radio to compare with "${file.name}"… Nothing is set yet, only mode changes to read the front panel settings.`, 'muted');
             try {
                 const r = await fetch('/api/radiomenu/load/preview', {
                     method: 'POST',
@@ -3331,9 +3589,10 @@
                         tr.cells[0].replaceChildren();
                     }
                 }
-                setStatus(applyStatus, bad
+                setStatus(applyStatus, (bad
                     ? `${ok} set, ${bad} not set. See the Note column.`
-                    : `${ok} item${ok === 1 ? '' : 's'} set on the radio and read back.`, bad ? 'danger' : 'success');
+                    : `${ok} item${ok === 1 ? '' : 's'} set on the radio and read back.`) +
+                    (data.warning ? ` ${data.warning}` : ''), bad || data.warning ? 'danger' : 'success');
             } catch (e) {
                 setStatus(applyStatus, `Not sent: ${e.message}`, 'danger');
             } finally {
@@ -3878,6 +4137,7 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/ui/settings-search-keywords.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-search.js" asp-append-version="true"></script>
+    <script src="~/js/settings/settings-tabs.js" asp-append-version="true"></script>
     <script>
         // Serial port dropdown — same /api/ports source as Diagnostics
         (function () {
@@ -3891,6 +4151,17 @@
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const data = await res.json();
                     const ports = Array.isArray(data.ports) ? data.ports.slice() : [];
+                    // What each port is: the name Windows gives it, and whether it looks
+                    // like a Yaesu radio's CAT (Enhanced) port. Nothing is chosen for you.
+                    const details = {};
+                    (Array.isArray(data.details) ? data.details : []).forEach(function (d) { details[String(d.port).toLowerCase()] = d; });
+                    const detailOf = function (p) { return details[String(p).toLowerCase()] || {}; };
+                    const labelOf = function (p) {
+                        const d = detailOf(p);
+                        if (d.role === 'yaesu-cat') return p + ' \u2605 Yaesu CAT port (Enhanced)';
+                        if (d.role === 'yaesu-standard') return p + ' \u2014 Yaesu Standard port, not for CAT';
+                        return d.description ? p + ' \u2014 ' + String(d.description).replace(/\s*\(COM\d+\)\s*$/i, '') : p;
+                    };
                     ports.sort(function (a, b) {
                         return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
                     });
@@ -3915,13 +4186,16 @@
                         ports.forEach(function (p) {
                             const opt = document.createElement('option');
                             opt.value = p;
-                            opt.textContent = p;
+                            opt.textContent = labelOf(p);
+                            if (detailOf(p).description) opt.title = detailOf(p).description;
+                            if (detailOf(p).role) opt.dataset.role = detailOf(p).role;
                             if (String(p).toLowerCase() === selectedKey) opt.selected = true;
                             sel.appendChild(opt);
                         });
                     }
 
                     if (sel.value) sel.setAttribute('data-selected', sel.value);
+                    showPortHint();
                 } catch (e) {
                     console.warn('Serial port list failed', e);
                     if (!sel.options.length) {
@@ -3935,6 +4209,27 @@
                     }
                 }
             }
+
+            // Under the box: which port looks like the radio's CAT port, if the one
+            // chosen isn't it. Only a pointer; the person picks.
+            function showPortHint() {
+                const sel = document.getElementById('Settings_SerialPort');
+                const hint = document.getElementById('serialPortHint');
+                if (!sel || !hint) return;
+                const cat = Array.from(sel.options).filter(function (o) { return o.dataset.role === 'yaesu-cat'; });
+                const chosen = sel.options[sel.selectedIndex];
+                let text = '';
+                if (chosen && chosen.dataset.role === 'yaesu-cat') text = '';
+                else if (chosen && chosen.dataset.role === 'yaesu-standard' && cat.length)
+                    text = chosen.value + ' is the radio\u2019s Standard port. CAT needs the Enhanced port: ' + cat.map(function (o) { return o.value; }).join(' or ') + '.';
+                else if (cat.length === 1)
+                    text = cat[0].value + ' looks like your Yaesu\u2019s CAT port (\u2605 in the list).';
+                else if (cat.length > 1)
+                    text = cat.map(function (o) { return o.value; }).join(' and ') + ' look like Yaesu CAT ports (\u2605 in the list): one for each radio plugged in.';
+                hint.textContent = text;
+                hint.hidden = !text;
+            }
+            document.getElementById('Settings_SerialPort')?.addEventListener('change', showPortHint);
 
             document.getElementById('btnRefreshSerialPorts')?.addEventListener('click', function () {
                 const sel = document.getElementById('Settings_SerialPort');
@@ -3979,7 +4274,7 @@
                             || byName[0];
                         return prefer ? (prefer.key || prefer.displayName || prefer.name) : '';
                     }
-                    function fillAudioSelect(sel, devices, selected, defaultLabel) {
+                    function fillAudioSelect(sel, devices, selected, defaultLabel, yaesuLabel) {
                         const matchKey = pickSelectedKey(devices, selected);
                         sel.innerHTML = '';
                         const def = document.createElement('option');
@@ -3987,13 +4282,17 @@
                         def.textContent = defaultLabel;
                         if (!selected) def.selected = true;
                         sel.appendChild(def);
-                        (devices || []).forEach(function (d) {
+                        // The Yaesu's own (★) first; otherwise the server's order.
+                        (devices || []).slice().sort(function (a, b) { return (b.inYaesu ? 1 : 0) - (a.inYaesu ? 1 : 0); }).forEach(function (d) {
                             const key = d.key || d.displayName || d.name;
                             const opt = document.createElement('option');
                             opt.value = key;
                             // Server already sorts likely USB codec names first; mark them in the label.
                             const base = d.displayName || key;
-                            opt.textContent = d.likelyRadio ? ('📻 ' + base) : base;
+                            // ★ = Windows says it is inside the Yaesu (same USB hub as its COM ports).
+                            opt.textContent = d.inYaesu ? ('★ ' + base + ' — ' + yaesuLabel)
+                                : d.likelyRadio ? ('📻 ' + base) : base;
+                            if (d.inYaesu) { opt.dataset.yaesu = '1'; opt.dataset.name = d.name || base; }
                             if (key === matchKey) opt.selected = true;
                             sel.appendChild(opt);
                         });
@@ -4006,8 +4305,10 @@
                             sel.appendChild(orphan);
                         }
                     }
-                    fillAudioSelect(rxSel, data.inputs, rxSelected, '(Select radio USB recording…)');
-                    fillAudioSelect(txSel, data.outputs, txSelected, '(Select radio USB playback…)');
+                    fillAudioSelect(rxSel, data.inputs, rxSelected, '(None: not using Remote Audio)', "your Yaesu's sound from the radio");
+                    fillAudioSelect(txSel, data.outputs, txSelected, '(None: not using Remote Audio)', "your Yaesu's sound to the radio");
+                    showAudioHint(rxSel, 'audioRxHint', 'sound from the radio');
+                    showAudioHint(txSel, 'audioTxHint', 'sound to the radio');
                 } catch (e) {
                     console.warn('Audio device list failed', e);
                 }
@@ -4026,6 +4327,20 @@
                     el.textContent = 'Could not read certificate status.';
                 }
             }
+
+            // Points to the Yaesu's own device when another (or none) is chosen.
+            // Never chooses it: the person decides.
+            function showAudioHint(sel, hintId, what) {
+                const hint = document.getElementById(hintId);
+                if (!sel || !hint) return;
+                const mine = Array.from(sel.options).filter(function (o) { return o.dataset.yaesu === '1'; });
+                if (mine.length !== 1 || sel.value === mine[0].value) { hint.hidden = true; return; }
+                hint.textContent = '“' + mine[0].dataset.name + '” is your Yaesu\'s ' + what + ' (★ in the list).'
+                    + (sel.value ? '' : ' You only need it for Remote Audio.');
+                hint.hidden = false;
+            }
+            document.getElementById('audioRadioRxDevice')?.addEventListener('change', function () { showAudioHint(this, 'audioRxHint', 'sound from the radio'); });
+            document.getElementById('audioRadioTxDevice')?.addEventListener('change', function () { showAudioHint(this, 'audioTxHint', 'sound to the radio'); });
 
             document.getElementById('btnRefreshAudioDevices')?.addEventListener('click', loadAudioDevices);
 
@@ -4081,6 +4396,7 @@
             function revealFirstInvalid() {
                 var invalid = form.querySelector('.input-validation-error, :invalid');
                 if (!invalid) return;
+                if (window.SettingsTabs) window.SettingsTabs.showFor(invalid);
                 var section = invalid.closest('details.settings-section');
                 if (section) section.open = true;
                 invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4158,9 +4474,9 @@
             if (!key) return '';
             // The radio's own scope, not an SDR (Ft710ScopeFrame.KeyPrefix).
             if (key.startsWith('yaesu-scope:')) return 'FT-710 internal scope [radio]';
-            // The FTdx101's own scope from its ACC socket (AccScope.KeyPrefix).
-            if (key === 'acc-scope:main') return 'ACC scope, Main (FTdx101 ACC socket) [radio]';
-            if (key === 'acc-scope:sub')  return 'ACC scope, Sub (FTdx101 ACC socket) [radio]';
+            // The radio's own scope from its ACC socket (AccScope.KeyPrefix).
+            if (key === 'acc-scope:main') return "ACC scope, Main (radio's ACC socket) [radio]";
+            if (key === 'acc-scope:sub')  return "ACC scope, Sub (radio's ACC socket) [radio]";
             if (key.startsWith('sdrplay:')) {
                 const { hwVer, serial } = parseSdrplayKey(key);
                 const model = hwVer != null ? (SDRPLAY_HW_VER_NAMES[hwVer] || `hw${hwVer}`) : null;
@@ -4358,6 +4674,10 @@
                 updateDeviceKeyDisplay(slot);
             }
             document.getElementById('sdrScanNotes').innerHTML = '';
+            // Save straight away (#404, Edy): emptying the fields alone left
+            // the old device saved until Save Settings was pressed, so YWC kept
+            // trying to open an SDRplay that wasn't there.
+            document.getElementById('settingsForm').requestSubmit();
         };
 
         // DX cluster connection test — POSTs the current Settings-page values
@@ -4368,6 +4688,7 @@
             const host = document.getElementById('Settings_DxClusterHost').value.trim();
             const port = parseInt(document.getElementById('Settings_DxClusterPort').value, 10);
             const callsign = document.getElementById('Settings_DxClusterLoginCallsign').value.trim();
+            const password = document.getElementById('Settings_DxClusterPassword').value.trim();
 
             const statusEl = document.getElementById('dxClusterTestStatus');
             const transcriptEl = document.getElementById('dxClusterTestTranscript');
@@ -4392,7 +4713,7 @@
                 const resp = await fetch('/api/dxcluster/test', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ host, port, loginCallsign: callsign }),
+                    body: JSON.stringify({ host, port, loginCallsign: callsign, password }),
                 });
                 const r = await resp.json();
                 statusEl.className = r.success ? 'alert alert-success' : 'alert alert-danger';

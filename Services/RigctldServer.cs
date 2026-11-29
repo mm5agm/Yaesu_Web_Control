@@ -14,10 +14,30 @@ namespace Yaesu_Web_Control.Services
         private readonly RadioStateService _radioStateService;
         private readonly ILogger<RigctldServer> _logger;
         private readonly FrequencyRejectionNotifier _rejectionNotifier;
+        private readonly CatClientPresence _presence;
         private TcpListener? _listener;
         private readonly List<TcpClient> _clients = new();
         private readonly object _clientsLock = new();
-        private const int RigctldPort = 4532;
+        public const int RigctldPort = 4532;
+
+        // If the port is taken at start-up, try again this often. It used to
+        // try once: on 2026-11-27 (W2JAZ) the port was busy for two seconds as
+        // YWC started, the server gave up, and WSJT-X got "connection refused"
+        // until YWC was restarted.
+        private static readonly TimeSpan BindRetry = TimeSpan.FromSeconds(2);
+        private volatile bool _listening;
+        private volatile string? _notListeningWhy;
+
+        /// <summary>For the Settings page: listening, why not, and how many programs are connected.</summary>
+        public (bool Listening, string? Why, int Clients) Status
+        {
+            get
+            {
+                int clients;
+                lock (_clientsLock) clients = _clients.Count;
+                return (_listening, _notListeningWhy, clients);
+            }
+        }
 
         // State for advanced commands
         private bool _splitEnabled = false;
@@ -87,8 +107,10 @@ namespace Yaesu_Web_Control.Services
             CatMultiplexerService multiplexer,
             RadioStateService radioStateService,
             ILogger<RigctldServer> logger,
-            FrequencyRejectionNotifier rejectionNotifier)
+            FrequencyRejectionNotifier rejectionNotifier,
+            CatClientPresence presence)
         {
+            _presence = presence;
             _multiplexer = multiplexer;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -99,8 +121,9 @@ namespace Yaesu_Web_Control.Services
         {
             try
             {
-                _listener = new TcpListener(IPAddress.Any, RigctldPort);
-                _listener.Start();
+                _listener = await StartListeningAsync(stoppingToken);
+                _listening = true;
+                _notListeningWhy = null;
                 _logger.LogInformation("✓ rigctld server listening on port {Port}", RigctldPort);
 
                 while (!stoppingToken.IsCancellationRequested)
@@ -113,6 +136,7 @@ namespace Yaesu_Web_Control.Services
                     {
                         _clients.Add(client);
                     }
+                    _presence.RigctldConnected();
 
                     _ = Task.Run(() => HandleClientAsync(client, stoppingToken), stoppingToken);
                 }
@@ -127,11 +151,56 @@ namespace Yaesu_Web_Control.Services
             }
             finally
             {
+                _listening = false;
                 _listener?.Stop();
                 _logger.LogInformation("rigctld server stopped");
                 _logger.LogWarning("RigctldServer ExecuteAsync has exited. Service should be stopped.");
             }
 
+        }
+
+        /// <summary>
+        /// Starts listening on the rigctld port, trying again every
+        /// <see cref="BindRetry"/> while another program has it. Logs once
+        /// when the port is taken (with the program holding it, if Windows
+        /// says), every minute while it stays taken, and when it comes free.
+        /// </summary>
+        private async Task<TcpListener> StartListeningAsync(CancellationToken stoppingToken)
+        {
+            var since = DateTime.UtcNow;
+            var nextReminder = since + TimeSpan.FromMinutes(1);
+            bool warned = false;
+            while (true)
+            {
+                var listener = new TcpListener(IPAddress.Any, RigctldPort);
+                try
+                {
+                    listener.Start();
+                    if (warned)
+                        _logger.LogInformation("rigctld port {Port} came free after {Seconds:0} s.",
+                            RigctldPort, (DateTime.UtcNow - since).TotalSeconds);
+                    return listener;
+                }
+                catch (SocketException ex) when (ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+                {
+                    listener.Stop();
+                    if (!warned || DateTime.UtcNow >= nextReminder)
+                    {
+                        string owner = await PortOwner.DescribeAsync(RigctldPort);
+                        _notListeningWhy = $"Port {RigctldPort} is in use{owner}. YWC tries again every {BindRetry.TotalSeconds:0} seconds.";
+                        if (!warned)
+                            _logger.LogWarning(
+                                "rigctld port {Port} is in use{Owner}, so WSJT-X and loggers can't connect yet. Trying again every {Seconds:0} s.",
+                                RigctldPort, owner, BindRetry.TotalSeconds);
+                        else
+                            _logger.LogWarning("rigctld port {Port} still in use after {Minutes:0} min{Owner}.",
+                                RigctldPort, (DateTime.UtcNow - since).TotalMinutes, owner);
+                        warned = true;
+                        nextReminder = DateTime.UtcNow + TimeSpan.FromMinutes(1);
+                    }
+                }
+                await Task.Delay(BindRetry, stoppingToken);
+            }
         }
 
         private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
@@ -143,6 +212,8 @@ namespace Yaesu_Web_Control.Services
                 : "rigctld-unknown";
             var stream = client.GetStream();
             var buffer = new byte[1024];
+            var pending = new StringBuilder();
+            var catWarned = false;
 
             try
             {
@@ -151,9 +222,25 @@ namespace Yaesu_Web_Control.Services
                     var bytesRead = await stream.ReadAsync(buffer, cancellationToken);
                     if (bytesRead == 0) break;
 
-                    // Split on newlines — Hamlib may pipeline multiple commands in one TCP write
                     var data = Encoding.ASCII.GetString(buffer, 0, bytesRead);
-                    var commands = data.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+                    // A program set to the radio's own Hamlib model (FTDX101MP
+                    // and so on) with this port as its device sends Yaesu CAT
+                    // ("FA;"), not rigctl text. Nothing here answers it, so the
+                    // program times out and hangs up after a few seconds. Say why.
+                    if (!catWarned && LooksLikeYaesuCat(data))
+                    {
+                        catWarned = true;
+                        _logger.LogWarning(
+                            "[{ClientId}] This program is sending Yaesu CAT commands, not rigctl commands. " +
+                            "In its rig settings choose Hamlib NET rigctl (model 2), not the radio's own model, " +
+                            "with localhost:{Port} as the device.", clientId, RigctldPort);
+                    }
+
+                    // Split on newlines. Hamlib may send several commands in one
+                    // TCP write, or one command across two; keep any tail with no
+                    // newline yet until the rest arrives.
+                    var commands = TakeLines(pending, data);
 
                     foreach (var rawCmd in commands)
                     {
@@ -162,7 +249,8 @@ namespace Yaesu_Web_Control.Services
 
                         _logger.LogDebug("[{ClientId}] Received: {Command}", clientId, command);
 
-                        var response = await ProcessRigctldCommandAsync(command, clientId);
+                        var response = await AnswerLineAsync(command,
+                            (name, args, vfo) => ProcessRigctldCommandAsync(name, args, vfo, clientId));
 
                         if (!string.IsNullOrEmpty(response))
                         {
@@ -183,6 +271,7 @@ namespace Yaesu_Web_Control.Services
                 {
                     _clients.Remove(client);
                 }
+                _presence.RigctldDisconnected();
 
                 // Safety net: never leave the radio keyed because a client that
                 // held PTT went away without releasing it.
@@ -193,86 +282,207 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
-        private async Task<string> ProcessRigctldCommandAsync(string command, string clientId)
+        // Appends a chunk read from the socket and returns every complete
+        // line in it; whatever follows the last newline stays in pending.
+        internal static List<string> TakeLines(StringBuilder pending, string chunk)
         {
-            // Strip leading backslash — Hamlib long-form commands are prefixed with \
-            if (command.StartsWith("\\"))
-                command = command[1..];
+            pending.Append(chunk);
+            var text = pending.ToString();
+            var end = text.LastIndexOf('\n');
+            if (end < 0)
+            {
+                // A client that never sends a newline mustn't grow this forever.
+                if (pending.Length > 4096) pending.Clear();
+                return new List<string>();
+            }
+            pending.Clear().Append(text, end + 1, text.Length - end - 1);
+            return text[..end].Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
 
-            var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Yaesu CAT: two capital letters, optional parameters, a semicolon,
+        // and no newline. rigctl text always ends in a newline and has no ';'.
+        private static readonly System.Text.RegularExpressions.Regex YaesuCat =
+            new(@"^([A-Z]{2}[0-9A-Z+\-]*;)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        internal static bool LooksLikeYaesuCat(string chunk) => YaesuCat.IsMatch(chunk);
+
+        // Hamlib's extended response protocol (rigctld's --help: "+;|,"). A
+        // command starting with one of these is answered as "name: args",
+        // then one "Label: value" per value, then "RPRT n", joined by that
+        // character ('+' means a newline). Log4OM uses it: ";V ?" once, then
+        // "+\get_vfo_info VFOA" and "VFOB" every 0.6 s. Before #387 each got
+        // RPRT -1, Log4OM stopped asking, and its frequency read OFFLINE.
+        private const string ExtendedPrefixes = "+;|,";
+
+        // Hamlib's one-letter commands (rigctl_parse.c), case-sensitive.
+        // Before #387 x/z/r/c meant split / split freq / RIT / XIT here, but
+        // in Hamlib they are split mode / XIT / repeater shift / CTCSS, and
+        // the real s/S, i/I and j/J were missing, so netrigctl's split and
+        // RIT commands (WSJT-X "Rig" split) got RPRT -1.
+        private static readonly Dictionary<char, string> ShortNames = new()
+        {
+            ['f'] = "get_freq",       ['F'] = "set_freq",
+            ['m'] = "get_mode",       ['M'] = "set_mode",
+            ['v'] = "get_vfo",        ['V'] = "set_vfo",
+            ['t'] = "get_ptt",        ['T'] = "set_ptt",
+            ['s'] = "get_split_vfo",  ['S'] = "set_split_vfo",
+            ['i'] = "get_split_freq", ['I'] = "set_split_freq",
+            ['x'] = "get_split_mode", ['X'] = "set_split_mode",
+            ['j'] = "get_rit",        ['J'] = "set_rit",
+            ['z'] = "get_xit",        ['Z'] = "set_xit",
+            ['l'] = "get_level",      ['L'] = "set_level",
+            ['u'] = "get_func",       ['U'] = "set_func",
+            ['_'] = "get_info",
+            ['q'] = "quit",           ['Q'] = "quit",
+        };
+
+        // The labels Hamlib 4.6 puts on each value in an extended reply.
+        // get_level and get_func values have none.
+        private static readonly Dictionary<string, string[]> ReplyLabels = new()
+        {
+            ["get_freq"]       = new[] { "Frequency" },
+            ["get_mode"]       = new[] { "Mode", "Passband" },
+            ["get_vfo"]        = new[] { "VFO" },
+            ["get_ptt"]        = new[] { "PTT" },
+            ["get_split_vfo"]  = new[] { "Split", "TX VFO" },
+            ["get_split_freq"] = new[] { "TX Frequency" },
+            ["get_rit"]        = new[] { "RIT" },
+            ["get_xit"]        = new[] { "XIT" },
+            ["get_vfo_info"]   = new[] { "Freq", "Mode", "Width", "Split", "SatMode" },
+            ["get_powerstat"]  = new[] { "Power Status" },
+            ["get_info"]       = new[] { "Info" },
+        };
+
+        private static readonly HashSet<string> VfoNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "VFOA", "VFOB", "VFOC", "currVFO", "VFO", "MEM", "Main", "Sub",
+            "MainA", "MainB", "SubA", "SubB", "TX", "RX",
+        };
+
+        internal static bool IsVfoB(string? vfo) => vfo is not null &&
+            (vfo.Equals("VFOB", StringComparison.OrdinalIgnoreCase) ||
+             vfo.StartsWith("Sub", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// One line from a client to its reply. <paramref name="plain"/>
+        /// answers a long-form command (name, arguments, VFO or null) in
+        /// Hamlib's plain format; this adds the extended format when asked.
+        /// </summary>
+        internal static async Task<string> AnswerLineAsync(
+            string line, Func<string, string[], string?, Task<string>> plain)
+        {
+            char? sep = null;
+            if (line.Length > 0 && ExtendedPrefixes.Contains(line[0]))
+            {
+                sep = line[0] == '+' ? '\n' : line[0];
+                line = line[1..].TrimStart();
+            }
+            if (line.StartsWith('\\')) line = line[1..];
+
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) return "RPRT 0";
 
-            var cmd = parts[0];
+            var name = parts[0].Length == 1
+                ? (ShortNames.TryGetValue(parts[0][0], out var shortName) ? shortName : null)
+                : parts[0].ToLowerInvariant();
+            if (name is null) return "RPRT -1";
+            if (name == "quit") return "RPRT 0";
 
-            // Short-form commands (single character) are CASE-SENSITIVE:
-            //   lowercase = get (f, m, t, …)   uppercase = set (F, M, T, …)
-            // Long-form commands (get_freq, set_freq, …) are case-insensitive.
-            if (cmd.Length == 1)
+            // VFO mode (rigctld -o, Log4OM's "VFO MODE" box): every command
+            // but set_vfo carries the VFO first, as in "F VFOA 14074000".
+            // get_vfo_info's only argument is the VFO, so it keeps it.
+            var args = parts[1..];
+            string? vfo = null;
+            if (name != "set_vfo" && name != "get_vfo_info" && args.Length > 0 && VfoNames.Contains(args[0]))
             {
-                return cmd switch
-                {
-                    "f" => await GetFrequencyAsync(clientId),
-                    "F" => parts.Length > 1 ? await SetFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                    "m" => await GetModeAsync(clientId),
-                    "M" => parts.Length > 1 ? await SetModeAsync(parts[1], parts.Length > 2 ? parts[2] : null, clientId) : "RPRT -1",
-                    "v" => "VFOA",
-                    "V" => parts.Length > 1 ? SetVfo(parts[1]) : "RPRT -1",
-                    "t" => await GetPttAsync(clientId),
-                    "T" => parts.Length > 1 ? await SetPttAsync(parts[1], clientId) : "RPRT -1",
-                    "l" => parts.Length > 1 ? await GetLevelAsync(parts[1], clientId) : "RPRT -1",
-                    "L" => parts.Length > 2 ? SetLevel(parts[1], parts[2]) : "RPRT -1",
-                    "x" => GetSplit(),
-                    "X" => parts.Length > 1 ? SetSplit(parts[1]) : "RPRT -1",
-                    "z" => GetSplitFrequency(),
-                    "Z" => parts.Length > 1 ? SetSplitFrequency(parts[1]) : "RPRT -1",
-                    "r" => GetRit(),
-                    "R" => parts.Length > 1 ? SetRit(parts[1]) : "RPRT -1",
-                    "c" => GetXit(),
-                    "C" => parts.Length > 1 ? SetXit(parts[1]) : "RPRT -1",
-                    "u" => parts.Length > 1 ? await GetFuncAsync(parts[1], clientId) : "RPRT -1",
-                    "U" => parts.Length > 2 ? await SetFuncAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                    "q" => "RPRT 0",
-                    _ => "RPRT -1"
-                };
+                vfo = args[0];
+                args = args[1..];
             }
 
-            // Long-form commands — case-insensitive
-            return cmd.ToLowerInvariant() switch
+            var reply = await plain(name, args, vfo);
+            return sep is char c ? FormatExtended(name, parts[1..], reply, c) : reply;
+        }
+
+        internal static string FormatExtended(string name, string[] args, string reply, char sep)
+        {
+            var head = args.Length > 0 ? $"{name}: {string.Join(' ', args)}" : $"{name}:";
+            var lines = reply.Split('\n').ToList();
+            var status = "RPRT 0";
+            if (lines[^1].StartsWith("RPRT"))
             {
-                "get_freq"      => await GetFrequencyAsync(clientId),
-                "set_freq"      => parts.Length > 1 ? await SetFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                "get_mode"      => await GetModeAsync(clientId),
-                "set_mode"      => parts.Length > 1 ? await SetModeAsync(parts[1], parts.Length > 2 ? parts[2] : null, clientId) : "RPRT -1",
-                "get_vfo"       => "VFOA",
-                "set_vfo"       => parts.Length > 1 ? SetVfo(parts[1]) : "RPRT -1",
-                "get_ptt"       => await GetPttAsync(clientId),
-                "set_ptt"       => parts.Length > 1 ? await SetPttAsync(parts[1], clientId) : "RPRT -1",
-                "get_level"     => parts.Length > 1 ? await GetLevelAsync(parts[1], clientId) : "RPRT -1",
-                "set_level"     => parts.Length > 2 ? SetLevel(parts[1], parts[2]) : "RPRT -1",
-                "get_split_vfo" => GetSplit(),
-                "set_split_vfo" => parts.Length > 1 ? SetSplit(parts[1]) : "RPRT -1",
-                "get_split_freq"=> GetSplitFrequency(),
-                "set_split_freq"=> parts.Length > 1 ? SetSplitFrequency(parts[1]) : "RPRT -1",
-                "get_rit"       => GetRit(),
-                "set_rit"       => parts.Length > 1 ? SetRit(parts[1]) : "RPRT -1",
-                "get_xit"       => GetXit(),
-                "set_xit"       => parts.Length > 1 ? SetXit(parts[1]) : "RPRT -1",
-                "get_func"      => parts.Length > 1 ? await GetFuncAsync(parts[1], clientId) : "RPRT -1",
-                "set_func"      => parts.Length > 2 ? await SetFuncAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                "get_info"      => GetInfo(),
-                "set_band"      => parts.Length > 1 ? await SetBandAsync(parts[1], clientId) : "RPRT -1",
-                "get_powerstat" => "1",
-                "chk_vfo"       => "CHKVFO 0",
-                "dump_state"    => GetDumpState(),
-                "get_mem"       => "RPRT -1",
-                "set_mem"       => "RPRT -1",
-                "get_band"      => "RPRT -1",
-                "get_filter"    => "RPRT -1",
-                "set_filter"    => "RPRT -1",
-                "quit"          => "RPRT 0",
-                _               => "RPRT -1"
+                status = lines[^1];
+                lines.RemoveAt(lines.Count - 1);
+            }
+
+            // Hamlib's own quirk, copied because clients are written against
+            // it: the VFO list from "V ?" is followed by a newline, not sep.
+            if (name == "set_vfo" && lines.Count > 0)
+                return $"{head}{sep}{string.Join(sep, lines)}\n{status}";
+
+            ReplyLabels.TryGetValue(name, out var labels);
+            var fields = lines.Select((value, i) =>
+                labels is not null && i < labels.Length ? $"{labels[i]}: {value}" : value);
+            return string.Join(sep, new[] { head }.Concat(fields).Append(status));
+        }
+
+        private async Task<string> ProcessRigctldCommandAsync(string name, string[] args, string? vfo, string clientId)
+        {
+            string? Arg(int i) => args.Length > i ? args[i] : null;
+
+            // Only VFO A can be set from here; a set aimed at VFO B is refused
+            // rather than quietly applied to A.
+            var onB = IsVfoB(vfo);
+
+            return name switch
+            {
+                "get_freq"       => onB ? _radioStateService.FrequencyB.ToString() : await GetFrequencyAsync(clientId),
+                "set_freq"       => !onB && Arg(0) is { } f ? await SetFrequencyAsync(f, clientId) : "RPRT -1",
+                "get_mode"       => onB ? $"{ToHamlibMode(_radioStateService.ModeB ?? "")}\n0" : await GetModeAsync(clientId),
+                "set_mode"       => !onB && Arg(0) is { } m ? await SetModeAsync(m, Arg(1), clientId) : "RPRT -1",
+                "get_vfo"        => "VFOA",
+                "set_vfo"        => Arg(0) == "?" ? "VFOA VFOB \nRPRT 0" : Arg(0) is { } v ? SetVfo(v) : "RPRT -1",
+                "get_vfo_info"   => await GetVfoInfoAsync(Arg(0), clientId),
+                "get_ptt"        => await GetPttAsync(clientId),
+                "set_ptt"        => Arg(0) is { } p ? await SetPttAsync(p, clientId) : "RPRT -1",
+                "get_level"      => Arg(0) is { } l ? await GetLevelAsync(l, clientId) : "RPRT -1",
+                "set_level"      => args.Length > 1 ? SetLevel(args[0], args[1]) : "RPRT -1",
+                "get_split_vfo"  => GetSplit(),
+                "set_split_vfo"  => Arg(0) is { } s ? SetSplit(s) : "RPRT -1",
+                "get_split_freq" => GetSplitFrequency(),
+                "set_split_freq" => Arg(0) is { } sf ? SetSplitFrequency(sf) : "RPRT -1",
+                "get_rit"        => GetRit(),
+                "set_rit"        => Arg(0) is { } r ? SetRit(r) : "RPRT -1",
+                "get_xit"        => GetXit(),
+                "set_xit"        => Arg(0) is { } x ? SetXit(x) : "RPRT -1",
+                "get_func"       => Arg(0) is { } fn ? await GetFuncAsync(fn, clientId) : "RPRT -1",
+                "set_func"       => args.Length > 1 ? await SetFuncAsync(args[0], args[1], clientId) : "RPRT -1",
+                "get_info"       => GetInfo(),
+                "set_band"       => Arg(0) is { } band ? await SetBandAsync(band, clientId) : "RPRT -1",
+                "get_powerstat"  => "1",
+                "chk_vfo"        => "CHKVFO 0",
+                "dump_state"     => GetDumpState(),
+                _                => "RPRT -1"
             };
         }
+
+        // get_vfo_info: frequency, mode, width, split, sat mode. Answered
+        // from the cached state, as get_freq is, because Log4OM asks for
+        // both VFOs every 0.6 s.
+        private async Task<string> GetVfoInfoAsync(string? vfo, string clientId)
+        {
+            var onB = IsVfoB(vfo);
+            var freq = onB ? _radioStateService.FrequencyB.ToString() : await GetFrequencyAsync(clientId);
+            if (freq.StartsWith("RPRT")) return freq;
+
+            var yaesuMode = onB ? _radioStateService.ModeB : _radioStateService.ModeA;
+            var mode = string.IsNullOrEmpty(yaesuMode) && !onB
+                ? (await GetModeAsync(clientId)).Split('\n')[0]
+                : ToHamlibMode(yaesuMode ?? "");
+            return VfoInfo(freq, mode, _splitEnabled);
+        }
+
+        internal static string VfoInfo(string freq, string mode, bool split) =>
+            $"{freq}\n{mode}\n0\n{(split ? 1 : 0)}\n0";
 
         // --- Command Implementations and Stubs ---
 
@@ -361,6 +571,11 @@ namespace Yaesu_Web_Control.Services
             var mode = CatCommands.ParseMode(response ?? string.Empty, _radioStateService.RadioModel);
             var bandwidth = 0; // FT-dx101 manages bandwidth automatically
 
+            // The radio has just told us its mode, so YWC's own copy follows.
+            // Without this the page kept showing a mode the radio had left.
+            if (StateMode(mode) is { } known)
+                _radioStateService.ModeA = known;
+
             return $"{ToHamlibMode(mode)}\n{bandwidth}";
         }
 
@@ -401,8 +616,24 @@ namespace Yaesu_Web_Control.Services
                 : hamlibMode;
             var command = CatCommands.FormatMode(yaesuMode, false);
             await _multiplexer.SendCommandAsync(command, clientId);
+
+            // Update YWC's copy of VFO A's mode, the way set_freq updates the
+            // frequency. Before this, WSJT-X/WS could put the radio in DATA-U
+            // while YWC still showed the old mode (AM after a band button), and
+            // the wrong mode was then saved as that band's profile.
+            if (StateMode(CatCommands.ParseMode(command, _radioStateService.RadioModel)) is { } known)
+                _radioStateService.ModeA = known;
+            _logger.LogInformation("Rigctld set_mode: {Mode} (client: {ClientId})", hamlibMode, clientId);
             return "RPRT 0";
         }
+
+        /// <summary>
+        /// The mode name to store in RadioStateService, or null when the
+        /// radio's answer could not be read (so a bad reply never overwrites
+        /// a good mode).
+        /// </summary>
+        internal static string? StateMode(string parsedMode)
+            => string.IsNullOrEmpty(parsedMode) || parsedMode == "UNKNOWN" ? null : parsedMode;
 
         private async Task<string> GetPttAsync(string clientId)
         {
@@ -523,7 +754,8 @@ namespace Yaesu_Web_Control.Services
             return "VFOA";
         }
 
-        private string GetSplit() => _splitEnabled ? "1" : "0";
+        // Hamlib's get_split_vfo is two values: split on/off, then the TX VFO.
+        private string GetSplit() => _splitEnabled ? "1\nVFOB" : "0\nVFOA";
         private string SetSplit(string enabled)
         {
             _splitEnabled = enabled == "1";
@@ -533,7 +765,9 @@ namespace Yaesu_Web_Control.Services
         private string GetSplitFrequency() => _splitFrequency.ToString();
         private string SetSplitFrequency(string freqStr)
         {
-            if (long.TryParse(freqStr, out var freq) && IsTunable(freq))
+            // Hamlib sends "14076000.000000", as for set_freq.
+            if (double.TryParse(freqStr, NumberStyles.Float, CultureInfo.InvariantCulture, out var hz)
+                && (long)Math.Round(hz) is var freq && IsTunable(freq))
             {
                 _splitFrequency = freq;
                 return "RPRT 0";
@@ -631,15 +865,18 @@ namespace Yaesu_Web_Control.Services
             return "Yaesu;FTDX101MP;1.0.0;000000;3115";
         }
 
-        private static string GetDumpState()
+        internal static string GetDumpState()
         {
-            // Minimal Hamlib dump_state response. Same as v2.1.0 shipped —
-            // user reports Log4OM frequency display *was* working in a
-            // previous version with this response, so reverting any
-            // attempted "fixes" until we figure out what actually regressed.
+            // Minimal Hamlib dump_state response, as v2.1.0 shipped apart from
+            // the ITU region line. Hamlib's netrigctl reads protocol, model,
+            // then the region; before 2026-11-20 the region line was missing,
+            // so Hamlib took the HF RX range as the region and kept only 6 m.
+            // Found in IWC (D#51); Log4OM's frequency display problem may be
+            // related, so check it again with this in place.
             return string.Join("\n",
                 "0",            // protocol version
                 "2",            // rig model (2 = NET rigctl)
+                "0",            // ITU region
                 "1800000.000000 30000000.000000 0x1ff -1 -1 0x10000003 0x3",  // HF RX range
                 "50000000.000000 54000000.000000 0x1ff -1 -1 0x10000003 0x3", // 6m RX range
                 "0 0 0 0 0 0 0",  // end of RX ranges

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using RadioWebControl.Core.Services.TxAlert;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
@@ -32,6 +33,12 @@ namespace Yaesu_Web_Control.Pages
 #else
         public bool IsWindowsHost { get; } = false;
 #endif
+
+        /// <summary>
+        /// True when YWC_DEVELOPER=1 is set on this PC. Shows the hidden
+        /// Developer section (bench tools) at the end of the page.
+        /// </summary>
+        public bool IsDeveloper { get; } = HostRuntime.IsDeveloper;
 
         /// <summary>
         /// The port YWC is actually listening on right now. This is the port
@@ -69,6 +76,21 @@ namespace Yaesu_Web_Control.Pages
         public string? RestartRequiredReason { get; set; }
 
         public List<string> NetworkAddresses { get; set; } = new();
+
+        /// <summary>The rigctld port's state (WSJT-X and loggers), for its Settings section.</summary>
+        public (bool Listening, string? Why, int Clients)? RigctldStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.RigctldServer))
+                is Yaesu_Web_Control.Services.RigctldServer s ? s.Status : null;
+
+        /// <summary>The N1MM CAT port's state, for its Settings section.</summary>
+        public (bool Listening, int Port, int Clients)? N1mmStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmCatServer))
+                is Yaesu_Web_Control.Services.N1mm.N1mmCatServer s ? s.Status : null;
+
+        /// <summary>The N1MM spot feed's state, for its Settings section.</summary>
+        public (bool Listening, int Port, int Clients)? N1mmSpotFeedStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed))
+                is Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed s ? s.Status : null;
 
         public SettingsModel(
             ISettingsService settingsService,
@@ -138,6 +160,7 @@ namespace Yaesu_Web_Control.Pages
             // DX cluster host/callsign also allowed empty (empty = feature disabled).
             ModelState.Remove("Settings.DxClusterHost");
             ModelState.Remove("Settings.DxClusterLoginCallsign");
+            ModelState.Remove("Settings.DxClusterPassword");
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
             // Accessibility TX shortcut is optional — empty = disabled.
             ModelState.Remove("Settings.TxToggleKey");
@@ -264,6 +287,16 @@ namespace Yaesu_Web_Control.Pages
                 current.SerialPort        = Settings.SerialPort;
                 current.BaudRate          = Settings.BaudRate;
                 current.PowerOffAtExit    = Settings.PowerOffAtExit;
+                current.TxAlertEnabled    = Settings.TxAlertEnabled;
+                current.TxAlertSwrLimit   = TxAlertLimits.ClampSwr(Settings.TxAlertSwrLimit);
+                current.TxAlertAlcEnabled = Settings.TxAlertAlcEnabled;
+                current.TxAlertAlcPercent = TxAlertLimits.ClampAlcPercent(Settings.TxAlertAlcPercent);
+                current.N1mmCatServerEnabled      = Settings.N1mmCatServerEnabled;
+                current.N1mmCatServerPort         = Yaesu_Web_Control.Services.N1mm.N1mmCatServer.ClampPort(Settings.N1mmCatServerPort);
+                current.N1mmCatServerAllowNetwork = Settings.N1mmCatServerAllowNetwork;
+                current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
+                current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
+                current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;
                 // The same range MeterPollingService holds it to.
                 current.MeterPollIntervalMs = Math.Clamp(Settings.MeterPollIntervalMs, 50, 1000);
                 current.WebAddress        = Settings.WebAddress;
@@ -305,7 +338,7 @@ namespace Yaesu_Web_Control.Pages
                         .Concat(optionalSelected.Where(f => f is "A"))
                         .Distinct().ToList();
                 }
-                else if (Settings.RadioModel is "FT-710" or "FT-991A")
+                else if (Settings.RadioModel is "FT-710" or "FT-991A" || RadioCapabilities.UsesFiveByteCat(Settings.RadioModel ?? ""))
                 {
                     current.InstalledRoofingFilters = new List<string>();
                 }
@@ -350,6 +383,7 @@ namespace Yaesu_Web_Control.Pages
                 current.DxClusterHost            = (Settings.DxClusterHost ?? "").Trim();
                 current.DxClusterPort            = Settings.DxClusterPort > 0 ? Settings.DxClusterPort : 7300;
                 current.DxClusterLoginCallsign   = (Settings.DxClusterLoginCallsign ?? "").Trim().ToUpperInvariant();
+                current.DxClusterPassword        = (Settings.DxClusterPassword ?? "").Trim();
                 current.DxSpotAgeMinutes         = Settings.DxSpotAgeMinutes > 0 ? Settings.DxSpotAgeMinutes : 15;
                 current.DxClusterPostLoginCommands = Settings.DxClusterPostLoginCommands ?? "";
 
@@ -479,7 +513,8 @@ namespace Yaesu_Web_Control.Pages
                 return Page();
             }
 
-            return RedirectToPage();
+            // Back to the Settings window if that's where Save was pressed.
+            return Request.Query["window"] == "settings" ? RedirectToPage(new { window = "settings" }) : RedirectToPage();
         }
 
         /// <summary>

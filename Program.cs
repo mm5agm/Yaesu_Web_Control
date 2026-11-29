@@ -486,6 +486,9 @@ builder.Services.AddSingleton<IBandPlanService, BandPlanService>();
 
 // Register RadioStateService and CatMessageBuffer as singletons
 builder.Services.AddSingleton<RadioStateService>();
+// Notes front-panel level changes so closing YWC can ask to save the radio menu.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.RadioMenu.RadioMenuSessionWatch>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.RadioMenu.RadioMenuSessionWatch>());
 builder.Services.AddSingleton<BrowserPresence>();
 builder.Services.AddSingleton<CatMessageBuffer>();
 
@@ -504,7 +507,18 @@ builder.Services.AddSingleton<ICatClient, MultiplexedCatClient>();
 builder.Services.AddSingleton<FrequencyRejectionNotifier>();
 
 // Register the rigctld server as a background service
-builder.Services.AddHostedService<RigctldServer>();
+// Programs on the CAT ports (rigctld, N1MM): while any is connected,
+// closing the last browser tab doesn't close YWC.
+builder.Services.AddSingleton<CatClientPresence>();
+// A singleton too, so the Settings page can show whether it is listening.
+builder.Services.AddSingleton<RigctldServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RigctldServer>());
+// TCP CAT port for N1MM Logger+ (off until turned on in Settings).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>());
+// Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());
 
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
@@ -544,6 +558,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.
 // Host-side RX audio spectrum for the Filter Function Display (#161). Opens the
 // bridge's RX-only capture on the first subscribed page, closes it on the last.
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.FilterSpectrumService>();
+// The radio audio waterfall (0-4 kHz of the USB RX audio) and its mode guesses.
+// Same capture hold as the filter display: only while a page is showing it.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.AudioWaterfallService>();
 
 // The CW reader listens to the audio bridge rather than opening the capture
 // device itself, so it must be a singleton alongside it: one decoder, one
@@ -585,13 +602,30 @@ builder.Services.AddSingleton<AudioFilterMapService>();
 
 
 // Add after existing service registrations
+// Logs when YWC itself is starved of time, or the PC is busy or asleep, and
+// feeds the PC and YWC load panel on the Diagnostics page (from IWC D#51).
+builder.Services.AddSingleton<StarvationMonitor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>());
 builder.Services.AddHostedService<MeterPollingService>();
+// High SWR / high ALC pop-up (Discussion #257): watches the meters above, serves /api/txalert.
+builder.Services.AddSingleton<TxAlertService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
+
+// What the scope controls know of the AF-FFT / oscilloscope settings when the radio doesn't answer the read (#396).
+// Kept on disk: the FTDX10 can't be asked for these, so after a restart the
+// last values YWC set are better than 0 (ACC #83).
+// On every platform: ScopeController needs it, and it runs in Docker and on
+// macOS too (inside #if WINDOWS the scope API failed there).
+builder.Services.AddSingleton(_ => new Yaesu_Web_Control.Services.ScopeAfFftMemory(
+    Yaesu_Web_Control.Services.ScopeAfFftMemory.DefaultPath));
 
 #if WINDOWS
 // SDR spectrum display — reads IQ samples, computes FFT, broadcasts via SignalR
 // Registered as singleton so the span-change API endpoint can call RequestRestart().
 // AccScopeService owns the ACC board's port for both panels (FTdx101 ACC scope).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Sdr.AccScopeService>();
+// AccAudioService sends the ACC audio scope (AF-FFT and oscilloscope) to the pages showing it.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Sdr.AccAudioService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Sdr.SdrManager>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.Sdr.SdrManager>());
 #endif
@@ -720,6 +754,9 @@ builder.Services.AddHostedService<SystemTrayService>();
 // the main thread after Kestrel StartAsync — AppKit forbids a background UI thread.
 builder.Services.AddSingleton<MacSystemTrayService>();
 #endif
+
+// Exit page (POST api/app/exit): closes YWC from a browser, as the tray's Exit does.
+builder.Services.AddSingleton<AppExitService>();
 
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
 builder.Services.AddSingleton<WsjtxUdpService>();
@@ -864,8 +901,15 @@ try
 
     app.MapGet("/api/ports", () =>
     {
-        var ports = System.IO.Ports.SerialPort.GetPortNames();
-        return new { ports, com6Present = ports.Contains("COM6") };
+        // On Linux the stable /dev/serial/by-id names are offered as well.
+        var ports = RadioWebControl.Core.Services.SerialPortPaths.WithById(
+            System.IO.Ports.SerialPort.GetPortNames(), OperatingSystem.IsLinux() && Directory.Exists(RadioWebControl.Core.Services.SerialPortPaths.ByIdDir)
+                ? Directory.GetFiles(RadioWebControl.Core.Services.SerialPortPaths.ByIdDir) : Array.Empty<string>(), p => p);
+        // What each port is (the name Windows gives it, and whether it looks like a
+        // Yaesu CAT port), for the Settings box. Read from names the OS already
+        // has: no port is opened.
+        var details = Yaesu_Web_Control.Services.SerialPortDescriptions.Describe(ports);
+        return new { ports, details, com6Present = ports.Contains("COM6") };
     });
 
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.

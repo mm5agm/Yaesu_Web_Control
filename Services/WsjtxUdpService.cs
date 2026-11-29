@@ -1,7 +1,7 @@
-﻿using System.Buffers.Binary;
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Yaesu_Web_Control.Services.Wsjtx;
 
 namespace Yaesu_Web_Control.Services
 {
@@ -13,11 +13,6 @@ namespace Yaesu_Web_Control.Services
     /// </summary>
     public class WsjtxUdpService : BackgroundService
     {
-        // Removed hardcoded port; will use settings
-        private const uint MagicNumber = 0xADBCCBDA;
-        private const uint MessageTypeHeartbeat = 0;
-        private const uint MessageTypeStatus = 1;
-        private const uint MessageTypeClose = 6;
 
         private readonly ICatClient _catClient;
         private readonly RadioStateService _radioStateService;
@@ -30,11 +25,250 @@ namespace Yaesu_Web_Control.Services
         private bool _isTransmitting;
         private string _wsjtxMode = "";
         private string _wsjtxId = "";
+        private long _dialFrequency;
+        private bool _txEnabled;
+        private string _dxCall = "";
+        private string _txMessage = "";
+        private string _deCall = "";
+        private string _deGrid = "";
+
+        // Where WSJT-X/WSJT-Z sends from. Requests (Reply, HaltTx, Configure)
+        // go back to this endpoint, which is the socket it listens on.
+        private IPEndPoint? _wsjtxEndPoint;
+        private UdpClient? _udpClient;
+
+        // After the big-tile page changes band, WSJT-X keeps broadcasting the old
+        // dial frequency until it next polls the radio. Without this pause the
+        // Status handler below would put the radio straight back on the old band.
+        private DateTime _dialSyncPausedUntil = DateTime.MinValue;
+
+        /// <summary>Stations the big-tile page can call (issue #332).</summary>
+        public WsjtxCallList CallList { get; } = new();
+
+        /// <summary>Every station WSJT-X decodes, for the Spot Map's instant "I heard".</summary>
+        public WsjtxHeardList HeardList { get; } = new();
+
+        // Where in the audio WSJT-X has decoded something lately, for the
+        // audio waterfall's mode labels.
+        private readonly List<(double OffsetHz, string Mode, DateTime At)> _recentDecodes = new();
+        private const int MaxRecentDecodes = 400;
+
+        /// <summary>The audio offsets and modes WSJT-X decoded within maxAge.</summary>
+        public IReadOnlyList<Audio.AudioDecodeHint> RecentDecodeHints(TimeSpan maxAge)
+        {
+            var since = DateTime.UtcNow - maxAge;
+            lock (_lock)
+                return _recentDecodes.Where(d => d.At >= since)
+                    .Select(d => new Audio.AudioDecodeHint(d.OffsetHz, d.Mode)).ToList();
+        }
+
+        /// <summary>
+        /// A decode's mode: WSJT-X marks FT8 "~" and FT4 "+"; anything else
+        /// takes the mode from its last Status.
+        /// </summary>
+        public static string DecodeModeName(string symbol, string statusMode) => symbol switch
+        {
+            "~" => "FT8",
+            "+" => "FT4",
+            _ => string.IsNullOrWhiteSpace(statusMode) ? "WSJT-X" : statusMode.Trim(),
+        };
+
+        internal void RememberDecode(WsjtxDecode decode, DateTime utc)
+        {
+            lock (_lock)
+            {
+                _recentDecodes.Add((decode.DeltaFrequency, DecodeModeName(decode.Mode, _wsjtxMode), utc));
+                if (_recentDecodes.Count > MaxRecentDecodes)
+                    _recentDecodes.RemoveRange(0, _recentDecodes.Count - MaxRecentDecodes);
+            }
+        }
 
         public bool IsConnected { get { lock (_lock) return (DateTime.UtcNow - _lastSeen).TotalSeconds < 30; } }
         public bool IsTransmitting { get { lock (_lock) return _isTransmitting; } }
         public string WsjtxMode { get { lock (_lock) return _wsjtxMode; } }
         public string WsjtxId { get { lock (_lock) return _wsjtxId; } }
+        public long DialFrequency { get { lock (_lock) return _dialFrequency; } }
+        public bool TxEnabled { get { lock (_lock) return _txEnabled; } }
+        public string DxCall { get { lock (_lock) return _dxCall; } }
+        public string DeCall { get { lock (_lock) return _deCall; } }
+        /// <summary>The operator's own grid from WSJT-X's last Status (Settings, My Grid). Empty from older versions.</summary>
+        public string DeGrid { get { lock (_lock) return _deGrid; } }
+        /// <summary>The Tx Message from WSJT-X's last Status: what it is sending, or sent last. Empty from older versions.</summary>
+        public string TxMessage { get { lock (_lock) return _txMessage; } }
+
+        // The last QSO WSJT-X logged, for the big-tile page's "Logged" banner.
+        private WsjtxQsoLogged? _lastLogged;
+        private DateTime _lastLoggedUtc;
+        public (WsjtxQsoLogged Qso, DateTime ReceivedUtc)? LastLogged
+        {
+            get { lock (_lock) return _lastLogged is null ? null : (_lastLogged, _lastLoggedUtc); }
+        }
+
+        /// <summary>Stops the WSJT-X dial frequency being copied to the radio for a while.</summary>
+        public void PauseDialSync(TimeSpan duration)
+        {
+            lock (_lock) _dialSyncPausedUntil = DateTime.UtcNow + duration;
+        }
+
+        /// <summary>
+        /// Asks WSJT-X/WSJT-Z to answer a station from the call list, as if the
+        /// operator had double-clicked its latest decode. This can make it
+        /// transmit, if Enable Tx is on: it is the operator's own call.
+        /// </summary>
+        public async Task<(bool Ok, string? Error)> SendReplyAsync(string call)
+        {
+            if (!CallList.TryGet(call, out var entry) || entry is null)
+                return (false, $"{call} is no longer in the list");
+            return await SendAsync(id => WsjtxProtocol.BuildReply(entry.Decode, id), $"Reply to {entry.Call}");
+        }
+
+        /// <summary>How old a decode the Spot Map's Call button will still answer.</summary>
+        public static readonly TimeSpan HeardReplyMaxAge = TimeSpan.FromMinutes(30);
+
+        /// <summary>
+        /// The Spot Map's Call button: asks WSJT-X/WS to answer a station's
+        /// latest decode, as a double-click would. WSJT-X ignores it if that
+        /// decode is no longer in its Band Activity window.
+        /// </summary>
+        public async Task<(bool Ok, string? Error)> SendHeardReplyAsync(string call)
+        {
+            if (!HeardList.TryGetLatest(call, out var decode, out var at) || decode is null)
+                return (false, $"{call} hasn't been decoded since YWC started");
+            if (DateTime.UtcNow - at > HeardReplyMaxAge)
+                return (false, $"{call} was last decoded over {HeardReplyMaxAge.TotalMinutes:0} minutes ago");
+            return await SendAsync(id => WsjtxProtocol.BuildReply(decode, id), $"Reply to {call} (Spot Map)");
+        }
+
+        /// <summary>Stops transmitting now (autoTxOnly=false) or just turns Enable Tx off.</summary>
+        public Task<(bool Ok, string? Error)> SendHaltTxAsync(bool autoTxOnly)
+        {
+            CancelPendingCq();
+            return SendAsync(id => WsjtxProtocol.BuildHaltTx(id, autoTxOnly), autoTxOnly ? "Halt auto Tx" : "Halt Tx now");
+        }
+
+        /// <summary>
+        /// WSJT-Z only: switches Auto Call on or off. Auto CQ is always switched
+        /// off, because WSJT-Z sets both from the same message.
+        /// </summary>
+        public Task<(bool Ok, string? Error)> SendAutoCallAsync(bool on)
+        {
+            CancelPendingCq();
+            return SendAsync(id => WsjtxProtocol.BuildAutoConfigure(id, autoCq: false, autoCall: on), on ? "Auto Call on" : "Auto Call off");
+        }
+
+        // WSJT-Z's Auto CQ: it calls CQ every other period until a station answers
+        // or it's turned off. Auto Call goes off at the same time.
+        // WSJT-Z turns Enable Tx on only when the Auto CQ box changes to ticked
+        // (on_cbAutoCQ_toggled -> auto_tx_mode(true)). If it was already ticked,
+        // say after Enable Tx was turned off by hand, "on" alone does nothing,
+        // so "on" sends off then on, and the box always flips.
+        // "On" waits for the start of the next period (CqStartLeadSeconds in):
+        // WSJT-Z starts transmitting at once if Enable Tx comes on part-way
+        // through its own period, and a short CQ can't be decoded. Started at
+        // the top of a period, it either sends a full CQ or waits for its own.
+        // Off, Stop transmit and Auto Call cancel a CQ still waiting.
+        public async Task<(bool Ok, string? Error)> SendAutoCqAsync(bool on)
+        {
+            CancelPendingCq();
+            var off = await SendAsync(id => WsjtxProtocol.BuildAutoConfigure(id, autoCq: false, autoCall: false), "Auto CQ off");
+            if (!on || !off.Ok) return off;
+
+            var delay = WsjtxCallList.DelayToPeriodStart(DateTime.UtcNow, WsjtxCallList.PeriodSeconds(WsjtxMode), CqStartLeadSeconds);
+            var cts = new CancellationTokenSource();
+            lock (_lock)
+            {
+                _pendingCq = cts;
+                _pendingCqAt = DateTime.UtcNow + delay;
+            }
+            _logger.LogInformation("[WSJT-X UDP] Auto CQ on in {Delay:F1} s, at the start of the next period", delay.TotalSeconds);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(delay, cts.Token);
+                    lock (_lock)
+                    {
+                        if (_pendingCq != cts) return;
+                        _pendingCq = null;
+                    }
+                    var (ok, error) = await SendAsync(id => WsjtxProtocol.BuildAutoConfigure(id, autoCq: true, autoCall: false), "Auto CQ on");
+                    if (!ok) _logger.LogWarning("[WSJT-X UDP] Auto CQ on not sent: {Error}", error);
+                    else CqRun.Start(_settingsService.GetCachedSettings().Ft8TilesCqLimit, IsTransmitting);
+                }
+                catch (OperationCanceledException)
+                {
+                    _logger.LogInformation("[WSJT-X UDP] Waiting Auto CQ cancelled");
+                }
+            });
+            return (true, null);
+        }
+
+        /// <summary>Seconds into a period that Call CQ turns Auto CQ on.</summary>
+        public const double CqStartLeadSeconds = 0.3;
+
+        private CancellationTokenSource? _pendingCq;
+        private DateTime _pendingCqAt;
+
+        /// <summary>Seconds until a waiting Call CQ starts, or null if none is waiting.</summary>
+        public double? CqStartsInSeconds
+        {
+            get
+            {
+                lock (_lock)
+                    return _pendingCq is null ? null : Math.Max(0, Math.Round((_pendingCqAt - DateTime.UtcNow).TotalSeconds, 1));
+            }
+        }
+
+        /// <summary>Counts Call CQ's CQs, to stop after the limit in Settings.</summary>
+        public WsjtxCqRun CqRun { get; } = new();
+
+        private DateTime _cqAutoStoppedUtc = DateTime.MinValue;
+
+        /// <summary>When a Call CQ run last stopped by itself at its limit; MinValue if never.</summary>
+        public DateTime CqAutoStoppedUtc { get { lock (_lock) return _cqAutoStoppedUtc; } }
+
+        // The limit was reached and the last CQ has finished: Auto CQ off,
+        // and Enable Tx off (autoTxOnly), which never cuts a transmission short.
+        private async Task StopCqRunAsync(int sent)
+        {
+            lock (_lock) _cqAutoStoppedUtc = DateTime.UtcNow;
+            _logger.LogInformation("[WSJT-X UDP] Call CQ: {Sent} CQs with no answer, stopping", sent);
+            var off = await SendAsync(id => WsjtxProtocol.BuildAutoConfigure(id, autoCq: false, autoCall: false), "Auto CQ off (CQ limit)");
+            var halt = await SendAsync(id => WsjtxProtocol.BuildHaltTx(id, true), "Halt auto Tx (CQ limit)");
+            if (!off.Ok || !halt.Ok)
+                _logger.LogWarning("[WSJT-X UDP] Call CQ limit: stop not sent: {Error}", off.Error ?? halt.Error);
+        }
+
+        private void CancelPendingCq()
+        {
+            CqRun.Cancel();
+            CancellationTokenSource? cts;
+            lock (_lock)
+            {
+                cts = _pendingCq;
+                _pendingCq = null;
+            }
+            cts?.Cancel();
+        }
+
+        private async Task<(bool Ok, string? Error)> SendAsync(Func<string, byte[]> build, string what)
+        {
+            UdpClient? udp;
+            IPEndPoint? target;
+            string id;
+            lock (_lock)
+            {
+                udp = _udpClient;
+                target = _wsjtxEndPoint;
+                id = _wsjtxId;
+            }
+            if (udp is null) return (false, "WSJT-X integration is off in YWC's settings");
+            if (target is null || !IsConnected) return (false, "WSJT-X is not sending to YWC");
+            var bytes = build(id);
+            await udp.SendAsync(bytes, bytes.Length, target);
+            _logger.LogInformation("[WSJT-X UDP] Sent {What} to '{Id}' at {EndPoint}", what, id, target);
+            return (true, null);
+        }
 
         public WsjtxUdpService(
             ICatClient catClient,
@@ -66,6 +300,7 @@ namespace Yaesu_Web_Control.Services
                 }
                 _logger.LogInformation("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
                 udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
+                lock (_lock) _udpClient = udpClient;
                 _logger.LogInformation("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
 
                 while (!stoppingToken.IsCancellationRequested)
@@ -76,7 +311,7 @@ namespace Yaesu_Web_Control.Services
                         // Debug: WSJT-X sends a status packet roughly once a second
                         // while it is running, so this is a steady stream, not an event.
                         _logger.LogDebug("[WSJT-X UDP] Packet received: {Length} bytes from {RemoteEndPoint}", result.Buffer.Length, result.RemoteEndPoint);
-                        await ProcessMessageAsync(result.Buffer, stoppingToken);
+                        await ProcessMessageAsync(result.Buffer, result.RemoteEndPoint, stoppingToken);
                     }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex)
@@ -91,6 +326,7 @@ namespace Yaesu_Web_Control.Services
             }
             finally
             {
+                lock (_lock) _udpClient = null;
                 udpClient?.Close();
                 _logger.LogInformation("WSJT-X UDP listener stopped");
                 _logger.LogInformation("WsjtxUdpService ExecuteAsync has exited. Service should be stopped.");
@@ -144,12 +380,9 @@ namespace Yaesu_Web_Control.Services
             return udp;
         }
 
-        private async Task ProcessMessageAsync(byte[] data, CancellationToken ct)
+        private async Task ProcessMessageAsync(byte[] data, IPEndPoint sender, CancellationToken ct)
         {
-            // Parse synchronously (no spans across await boundaries)
-
-            var msg = TryParseMessage(data);
-            if (msg == null)
+            if (!WsjtxProtocol.TryReadHeader(data, out var header))
             {
                 // Log first 16 bytes of the packet for debugging
                 var hex = BitConverter.ToString(data.Take(16).ToArray());
@@ -157,24 +390,70 @@ namespace Yaesu_Web_Control.Services
                 return;
             }
 
+            // Our own requests come back to us when WSJT-X uses multicast.
+            if (header.Type is WsjtxProtocol.TypeReply or WsjtxProtocol.TypeHaltTx or WsjtxProtocol.TypeConfigure)
+                return;
+
             lock (_lock)
             {
                 _lastSeen = DateTime.UtcNow;
-                _wsjtxId = msg.Id;
+                _wsjtxId = header.Id;
+                _wsjtxEndPoint = sender;
             }
 
-            switch (msg.Type)
+            switch (header.Type)
             {
-                case MessageTypeHeartbeat:
-                    _logger.LogDebug("WSJT-X Heartbeat from '{Id}'", msg.Id);
+                case WsjtxProtocol.TypeHeartbeat:
+                    _logger.LogDebug("WSJT-X Heartbeat from '{Id}'", header.Id);
                     break;
 
-                case MessageTypeStatus:
+                case WsjtxProtocol.TypeDecode:
+                    var decode = WsjtxProtocol.TryParseDecode(data);
+                    if (decode is not null)
+                    {
+                        CallList.Add(decode, DateTime.UtcNow);
+                        RememberDecode(decode, DateTime.UtcNow);
+                        HeardList.Add(decode, DialFrequency, WsjtxMode, DeCall, DateTime.UtcNow);
+                    }
+                    break;
+
+                case WsjtxProtocol.TypeClear:
+                    CallList.Clear();
+                    break;
+
+                case WsjtxProtocol.TypeQsoLogged:
+                    var qso = WsjtxProtocol.TryParseQsoLogged(data);
+                    if (qso is null) break;
                     lock (_lock)
                     {
+                        _lastLogged = qso;
+                        _lastLoggedUtc = DateTime.UtcNow;
+                    }
+                    _logger.LogInformation("[WSJT-X UDP] QSO logged: {Call} {Grid} {Freq} Hz {Mode} sent {Sent} rcvd {Rcvd}",
+                        qso.DxCall, qso.DxGrid, qso.TxFrequencyHz, qso.Mode, qso.ReportSent, qso.ReportReceived);
+                    break;
+
+                case WsjtxProtocol.TypeStatus:
+                    var msg = WsjtxProtocol.TryParseStatus(data);
+                    if (msg is null) break;
+                    bool bandChanged;
+                    bool syncPaused;
+                    lock (_lock)
+                    {
+                        bandChanged = _dialFrequency != 0 && Math.Abs(msg.DialFrequency - _dialFrequency) > 100_000;
                         _isTransmitting = msg.Transmitting;
                         _wsjtxMode = msg.Mode;
+                        _dialFrequency = msg.DialFrequency;
+                        _txEnabled = msg.TxEnabled;
+                        _dxCall = msg.DxCall;
+                        _deCall = msg.DeCall;
+                        _deGrid = msg.DeGrid;
+                        _txMessage = msg.TxMessage;
+                        syncPaused = DateTime.UtcNow < _dialSyncPausedUntil;
                     }
+                    CallList.MyCall = msg.DeCall;
+                    if (bandChanged) CallList.Clear();
+                    if (CqRun.Update(msg.Transmitting, msg.TxMessage)) _ = StopCqRunAsync(CqRun.Sent);
 
                     // Log every status message with frequency info for debugging
                     _logger.LogDebug("WSJT-X Status: Id={Id}, DialFreq={Freq}, Mode={Mode}, TX={TX}",
@@ -208,7 +487,7 @@ namespace Yaesu_Web_Control.Services
                         // status about once a second while it sits on the band.
                         await _rejectionNotifier.NotifyAsync(msg.DialFrequency, "WSJT-X");
                     }
-                    else if (msg.DialFrequency > 0)
+                    else if (msg.DialFrequency > 0 && !syncPaused)
                     {
                         var currentFreq = _radioStateService.FrequencyA;
                         var diff = Math.Abs(msg.DialFrequency - currentFreq);
@@ -227,90 +506,16 @@ namespace Yaesu_Web_Control.Services
                     }
                     break;
 
-                case MessageTypeClose:
-                    _logger.LogInformation("WSJT-X '{Id}' closed", msg.Id);
+                case WsjtxProtocol.TypeClose:
+                    _logger.LogInformation("WSJT-X '{Id}' closed", header.Id);
                     lock (_lock)
                     {
                         _isTransmitting = false;
                         _lastSeen = DateTime.MinValue;
                     }
+                    CallList.Clear();
                     break;
             }
-        }
-
-        // --- Message parsing (all synchronous — spans are safe here) ---
-
-        private record ParsedMessage(uint Type, string Id, long DialFrequency, bool Transmitting, string Mode);
-
-        private static ParsedMessage? TryParseMessage(byte[] data)
-        {
-            if (data.Length < 8) return null;
-            try
-            {
-                var span = data.AsSpan();
-                int offset = 0;
-
-                uint magic = ReadUInt32(span, ref offset);
-                if (magic != MagicNumber) return null;
-
-                ReadUInt32(span, ref offset); // schema version
-                uint type = ReadUInt32(span, ref offset);
-                string id = ReadQString(span, ref offset) ?? "";
-
-                long dialFrequency = 0;
-                bool transmitting = false;
-                string mode = "";
-
-                if (type == MessageTypeStatus)
-                {
-                    dialFrequency = (long)ReadUInt64(span, ref offset);
-                    mode = ReadQString(span, ref offset) ?? "";
-                    ReadQString(span, ref offset); // DX Call
-                    ReadQString(span, ref offset); // Report
-                    ReadQString(span, ref offset); // TX Mode
-                    ReadBool(span, ref offset);    // TX Enabled
-                    transmitting = ReadBool(span, ref offset);
-                }
-
-                return new ParsedMessage(type, id, dialFrequency, transmitting, mode);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private static uint ReadUInt32(ReadOnlySpan<byte> data, ref int offset)
-        {
-            var value = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
-            offset += 4;
-            return value;
-        }
-
-        private static ulong ReadUInt64(ReadOnlySpan<byte> data, ref int offset)
-        {
-            var value = BinaryPrimitives.ReadUInt64BigEndian(data.Slice(offset, 8));
-            offset += 8;
-            return value;
-        }
-
-        private static bool ReadBool(ReadOnlySpan<byte> data, ref int offset)
-        {
-            return data[offset++] != 0;
-        }
-
-        private static string? ReadQString(ReadOnlySpan<byte> data, ref int offset)
-        {
-            if (offset + 4 > data.Length) return null;
-            uint rawLength = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
-            offset += 4;
-            int length = (int)rawLength;
-            if (length == -1) return null;       // null Qt string
-            if (length == 0) return string.Empty;
-            if (offset + length > data.Length) return null;
-            var str = Encoding.UTF8.GetString(data.Slice(offset, length));
-            offset += length;
-            return str;
         }
     }
     // Extension for multicast detection

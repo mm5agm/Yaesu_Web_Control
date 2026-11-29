@@ -100,6 +100,12 @@ namespace Yaesu_Web_Control.Pages
         /// Settings &gt; Band Plan; discussion #169.</summary>
         public bool AutoModeChangeOnTune { get; set; } = true;
         public string RadioModel { get; set; } = "FTdx101MP";
+
+        /// <summary>The older Yaesu CAT (the FT-847 and FT-817/818/857/897): the pages hide what it cannot reach.</summary>
+        public bool LimitedCat => RadioCapabilities.HasLimitedCat(RadioModel);
+
+        /// <summary>The radio can be told which VFO to receive on: on the FT-817/818 that is the one limited-CAT key the Radio page keeps.</summary>
+        public bool CanSelectRxVfo => RadioCapabilities.CanSelectRxVfo(RadioModel);
         public List<string> InstalledRoofingFilters { get; set; } = new() { "6", "7", "8", "9", "A" };
 
         // Accessibility — show ▲/▼ arrow buttons beside each VFO's frequency
@@ -148,11 +154,14 @@ namespace Yaesu_Web_Control.Pages
 
             // Load app button visibility and names
             var settings = await _settingsService.GetSettingsAsync();
-            ShowApp1Button = settings.ShowWsjtxButton;
-            ShowApp2Button = settings.ShowJtalertButton;
-            ShowApp3Button = settings.ShowLog4omButton;
-            ShowApp4Button = settings.ShowGridtrackerButton;
-            ShowApp5Button = settings.ShowFldigiButton;
+            // In Docker the buttons can't start anything: the container has no
+            // desktop and none of the user's programs, so they're hidden there.
+            var canLaunchApps = !HostRuntime.IsContainer;
+            ShowApp1Button = canLaunchApps && settings.ShowWsjtxButton;
+            ShowApp2Button = canLaunchApps && settings.ShowJtalertButton;
+            ShowApp3Button = canLaunchApps && settings.ShowLog4omButton;
+            ShowApp4Button = canLaunchApps && settings.ShowGridtrackerButton;
+            ShowApp5Button = canLaunchApps && settings.ShowFldigiButton;
             ShowFrequencyArrowButtons = settings.ShowFrequencyArrowButtons;
             TxToggleKey = settings.TxToggleKey == " " ? "Space" : (settings.TxToggleKey ?? string.Empty);
             App1Name = settings.App1Name;

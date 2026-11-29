@@ -42,4 +42,25 @@ public sealed class RigctldModeTests
         string sent = CatCommands.FormatMode(map.GetValueOrDefault(hamlib, hamlib), isSubVfo: false);
         Assert.Equal(hamlib, RigctldServer.ToHamlibMode(CatCommands.ParseMode(sent)));
     }
+
+    // set_mode and get_mode now update YWC's copy of VFO A's mode. The value
+    // stored must be the name the rest of YWC uses (DATA-U, not PKTUSB).
+    [Theory]
+    [InlineData("PKTUSB", "DATA-U")] [InlineData("USB", "USB")] [InlineData("CW", "CW-U")]
+    [InlineData("RTTY", "RTTY-L")] [InlineData("AM", "AM")]
+    public void SetMode_StoresTheYaesuName(string hamlib, string yaesu)
+    {
+        var map = new Dictionary<string, string>
+        {
+            ["PKTUSB"] = "DATA-U", ["CW"] = "CW-U", ["RTTY"] = "RTTY-L",
+        };
+        string sent = CatCommands.FormatMode(map.GetValueOrDefault(hamlib, hamlib), isSubVfo: false);
+        Assert.Equal(yaesu, RigctldServer.StateMode(CatCommands.ParseMode(sent, "FTdx101MP")));
+    }
+
+    // A reply that cannot be read must not wipe out the mode YWC has.
+    [Theory]
+    [InlineData("")] [InlineData("?;")] [InlineData("MD")]
+    public void UnreadableReply_LeavesTheModeAlone(string reply)
+        => Assert.Null(RigctldServer.StateMode(CatCommands.ParseMode(reply, "FTdx101MP")));
 }
