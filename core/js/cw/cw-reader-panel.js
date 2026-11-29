@@ -112,8 +112,8 @@ export class CwReaderPanel {
 
         // A click on a callsign spots it for N1MM Logger+'s band map (YWC
         // #394): N1MM takes no call from other programs, but it takes spots,
-        // and from its band map a space or a click puts the call in the entry
-        // field with its call history. One click by the operator, never
+        // and on the radio's frequency N1MM puts the call in its call-frame,
+        // where the space bar pulls it into the callsign box. One click by the operator, never
         // automatic. Only when the host app's spot feed is on; an app without
         // one answers 404 and the copy stays plain text.
         this._out?.addEventListener('click', e => this._spotClicked(e));

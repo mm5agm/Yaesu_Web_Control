@@ -2140,10 +2140,11 @@
                 <h6 class="mt-4" id="n1mmSpotFeed">Spots for N1MM's band map</h6>
                 <p class="form-text mt-0">
                     Click a callsign in the <strong>CW Reader</strong> and it goes to N1MM as a spot on the radio's
-                    frequency: N1MM shows it just above the entry field (press the space bar to take it, with its
-                    call history) and in the band map. In N1MM, open the <strong>Telnet</strong> window, and on its
-                    <strong>Cluster</strong> tab add <code>127.0.0.1</code> with the port below, the same way as for
-                    CW Skimmer, then connect to it.
+                    frequency. It's in N1MM's band map and in the call-frame just above the callsign box: press the
+                    space bar to pull it in. In N1MM, open the <strong>Telnet</strong> window, go to the
+                    <strong>Clusters</strong> tab, click <strong>Edit List</strong> and add <code>127.0.0.1:7373</code>
+                    (or the port below), as for CW Skimmer. Put your callsign in <strong>Logon with</strong>, choose
+                    the entry and click <strong>Connect</strong>.
                 </p>
                 <div class="mb-3 form-check form-switch">
                     <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmSpotFeedEnabled" />
