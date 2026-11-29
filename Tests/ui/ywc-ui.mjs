@@ -1482,17 +1482,17 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
-test('Application Setup, Accessibility Labels and Meter Calibration open from the Settings window, not the menu bar', async () => {
+test('Application Setup, Accessibility Labels, Meter Calibration and Diagnostics open from the Settings window, not the menu bar', async () => {
     let page = await open('/');
     try {
-        const inBar = await page.eval(`Array.from(document.querySelectorAll('body > header a')).map(a => a.getAttribute('href') || '').filter(h => /ApplicationSetup|Labels|MeterCalibration/i.test(h)).join(', ')`);
+        const inBar = await page.eval(`Array.from(document.querySelectorAll('body > header a')).map(a => a.getAttribute('href') || '').filter(h => /ApplicationSetup|Labels|MeterCalibration|Diagnostics/i.test(h)).join(', ')`);
         expect(inBar === '', `the menu bar still links to: ${inBar}`);
     } finally {
         await page.close();
     }
     page = await open('/Settings?window=settings');
     try {
-        for (const href of ['/ApplicationSetup', '/Labels', '/MeterCalibration']) {
+        for (const href of ['/ApplicationSetup', '/Labels', '/MeterCalibration', '/Diagnostics']) {
             expect(await page.eval(`!!document.querySelector('a.settings-link-tile[href="${href}"]')`), `the Settings window has no tile for ${href}`);
         }
     } finally {
