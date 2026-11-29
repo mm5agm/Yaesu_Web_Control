@@ -1501,12 +1501,86 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('Radio RX and TX device boxes mark the sound card inside the Yaesu, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned device list, so the test is the same on every PC; no device is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            const dev = (name, likely, mine) => ({ name, displayName: name + ' [Windows WASAPI]', key: name + ' [Windows WASAPI]', hostApiName: 'Windows WASAPI', likelyRadio: likely, inYaesu: mine });
+            window.fetch = (url, opts) => String(url).endsWith('/api/audio/devices')
+                ? Promise.resolve(new Response(JSON.stringify({
+                    inputs: [dev('Microphone (USB Audio Device)', true, false), dev('Line (USB AUDIO  CODEC)', true, true), dev('Microphone (Realtek Audio)', false, false)],
+                    outputs: [dev('Speakers (Realtek Audio)', false, false), dev('Speakers (USB AUDIO  CODEC)', true, true)],
+                }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            document.getElementById('audioRadioRxDevice').setAttribute('data-selected', '');
+            document.getElementById('audioRadioTxDevice').setAttribute('data-selected', 'Speakers (Realtek Audio) [Windows WASAPI]');
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshAudioDevices').click()`);
+        await sleep(300);
+        const rx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioRxDevice').options).map(o => o.textContent))`));
+        const tx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioTxDevice').options).map(o => o.textContent))`));
+        expect(/^★ Line \(USB AUDIO  CODEC\)/.test(rx[1] || ''), `the Yaesu's RX device is not first and starred: ${rx.join(' | ')}`);
+        expect(rx.filter(t => t.startsWith('★')).length === 1, `more than one RX device starred: ${rx.join(' | ')}`);
+        expect(rx.some(t => t.startsWith('📻 Microphone (USB Audio Device)')), 'the other USB codec lost its 📻 mark');
+        expect(/^★ Speakers \(USB AUDIO  CODEC\)/.test(tx[1] || ''), `the Yaesu's TX device is not first and starred: ${tx.join(' | ')}`);
+        expect(await page.eval(`document.getElementById('audioRadioRxDevice').value`) === '', 'an RX device was chosen for the user');
+        expect(await page.eval(`document.getElementById('audioRadioTxDevice').value`) === 'Speakers (Realtek Audio) [Windows WASAPI]', 'the saved TX device was changed for the user');
+        expect(/Line \(USB AUDIO  CODEC\).*sound from the radio/.test(await page.eval(`document.getElementById('audioRxHint').textContent`)), 'no pointer to the RX device');
+        expect(/Speakers \(USB AUDIO  CODEC\).*sound to the radio/.test(await page.eval(`document.getElementById('audioTxHint').textContent`)), 'no pointer to the TX device');
+        expect(await page.eval(`!!document.getElementById('audioDeviceHelp')`), 'no "Which do I pick?" help');
+        await page.eval(`(s => { s.value = 'Speakers (USB AUDIO  CODEC) [Windows WASAPI]'; s.dispatchEvent(new Event('change')); })(document.getElementById('audioRadioTxDevice'))`);
+        expect(await page.eval(`document.getElementById('audioTxHint').hidden`), 'the pointer stays up once the Yaesu device is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('The Settings window has one Save Settings button, always in view', async () => {
     const page = await open('/Settings?window=settings');
     try {
         const n = await page.eval(`document.querySelectorAll('#settingsForm button[type=submit], button[type=submit][form=settingsForm]').length`);
         expect(n === 1, `expected one Save Settings button, found ${n}`);
         expect(await page.eval(`getComputedStyle(document.getElementById('settingsActions')).position`) === 'sticky', 'the Save bar does not stay at the bottom');
+    } finally {
+        await page.close();
+    }
+});
+
+test('Serial Port box names each port and marks the Yaesu CAT port, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned port list, so the test is the same on every PC; no port is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            window.fetch = (url, opts) => String(url).endsWith('/api/ports')
+                ? Promise.resolve(new Response(JSON.stringify({ ports: ['COM1', 'COM3', 'COM4', 'COM8'], com6Present: false, details: [
+                    { port: 'COM1', description: 'Communications Port (COM1)', role: null },
+                    { port: 'COM3', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM3)', role: 'yaesu-standard' },
+                    { port: 'COM4', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)', role: 'yaesu-cat' },
+                    { port: 'COM8', description: 'IC-7300MK2 Serial Port A (CI-V) (COM8)', role: null },
+                ] }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            const s = document.getElementById('Settings_SerialPort');
+            if (!Array.from(s.options).some(o => o.value === 'COM1')) s.add(new Option('COM1', 'COM1'));
+            s.value = 'COM1';
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshSerialPorts').click()`);
+        await sleep(300);
+        const opts = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('Settings_SerialPort').options).map(o => [o.value, o.textContent]))`));
+        const label = v => (opts.find(o => o[0] === v) || [])[1] || '';
+        expect(/★/.test(label('COM4')) && /CAT/.test(label('COM4')), `COM4 is not marked as the CAT port: ${label('COM4')}`);
+        expect(/Standard/.test(label('COM3')) && !/★/.test(label('COM3')), `COM3 is not shown as the Standard port: ${label('COM3')}`);
+        expect(/IC-7300MK2/.test(label('COM8')) && !/\(COM8\)/.test(label('COM8')), `COM8 does not carry its Windows name: ${label('COM8')}`);
+        expect(await page.eval(`document.getElementById('Settings_SerialPort').value`) === 'COM1', 'the saved port was changed for the user');
+        expect(/COM4 looks like your Yaesu/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'no pointer to the CAT port');
+        await page.eval(`(s => { s.value = 'COM3'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(/Standard port.*COM4/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'choosing the Standard port gives no warning');
+        await page.eval(`(s => { s.value = 'COM4'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(await page.eval(`document.getElementById('serialPortHint').hidden`), 'the pointer stays up once the CAT port is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally {
         await page.close();
     }

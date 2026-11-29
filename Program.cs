@@ -905,7 +905,11 @@ try
         var ports = RadioWebControl.Core.Services.SerialPortPaths.WithById(
             System.IO.Ports.SerialPort.GetPortNames(), OperatingSystem.IsLinux() && Directory.Exists(RadioWebControl.Core.Services.SerialPortPaths.ByIdDir)
                 ? Directory.GetFiles(RadioWebControl.Core.Services.SerialPortPaths.ByIdDir) : Array.Empty<string>(), p => p);
-        return new { ports, com6Present = ports.Contains("COM6") };
+        // What each port is (the name Windows gives it, and whether it looks like a
+        // Yaesu CAT port), for the Settings box. Read from names the OS already
+        // has: no port is opened.
+        var details = Yaesu_Web_Control.Services.SerialPortDescriptions.Describe(ports);
+        return new { ports, details, com6Present = ports.Contains("COM6") };
     });
 
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.
