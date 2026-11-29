@@ -1482,6 +1482,17 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('The Settings window has one Save Settings button, always in view', async () => {
+    const page = await open('/Settings?window=settings');
+    try {
+        const n = await page.eval(`document.querySelectorAll('#settingsForm button[type=submit], button[type=submit][form=settingsForm]').length`);
+        expect(n === 1, `expected one Save Settings button, found ${n}`);
+        expect(await page.eval(`getComputedStyle(document.getElementById('settingsActions')).position`) === 'sticky', 'the Save bar does not stay at the bottom');
+    } finally {
+        await page.close();
+    }
+});
+
 test('Application Setup, Accessibility Labels, Meter Calibration and Diagnostics open from the Settings window, not the menu bar', async () => {
     let page = await open('/');
     try {

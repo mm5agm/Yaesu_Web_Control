@@ -53,10 +53,10 @@
         padding: 1rem;
         border-top: 1px solid #dee2e6;
     }
-    /* The Settings window: tabs stuck to the top, search under them, Save at the bottom. */
+    /* The Settings window: tabs stuck to the top, search under them. One Save bar, always at the bottom. */
     .ywc-popout .settings-tabs { position: sticky; top: 0; z-index: 1011; padding-top: .5rem; }
     .ywc-popout .settings-search { top: var(--settings-tabs-h, 0); }
-    .ywc-popout #settingsActions { position: sticky; bottom: 0; z-index: 1005; background: var(--bs-body-bg, #fff);
+    #settingsActions { position: sticky; bottom: 0; z-index: 1005; background: var(--bs-body-bg, #fff);
         border-top: 1px solid #dee2e6; padding: .6rem 0; margin: 0 !important; }
     .settings-link-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem; }
     .settings-link-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; padding: .6rem .5rem;
@@ -416,19 +416,7 @@
                     the source of any language pack you import, or you're hand-authoring your own commands.
                 </div>
             </div>
-            <!-- Inline Save Settings: the Voice Control section is very long, so
-                 this lets the settings above be saved without scrolling all the
-                 way to the button at the bottom of the page. Same submit as the
-                 main button; the Voice Phrases below save separately. -->
-            <div class="mb-3 pt-2 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">
-                    Saves all settings on this page. The Voice Phrases below save
-                    separately with their own <em>Save phrases</em> button.
-                </span>
-            </div>
+            <div class="form-text mt-2">The Voice Phrases below have their own <em>Save phrases</em> button; everything else saves with <strong>Save Settings</strong> at the bottom.</div>
             <!-- Voice Phrases editor -->
             <div class="mb-3">
                 <label class="form-label fw-semibold">Voice Phrases</label>
@@ -2058,13 +2046,6 @@
                                 from the frequency.
                             </div>
                         </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
@@ -2104,12 +2085,6 @@
                         <br /><strong>Default:</strong> 50% &nbsp;|&nbsp; <strong>Range:</strong> 10&ndash;100%
                     </div>
                 </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
@@ -2218,12 +2193,7 @@
                         N1MM loses nothing.
                     </div>
                 </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page. The port changes within a few seconds, no restart needed.</span>
-            </div>
+            <div class="form-text mt-2">After Save Settings the port changes within a few seconds, no restart needed.</div>
         </div>
     </details>
 
@@ -2348,13 +2318,6 @@
                             <strong>External Applications:</strong> Configure WSJT-X, JTAlert, and Log4OM on the
                             <a asp-page="/ApplicationSetup" class="alert-link">Application Setup</a> page.
                         </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
@@ -2421,12 +2384,6 @@
                     RX / TX software gain is adjusted live via <strong>Mic &amp; Gain</strong> on the Index Remote Audio bar (or inline on the pop-out), not here.
                 </div>
             </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
@@ -2449,12 +2406,6 @@
             <div class="mb-3 form-check form-switch">
                 <input class="form-check-input" type="checkbox" asp-for="Settings.VideoDisplayEnabled" id="videoDisplayEnabled" />
                 <label class="form-check-label" asp-for="Settings.VideoDisplayEnabled">Enable radio display</label>
-            </div>
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
             </div>
         </div>
     </details>
@@ -2730,13 +2681,6 @@
                     </div>
                 </div>
             </div>
-            <!-- Inline Save Settings so this long section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
     }
@@ -2855,13 +2799,6 @@
                             (without saving) and shows what it returns.
                         </small>
                     </div>
-            <!-- Inline Save Settings so this section can be saved in place. -->
-            <div class="mt-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings
-                </button>
-                <span class="form-text ms-2">Saves everything on this page.</span>
-            </div>
         </div>
     </details>
 
