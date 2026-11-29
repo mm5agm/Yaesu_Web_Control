@@ -1918,10 +1918,11 @@
                                     <span class="visually-hidden">Refresh</span>
                                 </button>
                             </div>
+                            <div id="serialPortHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                             @if (Model.IsWindowsHost)
                             {
                                 <div class="form-text">
-                                    Choose the radio's <strong>Enhanced</strong> (CAT) COM port — not Standard / TX-control if two appear.
+                                    Choose the radio's <strong>Enhanced</strong> (CAT) COM port, marked ★ in the list — not the Standard one.
                                     Use Refresh if you just plugged the radio in.
                                 </div>
                             }
@@ -4131,6 +4132,17 @@
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const data = await res.json();
                     const ports = Array.isArray(data.ports) ? data.ports.slice() : [];
+                    // What each port is: the name Windows gives it, and whether it looks
+                    // like a Yaesu radio's CAT (Enhanced) port. Nothing is chosen for you.
+                    const details = {};
+                    (Array.isArray(data.details) ? data.details : []).forEach(function (d) { details[String(d.port).toLowerCase()] = d; });
+                    const detailOf = function (p) { return details[String(p).toLowerCase()] || {}; };
+                    const labelOf = function (p) {
+                        const d = detailOf(p);
+                        if (d.role === 'yaesu-cat') return p + ' \u2605 Yaesu CAT port (Enhanced)';
+                        if (d.role === 'yaesu-standard') return p + ' \u2014 Yaesu Standard port, not for CAT';
+                        return d.description ? p + ' \u2014 ' + String(d.description).replace(/\s*\(COM\d+\)\s*$/i, '') : p;
+                    };
                     ports.sort(function (a, b) {
                         return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
                     });
@@ -4155,13 +4167,16 @@
                         ports.forEach(function (p) {
                             const opt = document.createElement('option');
                             opt.value = p;
-                            opt.textContent = p;
+                            opt.textContent = labelOf(p);
+                            if (detailOf(p).description) opt.title = detailOf(p).description;
+                            if (detailOf(p).role) opt.dataset.role = detailOf(p).role;
                             if (String(p).toLowerCase() === selectedKey) opt.selected = true;
                             sel.appendChild(opt);
                         });
                     }
 
                     if (sel.value) sel.setAttribute('data-selected', sel.value);
+                    showPortHint();
                 } catch (e) {
                     console.warn('Serial port list failed', e);
                     if (!sel.options.length) {
@@ -4175,6 +4190,27 @@
                     }
                 }
             }
+
+            // Under the box: which port looks like the radio's CAT port, if the one
+            // chosen isn't it. Only a pointer; the person picks.
+            function showPortHint() {
+                const sel = document.getElementById('Settings_SerialPort');
+                const hint = document.getElementById('serialPortHint');
+                if (!sel || !hint) return;
+                const cat = Array.from(sel.options).filter(function (o) { return o.dataset.role === 'yaesu-cat'; });
+                const chosen = sel.options[sel.selectedIndex];
+                let text = '';
+                if (chosen && chosen.dataset.role === 'yaesu-cat') text = '';
+                else if (chosen && chosen.dataset.role === 'yaesu-standard' && cat.length)
+                    text = chosen.value + ' is the radio\u2019s Standard port. CAT needs the Enhanced port: ' + cat.map(function (o) { return o.value; }).join(' or ') + '.';
+                else if (cat.length === 1)
+                    text = cat[0].value + ' looks like your Yaesu\u2019s CAT port (\u2605 in the list).';
+                else if (cat.length > 1)
+                    text = cat.map(function (o) { return o.value; }).join(' and ') + ' look like Yaesu CAT ports (\u2605 in the list): one for each radio plugged in.';
+                hint.textContent = text;
+                hint.hidden = !text;
+            }
+            document.getElementById('Settings_SerialPort')?.addEventListener('change', showPortHint);
 
             document.getElementById('btnRefreshSerialPorts')?.addEventListener('click', function () {
                 const sel = document.getElementById('Settings_SerialPort');

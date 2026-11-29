@@ -1482,6 +1482,43 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('Serial Port box names each port and marks the Yaesu CAT port, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned port list, so the test is the same on every PC; no port is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            window.fetch = (url, opts) => String(url).endsWith('/api/ports')
+                ? Promise.resolve(new Response(JSON.stringify({ ports: ['COM1', 'COM3', 'COM4', 'COM8'], com6Present: false, details: [
+                    { port: 'COM1', description: 'Communications Port (COM1)', role: null },
+                    { port: 'COM3', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Standard COM Port (COM3)', role: 'yaesu-standard' },
+                    { port: 'COM4', description: 'Silicon Labs Dual CP2105 USB to UART Bridge: Enhanced COM Port (COM4)', role: 'yaesu-cat' },
+                    { port: 'COM8', description: 'IC-7300MK2 Serial Port A (CI-V) (COM8)', role: null },
+                ] }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            const s = document.getElementById('Settings_SerialPort');
+            if (!Array.from(s.options).some(o => o.value === 'COM1')) s.add(new Option('COM1', 'COM1'));
+            s.value = 'COM1';
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshSerialPorts').click()`);
+        await sleep(300);
+        const opts = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('Settings_SerialPort').options).map(o => [o.value, o.textContent]))`));
+        const label = v => (opts.find(o => o[0] === v) || [])[1] || '';
+        expect(/★/.test(label('COM4')) && /CAT/.test(label('COM4')), `COM4 is not marked as the CAT port: ${label('COM4')}`);
+        expect(/Standard/.test(label('COM3')) && !/★/.test(label('COM3')), `COM3 is not shown as the Standard port: ${label('COM3')}`);
+        expect(/IC-7300MK2/.test(label('COM8')) && !/\(COM8\)/.test(label('COM8')), `COM8 does not carry its Windows name: ${label('COM8')}`);
+        expect(await page.eval(`document.getElementById('Settings_SerialPort').value`) === 'COM1', 'the saved port was changed for the user');
+        expect(/COM4 looks like your Yaesu/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'no pointer to the CAT port');
+        await page.eval(`(s => { s.value = 'COM3'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(/Standard port.*COM4/.test(await page.eval(`document.getElementById('serialPortHint').textContent`)), 'choosing the Standard port gives no warning');
+        await page.eval(`(s => { s.value = 'COM4'; s.dispatchEvent(new Event('change')); })(document.getElementById('Settings_SerialPort'))`);
+        expect(await page.eval(`document.getElementById('serialPortHint').hidden`), 'the pointer stays up once the CAT port is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('Saving during a settings search shows every section again', async () => {
     const page = await open('/Settings');
     try {
