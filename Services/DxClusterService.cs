@@ -85,6 +85,9 @@ namespace Yaesu_Web_Control.Services
         public string LastError { get; private set; } = "";
         public int SpotCount { get { lock (_spotsLock) return _spots.Count; } }
 
+        /// <summary>Each spot as it arrives from the cluster (the N1MM spot feed passes them on).</summary>
+        public event Action<DxSpot>? SpotReceived;
+
         // Cluster lines tend to look like one of:
         //   "DX de F5OYE-#:   14074.0  W2AAA       FT8 RTTY                 1234Z"
         //   "DX de SP9XYZ:    7050.5   DL1ABC      CW EU                    0815Z"
@@ -355,6 +358,8 @@ namespace Yaesu_Web_Control.Services
                     var liveSettings = await _settingsService.GetSettingsAsync();
                     spot.IsWatched = MatchesWatchList(spot.Callsign, liveSettings.DxClusterWatchedCallsigns ?? "");
                     AddSpot(spot);
+                    try { SpotReceived?.Invoke(spot); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "[DxCluster] SpotReceived handler failed"); }
                     await BroadcastSpot(spot);
                     if (spot.IsWatched)
                         await BroadcastAlert(spot);

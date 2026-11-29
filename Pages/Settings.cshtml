@@ -2137,6 +2137,38 @@
                         unless N1MM runs elsewhere, and then use this PC's address instead of 127.0.0.1.
                     </div>
                 </div>
+                <h6 class="mt-4" id="n1mmSpotFeed">Spots for N1MM's band map</h6>
+                <p class="form-text mt-0">
+                    Click a callsign in the <strong>CW Reader</strong> and it goes to N1MM as a spot on the radio's
+                    frequency: N1MM shows it just above the entry field (press the space bar to take it, with its
+                    call history) and in the band map. In N1MM, open the <strong>Telnet</strong> window, and on its
+                    <strong>Cluster</strong> tab add <code>127.0.0.1</code> with the port below, the same way as for
+                    CW Skimmer, then connect to it.
+                </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmSpotFeedEnabled" />
+                    <label class="form-check-label" asp-for="Settings.N1mmSpotFeedEnabled">Turn on the spot feed for N1MM</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.N1mmSpotFeedPort" class="form-label">Spot feed port</label>
+                    <input asp-for="Settings.N1mmSpotFeedPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                    <div class="form-text">
+                        <strong>Default:</strong> 7373.
+                        @if (Model.N1mmSpotFeedStatus is { } sf)
+                        {
+                            <br /><span id="n1mmSpotFeedStatus">@(sf.Listening ? $"Listening on port {sf.Port}. N1MM connections: {sf.Clients}." : "Not listening.")</span>
+                        }
+                    </div>
+                </div>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.N1mmSpotFeedRelayCluster" />
+                    <label class="form-check-label" asp-for="Settings.N1mmSpotFeedRelayCluster">Pass on the DX cluster's spots too</label>
+                    <div class="form-text">
+                        N1MM's Telnet window connects to one cluster at a time. With this on, the spots from the
+                        DX cluster set up in <strong>DX Cluster</strong> (further down this page) come through the spot feed as well, so
+                        N1MM loses nothing.
+                    </div>
+                </div>
             <div class="mt-2 pt-3 border-top">
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-save" aria-hidden="true"></i>&nbsp;Save Settings

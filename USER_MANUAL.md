@@ -2854,6 +2854,14 @@ N1MM Logger+ wants a CAT port of its own, and Yaesu Web Control already has the 
 
 **CW macros:** N1MM keys CW itself on the radio's second (Standard) COM port, not through the CAT port. In Configure Ports give that port its own line with **CW/Other** ticked, and in its **Set** window choose the pin for CW (usually **RTS**, with **DTR** for PTT). Then set the radio's **PC KEYING** (in the radio's CW menu) to the same pin. If the macros key PTT but send no CW, PC KEYING is on the other pin.
 
+**Click a call, and N1MM has it** *(new in v2.5.6-pre53)*: in a contest, N1MM users click a call in the band map and it goes into the entry field, with its call history. N1MM takes no callsign from other programs, but it does take spots, the way it takes them from CW Skimmer. So Yaesu Web Control can run a small spot feed for N1MM:
+
+1. In Yaesu Web Control, **Settings**, **N1MM Logger+**, tick **Turn on the spot feed for N1MM** and click **Save Settings**. The port is **7373** unless you change it.
+2. In N1MM, open the **Telnet** window. On its **Cluster** tab, add `127.0.0.1` with port 7373, as you would for CW Skimmer, and connect to it. N1MM asks for your call, and then shows *Hello* and the spots.
+3. In the **CW Reader**, click a callsign. It goes to N1MM as a spot on the radio's frequency and mode, and the reader's status line says **Sent DL1ABC to N1MM**. N1MM shows the call just above the entry field: press the **space bar** to take it, with its call history. It's in N1MM's band map too.
+
+The calls are only clickable while the spot feed is on, and nothing is ever sent without your click. N1MM's Telnet window connects to one cluster at a time, so with **Pass on the DX cluster's spots too** ticked, the spots from the DX cluster in Settings ([§6.6](#66-dx-cluster)) come through the feed as well. Untick it if you don't use YWC's DX cluster. The feed only sends text to N1MM: it never touches the radio. **Allow N1MM on another PC** opens the spot feed to the network too.
+
 **Notes:**
 
 - **Auto information stays on.** Yaesu Web Control needs the radio's auto information to hear frequency changes, so N1MM's AI commands aren't passed on, and N1MM is told AI is off. N1MM polls, as it does by default.
