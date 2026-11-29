@@ -1425,7 +1425,7 @@ const typeSearch = (page, q) => page.eval(`(i => { i.value = ${JSON.stringify(q)
 const resultNames = page => page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsSearchResults button')).map(b => b.dataset.target))`).then(JSON.parse);
 const sectionState = (page, name) => page.eval(`(s => s.open + ' ' + getComputedStyle(s).display)(document.querySelector('details[data-setting="${name}"]'))`);
 
-test('The built-in voice phrases show no duplicate warning ("off" is fine in several commands)', async () => {
+test('The built-in voice phrases show no duplicate warning ("off" is fine in several commands)', async note => {
     const page = await open('/Settings');
     try {
         if (!(await page.eval(`typeof ywcResetPhrases === 'function' && !!document.getElementById('voicePhrasesEditor')`))) {
