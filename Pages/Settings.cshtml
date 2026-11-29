@@ -2340,6 +2340,17 @@
                     can stay off. Takes effect the next time the main page is opened.
                 </div>
             </div>
+            <div class="alert alert-light border mb-3" id="audioDeviceHelp">
+                <strong>Which do I pick?</strong>
+                You only need these two boxes for <strong>Remote Audio</strong> or the RX audio in the filter display.
+                If you use neither, leave both empty.
+                <br />
+                The radio's USB cable carries sound as well as CAT, and the computer sees it as a sound card,
+                usually called <strong>USB AUDIO CODEC</strong>.
+                For <strong>RX</strong> pick its recording side (Line or Microphone, the sound coming <em>from</em> the radio);
+                for <strong>TX</strong> pick its playback side (Speakers, the sound going <em>to</em> the radio).
+                When YWC can see which sound card is inside your Yaesu, it marks it <strong>&#9733;</strong> in the list.
+            </div>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label" for="audioRadioRxDevice">Radio RX device (capture)</label>
@@ -2348,10 +2359,11 @@
                         <option value="">(Select radio USB recording…)</option>
                     </select>
                     <span asp-validation-for="Settings.AudioRadioRxDevice" class="text-danger"></span>
+                    <div id="audioRxHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                     <div class="form-text">
-                        Radio USB <em>recording</em> endpoint — what you hear in the browser.
-                        Factory names are often <strong>Microphone (USB Audio CODEC)</strong> or <strong>Line (USB Audio CODEC)</strong>;
-                        if you renamed it in the OS (e.g. “FTDX101”), pick that. On Windows only <strong>WASAPI</strong> devices are listed.
+                        The sound <em>from</em> the radio: what you hear in the browser.
+                        Usually <strong>Line (USB AUDIO CODEC)</strong> or <strong>Microphone (USB AUDIO CODEC)</strong>;
+                        if you renamed it in Windows (e.g. “FTDX101”), pick that.
                     </div>
                 </div>
                 <div class="col-md-6">
@@ -2361,10 +2373,11 @@
                         <option value="">(Select radio USB playback…)</option>
                     </select>
                     <span asp-validation-for="Settings.AudioRadioTxDevice" class="text-danger"></span>
+                    <div id="audioTxHint" class="form-text text-success fw-semibold" role="status" aria-live="polite" hidden></div>
                     <div class="form-text">
-                        Radio USB <em>playback</em> / Speakers endpoint — where browser mic audio is sent.
-                        Often <strong>Speakers (USB Audio CODEC)</strong>. Do <strong>not</strong> pick your PC speakers / headphones
-                        (that causes mic feedback). On Windows only <strong>WASAPI</strong> devices are listed.
+                        The sound going <em>to</em> the radio: your browser microphone.
+                        Usually <strong>Speakers (USB AUDIO CODEC)</strong>. Do <strong>not</strong> pick your PC speakers or headphones,
+                        or the microphone feeds back.
                     </div>
                 </div>
             </div>
@@ -4255,7 +4268,7 @@
                             || byName[0];
                         return prefer ? (prefer.key || prefer.displayName || prefer.name) : '';
                     }
-                    function fillAudioSelect(sel, devices, selected, defaultLabel) {
+                    function fillAudioSelect(sel, devices, selected, defaultLabel, yaesuLabel) {
                         const matchKey = pickSelectedKey(devices, selected);
                         sel.innerHTML = '';
                         const def = document.createElement('option');
@@ -4263,13 +4276,17 @@
                         def.textContent = defaultLabel;
                         if (!selected) def.selected = true;
                         sel.appendChild(def);
-                        (devices || []).forEach(function (d) {
+                        // The Yaesu's own (★) first; otherwise the server's order.
+                        (devices || []).slice().sort(function (a, b) { return (b.inYaesu ? 1 : 0) - (a.inYaesu ? 1 : 0); }).forEach(function (d) {
                             const key = d.key || d.displayName || d.name;
                             const opt = document.createElement('option');
                             opt.value = key;
                             // Server already sorts likely USB codec names first; mark them in the label.
                             const base = d.displayName || key;
-                            opt.textContent = d.likelyRadio ? ('📻 ' + base) : base;
+                            // ★ = Windows says it is inside the Yaesu (same USB hub as its COM ports).
+                            opt.textContent = d.inYaesu ? ('★ ' + base + ' — ' + yaesuLabel)
+                                : d.likelyRadio ? ('📻 ' + base) : base;
+                            if (d.inYaesu) { opt.dataset.yaesu = '1'; opt.dataset.name = d.name || base; }
                             if (key === matchKey) opt.selected = true;
                             sel.appendChild(opt);
                         });
@@ -4282,8 +4299,10 @@
                             sel.appendChild(orphan);
                         }
                     }
-                    fillAudioSelect(rxSel, data.inputs, rxSelected, '(Select radio USB recording…)');
-                    fillAudioSelect(txSel, data.outputs, txSelected, '(Select radio USB playback…)');
+                    fillAudioSelect(rxSel, data.inputs, rxSelected, '(None: not using Remote Audio)', "your Yaesu's sound from the radio");
+                    fillAudioSelect(txSel, data.outputs, txSelected, '(None: not using Remote Audio)', "your Yaesu's sound to the radio");
+                    showAudioHint(rxSel, 'audioRxHint', 'sound from the radio');
+                    showAudioHint(txSel, 'audioTxHint', 'sound to the radio');
                 } catch (e) {
                     console.warn('Audio device list failed', e);
                 }
@@ -4302,6 +4321,20 @@
                     el.textContent = 'Could not read certificate status.';
                 }
             }
+
+            // Points to the Yaesu's own device when another (or none) is chosen.
+            // Never chooses it: the person decides.
+            function showAudioHint(sel, hintId, what) {
+                const hint = document.getElementById(hintId);
+                if (!sel || !hint) return;
+                const mine = Array.from(sel.options).filter(function (o) { return o.dataset.yaesu === '1'; });
+                if (mine.length !== 1 || sel.value === mine[0].value) { hint.hidden = true; return; }
+                hint.textContent = '“' + mine[0].dataset.name + '” is your Yaesu\'s ' + what + ' (★ in the list).'
+                    + (sel.value ? '' : ' You only need it for Remote Audio.');
+                hint.hidden = false;
+            }
+            document.getElementById('audioRadioRxDevice')?.addEventListener('change', function () { showAudioHint(this, 'audioRxHint', 'sound from the radio'); });
+            document.getElementById('audioRadioTxDevice')?.addEventListener('change', function () { showAudioHint(this, 'audioTxHint', 'sound to the radio'); });
 
             document.getElementById('btnRefreshAudioDevices')?.addEventListener('click', loadAudioDevices);
 

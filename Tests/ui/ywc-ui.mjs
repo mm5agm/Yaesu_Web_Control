@@ -1482,6 +1482,43 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('Radio RX and TX device boxes mark the sound card inside the Yaesu, choosing nothing', async () => {
+    const page = await open('/Settings');
+    try {
+        // A canned device list, so the test is the same on every PC; no device is opened.
+        await page.eval(`(() => {
+            const real = window.fetch;
+            const dev = (name, likely, mine) => ({ name, displayName: name + ' [Windows WASAPI]', key: name + ' [Windows WASAPI]', hostApiName: 'Windows WASAPI', likelyRadio: likely, inYaesu: mine });
+            window.fetch = (url, opts) => String(url).endsWith('/api/audio/devices')
+                ? Promise.resolve(new Response(JSON.stringify({
+                    inputs: [dev('Microphone (USB Audio Device)', true, false), dev('Line (USB AUDIO  CODEC)', true, true), dev('Microphone (Realtek Audio)', false, false)],
+                    outputs: [dev('Speakers (Realtek Audio)', false, false), dev('Speakers (USB AUDIO  CODEC)', true, true)],
+                }), { headers: { 'Content-Type': 'application/json' } }))
+                : real(url, opts);
+            document.getElementById('audioRadioRxDevice').setAttribute('data-selected', '');
+            document.getElementById('audioRadioTxDevice').setAttribute('data-selected', 'Speakers (Realtek Audio) [Windows WASAPI]');
+        })()`);
+        await page.eval(`document.getElementById('btnRefreshAudioDevices').click()`);
+        await sleep(300);
+        const rx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioRxDevice').options).map(o => o.textContent))`));
+        const tx = JSON.parse(await page.eval(`JSON.stringify(Array.from(document.getElementById('audioRadioTxDevice').options).map(o => o.textContent))`));
+        expect(/^★ Line \(USB AUDIO  CODEC\)/.test(rx[1] || ''), `the Yaesu's RX device is not first and starred: ${rx.join(' | ')}`);
+        expect(rx.filter(t => t.startsWith('★')).length === 1, `more than one RX device starred: ${rx.join(' | ')}`);
+        expect(rx.some(t => t.startsWith('📻 Microphone (USB Audio Device)')), 'the other USB codec lost its 📻 mark');
+        expect(/^★ Speakers \(USB AUDIO  CODEC\)/.test(tx[1] || ''), `the Yaesu's TX device is not first and starred: ${tx.join(' | ')}`);
+        expect(await page.eval(`document.getElementById('audioRadioRxDevice').value`) === '', 'an RX device was chosen for the user');
+        expect(await page.eval(`document.getElementById('audioRadioTxDevice').value`) === 'Speakers (Realtek Audio) [Windows WASAPI]', 'the saved TX device was changed for the user');
+        expect(/Line \(USB AUDIO  CODEC\).*sound from the radio/.test(await page.eval(`document.getElementById('audioRxHint').textContent`)), 'no pointer to the RX device');
+        expect(/Speakers \(USB AUDIO  CODEC\).*sound to the radio/.test(await page.eval(`document.getElementById('audioTxHint').textContent`)), 'no pointer to the TX device');
+        expect(await page.eval(`!!document.getElementById('audioDeviceHelp')`), 'no "Which do I pick?" help');
+        await page.eval(`(s => { s.value = 'Speakers (USB AUDIO  CODEC) [Windows WASAPI]'; s.dispatchEvent(new Event('change')); })(document.getElementById('audioRadioTxDevice'))`);
+        expect(await page.eval(`document.getElementById('audioTxHint').hidden`), 'the pointer stays up once the Yaesu device is chosen');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('Serial Port box names each port and marks the Yaesu CAT port, choosing nothing', async () => {
     const page = await open('/Settings');
     try {

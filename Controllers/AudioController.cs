@@ -31,8 +31,10 @@ namespace Yaesu_Web_Control.Controllers
             bool cachedWhileStreaming = _bridge.DevicesOpen;
             try
             {
-                var inputs = AudioDeviceEnumerator.ListInputs().Select(FormatDevice);
-                var outputs = AudioDeviceEnumerator.ListOutputs().Select(FormatDevice);
+                // Which of them are inside the Yaesu, so Settings can mark them.
+                var radio = RadioAudioDevices.Find();
+                var inputs = AudioDeviceEnumerator.ListInputs().Select(d => FormatDevice(d, radio.IsRadio(d.Name, input: true)));
+                var outputs = AudioDeviceEnumerator.ListOutputs().Select(d => FormatDevice(d, radio.IsRadio(d.Name, input: false)));
                 if (cachedWhileStreaming)
                     return Ok(new { inputs, outputs, cachedWhileStreaming = true });
                 return Ok(new { inputs, outputs });
@@ -49,7 +51,7 @@ namespace Yaesu_Web_Control.Controllers
             }
         }
 
-        private static object FormatDevice(AudioDeviceInfo d) => new
+        private static object FormatDevice(AudioDeviceInfo d, bool inYaesu) => new
         {
             d.Index,
             d.Name,
@@ -58,7 +60,8 @@ namespace Yaesu_Web_Control.Controllers
             displayName = d.DisplayName,
             key = d.PersistenceKey,
             d.DefaultSampleRate,
-            likelyRadio = AudioDeviceEnumerator.LooksLikeRadioUsbCodec(d.Name)
+            likelyRadio = AudioDeviceEnumerator.LooksLikeRadioUsbCodec(d.Name),
+            inYaesu
         };
 
         [HttpGet("status")]
