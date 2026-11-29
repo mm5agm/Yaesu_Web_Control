@@ -1425,6 +1425,25 @@ const typeSearch = (page, q) => page.eval(`(i => { i.value = ${JSON.stringify(q)
 const resultNames = page => page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsSearchResults button')).map(b => b.dataset.target))`).then(JSON.parse);
 const sectionState = (page, name) => page.eval(`(s => s.open + ' ' + getComputedStyle(s).display)(document.querySelector('details[data-setting="${name}"]'))`);
 
+test('The built-in voice phrases show no duplicate warning ("off" is fine in several commands)', async note => {
+    const page = await open('/Settings');
+    try {
+        if (!(await page.eval(`typeof ywcResetPhrases === 'function' && !!document.getElementById('voicePhrasesEditor')`))) {
+            note('no Voice Phrases editor on this build (Voice Control is Windows-only)');
+            return;
+        }
+        // Loads the defaults into the editor only; nothing is saved without Save phrases.
+        await page.eval(`(async () => { window.confirm = () => true; await ywcResetPhrases(); })()`);
+        await sleep(500);
+        const warn = await page.eval(`(document.getElementById('phrasesDuplicateWarning') || {}).textContent || ''`);
+        expect(warn.trim() === '', `the defaults are flagged: ${warn}`);
+        expect(await page.eval(`document.querySelectorAll('#voicePhrasesEditor input[data-path*=".vocab."]').length`) > 0, 'the editor shows no value words');
+        expect(page.exceptions.length === 0, `uncaught exceptions: ${page.exceptions.join(' / ')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('Settings search finds a setting by a word that is not on the page', async note => {
     const page = await open('/Settings');
     try {
@@ -1519,6 +1538,17 @@ test('Radio RX and TX device boxes mark the sound card inside the Yaesu, choosin
     }
 });
 
+test('The Settings window has one Save Settings button, always in view', async () => {
+    const page = await open('/Settings?window=settings');
+    try {
+        const n = await page.eval(`document.querySelectorAll('#settingsForm button[type=submit], button[type=submit][form=settingsForm]').length`);
+        expect(n === 1, `expected one Save Settings button, found ${n}`);
+        expect(await page.eval(`getComputedStyle(document.getElementById('settingsActions')).position`) === 'sticky', 'the Save bar does not stay at the bottom');
+    } finally {
+        await page.close();
+    }
+});
+
 test('Serial Port box names each port and marks the Yaesu CAT port, choosing nothing', async () => {
     const page = await open('/Settings');
     try {
@@ -1556,6 +1586,24 @@ test('Serial Port box names each port and marks the Yaesu CAT port, choosing not
     }
 });
 
+test('Application Setup, Accessibility Labels, Meter Calibration and Diagnostics open from the Settings window, not the menu bar', async () => {
+    let page = await open('/');
+    try {
+        const inBar = await page.eval(`Array.from(document.querySelectorAll('body > header a')).map(a => a.getAttribute('href') || '').filter(h => /ApplicationSetup|Labels|MeterCalibration|Diagnostics/i.test(h)).join(', ')`);
+        expect(inBar === '', `the menu bar still links to: ${inBar}`);
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings?window=settings');
+    try {
+        for (const href of ['/ApplicationSetup', '/Labels', '/MeterCalibration', '/Diagnostics']) {
+            expect(await page.eval(`!!document.querySelector('a.settings-link-tile[href="${href}"]')`), `the Settings window has no tile for ${href}`);
+        }
+    } finally {
+        await page.close();
+    }
+});
+
 test('Saving during a settings search shows every section again', async () => {
     const page = await open('/Settings');
     try {
@@ -1566,6 +1614,117 @@ test('Saving during a settings search shows every section again', async () => {
             document.getElementById('settingsForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         })()`);
         expect(await page.eval(`document.querySelectorAll('.settings-search-filtered').length`) === 0, 'sections stayed hidden, so validation could not reach them');
+    } finally {
+        await page.close();
+    }
+});
+
+// Settings tabs (core/js/settings/settings-tabs.js). Nothing here posts the form.
+const tabNow = page => page.eval(`window.SettingsTabs.current()`);
+const shownEl = (page, sel) => page.eval(`(e => !!e && e.getClientRects().length > 0)(document.querySelector(${JSON.stringify(sel)}))`);
+const sectionTitled = text => `Array.from(document.querySelectorAll('details.settings-section')).find(d => d.querySelector('summary').textContent.includes(${JSON.stringify(text)}))`;
+
+test('Settings tabs show one group at a time and keep every setting in the form', async () => {
+    const page = await open('/Settings');
+    try {
+        await page.eval(`localStorage.removeItem('rwc.settings.tab')`);
+        await page.goto(BASE + '/Settings');
+        expect(!(await page.eval(`document.getElementById('settingsTabs').hidden`)), 'the tiles are hidden');
+        expect(await tabNow(page) === 'overview', `first visit opened ${await tabNow(page)}, not Overview`);
+        const orphans = await page.eval(`JSON.stringify(Array.from(document.querySelectorAll('details.settings-section'))
+            .filter(d => !(d.dataset.tab || '').split(' ').some(t => document.querySelector('#settingsTabs [data-show-tab="' + t + '"]:not([hidden])')))
+            .map(d => d.querySelector('summary').textContent.trim()))`);
+        expect(orphans === '[]', `sections under no tile: ${orphans}`);
+        expect(await page.eval(`document.querySelector('[data-show-tab="developer"]').hidden === !document.getElementById('developerSection')`), 'the Developer tile does not follow the Developer section');
+        const fields = `new FormData(document.getElementById('settingsForm')).getAll ? Array.from(new FormData(document.getElementById('settingsForm')).keys()).length : 0`;
+        const before = await page.eval(fields);
+
+        await page.click('[data-show-tab="radio"]');
+        expect(await tabNow(page) === 'radio', 'the Radio tile did not select Radio');
+        expect(await page.eval(`(${sectionTitled('Radio & CAT')}).getClientRects().length > 0 && (${sectionTitled('Radio & CAT')}).open`), 'Radio & CAT is not shown open');
+        expect(!(await page.eval(`(${sectionTitled('Voice Control')}).getClientRects().length > 0`)), 'Voice Control shows under Radio');
+        expect(await page.eval(`location.hash`) === '#tab-radio', `the address says ${await page.eval('location.hash')}`);
+        expect(await page.eval(`localStorage.getItem('rwc.settings.tab')`) === 'radio', 'the tab was not remembered');
+        expect(await shownEl(page, '#saveSettingsBtn'), 'Save Settings is hidden');
+        expect(await page.eval(fields) === before, 'hiding a tab changed what the form would save');
+
+        for (const tab of await page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsTabs [data-show-tab]:not([hidden])')).map(b => b.dataset.showTab))`).then(JSON.parse)) {
+            await page.click(`[data-show-tab="${tab}"]`);
+            const n = await page.eval(`Array.from(document.querySelectorAll('[data-tab]')).filter(e => e.getClientRects().length > 0).length`);
+            expect(n > 0, `the ${tab} tile shows nothing`);
+        }
+        await page.click('[data-show-tab="all"]');
+        expect(await page.eval(`Array.from(document.querySelectorAll('details.settings-section')).every(d => d.getClientRects().length > 0)`), 'All settings does not show every section');
+
+        await page.click('[data-show-tab="cw"]');
+        await page.goto(BASE + '/Settings');
+        expect(await tabNow(page) === 'cw', `a reload opened ${await tabNow(page)}, not the tab last used`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('Settings search looks in every tab, and a result or a link opens its tab', async () => {
+    let page = await open('/Settings');
+    try {
+        await page.eval(`window.SettingsTabs.select('cw')`);
+        await typeSearch(page, 'debug');
+        expect((await resultNames(page)).includes('detailed-logging'), 'a search on the CW tile did not find a setting under another tile');
+        await page.eval(`document.querySelector('#settingsSearchResults button[data-target="detailed-logging"]').click()`);
+        expect(await tabNow(page) !== 'cw', 'choosing a result left the CW tile showing');
+        expect(await shownEl(page, '[data-setting="detailed-logging"]'), 'the setting chosen is not on view');
+        await typeSearch(page, 'PTT');
+        // The results list covers the tiles while it is open, so press the tile as the keyboard would.
+        await page.eval(`document.querySelector('[data-show-tab="voice"]').click()`);
+        expect(await page.eval(`document.getElementById('settingsSearchInput').value`) === '', 'choosing a tile did not end the search');
+        expect(await page.eval(`document.querySelectorAll('.settings-search-filtered').length`) === 0, 'choosing a tile left sections filtered');
+
+        // A value the browser rejects, under a tile out of view, brings its tile up.
+        const port = `document.querySelector('#settingsForm [data-tab="network"] input[type="number"]')`;
+        expect(await page.eval(`!!${port}`), 'no number box under Network to test with');
+        await page.eval(`${port}.dispatchEvent(new Event('invalid', { cancelable: true }))`);
+        expect(await tabNow(page) === 'network', 'a rejected value did not bring up its tile');
+
+        // Arrow keys move along the tiles.
+        await page.eval(`document.querySelector('[data-show-tab="network"]').focus()`);
+        await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
+        expect(await tabNow(page) === 'voice', `ArrowLeft went to ${await tabNow(page)}`);
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings#tab-network');
+    try {
+        expect(await tabNow(page) === 'network', `#tab-network opened ${await tabNow(page)}`);
+    } finally {
+        await page.close();
+    }
+});
+
+test('Settings opens in a window of its own, with the tabs along the top and Save in view', async () => {
+    let page = await open('/');
+    try {
+        // Stub window.open so the test sees what the menu link asks for.
+        await page.eval(`window.__opened = []; window.open = (u, n, f) => { window.__opened.push([u, n, f]); return { location: { href: 'about:blank' }, focus() {} }; }`);
+        await page.eval(`document.querySelector('a[data-settings-window]').click()`);
+        const opened = JSON.parse(await page.eval(`JSON.stringify(window.__opened)`));
+        expect(opened.length === 1 && opened[0][1] === 'ywc-settings' && /popup/.test(opened[0][2]), `the Settings link did not open the Settings window: ${JSON.stringify(opened)}`);
+        expect(!(await page.eval(`location.pathname`)).startsWith('/Settings'), 'the main window went to Settings as well');
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings?window=settings');
+    try {
+        expect(!(await page.eval(`document.querySelector('body > header').getClientRects().length > 0`)), 'the Settings window shows the menu bar');
+        expect(await visible(page, '#settingsTabs'), 'the Settings window has no tabs');
+        expect(await visible(page, '#settingsCloseBtn'), 'the Settings window has no Close button');
+        const tabsTop = await page.eval(`document.getElementById('settingsTabs').getBoundingClientRect().top`);
+        const searchTop = await page.eval(`document.getElementById('settingsSearchInput').getBoundingClientRect().top`);
+        expect(tabsTop < searchTop, 'the tabs are not the top row');
+        await page.eval(`window.SettingsTabs.select('all'); window.scrollTo(0, document.body.scrollHeight / 2)`);
+        await sleep(300);
+        expect(await page.eval(`(r => r.top >= 0 && r.top < 20)(document.getElementById('settingsTabs').getBoundingClientRect())`), 'the tabs scrolled away');
+        expect(await page.eval(`(r => r.bottom <= innerHeight + 1 && r.top > 0)(document.getElementById('saveSettingsBtn').getBoundingClientRect())`), 'Save scrolled out of view');
+        expect(await page.eval(`document.getElementById('settingsForm').getAttribute('action') === null`), 'the form no longer posts back to the Settings window');
     } finally {
         await page.close();
     }

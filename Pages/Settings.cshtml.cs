@@ -513,7 +513,8 @@ namespace Yaesu_Web_Control.Pages
                 return Page();
             }
 
-            return RedirectToPage();
+            // Back to the Settings window if that's where Save was pressed.
+            return Request.Query["window"] == "settings" ? RedirectToPage(new { window = "settings" }) : RedirectToPage();
         }
 
         /// <summary>

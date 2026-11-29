@@ -1662,6 +1662,14 @@ Drag the right edge, the bottom edge or the bottom-right corner of the spectrum,
 
 Access Settings from the navigation bar or by clicking the settings icon. Changes take effect only after clicking **Save Settings**.
 
+**The Settings window.** Click **Settings** in the menu bar and the settings open in a window of their own, the way **File > Settings...** does in WSJT-X. Click **Settings** again and the window comes to the front, with anything you've typed still there. If your browser blocks the window, or you Ctrl-click the link, Settings opens in the main window as before.
+
+A row of tabs along the top groups the settings: **Overview**, **Radio**, **Audio & SDR**, **Programs & Spots**, **CW & RTTY**, **Voice & Accessibility**, **Network** and **Backup**. Click a tab to see just that group, with its sections open. **All settings** shows the whole page in one list, as it was before the tabs. The arrow keys move between tabs too. **Save Settings**, **Test Connection** and **Close** stay at the bottom of the window as you scroll.
+
+The window remembers the last tab you used, and an address such as `/Settings#tab-radio` opens a tab directly. **Save Settings** always saves every setting, whichever tab is showing. A search looks in every tab, and choosing a result opens the tab that holds it. **Overview** also has links to the other setup pages: Application Setup (WSJT-X UDP, FT8 Tiles, program buttons), Accessibility Labels, Meter Calibration and Diagnostics. These open in the main window.
+
+![The Settings window, with the Radio tab chosen](pictures/Settings_Tabs.png)
+
 **Finding a setting.** The search box at the top of the page finds a setting by its name, by words in its help text, or by a word you might try for it, such as *debug* or *PTT*. Matching settings are listed under the box and the sections with no match are hidden while you search. Choose a result to open its section and jump to it; press Esc to clear the search and put the page back as it was. Each setting also has its own link, such as `/Settings#detailed-logging` added to your YWC address, which you can bookmark or send to someone.
 
 At the top of the page, the **Network Access URLs** card lists the addresses you can use to reach YWC from this PC and from other devices on the LAN; the **Current Configuration** card on the right shows a one-line summary of what YWC is using right now (radio model, serial port, baud rate, network interface, web port, SDR device). The web port shown here is whichever port YWC actually managed to bind — usually 8080 but possibly 8081–8089 if 8080 was already in use on your PC.
@@ -2264,7 +2272,7 @@ The reading has to stay over the limit for 0.4 seconds before the box appears, s
 
 ## 7. Application Setup
 
-Access Application Setup from the navigation bar. This page configures the external application buttons and the WSJT-X UDP connection.
+Open Application Setup from **Settings**: it is a tile on the **Overview** tab of the Settings window. This page configures the external application buttons and the WSJT-X UDP connection.
 
 > **Windows-oriented.** The launch buttons run executables on the machine hosting YWC. On macOS/Linux the defaults are Windows paths — either leave the buttons hidden or point them at apps installed on that host. You can still run WSJT-X (etc.) on another PC and connect via YWC's **rigctld** server over the LAN.
 
@@ -2879,6 +2887,8 @@ If a spot shows in N1MM's Telnet window greyed out, N1MM's own filters stopped i
 
 The Spot Map shows who hears you, and who you hear, on a world map and in a list, live from [PSK Reporter](https://pskreporter.info). It is made for a second monitor. Open it from **Spot Map** in the Radio page menu (under **RECEIVE**), or in the Classic page's menu bar; it opens in a new window.
 
+![The Spot Map: a dark world map with the grey line shaded and Maidenhead grid squares, stations coloured for CQ, calling you, in QSO and 73 sent, lines back to your location, a Best DX box, the Bands panel, and a list of callsigns with band, SNR, distance and UTC time](pictures/Spot_Map.png)
+
 **Your callsign and grid** come from WSJT-X (or WS, JTDX) over the UDP link in [9.1](#91-wsjt-x), so there is nothing to set up. If WSJT-X isn't running, the page asks for them once and remembers them in that browser. **Change callsign** at the top changes them. If you start WSJT-X after opening the page, or change its callsign, the page follows within 15 seconds.
 
 **Your program must send spots to PSK Reporter.** In WSJT-X that is **Settings, Reporting, Enable PSK Reporter Spotting**. The map can show only what PSK Reporter has been told.
@@ -2939,7 +2949,7 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 
 The calibration page lets you adjust the scale of each meter gauge to match your radio's actual output. This is useful if the meter readings seem inaccurate.
 
-Access calibration from **Meter Calibration** in the navigation bar.
+Open calibration from **Settings**: **Meter Calibration** is a tile on the **Overview** tab of the Settings window.
 
 ![The Meter Calibration page — one panel per meter, each with its table of raw-to-display calibration points](pictures/Calibration.png)
 
@@ -3045,7 +3055,7 @@ These are lower-priority for most users than the S-Meter and Power calibrations.
 
 ## 11. Diagnostics
 
-Access the Diagnostics page from the navigation bar. It is primarily used when something is not working as expected.
+Open the Diagnostics page from **Settings**: it is a tile on the window's **Overview** tab. It is primarily used when something is not working as expected.
 
 **PC and YWC load** — the panel near the top of the page, always visible. **PC** is how busy the whole computer is, and **YWC** is YWC's own share. **Wait** is how long YWC's work waits for its turn to run: a few milliseconds is normal. Over 2 seconds means YWC isn't getting time to run, and pages freeze, even though the radio and the cable are fine. Underneath is a list of every freeze, busy spell (the PC over 90% for 10 seconds) and sleep since YWC started, with the time of each, and every time YWC's meter poll got stuck. **If YWC froze or went slow, click Copy to clipboard and paste it into the GitHub issue or discussion.** The same lines are in the log.
 
@@ -3699,7 +3709,7 @@ Every control in the app — band buttons, meters, VFO controls, the on-screen f
 
 **Editing labels:**
 
-1. Click **Accessibility Labels** in the navigation bar.
+1. Click **Settings**, then the **Accessibility Labels** tile on the **Overview** tab.
 2. The page shows all labels grouped by section. Edit the text in any **Label** field.
 3. Click **Save Labels**.
 4. Switch back to the main page — the new labels take effect automatically without needing to reload.
@@ -3997,7 +4007,7 @@ The Settings page → Voice Control section has a **Diagnostics** block that sho
 
 The voice command grammar is **data, not code** — it lives at `%APPDATA%\MM5AGM\Yaesu Web Control\Grammars\<culture>\Commands.<culture>.json` and is edited live from **Settings → Voice Control → Voice Phrases**:
 
-- **Voice Phrases editor.** Every command family from the [§17.1](#171-what-you-can-say) table is listed with its trigger phrases in an editable grid — add, remove, or reword phrases, one or more per row, comma-separated. **Save phrases** writes immediately and takes effect with no restart; **Validate** checks for empty/duplicate entries before you save; **Reset to defaults** restores the built-in English (UK) set.
+- **Voice Phrases editor.** Every command family from the [§17.1](#171-what-you-can-say) table is listed with its trigger phrases in an editable grid — add, remove, or reword phrases, one or more per row, comma-separated. **Save phrases** writes immediately and takes effect with no restart; **Validate** checks for empty/duplicate entries before you save. A phrase you say on its own (a trigger, a simple command or a custom command) must belong to one command only. A value word said after a trigger, such as **off** in "attenuator off", "preamp off" and "A G C off", can be used by several commands, so the editor doesn't flag it *(fixed in v2.5.6: earlier versions warned about "off" in the built-in set)*; **Reset to defaults** restores the built-in English (UK) set.
 - **Test this pack.** A dry-run tester — speak a command and see what's recognised without sending anything to the radio, useful for checking a reworded phrase actually matches before trusting it live. A command that transmits shows **Say confirm** in the Trace and goes no further until you say "confirm", dry run or not.
 - **Version history.** Every save (and every pack import) snapshots the previous version — up to the last 5 — so a bad edit or import can be undone from **Show version history**.
 - **Export / import as a language pack.** **Export language pack** bundles the current phrases, a generated `.srgs` reference copy, and author/description metadata into `YWC-VoicePack-<culture>-vN.zip` — share it on the [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) group. **Preview import** lets you inspect another pack's contents before installing it.
@@ -4973,7 +4983,7 @@ WSJT-Z is set up the same way as WSJT-X in [§9.1](#91-wsjt-x): **Rig** set to *
 - Tick **Accept UDP requests**. Without it, WSJT-Z ignores every tile.
 - Untick **Accepted UDP request restores window**, or WSJT-Z jumps in front of everything on the shack PC each time you click a tile.
 
-Click **Application Setup** in YWC's menu bar. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
+Click **Settings** in YWC's menu bar, then the **Application Setup** tile on the **Overview** tab. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
 
 ### 24.2 Using the tiles
 
