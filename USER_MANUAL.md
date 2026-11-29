@@ -2271,7 +2271,7 @@ The reading has to stay over the limit for 0.4 seconds before the box appears, s
 
 ## 7. Application Setup
 
-Access Application Setup from the navigation bar. This page configures the external application buttons and the WSJT-X UDP connection.
+Open Application Setup from **Settings**: it is a tile on the **Overview** tab of the Settings window. This page configures the external application buttons and the WSJT-X UDP connection.
 
 > **Windows-oriented.** The launch buttons run executables on the machine hosting YWC. On macOS/Linux the defaults are Windows paths — either leave the buttons hidden or point them at apps installed on that host. You can still run WSJT-X (etc.) on another PC and connect via YWC's **rigctld** server over the LAN.
 
@@ -2946,7 +2946,7 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 
 The calibration page lets you adjust the scale of each meter gauge to match your radio's actual output. This is useful if the meter readings seem inaccurate.
 
-Access calibration from **Meter Calibration** in the navigation bar.
+Open calibration from **Settings**: **Meter Calibration** is a tile on the **Overview** tab of the Settings window.
 
 ![The Meter Calibration page — one panel per meter, each with its table of raw-to-display calibration points](pictures/Calibration.png)
 
@@ -3706,7 +3706,7 @@ Every control in the app — band buttons, meters, VFO controls, the on-screen f
 
 **Editing labels:**
 
-1. Click **Accessibility Labels** in the navigation bar.
+1. Click **Settings**, then the **Accessibility Labels** tile on the **Overview** tab.
 2. The page shows all labels grouped by section. Edit the text in any **Label** field.
 3. Click **Save Labels**.
 4. Switch back to the main page — the new labels take effect automatically without needing to reload.
@@ -4980,7 +4980,7 @@ WSJT-Z is set up the same way as WSJT-X in [§9.1](#91-wsjt-x): **Rig** set to *
 - Tick **Accept UDP requests**. Without it, WSJT-Z ignores every tile.
 - Untick **Accepted UDP request restores window**, or WSJT-Z jumps in front of everything on the shack PC each time you click a tile.
 
-Click **Application Setup** in YWC's menu bar. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
+Click **Settings** in YWC's menu bar, then the **Application Setup** tile on the **Overview** tab. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
 
 ### 24.2 Using the tiles
 

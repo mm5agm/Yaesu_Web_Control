@@ -1482,6 +1482,24 @@ test('Settings search result and deep link open the setting', async () => {
     }
 });
 
+test('Application Setup, Accessibility Labels and Meter Calibration open from the Settings window, not the menu bar', async () => {
+    let page = await open('/');
+    try {
+        const inBar = await page.eval(`Array.from(document.querySelectorAll('body > header a')).map(a => a.getAttribute('href') || '').filter(h => /ApplicationSetup|Labels|MeterCalibration/i.test(h)).join(', ')`);
+        expect(inBar === '', `the menu bar still links to: ${inBar}`);
+    } finally {
+        await page.close();
+    }
+    page = await open('/Settings?window=settings');
+    try {
+        for (const href of ['/ApplicationSetup', '/Labels', '/MeterCalibration']) {
+            expect(await page.eval(`!!document.querySelector('a.settings-link-tile[href="${href}"]')`), `the Settings window has no tile for ${href}`);
+        }
+    } finally {
+        await page.close();
+    }
+});
+
 test('Saving during a settings search shows every section again', async () => {
     const page = await open('/Settings');
     try {
