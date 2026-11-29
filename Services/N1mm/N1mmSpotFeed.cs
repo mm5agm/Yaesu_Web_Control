@@ -7,10 +7,10 @@ namespace Yaesu_Web_Control.Services.N1mm
     /// <summary>
     /// The spot feed for N1MM Logger+'s telnet window (#394, Rick W2JAZ in
     /// CQ WW CW). N1MM takes no callsign from other programs, but it takes
-    /// spots: in N1MM, Telnet window, Cluster tab, add 127.0.0.1 and this
+    /// spots: in N1MM, Telnet window, Clusters tab, Edit List, add 127.0.0.1:this
     /// port, as for CW Skimmer. A call clicked in the CW Reader is spotted on
     /// the radio's frequency, so N1MM shows it above the entry field (space
-    /// moves it in, with its call history) and in the band map. With
+    /// pulls it into the callsign box) and in the band map. With
     /// RelayCluster on, the DX cluster's spots come through too, because
     /// N1MM's telnet window holds one connection.
     ///
