@@ -1475,18 +1475,29 @@
             // (e.g. the same trigger word accidentally added to two
             // different commands, which SAPI would then match ambiguously).
             function ywcCheckDuplicatePhrases() {
-                const seen = new Map(); // lowercased phrase -> count
+                // A value word ("off" in setAttenuator.vocab.off) is only ever said
+                // after its command's trigger ("attenuator off", "preamp off"), so it
+                // can repeat across commands; it only clashes inside its own command.
+                // Triggers, simple commands and custom commands are said on their own,
+                // so they must be unique everywhere.
+                const scopeOf = input => {
+                    const path = input.getAttribute('data-path') || '';
+                    const i = path.indexOf('.vocab.');
+                    return i > 0 ? path.slice(0, i) : '';
+                };
+                const keyOf = (input, p) => scopeOf(input) + '|' + p.toLowerCase();
+                const seen = new Map(); // scope|lowercased phrase -> count
                 document.querySelectorAll('#voicePhrasesEditor input[data-path], #voicePhrasesEditor .macro-phrases').forEach(input => {
                     input.classList.remove('is-invalid');
                     for (const p of strToPhrases(input.value)) {
-                        const key = p.toLowerCase();
+                        const key = keyOf(input, p);
                         seen.set(key, (seen.get(key) || 0) + 1);
                     }
                 });
-                const dupes = [...seen.entries()].filter(([, count]) => count > 1).map(([p]) => p);
+                const dupeKeys = new Set([...seen.entries()].filter(([, count]) => count > 1).map(([k]) => k));
+                const dupes = [...new Set([...dupeKeys].map(k => k.slice(k.indexOf('|') + 1)))];
                 document.querySelectorAll('#voicePhrasesEditor input[data-path], #voicePhrasesEditor .macro-phrases').forEach(input => {
-                    const phrases = strToPhrases(input.value).map(p => p.toLowerCase());
-                    if (phrases.some(p => dupes.includes(p))) input.classList.add('is-invalid');
+                    if (strToPhrases(input.value).some(p => dupeKeys.has(keyOf(input, p)))) input.classList.add('is-invalid');
                 });
                 const warnEl = document.getElementById('phrasesDuplicateWarning');
                 if (warnEl) {

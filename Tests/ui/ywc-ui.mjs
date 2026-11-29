@@ -1425,6 +1425,25 @@ const typeSearch = (page, q) => page.eval(`(i => { i.value = ${JSON.stringify(q)
 const resultNames = page => page.eval(`JSON.stringify(Array.from(document.querySelectorAll('#settingsSearchResults button')).map(b => b.dataset.target))`).then(JSON.parse);
 const sectionState = (page, name) => page.eval(`(s => s.open + ' ' + getComputedStyle(s).display)(document.querySelector('details[data-setting="${name}"]'))`);
 
+test('The built-in voice phrases show no duplicate warning ("off" is fine in several commands)', async () => {
+    const page = await open('/Settings');
+    try {
+        if (!(await page.eval(`typeof ywcResetPhrases === 'function' && !!document.getElementById('voicePhrasesEditor')`))) {
+            note('no Voice Phrases editor on this build (Voice Control is Windows-only)');
+            return;
+        }
+        // Loads the defaults into the editor only; nothing is saved without Save phrases.
+        await page.eval(`(async () => { window.confirm = () => true; await ywcResetPhrases(); })()`);
+        await sleep(500);
+        const warn = await page.eval(`(document.getElementById('phrasesDuplicateWarning') || {}).textContent || ''`);
+        expect(warn.trim() === '', `the defaults are flagged: ${warn}`);
+        expect(await page.eval(`document.querySelectorAll('#voicePhrasesEditor input[data-path*=".vocab."]').length`) > 0, 'the editor shows no value words');
+        expect(page.exceptions.length === 0, `uncaught exceptions: ${page.exceptions.join(' / ')}`);
+    } finally {
+        await page.close();
+    }
+});
+
 test('Settings search finds a setting by a word that is not on the page', async note => {
     const page = await open('/Settings');
     try {
