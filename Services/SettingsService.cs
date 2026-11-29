@@ -26,6 +26,10 @@ namespace Yaesu_Web_Control.Services
             MigrateAppDataIfNeeded(appData);
             Directory.CreateDirectory(appData);
             _settingsFilePath = Path.Combine(appData, "appsettings.user.json");
+            // Read before anything saves: the first save creates the file.
+            // Settings moved over from the old FTdx101 WebApp folder count as
+            // an existing installation.
+            IsFirstRun = !File.Exists(_settingsFilePath);
             _logger = logger;
             _logger.LogInformation("SettingsService initialized. File path: {Path}", _settingsFilePath);
 
@@ -141,6 +145,8 @@ namespace Yaesu_Web_Control.Services
         }
 
         public string GetSettingsFilePath() => _settingsFilePath;
+
+        public bool IsFirstRun { get; }
 
         public void InvalidateCache()
         {

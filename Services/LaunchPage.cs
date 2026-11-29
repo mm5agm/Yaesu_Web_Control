@@ -31,5 +31,10 @@ namespace Yaesu_Web_Control.Services
         // The URL to open: the named page under rootUrl, or rootUrl itself.
         public static string At(string rootUrl) =>
             Path is null or "/" ? rootUrl : rootUrl.TrimEnd('/') + Path;
+
+        // The page a new installation opens on.
+        public const string FirstRunPath = "/Settings";
+
+        public static string FirstRunAt(string rootUrl) => rootUrl.TrimEnd('/') + FirstRunPath;
     }
 }
