@@ -87,6 +87,11 @@ namespace Yaesu_Web_Control.Pages
             HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmCatServer))
                 is Yaesu_Web_Control.Services.N1mm.N1mmCatServer s ? s.Status : null;
 
+        /// <summary>The N1MM spot feed's state, for its Settings section.</summary>
+        public (bool Listening, int Port, int Clients)? N1mmSpotFeedStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed))
+                is Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed s ? s.Status : null;
+
         public SettingsModel(
             ISettingsService settingsService,
             ILogger<SettingsModel> logger,
@@ -289,6 +294,9 @@ namespace Yaesu_Web_Control.Pages
                 current.N1mmCatServerEnabled      = Settings.N1mmCatServerEnabled;
                 current.N1mmCatServerPort         = Yaesu_Web_Control.Services.N1mm.N1mmCatServer.ClampPort(Settings.N1mmCatServerPort);
                 current.N1mmCatServerAllowNetwork = Settings.N1mmCatServerAllowNetwork;
+                current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
+                current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
+                current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;
                 // The same range MeterPollingService holds it to.
                 current.MeterPollIntervalMs = Math.Clamp(Settings.MeterPollIntervalMs, 50, 1000);
                 current.WebAddress        = Settings.WebAddress;

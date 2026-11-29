@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-11-29 - v2.5.6-pre53 (pre-release)
+
+*Click a callsign in the CW Reader and N1MM Logger+ has it, with its call history. Everything in v2.5.6-pre52 is included. Install it over v2.5.5 or any pre-release; your settings are kept.*
+
+**Click a call, and N1MM has it** ([#394](https://github.com/mm5agm/Yaesu_Web_Control/issues/394), [manual](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/USER_MANUAL.md#95-n1mm-logger))
+
+- In a contest, N1MM users click a call and it goes into the entry field, with its call history. N1MM takes no callsign from other programs, but it takes spots, as it does from CW Skimmer. Yaesu Web Control now has a spot feed for N1MM's Telnet window (**Settings**, **N1MM Logger+**, **Turn on the spot feed for N1MM**, port 7373).
+- In N1MM's **Telnet** window, on the **Cluster** tab, add `127.0.0.1` port 7373 and connect.
+- Click a callsign in the **CW Reader** and it goes to N1MM as a spot on the radio's frequency. N1MM shows it above the entry field: press the space bar to take it. It's in the band map too.
+- N1MM connects to one cluster at a time, so the feed passes on the spots from YWC's DX cluster as well (you can turn that off).
+- Thanks to Rick W2JAZ, who found it missing in CQ WW CW.
+
+---
+
 ## 2026-11-28 - v2.5.6-pre52 (pre-release)
 
 *The Spot Map shows what each station you hear is doing, calls a station when you double-click it, and adds state borders and grid squares. Everything in v2.5.6-pre51 is included. Install it over v2.5.5 or any pre-release; your settings are kept.*

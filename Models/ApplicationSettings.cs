@@ -56,6 +56,16 @@
         public bool N1mmCatServerAllowNetwork { get; set; } = false;
 
         /// <summary>
+        /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
+        /// calls clicked in the CW Reader, and the DX cluster's spots when
+        /// RelayCluster is on, land in N1MM's band map. Off by default. Uses
+        /// N1mmCatServerAllowNetwork too.
+        /// </summary>
+        public bool N1mmSpotFeedEnabled { get; set; } = false;
+        public int N1mmSpotFeedPort { get; set; } = 7373;
+        public bool N1mmSpotFeedRelayCluster { get; set; } = true;
+
+        /// <summary>
         /// When true, the SDR workers stop about 3 s after the last browser
         /// disconnects, so another program can open the SDR straight away,
         /// and start again when a browser reconnects. Default false: the SDRs
