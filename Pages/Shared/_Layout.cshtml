@@ -4,6 +4,8 @@
     // FT8 Tiles (#332) is opt-in: its menu item shows only when turned on.
     bool layoutFt8Tiles = false;
     try { layoutFt8Tiles = LayoutSettings.GetCachedSettings().Ft8TilesEnabled; } catch { }
+    // A page in a window of its own (Settings) has no menu bar.
+    bool layoutPopout = ViewData["Popout"] as bool? == true;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -60,7 +62,12 @@
         window.MeterFormatters = MeterFormatters;
     </script>
 </head>
-<body class="@(Yaesu_Web_Control.Services.RadioCapabilities.HasLimitedCat(LayoutRadioState.RadioModel) ? (Yaesu_Web_Control.Services.RadioCapabilities.CanSelectRxVfo(LayoutRadioState.RadioModel) ? "ywc-limited-cat ywc-vfo-ab" : "ywc-limited-cat") : null)">
+<body class="@(Yaesu_Web_Control.Services.RadioCapabilities.HasLimitedCat(LayoutRadioState.RadioModel) ? (Yaesu_Web_Control.Services.RadioCapabilities.CanSelectRxVfo(LayoutRadioState.RadioModel) ? "ywc-limited-cat ywc-vfo-ab" : "ywc-limited-cat") : null) @(layoutPopout ? "ywc-popout" : null)">
+    @if (layoutPopout)
+    {
+        @* The header stays in the page, hidden, so scripts that look for its parts still find them. *@
+        <style>.ywc-popout > header { display: none !important; }</style>
+    }
     @* sticky-top is on <header>, not the inner <nav>. Position: sticky tracks
        the nearest scrolling containing block (here, <body>). If sticky-top is
        on the nav instead, the containing block becomes <header>, which is only
@@ -122,7 +129,7 @@
                         </li>
                         }
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Settings">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Settings" data-settings-window title="Settings - opens in a window of its own">
                                 <i class="bi bi-gear-fill" aria-hidden="true"></i> Settings
                             </a>
                         </li>
@@ -149,28 +156,8 @@
                             </a>
                         </li>
                     </ul>
-                    <ul class="navbar-nav ms-sm-2 ps-sm-2">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/ApplicationSetup">
-                                <i class="bi bi-sliders" aria-hidden="true"></i> Application Setup
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Labels">
-                                <i class="bi bi-universal-access" aria-hidden="true"></i> Accessibility Labels
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" href="/MeterCalibration">
-                                <i class="bi bi-speedometer2" aria-hidden="true"></i> Meter Calibration
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Diagnostics">
-                                <i class="bi bi-activity" aria-hidden="true"></i> Diagnostics
-                            </a>
-                        </li>
-                    </ul>
+                    @* Application Setup, Accessibility Labels, Meter Calibration and Diagnostics
+                       open from the Overview tab of the Settings window, not from the menu bar. *@
                 </div>
             </div>
         </nav>
@@ -196,6 +183,32 @@
        and one set of timeouts govern the lot. Must precede site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
+    <script>
+        // Settings opens in a window of its own, like Settings... in WSJT-X.
+        // If the browser blocks the window, or on Ctrl/Shift-click, the link
+        // opens the Settings page as before. Clicking again brings the open
+        // window to the front without reloading it, so nothing typed is lost.
+        document.querySelectorAll('a[data-settings-window]').forEach(a => a.addEventListener('click', e => {
+            if (e.button !== 0 || e.ctrlKey || e.shiftKey || e.metaKey || e.altKey) return;
+            const url = '/Settings?window=settings';
+            const w = window.open('', 'ywc-settings', 'popup=yes,width=1260,height=900,resizable=yes,scrollbars=yes');
+            if (!w) return;
+            e.preventDefault();
+            let blank = true;
+            try { blank = w.location.href === 'about:blank'; } catch { /* not ours */ }
+            if (blank) w.location.href = url;
+            w.focus();
+        }));
+        // In the Settings window, links to other pages open in the main window.
+        if (document.body.classList.contains('ywc-popout')) {
+            document.addEventListener('click', e => {
+                const a = e.target.closest('a[data-main-window]');
+                if (!a || !window.opener || window.opener.closed) return;
+                e.preventDefault();
+                try { window.opener.location.href = a.href; window.opener.focus(); } catch { window.open(a.href, '_blank'); }
+            });
+        }
+    </script>
     <!-- Update banner — shared with IWC; lives in core/js/update/ and is copied
          into wwwroot by the shared-core-js copy target. Independent of site.js. -->
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
