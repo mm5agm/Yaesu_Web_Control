@@ -1,7 +1,7 @@
 
 # Yaesu Web Control
 
-![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.5-blue?style=flat-square)
+![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.6-blue?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Yaesu_Web_Control/latest/Yaesu_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-blue?style=flat-square)
 
@@ -48,9 +48,9 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 
 ## Release Notes
 
-**v2.5.5 brings the FTdx101's own scope, from its ACC socket, and a much better SDR spectrum.** A small ESP32-S3 board on the FTdx101's rear ACC socket shows the radio's Main and Sub scope in YWC, with no SDR needed ([Yaesu ACC Spectrum](https://github.com/mm5agm/Yaesu_ACC_Spectrum)). The SDR spectrum shows its true 500 kHz span, runs at 25 frames a second at every span, and keeps weak signals on a busy band. RTTY Contest gains SPOTS and WF BRIGHT, and Settings has a search box.
+**v2.5.6 brings a Spot Map, FT8 Tiles, N1MM Logger+ sharing the radio, and an audio waterfall for every radio.** The Spot Map shows who hears you and who you hear, live, on a second monitor. FT8 Tiles works FT8 with one click per tile, for a switch, eye gaze or voice. The radio menu file saves the front panel too, four more radios can be chosen for testing, and Settings opens in a window of its own with tabs.
 
-[All of v2.5.5](RELEASE_HISTORY.md#2026-11-15---v255) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
+[All of v2.5.6](RELEASE_HISTORY.md#2026-11-29---v256) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
 
 ## Supported transceivers
 

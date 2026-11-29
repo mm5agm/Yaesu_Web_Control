@@ -12,6 +12,72 @@ a different and much older format.
 
 ---
 
+## 2026-11-29 - v2.5.6
+
+*A Spot Map for a second monitor, FT8 Tiles for one-click FT8, N1MM Logger+ sharing the radio, an audio waterfall for every radio, the radio menu file saving the front panel, four more radios, and Settings in a window of its own with tabs. Everything in the v2.5.6 pre-releases is included; their notes are below this entry. Install it over v2.5.5 or any pre-release; your settings are kept.*
+
+**Spot Map** [§9.6](USER_MANUAL.md#96-spot-map-psk-reporter)
+
+- A world map with a spot list, made for a second monitor: who hears you and who you hear, live from PSK Reporter, with the grey line, a UTC clock, a **Best DX** box and a **Bands** panel.
+- Stations you decode appear within seconds, straight from WSJT-X, coloured for what they are doing: CQ, calling you, in QSO, 73 sent.
+- Double-click a station you decoded and WSJT-X calls it. State borders and Maidenhead grid squares can be shown as you zoom in.
+
+**FT8 Tiles** [§24](USER_MANUAL.md#24-ft8-tiles)
+
+- A page of large one-click tiles for FT8 and FT4, for a switch, an eye-gaze tablet or Windows Voice Access: **Call 1** to **Call 9**, **Call CQ** (stops after 6 unanswered CQs), Stop transmit, Sort, Main page and the last QSO. The status line shows ALC and SWR while you transmit.
+- Best with WSJT-Z. It is off until you turn it on in Settings. Made with and for Mike 2E0UMF.
+
+**N1MM Logger+** [§9.5](USER_MANUAL.md#95-n1mm-logger)
+
+- N1MM can share the radio with YWC: band buttons, frequency, mode and CW macros (PC KEYING = RTS) work through YWC. Start YWC first.
+- Click a callsign in the CW Reader and it goes to N1MM's band map as a spot (port 7373). Thanks to Rick W2JAZ for testing.
+
+**WSJT-X and loggers** [§9.1](USER_MANUAL.md#91-wsjt-x)
+
+- If another program holds port 4532 when YWC starts, YWC keeps trying, so WSJT-X no longer says **Rig failure** until a restart. YWC stays open while WSJT-X, a logger or N1MM is connected.
+- Log4OM shows the radio's frequency again, and Hamlib split works through rigctld.
+- When WSJT-X or another program changes the mode, YWC now shows the new mode. Before, YWC could show AM while the radio was in DATA-U, and save the wrong mode for that band.
+
+**Audio waterfall, for every radio**
+
+- A waterfall of the radio's USB receive audio, 0 to 4 kHz, with a guess at each signal's mode (FT8, FT4, RTTY, CW, PSK and others). Click a signal to tune to it. On the Radio page (AUDIO), the RTTY Contest page and a page of its own.
+
+**Radio menu file: the front panel too** [Radio menu](USER_MANUAL.md#radio-menu)
+
+- **Save radio menu to file** now also saves the front panel settings (RF GAIN, AGC, IPO, NB, MIC GAIN, PROC, power and the rest), each per band or per mode the way the radio keeps it. YWC reminds you to save when they change.
+- Now on the FTdx101MP and FTdx101D, and for testing on the FTDX10, FT-710 and FT-991A. Testers with those three radios are wanted.
+
+**Transmit alerts** [§6.11](USER_MANUAL.md#611-transmit-alerts-high-swr-high-alc)
+
+- A large red box on every YWC page when the SWR, or the ALC in the data modes, goes over your limit, whichever program is transmitting. YWC only reads the meters.
+
+**New radios, for testing** [The FT-817, FT-818, FT-857 and FT-897](USER_MANUAL.md#the-ft-817-ft-818-ft-857-and-ft-897)
+
+- The FT-817, FT-818, FT-857, FT-897 and FT-847, with VFO A and B on the FT-817 and FT-818. The FT-817 has been tried on a real radio; the others are built from the manuals.
+
+**Settings** [§6](USER_MANUAL.md#6-settings-page)
+
+- Settings opens in a window of its own, like WSJT-X's, with tabs along the top: Overview, Radio, Audio & SDR, Programs & Spots, CW & RTTY, Voice & Accessibility, Network, Backup and All settings. Save still saves every setting.
+- The Serial Port box names each port and marks the Yaesu CAT port with a star. It picks nothing for you.
+- A new installation opens on Settings, so you start by choosing the radio and its port.
+- **Close YWC** from any browser frees the radio's COM port for another program.
+
+**Spectrum and scope**
+
+- Every spectrum has a **Sharp** look, now the default; **Classic** is still there for weak DX.
+- The FTdx101's audio scope from the ACC board, and the ACC scope on the FTDX10.
+- RTL-SDR, Airspy and HackRF receivers are found and stream again.
+
+**Other changes**
+
+- The CW window's panels can each go to a browser window of their own.
+- The dial tunes on 2 m and 70 cm, with segments and the mouse wheel on the FT-991A.
+- The DX cluster can log in to clusters that need a password.
+- Docker: a host-network option for WSJT-X decodes, Linux by-id port names, and no app buttons.
+- Voice Phrases no longer flags "off" as a duplicate.
+
+---
+
 ## 2026-11-29 - v2.5.6-pre53 (pre-release)
 
 *Click a callsign in the CW Reader and it goes to N1MM Logger+ as a spot, ready to take with the space bar. Everything in v2.5.6-pre52 is included. Install it over v2.5.5 or any pre-release; your settings are kept.*
