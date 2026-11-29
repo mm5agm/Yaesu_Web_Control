@@ -571,6 +571,11 @@ namespace Yaesu_Web_Control.Services
             var mode = CatCommands.ParseMode(response ?? string.Empty, _radioStateService.RadioModel);
             var bandwidth = 0; // FT-dx101 manages bandwidth automatically
 
+            // The radio has just told us its mode, so YWC's own copy follows.
+            // Without this the page kept showing a mode the radio had left.
+            if (StateMode(mode) is { } known)
+                _radioStateService.ModeA = known;
+
             return $"{ToHamlibMode(mode)}\n{bandwidth}";
         }
 
@@ -611,8 +616,24 @@ namespace Yaesu_Web_Control.Services
                 : hamlibMode;
             var command = CatCommands.FormatMode(yaesuMode, false);
             await _multiplexer.SendCommandAsync(command, clientId);
+
+            // Update YWC's copy of VFO A's mode, the way set_freq updates the
+            // frequency. Before this, WSJT-X/WS could put the radio in DATA-U
+            // while YWC still showed the old mode (AM after a band button), and
+            // the wrong mode was then saved as that band's profile.
+            if (StateMode(CatCommands.ParseMode(command, _radioStateService.RadioModel)) is { } known)
+                _radioStateService.ModeA = known;
+            _logger.LogInformation("Rigctld set_mode: {Mode} (client: {ClientId})", hamlibMode, clientId);
             return "RPRT 0";
         }
+
+        /// <summary>
+        /// The mode name to store in RadioStateService, or null when the
+        /// radio's answer could not be read (so a bad reply never overwrites
+        /// a good mode).
+        /// </summary>
+        internal static string? StateMode(string parsedMode)
+            => string.IsNullOrEmpty(parsedMode) || parsedMode == "UNKNOWN" ? null : parsedMode;
 
         private async Task<string> GetPttAsync(string clientId)
         {
