@@ -199,6 +199,8 @@
     function search() {
         const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
         restoreSections();
+        // With tabs (settings-tabs.js), a search looks in every tab.
+        document.documentElement.classList.toggle('settings-searching', terms.length > 0);
         if (!terms.length) {
             results = [];
             list.textContent = '';
@@ -234,6 +236,7 @@
     }
 
     function reveal(item) {
+        if (window.SettingsTabs) window.SettingsTabs.showFor(item.section);
         item.section.open = true;
         const target = item.el;
         document.querySelectorAll('.settings-search-flash').forEach(e => e.classList.remove('settings-search-flash'));

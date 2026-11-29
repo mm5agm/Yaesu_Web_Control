@@ -1,5 +1,14 @@
 ﻿@page
 @model Yaesu_Web_Control.Pages.SettingsModel
+@{
+    // The Settings link in the menu opens this page in a window of its own,
+    // like Settings... in WSJT-X: /Settings?window=settings, with no menu bar,
+    // the tabs along the top and Save always in view. /Settings on its own is
+    // the same page in the main window, as before.
+    var settingsWindow = Request.Query["window"] == "settings";
+    if (settingsWindow) ViewData["Popout"] = true;
+    ViewData["Title"] ??= "Settings";
+}
 
 <style>
     /* Collapsible Settings sections — native <details>/<summary> for
@@ -44,9 +53,35 @@
         padding: 1rem;
         border-top: 1px solid #dee2e6;
     }
+    /* The Settings window: tabs stuck to the top, search under them, Save at the bottom. */
+    .ywc-popout .settings-tabs { position: sticky; top: 0; z-index: 1011; padding-top: .5rem; }
+    .ywc-popout .settings-search { top: var(--settings-tabs-h, 0); }
+    .ywc-popout #settingsActions { position: sticky; bottom: 0; z-index: 1005; background: var(--bs-body-bg, #fff);
+        border-top: 1px solid #dee2e6; padding: .6rem 0; margin: 0 !important; }
+    .settings-link-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .5rem; }
+    .settings-link-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; padding: .6rem .5rem;
+        border: 1px solid #dee2e6; border-radius: .5rem; background: var(--bs-tertiary-bg, #f8f9fa); color: var(--bs-body-color, #212529); font-weight: 600; }
+    .settings-link-tile i { font-size: 1.5rem; }
+    .settings-link-tile:hover { background: rgba(13,110,253,.12); }
 </style>
 
-<div class="mt-4">
+<div class="@(settingsWindow ? "mt-0" : "mt-4")">
+    @* Settings tabs: each section below says which tab it's under with
+       data-tab; core/js/settings/settings-tabs.js does the rest. Hidden until
+       that script runs, so without it the page is the long one. *@
+    <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
+        <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
+        <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
+        <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
+        <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
+        <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
+        <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+        <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
+        <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
+        <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
+        <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
+    </nav>
+
     <div id="settingsSearch"></div>
 
     @* Restart-required banner — shown when a setting like the radio model was
@@ -63,7 +98,7 @@
                     Most settings take effect immediately, but this one needs a restart so every part of the app — and any open browser tabs from before the change — picks up the new value cleanly.
                 </div>
             </div>
-            <form method="post" asp-page-handler="Restart" class="m-0">
+            <form method="post" asp-page-handler="Restart" asp-route-window="@(settingsWindow ? "settings" : null)" class="m-0">
                 <button type="submit" class="btn btn-warning fw-bold"
                         title="Stop the app and relaunch it. Your browser will briefly show the 'Yaesu Web Control has stopped' overlay; reload this tab when the app is back.">
                     <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Restart Now
@@ -73,7 +108,7 @@
     }
 
     <!-- Network Access URLs Card -->
-    <div class="row mb-4">
+    <div class="row mb-4" data-tab="overview network">
         <div class="col-lg-6 mb-4 mb-lg-0">
             <div class="card border-info h-100">
                 <div class="card-header bg-info text-white">
@@ -194,10 +229,23 @@
         </div>
     </div>
 
+    @* Setup that lives on pages of its own, so the Overview tab points at it. *@
+    <div class="card mb-4" data-tab="overview">
+        <div class="card-header"><h4 class="mb-0"><i class="bi bi-sliders" aria-hidden="true"></i> More setup pages</h4></div>
+        <div class="card-body">
+            <div class="settings-link-tiles">
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/ApplicationSetup"><i class="bi bi-sliders" aria-hidden="true"></i><span>Application Setup</span><small class="fw-normal">WSJT-X UDP, FT8 Tiles, program buttons</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/Labels"><i class="bi bi-universal-access" aria-hidden="true"></i><span>Accessibility Labels</span><small class="fw-normal">Names screen readers say</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window href="/MeterCalibration"><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Meter Calibration</span><small class="fw-normal">Line up the meters with the radio</small></a>
+                <a class="settings-link-tile text-decoration-none" data-main-window asp-page="/Diagnostics"><i class="bi bi-activity" aria-hidden="true"></i><span>Diagnostics</span><small class="fw-normal">Logs and checks for a problem</small></a>
+            </div>
+        </div>
+    </div>
+
     <form method="post" id="settingsForm">
 
     <!-- Accessibility section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-universal-access" aria-hidden="true"></i>&nbsp;Accessibility</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -260,7 +308,7 @@
     @if (Model.IsWindowsHost)
     {
     <!-- Voice Control section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-mic-fill" aria-hidden="true"></i>&nbsp;Voice Control</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -1788,7 +1836,7 @@
     }
 
     <!-- Radio & CAT -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="radio" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-broadcast" aria-hidden="true"></i>&nbsp;Radio &amp; CAT</summary>
         <div class="section-body">
                 <h5 class="mb-3">Radio Connection</h5>
@@ -2021,7 +2069,7 @@
     </details>
 
     <!-- Transmit alerts (Discussion #257) -->
-    <details class="settings-section" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="radio" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>&nbsp;Transmit alerts (high SWR, high ALC)</summary>
         <div class="section-body">
                 <p class="form-text mt-0">
@@ -2066,7 +2114,7 @@
     </details>
 
     <!-- rigctld port for WSJT-X and loggers: its state only, nothing to set -->
-    <details class="settings-section" id="rigctldSettings">
+    <details class="settings-section" data-tab="programs" id="rigctldSettings">
         <summary><i class="bi bi-plug" aria-hidden="true"></i>&nbsp;WSJT-X and loggers (rigctld)</summary>
         <div class="section-body">
             <p class="form-text mt-0">
@@ -2092,7 +2140,7 @@
     </details>
 
     <!-- N1MM Logger+ CAT port (YWC #394) -->
-    <details class="settings-section" id="n1mmSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="programs" id="n1mmSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-diagram-3" aria-hidden="true"></i>&nbsp;N1MM Logger+</summary>
         <div class="section-body">
                 <p class="form-text mt-0">
@@ -2180,7 +2228,7 @@
     </details>
 
     <!-- Web / HTTP -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="network" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe" aria-hidden="true"></i>&nbsp;Web / HTTP</summary>
         <div class="section-body">
                 <h5 class="mb-3">Web Server</h5>
@@ -2311,7 +2359,7 @@
     </details>
 
     <!-- Remote Audio (browser ↔ radio USB) -->
-    <details class="settings-section" id="remoteAudioSection" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="audio" id="remoteAudioSection" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;Remote Audio</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -2383,7 +2431,7 @@
     </details>
 
     <!-- Radio Display (USB UVC / HDMI capture → MJPEG) -->
-    <details class="settings-section" id="radioDisplaySection">
+    <details class="settings-section" data-tab="radio" id="radioDisplaySection">
         <summary><i class="bi bi-display" aria-hidden="true"></i>&nbsp;Radio Display</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -2414,7 +2462,7 @@
     @if (Model.IsWindowsHost)
     {
     <!-- SDR Spectrum Display -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="audio" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary>
             <i class="bi bi-broadcast-pin" aria-hidden="true"></i>&nbsp;SDR Spectrum Display
             <button type="button" class="btn btn-outline-secondary btn-sm ms-auto"
@@ -2701,7 +2749,7 @@
     }
 
     <!-- DX Cluster -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="programs" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe2" aria-hidden="true"></i>&nbsp;DX Cluster</summary>
         <div class="section-body">
                     <p class="text-muted mb-3">
@@ -2886,7 +2934,7 @@
     }
 
     <!-- CW Memory Messages -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-keyboard" aria-hidden="true"></i>&nbsp;CW Memory Messages (M1–M5)</summary>
         <div class="section-body">
                     <p class="text-muted small mb-3">
@@ -2910,7 +2958,7 @@
     </details>
 
     <!-- CW Reader Mode -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;CW Reader Mode</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -2952,7 +3000,7 @@
     </details>
 
     <!-- RTTY Tuner -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-activity" aria-hidden="true"></i>&nbsp;RTTY Tuner</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -3099,7 +3147,7 @@
         </script>
     }
 
-    <div class="mt-4 mb-4">
+    <div class="mt-4 mb-4" id="settingsActions">
         <button type="submit" id="saveSettingsBtn" class="btn btn-primary btn-lg" data-save-success="@(isSaveSuccess ? "1" : "0")">
             <i class="bi @(isSaveSuccess ? "bi-check-circle-fill" : "bi-save")" id="saveSettingsIcon"></i>
             <span id="saveSettingsLabel">@(isSaveSuccess ? "Saved" : "Save Settings")</span>
@@ -3107,14 +3155,23 @@
         <button type="button" class="btn btn-success btn-lg ms-2" onclick="testConnection()">
             <i class="bi bi-plug"></i> Test Connection
         </button>
+        @if (settingsWindow)
+        {
+            <button type="button" id="settingsCloseBtn" class="btn btn-secondary btn-lg ms-2" onclick="window.close()">
+                <i class="bi bi-x-circle"></i> Close
+            </button>
+        }
+        else
+        {
         <a asp-page="/Index" class="btn btn-secondary btn-lg ms-2">
             <i class="bi bi-x-circle"></i> Cancel
         </a>
+        }
     </div>
     </form>
 
     <!-- Backup / Restore — outside the main form so the import button doesn't trigger a save -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="backup" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-box-arrow-up" aria-hidden="true"></i>&nbsp;Backup &amp; Restore</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -3147,7 +3204,7 @@
     </details>
 
     <!-- Radio menu save — the radio's own EX menu, not YWC's settings -->
-    <details class="settings-section">
+    <details class="settings-section" data-tab="radio">
         <summary><i class="bi bi-list-columns" aria-hidden="true"></i>&nbsp;Radio Menu</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -3276,7 +3333,7 @@
         <!-- Developer tools: only shown when YWC_DEVELOPER=1 is set on this PC.
              Bench tools live here, never as normal settings. Each one is stored
              in this browser only, not in the settings file. -->
-        <details class="settings-section" id="developerSection">
+        <details class="settings-section" data-tab="developer" id="developerSection">
             <summary><i class="bi bi-tools" aria-hidden="true"></i>&nbsp;Developer</summary>
             <div class="section-body">
                 <p class="text-muted">
@@ -4118,6 +4175,7 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/ui/settings-search-keywords.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-search.js" asp-append-version="true"></script>
+    <script src="~/js/settings/settings-tabs.js" asp-append-version="true"></script>
     <script>
         // Serial port dropdown — same /api/ports source as Diagnostics
         (function () {
@@ -4321,6 +4379,7 @@
             function revealFirstInvalid() {
                 var invalid = form.querySelector('.input-validation-error, :invalid');
                 if (!invalid) return;
+                if (window.SettingsTabs) window.SettingsTabs.showFor(invalid);
                 var section = invalid.closest('details.settings-section');
                 if (section) section.open = true;
                 invalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
