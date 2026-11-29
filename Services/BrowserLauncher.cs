@@ -40,6 +40,12 @@ namespace Yaesu_Web_Control.Services
                     // Settings read failed — keep the historical default (open).
                 }
 
+                // A new installation opens on Settings, so the first thing the
+                // person sees is where to choose the radio's port. A page named
+                // on the command line still wins.
+                if (_settings.IsFirstRun && LaunchPage.Path is null)
+                    url = LaunchPage.FirstRunAt(url);
+
                 await Task.Delay(600);
                 try
                 {
