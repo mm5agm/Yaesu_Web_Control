@@ -1,0 +1,102 @@
+// Voice Setup tiles: grid size, paging and tile states (docs/design/voice-setup-tiles.md).
+// Pure functions, no DOM, so Node tests cover them: node --test "tests/js/*.test.mjs"
+
+export const GRID_MIN = 1;
+export const GRID_MAX = 6;
+export const GRID_DEFAULT = 3;
+export const TRIES = 3;
+
+/** A column or row count, 1 to 6. Anything that isn't a number becomes 3. */
+export function clampGrid(n) {
+    const v = Math.round(Number(n));
+    if (!Number.isFinite(v)) return GRID_DEFAULT;
+    return Math.min(GRID_MAX, Math.max(GRID_MIN, v));
+}
+
+/** How many pages a list of tiles needs. An empty list still has one page. */
+export function pageCount(total, perPage) {
+    const per = Math.max(1, perPage | 0);
+    return Math.max(1, Math.ceil(Math.max(0, total | 0) / per));
+}
+
+/** Keep a page number inside 0 .. pages-1. */
+export function clampPage(page, total, perPage) {
+    const last = pageCount(total, perPage) - 1;
+    return Math.min(last, Math.max(0, page | 0));
+}
+
+/** The tiles on one page, in list order: row by row, left to right. */
+export function pageItems(items, page, perPage) {
+    const per = Math.max(1, perPage | 0);
+    const p = clampPage(page, items.length, per);
+    return items.slice(p * per, p * per + per);
+}
+
+/**
+ * A tile's state from its saved tries (the last three).
+ * 3 of 3 rule (Colin, 2026-12-01): all three tries heard the word and none
+ * heard a different word. A wrong word on any try is a fail.
+ */
+export function tileState(tries) {
+    const list = Array.isArray(tries) ? tries.slice(-TRIES) : [];
+    if (list.length === 0) return 'untested';
+    if (list.some(t => t && t.wrongWord)) return 'failed';
+    if (list.length < TRIES) return 'failed';
+    return list.every(t => t && t.heard) ? 'works' : 'failed';
+}
+
+const STATE_TEXT = { untested: 'Not tested', works: 'Works', failed: 'Not heard' };
+const STATE_SYMBOL = { untested: '', works: '✓', failed: '✗' };
+
+/** What a tile shows and what a screen reader says for it. */
+export function tileView(word, tries) {
+    const list = Array.isArray(tries) ? tries.slice(-TRIES) : [];
+    const state = tileState(list);
+    const heard = list.filter(t => t && t.heard).length;
+    const wrong = [...list].reverse().find(t => t && t.wrongWord)?.wrongWord ?? null;
+    const dots = Array.from({ length: TRIES }, (_, i) =>
+        i < list.length ? (list[i].heard ? 'heard' : 'missed') : 'none');
+    let aria = `${word}, ${STATE_TEXT[state].toLowerCase()}`;
+    if (state !== 'untested') aria += `, ${heard} of ${TRIES} heard`;
+    if (wrong) aria += `, heard ${wrong} instead`;
+    return {
+        state,
+        text: STATE_TEXT[state],
+        symbol: STATE_SYMBOL[state],
+        dots,
+        heardInstead: wrong ? `heard: ${wrong}` : '',
+        aria,
+    };
+}
+
+/** Counts for the summary line. */
+export function summarise(words, progressFor) {
+    const out = { works: 0, failed: 0, untested: 0 };
+    for (const w of words) out[tileState(progressFor(w))]++;
+    return out;
+}
+
+/** The words on a page that Test this page should try: not tested or failed. */
+export function wordsToTest(words, progressFor) {
+    return words.filter(w => tileState(progressFor(w)) !== 'works');
+}
+
+// A tile's word text needs about this many pixels to stay readable at a distance.
+export const MIN_TEXT_PX = 18;
+
+/**
+ * The word size for a tile of this size, and whether it's too small to read.
+ * The longest word on the page decides it, so every tile uses the same size.
+ */
+export function wordSize(tileWidthPx, tileHeightPx, longestWordChars) {
+    const chars = Math.max(4, longestWordChars | 0);
+    const byWidth = (tileWidthPx * 0.85) / (chars * 0.6);
+    const byHeight = tileHeightPx * 0.32;
+    const px = Math.floor(Math.min(byWidth, byHeight, 96));
+    return { px: Math.max(MIN_TEXT_PX, px), tooSmall: px < MIN_TEXT_PX };
+}
+
+/** The key the server uses for a tile's result: "group|word", lower case. */
+export function wordKey(group, word) {
+    return `${String(group).trim().toLowerCase()}|${String(word).trim().toLowerCase()}`;
+}
