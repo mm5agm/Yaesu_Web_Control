@@ -1,6 +1,6 @@
 # Voice Setup tiles: plan for YWC and IWC
 
-**Status:** plan, 2026-12-01. Nothing built yet.
+**Status:** plan, 2026-12-01. Phase 1 built in YWC 2026-12-01 (numbers, whole frequencies, modes and bands; grid size; Test this page; progress). Waiting for Colin's bench test.
 
 **What it is:** a change to the Voice Setup page in [voice-setup-plan.md](voice-setup-plan.md). The 11-27 plan shows one command at a time. This plan shows a **grid of tiles**, one tile per word, coloured by how well that word works for the user. The user taps a tile, says the word three times, and the tile turns green or red. Numbers come first, then modes, bands and the other commands.
 
@@ -37,7 +37,7 @@ Colour is never the only sign. Each tile shows a word and a symbol too, so a col
 | State | Colour | Text on the tile | Meaning |
 |---|---|---|---|
 | Not done | Orange | "Not tested" | Never tested with this mic and language. |
-| Works | Green | ✓ "Works" | At least 2 of 3 tries heard this word, and no try heard a different word. |
+| Works | Green | ✓ "Works" | All 3 tries heard this word, and no try heard a different word (3 of 3, Colin 2026-12-01). |
 | Not heard | Red | ✗ "Not heard" | Failed the test. A tap offers "Try again" or "Other words" (§6). |
 | Check again | Orange with a ! | ! "Check again" | Worked before, but recent live use suggests it no longer does (§5). |
 
@@ -146,7 +146,7 @@ On top of the 11-27 plan:
 
 - **Grid.** Page count and tile placement for 1 × 1, 3 × 3, 5 × 5, 6 × 6 and 4 × 2 grids. Words are never split across a page in an odd order. The minimum-text-size warning appears when it should.
 - **Catalog.** The number words come from the pack, without duplicates. Changing the pack changes the tiles. Each radio gets its own mode and band tiles.
-- **Pass rule.** 2 of 3 heard and no wrong word means a pass. A wrong word on any try means a fail, even if the other two were heard.
+- **Pass rule.** 3 of 3 heard and no wrong word means a pass. A wrong word on any try means a fail, even if the other two were heard.
 - **Use what it heard.** It's offered when all three tries heard the same other word, and refused when that word clashes ("forty" for fourteen).
 - **Strikes.** 3 in 7 days turns a tile to Check again. A pass resets the strikes.
 - **No radio traffic.** No CAT or CI-V command is written while the page is open.
@@ -165,9 +165,12 @@ Each phase is one PR to `develop` in each repo, with tests.
 
 ---
 
-## 11. Open questions
+## 11. Questions answered (Colin, 2026-12-01)
 
-- Should a tile pass on 2 of 3 or 3 of 3? The 11-27 plan starts with 2 of 3. Keep that and see on the bench.
-- Per-word confidence bars (§6, item 3): worth the risk? Decide after bench tests.
-- Is a 6 × 6 limit right? 36 tiles fit a 27" monitor but the text gets small. The minimum-size warning may be enough without a hard limit.
-- Should whole-MHz numbers also be speakable digit by digit ("one four four" as well as "one hundred and forty four")? That needs pack entries for both, not a grammar change.
+- **Pass rule:** 3 of 3, not 2 of 3.
+- **Grid limit:** capped at 6 × 6, with the minimum-size warning as well.
+- **Whole MHz digit by digit:** yes, both forms ("one four four" and "one hundred and forty four"). Added to the pack in YWC #500 and IWC #205, with the 2 m and 70 cm entries.
+- **Order:** the 2 m and 70 cm pack fix first, then phase 1.
+- **Still open:** per-word confidence bars (§6, item 3). Decide after bench tests.
+
+Phase 1 leaves the FT8 Tiles paging where it is (§2 and §8 suggested moving it to core). The Voice Setup page has its own small paging in `voice-setup-grid.js`, so Mike's FT8 Tiles page is not touched. Modes come from the pack, not from `RadioCapabilities`, because there is no per-radio mode list yet.

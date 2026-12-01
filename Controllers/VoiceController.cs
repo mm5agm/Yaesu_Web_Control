@@ -23,13 +23,16 @@ namespace Yaesu_Web_Control.Controllers
         private readonly VoicePhraseStore _phraseStore;
         private readonly ISettingsService _settings;
         private readonly ILogger<VoiceController> _logger;
+        private readonly VoiceSetupProgressStore _setupProgress;
 
-        public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings, ILogger<VoiceController> logger)
+        public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings,
+            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress)
         {
             _voice = voice;
             _phraseStore = phraseStore;
             _settings = settings;
             _logger = logger;
+            _setupProgress = setupProgress;
         }
 
         /// <summary>
@@ -198,6 +201,98 @@ namespace Yaesu_Web_Control.Controllers
                 return StatusCode(503, new { error });
 
             return Ok(new { matched, heard, confidence });
+        }
+
+        // ── Voice Setup page (docs/design/voice-setup-tiles.md) ───────────────
+        // Word tiles the user tests one by one. Every endpoint here only
+        // listens, or reads and writes the setup files: nothing is ever sent
+        // to the radio from the Voice Setup page.
+
+        public const int SetupGridMin = 1, SetupGridMax = 6;
+        private static readonly TimeSpan SetupTryTimeout = TimeSpan.FromSeconds(8);
+
+        public record SetupTryRequest(string Group, string Word);
+        public record SetupResultRequest(string Group, string Word, List<VoiceSetupTry> Tries);
+        public record SetupGridRequest(int Columns, int Rows);
+
+        private IReadOnlyList<VoiceSetupGroup> SetupGroups()
+        {
+            var model = _settings.GetCachedSettings().RadioModel ?? "";
+            return VoiceSetupCatalog.Build(_phraseStore.Load(_voice.ActiveCulture),
+                hz => RadioCapabilities.IsTunableFrequency(model, hz));
+        }
+
+        private string SetupMic() => _settings.GetCachedSettings().VoiceInputDeviceName ?? "";
+
+        /// <summary>The tile groups from the active pack, the grid size and the saved results.</summary>
+        [HttpGet("setup/catalog")]
+        public IActionResult SetupCatalog()
+        {
+            var s = _settings.GetCachedSettings();
+            var mic = SetupMic();
+            return Ok(new
+            {
+                culture = _voice.ActiveCulture,
+                microphone = string.IsNullOrWhiteSpace(mic) ? "Windows default" : mic,
+                radioModel = s.RadioModel,
+                columns = Math.Clamp(s.VoiceSetupGridColumns, SetupGridMin, SetupGridMax),
+                rows = Math.Clamp(s.VoiceSetupGridRows, SetupGridMin, SetupGridMax),
+                groups = SetupGroups().Select(g => new
+                {
+                    id = g.Id, title = g.Title, hint = g.Hint,
+                    tiles = g.Tiles.Select(t => new { word = t.Word, uses = t.Uses }),
+                }),
+                progress = _setupProgress.Get(_voice.ActiveCulture, mic),
+            });
+        }
+
+        /// <summary>
+        /// One try at a tile: listens once, up to 8 s, against a grammar of
+        /// every word in the tile's group, so a near miss comes back as the
+        /// other word. Recognise only: TryPhraseAsync never dispatches.
+        /// </summary>
+        [HttpPost("setup/try")]
+        public async Task<IActionResult> SetupTry([FromBody] SetupTryRequest request)
+        {
+            var group = VoiceSetupCatalog.Find(SetupGroups(), request?.Group);
+            var word = group?.Words.FirstOrDefault(w => string.Equals(w, request?.Word?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (group == null || word == null)
+                return BadRequest(new { error = "That word isn't in the voice pack any more. Reload the page." });
+
+            var (clear, heardText, confidence, error) = await _voice.TryPhraseAsync(group.Words, SetupTryTimeout);
+            if (error != null)
+                return StatusCode(503, new { error });
+
+            return Ok(VoiceSetupCatalog.Judge(word, clear, heardText, confidence));
+        }
+
+        /// <summary>Saves a tile's three tries for this language and microphone.</summary>
+        [HttpPost("setup/result")]
+        public IActionResult SetupResult([FromBody] SetupResultRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request?.Group) || string.IsNullOrWhiteSpace(request.Word) || request.Tries == null)
+                return BadRequest(new { error = "Group, word and tries are needed." });
+            var saved = _setupProgress.Save(_voice.ActiveCulture, SetupMic(), request.Group, request.Word, request.Tries);
+            return Ok(saved);
+        }
+
+        /// <summary>Start again: clears the results for this language and microphone. The pack is not changed.</summary>
+        [HttpPost("setup/clear")]
+        public IActionResult SetupClear()
+        {
+            _setupProgress.Clear(_voice.ActiveCulture, SetupMic());
+            return Ok(new { cleared = true });
+        }
+
+        [HttpPost("setup/grid")]
+        public async Task<IActionResult> SetupGrid([FromBody] SetupGridRequest request)
+        {
+            if (request == null) return BadRequest(new { error = "Columns and rows are needed." });
+            var settings = await _settings.GetSettingsAsync();
+            settings.VoiceSetupGridColumns = Math.Clamp(request.Columns, SetupGridMin, SetupGridMax);
+            settings.VoiceSetupGridRows = Math.Clamp(request.Rows, SetupGridMin, SetupGridMax);
+            await _settings.SaveSettingsAsync(settings);
+            return Ok(new { columns = settings.VoiceSetupGridColumns, rows = settings.VoiceSetupGridRows });
         }
 
         /// <summary>
