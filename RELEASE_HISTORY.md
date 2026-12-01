@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-01 - v2.5.7-pre1 (pre-release)
+
+*Spot Map lines follow the great circle, the short or the long way round. Everything in v2.5.6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Spot Map: short or long path** [§9.6](USER_MANUAL.md#96-spot-map-psk-reporter)
+
+- Each line from you to a station now follows the great circle, the way a signal really travels, so on the flat map it curves. Before, lines ran straight across the map, so a path from Australia to the USA could go the wrong way round the world.
+- **Path** at the top picks **Short** (the start) or **Long**, and the page remembers it. PSK Reporter doesn't say which way a signal went, so pick the one you think it took. With **Long**, the tooltip also gives the long path distance; the list and Best DX stay short path.
+- The same feature as Icom Web Control v1.7.0. Thanks to Paul, who spotted the lines on IWC.
+
+---
+
 ## 2026-11-29 - v2.5.6
 
 *A Spot Map for a second monitor, FT8 Tiles for one-click FT8, N1MM Logger+ sharing the radio, an audio waterfall for every radio, the radio menu file saving the front panel, four more radios, and Settings in a window of its own with tabs. Everything in the v2.5.6 pre-releases is included; their notes are below this entry. Install it over v2.5.5 or any pre-release; your settings are kept.*
