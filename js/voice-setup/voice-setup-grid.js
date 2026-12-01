@@ -100,3 +100,16 @@ export function wordSize(tileWidthPx, tileHeightPx, longestWordChars) {
 export function wordKey(group, word) {
     return `${String(group).trim().toLowerCase()}|${String(word).trim().toLowerCase()}`;
 }
+
+/** Most uses shown on a tile; the rest become "+ N more" (the full list stays in the aria label). */
+export const MAX_USES_SHOWN = 4;
+
+/**
+ * The short "used for" line under a tile, e.g. "1 MHz · 10 MHz · 11 MHz · 12 MHz + 27 more".
+ * A long list pushed the word off the top of the tile (Colin, 2026-12-01).
+ */
+export function usesLine(uses, max = MAX_USES_SHOWN) {
+    const list = Array.isArray(uses) ? uses.filter(u => u) : [];
+    if (list.length <= max) return list.join(' · ');
+    return `${list.slice(0, max).join(' · ')} + ${list.length - max} more`;
+}

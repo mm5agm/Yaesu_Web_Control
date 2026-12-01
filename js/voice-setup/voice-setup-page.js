@@ -7,7 +7,7 @@
 
 import {
     clampGrid, pageCount, clampPage, pageItems, tileView, summarise, wordsToTest,
-    wordSize, wordKey, TRIES,
+    wordSize, wordKey, usesLine, TRIES,
 } from './voice-setup-grid.js';
 
 const $ = (id) => document.getElementById(id);
@@ -131,7 +131,7 @@ function tileButton(g, tile) {
     else if (tile.uses?.length) {
         const uses = document.createElement('span');
         uses.className = 'vs-uses';
-        uses.textContent = tile.uses.join(' · ');
+        uses.textContent = usesLine(tile.uses);
         b.append(uses);
     }
     b.addEventListener('click', () => { if (!state.testing) testWords([tile.word]); });
@@ -188,6 +188,28 @@ function sizeWords() {
     const { px, tooSmall } = wordSize(first.clientWidth, first.clientHeight, longest);
     document.querySelectorAll('.vs-word').forEach(w => { w.style.fontSize = `${px}px`; });
     $('vsTooSmall').hidden = !tooSmall;
+    document.querySelectorAll('#vsGrid .vs-tile').forEach(fitUses);
+}
+
+// The small uses line gives way first: two lines, then one, then none,
+// so the word, state and dots always stay whole on the tile.
+function fitUses(tile) {
+    const uses = tile.querySelector('.vs-uses');
+    if (!uses) return;
+    uses.hidden = false;
+    uses.style.webkitLineClamp = uses.style.lineClamp = '2';
+    const spills = () => {
+        const t = tile.getBoundingClientRect();
+        const top = t.top + tile.clientTop, bottom = top + tile.clientHeight;
+        return [...tile.children].some(c => {
+            if (c.hidden) return false;
+            const r = c.getBoundingClientRect();
+            return r.top < top - 0.5 || r.bottom > bottom + 0.5;
+        });
+    };
+    if (!spills()) return;
+    uses.style.webkitLineClamp = uses.style.lineClamp = '1';
+    if (spills()) uses.hidden = true;
 }
 
 // ── testing ─────────────────────────────────────────────────────────────────
