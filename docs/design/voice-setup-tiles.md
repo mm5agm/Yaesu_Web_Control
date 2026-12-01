@@ -37,11 +37,12 @@ Colour is never the only sign. Each tile shows a word and a symbol too, so a col
 | State | Colour | Text on the tile | Meaning |
 |---|---|---|---|
 | Not done | Orange | "Not tested" | Never tested with this mic and language. |
-| Works | Green | ✓ "Works" | All 3 tries heard this word, and no try heard a different word (3 of 3, Colin 2026-12-01). |
-| Not heard | Red | ✗ "Not heard" | Failed the test. A tap offers "Try again" or "Other words" (§6). |
+| Keep going | Blue | … "Keep going" | 1 or 2 tries so far, all heard. Every try is saved as it happens, so the user can stop and come back (Colin 2026-12-01). |
+| Works | Green | ✓ "Works" | The last 3 tries all heard this word, and none heard a different word (Colin 2026-12-01). |
+| Not heard | Red | ✗ "Not heard" | A try in the last 3 missed or heard a different word. It works again after 3 heard in a row. A tap offers "Try again" or "Other words" (§6). |
 | Check again | Orange with a ! | ! "Check again" | Worked before, but recent live use suggests it no longer does (§5). |
 
-Each tile also shows three small dots for the last three tries (filled = heard), plus the word it heard instead if it got a wrong word: "heard: forty".
+Each tile also shows three small dots for the last three tries (green = heard, red = not heard, hollow = not tried yet), plus the word it heard instead if it got a wrong word: "heard: forty".
 
 The screen reader label reads like this: "fourteen, works, 3 of 3 heard".
 

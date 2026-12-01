@@ -56,18 +56,20 @@
         .vs-tile:focus-visible, .vs-bar button:focus-visible, .vs-group:focus-visible { outline: 5px solid var(--vs-blue); outline-offset: 3px; }
         .vs-tile.vs-works { border-color: var(--vs-green); background: var(--vs-green-bg); }
         .vs-tile.vs-failed { border-color: var(--vs-red); background: var(--vs-red-bg); }
+        .vs-tile.vs-partial { border-color: var(--vs-blue); background: #e6effb; }
         .vs-tile.vs-busy { box-shadow: 0 0 0 6px #bcd3f5; }
         .vs-tile.vs-blank { visibility: hidden; }
         .vs-word { font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
         .vs-state { font-size: clamp(0.9rem, 2vh, 1.3rem); font-weight: 600; margin-top: 0.2rem; }
         .vs-works .vs-state { color: var(--vs-green); }
         .vs-failed .vs-state { color: var(--vs-red); }
-        .vs-tile:not(.vs-works):not(.vs-failed) .vs-state { color: var(--vs-orange); }
+        .vs-partial .vs-state { color: var(--vs-blue); }
+        .vs-tile:not(.vs-works):not(.vs-failed):not(.vs-partial) .vs-state { color: var(--vs-orange); }
         .vs-instead { font-size: clamp(0.85rem, 1.8vh, 1.1rem); color: var(--vs-red); }
         .vs-dots { display: flex; gap: 0.35rem; margin-top: 0.3rem; }
         .vs-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--vs-muted); }
         .vs-dot.vs-heard { background: var(--vs-green); border-color: var(--vs-green); }
-        .vs-dot.vs-missed { background: #fff; border-color: var(--vs-red); }
+        .vs-dot.vs-missed { background: var(--vs-red); border-color: var(--vs-red); }
         .vs-word, .vs-state, .vs-dots, .vs-uses { flex-shrink: 0; }
         .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem;
                    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -124,7 +126,7 @@
 
     <nav id="vsGroups" aria-label="Word groups"></nav>
     <div class="vs-sub">
-        <span id="vsHow"><strong>Tap a tile, then say its word 3 times</strong>, once after each beep.</span>
+        <span id="vsHow"><strong>Tap a tile and say its word after each beep.</strong> A word works when its last 3 tries are heard. Every try is saved, so you can stop and come back.</span>
         <span id="vsHint"></span>
         <span id="vsSummary" aria-live="polite"></span>
         <span id="vsMessage" aria-live="assertive"></span>
