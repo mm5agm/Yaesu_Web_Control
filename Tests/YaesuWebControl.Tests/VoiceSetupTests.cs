@@ -56,7 +56,34 @@ public class VoiceSetupCatalogTests
         var words = Group("numbers").Words;
         foreach (var w in new[] { "oh", "point", "megahertz", "tune to", "set frequency to" })
             Assert.Contains(w, words);
-        Assert.Equal("one", words[0]);   // whole MHz first, in number order
+        Assert.Equal("zero", words[0]);   // numbers first, in number order, zero leading
+        Assert.Equal("one", words[1]);
+    }
+
+    [Fact]
+    public void Number_words_go_in_number_order()
+    {
+        var words = Group("numbers").Words.ToList();
+        int At(string w) => words.IndexOf(w);
+        Assert.True(At("zero") < At("one"));
+        Assert.True(At("nine") < At("ten"));
+        Assert.True(At("twenty") < At("thirty"));
+        Assert.True(At("thirty") < At("forty"));     // forty only appears inside 144 and 440 names
+        Assert.True(At("forty") < At("fifty"));
+        Assert.True(At("seventy") < At("hundred"));  // hundred has no value: after the numbers
+        Assert.True(At("hundred") < At("point"));
+    }
+
+    [Fact]
+    public void Number_values_come_from_the_pack()
+    {
+        var f = Pack().SetFrequency;
+        Assert.Equal(0, VoiceSetupCatalog.NumberValue(f, "zero"));
+        Assert.Equal(14, VoiceSetupCatalog.NumberValue(f, "fourteen"));
+        Assert.Equal(40, VoiceSetupCatalog.NumberValue(f, "forty"));
+        Assert.Null(VoiceSetupCatalog.NumberValue(f, "oh"));
+        Assert.Null(VoiceSetupCatalog.NumberValue(f, "point"));
+        Assert.Null(VoiceSetupCatalog.NumberValue(f, "hundred"));
     }
 
     [Fact]
