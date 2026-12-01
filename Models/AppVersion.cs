@@ -4,7 +4,7 @@ namespace Yaesu_Web_Control;
 
 public static class AppVersion
 {
-    public const string Current = "2.5.6";
+    public const string Current = "2.5.7";
 
     /// <summary>
     /// The git tag CI built from ("v2.5.2-pre2", "v2.5.2"), or "" for a local
@@ -53,7 +53,7 @@ public static class AppVersion
     public static readonly string ReleaseDate = ComputeReleaseDate(BuildTag, ReadMetadata("YwcBuildDate"));
 
     /// <summary>The planned ship date, for local builds. Bump on release.</summary>
-    public const string PlannedReleaseDate = "2026-11-16";
+    public const string PlannedReleaseDate = "2026-12-01";
 
     private static string ReadMetadata(string key) =>
         typeof(AppVersion).Assembly
