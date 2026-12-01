@@ -5,7 +5,7 @@ import {
     gridToLatLon, distanceKm, bandOf, bandRank, topicCall, topicsFor, isCallsign,
     KINDS, classifyMqtt, fromReceptionReport, SpotStore, listRows, utcHhmm, formatDistance,
     bestDx, utcHhmmss, subsolarPoint, nightPolygon, countryFor, spotLatLon,
-    STATES, spotState,
+    STATES, spotState, greatCirclePath, longPathKm, EARTH_ROUND_KM,
 } from '../../js/spotmap/spot-data.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
@@ -293,4 +293,70 @@ test('state: only from the decodes, and only known states', () => {
     const heardMe = store.add('heardMe', { sc: 'MM5AGM', sl: 'IO85', rc: 'K3ABC', rl: 'FN20', t: 1000, f: 14075000, md: 'FT8', rp: -5, sq: 'p2', st: 'cq' });
     assert.equal(spotState(heardMe, 1000), '');
     assert.equal(spotState(null, 1000), '');
+});
+
+// Sum of the great-circle legs of a drawn path, in km.
+const pathKm = pts => pts.slice(1).reduce((km, p, i) => km + distanceKm(pts[i], p), 0);
+const lonStepsSmall = pts => pts.slice(1).every((p, i) => Math.abs(p[1] - pts[i][1]) < 30);
+
+test('great circle: the short path is as long as the distance, and starts and ends at the stations', () => {
+    const a = gridToLatLon('IO85'), b = gridToLatLon('FN42');
+    const pts = greatCirclePath(a, b);
+    assert.deepEqual(pts[0], a);
+    near(pts.at(-1)[0], b[0], 1e-6);
+    near(pts.at(-1)[1], b[1], 1e-6);
+    near(pathKm(pts), distanceKm(a, b), 5);
+    // Scotland to Boston goes north of the straight line on a map: over the Atlantic towards Greenland.
+    assert.ok(Math.max(...pts.map(p => p[0])) > 55);
+});
+
+test('great circle: the long path goes the rest of the way round, the other way', () => {
+    const a = gridToLatLon('IO85'), b = gridToLatLon('FN42');
+    const pts = greatCirclePath(a, b, true);
+    assert.deepEqual(pts[0], a);
+    near(pts.at(-1)[0], b[0], 1e-6);
+    near(Math.cos((pts.at(-1)[1] - b[1]) * Math.PI / 180), 1, 1e-9);
+    near(pathKm(pts), EARTH_ROUND_KM - distanceKm(a, b), 5);
+    near(longPathKm(a, b), EARTH_ROUND_KM - distanceKm(a, b), 1e-9);
+    assert.equal(longPathKm(null, b), null);
+    // Long path from Scotland to Boston heads east first, not west.
+    assert.ok(pts[1][1] > a[1]);
+    assert.ok(lonStepsSmall(pts));
+});
+
+test('great circle: across the Pacific the longitudes carry on past 180 instead of jumping back', () => {
+    // Australia (QF56, Sydney) to the US West Coast (CM87): short path over the Pacific.
+    const a = gridToLatLon('QF56'), b = gridToLatLon('CM87');
+    const pts = greatCirclePath(a, b);
+    assert.ok(lonStepsSmall(pts));
+    assert.ok(pts.at(-1)[1] > 180, 'ends east of 180, not at -122');
+    near(pts.at(-1)[1] - 360, b[1], 1e-6);
+    near(pathKm(pts), distanceKm(a, b), 5);
+    // The long path from Sydney to California goes west, over the Indian Ocean and Africa.
+    const lp = greatCirclePath(a, b, true);
+    assert.ok(lonStepsSmall(lp));
+    assert.ok(lp[1][1] < a[1]);
+    near(lp.at(-1)[1], b[1], 1e-6);
+});
+
+test('great circle: same point, opposite points and missing ends', () => {
+    assert.equal(greatCirclePath(null, [0, 0]), null);
+    assert.equal(greatCirclePath([0, 0], undefined), null);
+    assert.deepEqual(greatCirclePath([10, 20], [10, 20]), [[10, 20], [10, 20]]);
+    // Same place, long path: once right round.
+    near(pathKm(greatCirclePath([10, 20], [10, 20], true)), EARTH_ROUND_KM, 5);
+    // Exactly opposite: half way round either way, over a pole.
+    const s = greatCirclePath([0, 0], [0, 180]), l = greatCirclePath([0, 0], [0, 180], true);
+    near(pathKm(s), EARTH_ROUND_KM / 2, 5);
+    near(pathKm(l), EARTH_ROUND_KM / 2, 5);
+    near(Math.max(...s.map(p => p[0])), 90, 1.5);
+    near(Math.min(...l.map(p => p[0])), -90, 1.5);
+    for (const p of [...s, ...l]) assert.ok(Number.isFinite(p[0]) && Number.isFinite(p[1]));
+});
+
+test('great circle: step size sets how many points', () => {
+    const a = [0, 0], b = [0, 90];
+    assert.equal(greatCirclePath(a, b, false, 2).length, 46);
+    assert.equal(greatCirclePath(a, b, false, 10).length, 10);
+    assert.equal(greatCirclePath([0, 0], [0, 1], false, 2).length, 3);   // at least 2 legs
 });
