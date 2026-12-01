@@ -118,6 +118,62 @@ export function distanceKm(a, b) {
     return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Once round the Earth, in km (the same 6371 km radius as distanceKm). */
+export const EARTH_ROUND_KM = 2 * Math.PI * 6371;
+
+/** The long path distance in km: the rest of the way round. */
+export function longPathKm(a, b) {
+    const km = distanceKm(a, b);
+    return km === null ? null : EARTH_ROUND_KM - km;
+}
+
+/**
+ * The great-circle path from a to b ([lat, lon] each) as points to draw, the
+ * short way or, with long true, the long way round. The first point is a
+ * exactly. Longitudes don't jump back at 180 degrees: they carry on past it
+ * (190, -200...), so a path over the Pacific draws as one unbroken line on a
+ * map that repeats sideways. The end is b's longitude give or take 360.
+ * stepDeg sets the spacing along the path. Null if either end is missing.
+ *
+ * Exactly opposite points have no one great circle; the path then goes over
+ * the North Pole (short) or the South Pole (long), which is as good as any.
+ */
+export function greatCirclePath(a, b, long = false, stepDeg = 2) {
+    if (!a || !b) return null;
+    const rad = Math.PI / 180;
+    const vec = ([la, lo]) => [Math.cos(la * rad) * Math.cos(lo * rad), Math.cos(la * rad) * Math.sin(lo * rad), Math.sin(la * rad)];
+    const A = vec(a), B = vec(b);
+    const dot = Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]));
+    const d = Math.acos(dot);                        // short path angle, radians
+    // u: at right angles to A, in the plane of A and B, pointing towards B.
+    let u = [B[0] - dot * A[0], B[1] - dot * A[1], B[2] - dot * A[2]];
+    let n = Math.hypot(...u);
+    if (n < 1e-9) {
+        // The same point (nothing to draw but a and b), or exactly opposite: head north.
+        if (d < 1e-9 && !long) return [[a[0], a[1]], [b[0], b[1]]];
+        // Due north from a: always one unit long, even at a pole.
+        u = [-Math.sin(a[0] * rad) * Math.cos(a[1] * rad), -Math.sin(a[0] * rad) * Math.sin(a[1] * rad), Math.cos(a[0] * rad)];
+        n = 1;
+    }
+    u = u.map(x => x / n);
+    const total = long ? -(2 * Math.PI - d) : d;     // the long way turns the other way, through the rest of the circle
+    const steps = Math.max(2, Math.ceil(Math.abs(total) / (stepDeg * rad)));
+    const pts = [[a[0], a[1]]];
+    let lastLon = a[1];
+    for (let i = 1; i <= steps; i++) {
+        const t = total * i / steps, c = Math.cos(t), s = Math.sin(t);
+        const p = [c * A[0] + s * u[0], c * A[1] + s * u[1], c * A[2] + s * u[2]];
+        const lat = Math.asin(Math.max(-1, Math.min(1, p[2]))) / rad;
+        let lon = Math.atan2(p[1], p[0]) / rad;
+        // At a pole the longitude means nothing: keep the last one.
+        if (Math.hypot(p[0], p[1]) < 1e-9) lon = lastLon;
+        lon += Math.round((lastLon - lon) / 360) * 360;
+        pts.push([lat, lon]);
+        lastLon = lon;
+    }
+    return pts;
+}
+
 const BANDS = [
     [1.8, 2, '160m'], [3.5, 4, '80m'], [5.25, 5.45, '60m'], [7, 7.3, '40m'], [10.1, 10.15, '30m'],
     [14, 14.35, '20m'], [18.068, 18.168, '17m'], [21, 21.45, '15m'], [24.89, 24.99, '12m'], [28, 29.7, '10m'],

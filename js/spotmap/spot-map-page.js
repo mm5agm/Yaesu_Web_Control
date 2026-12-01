@@ -8,7 +8,8 @@
 // the best DX, the band panel and the spot list on the right with a grip
 // between them; each can be hidden. Clicking a band shows only that band
 // everywhere. A UTC clock sits in the top bar, and the grey line (the night
-// side of the Earth) is shaded on the map.
+// side of the Earth) is shaded on the map. Each spot's path from home is a
+// great circle, the short way or the long way round (Path, remembered).
 //
 //   Live spots: the PSK Reporter MQTT feed (mqtt.pskreporter.info, run by
 //   Tom Fanning M0LTE), pushed within seconds of PSK Reporter getting them.
@@ -29,7 +30,7 @@
 
 import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
-    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint,
+    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm,
 } from './spot-data.js';
 import { decodeRegions, gridFor } from './map-overlays.js';
 
@@ -243,6 +244,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <label>Last <select data-sm="window" aria-label="How far back to show">
           ${WINDOWS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
         </select></label>
+        <label title="Draw each spot's path the short way round the Earth, or the long way. PSK Reporter doesn't say which way a signal went: pick the one you think it took.">Path <select data-sm="path" aria-label="Short path or long path">
+          <option value="short">Short</option><option value="long">Long</option>
+        </select></label>
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
         <button type="button" data-sm="greyBtn" aria-pressed="true" title="Show or hide the grey line: the night side of the Earth, shaded">Grey line</button>
@@ -352,6 +356,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     if (!kindsSel.value) kindsSel.value = 'both';
     const unitsSel = $('units');
     unitsSel.value = load('units', 'km') === 'mi' ? 'mi' : 'km';
+    const pathSel = $('path');
+    pathSel.value = load('path', 'short') === 'long' ? 'long' : 'short';
     let sort = load('sort', { key: 'time', desc: true });
     const list = $('list'), grip = $('grip'), listBtn = $('listBtn');
     const side = $('side'), bands = $('bands'), bandsBtn = $('bandsBtn');
@@ -706,6 +712,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (worldMode && home && worldLon !== home[1]) fitWorld();
         showEmpty(now);
         const shown = kindsShown();
+        const longPath = pathSel.value === 'long';
         const reopen = openCall;
         redrawing = true;
         markers.clear();
@@ -724,12 +731,17 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 const snr = s.snr !== null ? ` · ${s.snr} dB` : '';
                 const where = approx ? `${esc(s.approx)}, approximate position (from the callsign)` : esc(s.grid);
                 const doing = st ? `<br>${esc(stateText(s, st))}` : '';
-                const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${doing}`
+                // Long path: its distance in the tooltip. The list and Best DX stay short path.
+                const lpKm = longPath && home && !approx ? longPathKm(home, ll) : null;
+                const lp = lpKm !== null ? `<br>Long path ${formatDistance(lpKm, unitsSel.value === 'mi')}` : '';
+                const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${lp}${doing}`
                     + (useCall && s.ws ? '<br><i>Double-click to call</i>' : '');
+                // A great circle from home, the short or the long way, one copy per world.
+                const path = home ? greatCirclePath(home, ll, longPath) : null;
                 for (const shift of COPIES) {
                     const at = [ll[0], ll[1] + shift];
-                    if (home) {
-                        L.polyline([[home[0], home[1] + shift], at], {
+                    if (path) {
+                        L.polyline(path.map(([la, lo]) => [la, lo + shift]), {
                             color: col, weight: fresh ? 2 : 1, opacity: fresh ? 0.8 : 0.3,
                             dashArray: approx ? '4 6' : null,
                         }).addTo(layers[kind]);
@@ -886,6 +898,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     windowSel.addEventListener('change', () => { save('window', Number(windowSel.value)); draw(); });
     kindsSel.addEventListener('change', () => { save('kinds', kindsSel.value); draw(); });
     unitsSel.addEventListener('change', () => { save('units', unitsSel.value); draw(); });
+    pathSel.addEventListener('change', () => { save('path', pathSel.value); draw(); });
     setInterval(draw, 30000);   // ages the fresh markers and drops old ones
 
     const addSpot = (kind, raw) => { if (store.add(kind, raw)) scheduleDraw(); };
