@@ -217,7 +217,7 @@ function fitUses(tile) {
 function sayPanel(word, tryNo, note) {
     $('vsSay').hidden = false;
     $('vsSayWord').textContent = word;
-    $('vsSayTry').textContent = `Try ${tryNo} of ${TRIES}`;
+    $('vsSayTry').textContent = `Say it ${TRIES} times: try ${tryNo} of ${TRIES}`;
     $('vsSayNote').textContent = note;
 }
 
@@ -232,6 +232,7 @@ async function testWords(words) {
 
     let error = null;
     let tested = 0;
+    let unsaved = null;   // a word stopped part way: { word, tries }
     for (const word of words) {
         if (state.stopAsked) break;
         document.querySelector(`.vs-tile[data-word="${CSS.escape(word)}"]`)?.classList.add('vs-busy');
@@ -247,7 +248,10 @@ async function testWords(words) {
             await sleep(700);
         }
         if (error) break;
-        if (state.stopAsked && tries.length < TRIES) break;   // a half test is not saved
+        if (state.stopAsked && tries.length < TRIES) {        // a half test is not saved: say so
+            if (tries.length) unsaved = { word, tries: tries.length };
+            break;
+        }
         const saved = await api('/api/voice/setup/result', { group: g.id, word, tries });
         if (!saved.ok) { error = saved.data?.error || 'Could not save the result.'; break; }
         state.progress[wordKey(g.id, word)] = saved.data;
@@ -259,7 +263,13 @@ async function testWords(words) {
     state.testing = false;
     render();
     if (error) showMessage(error, true);
-    else if (state.stopAsked) showMessage(tested ? `Stopped. ${tested} word${tested === 1 ? '' : 's'} saved.` : 'Stopped.');
+    else if (state.stopAsked) {
+        const savedNote = tested ? ` ${tested} word${tested === 1 ? '' : 's'} saved.` : '';
+        const lost = unsaved
+            ? ` "${unsaved.word}" had ${unsaved.tries} of ${TRIES} tries, so it wasn't saved: a word needs all ${TRIES}.`
+            : '';
+        showMessage(`Stopped.${savedNote}${lost}`);
+    }
     else if (words.length > 1) showMessage(`Page tested: ${tested} word${tested === 1 ? '' : 's'}.`);
     const focus = document.querySelector(`.vs-tile[data-word="${CSS.escape(words[0])}"]`);
     (focus ?? $('vsTestPage')).focus();

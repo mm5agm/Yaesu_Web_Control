@@ -473,7 +473,20 @@ namespace Yaesu_Web_Control.Services.Voice
                     // _tryPhraseGate (held for this whole method) is what
                     // actually keeps a second Try It from swapping the grammar
                     // out from under this call while it's blocked here.
-                    var result = await Task.Run(() => engine.Recognize(timeout));
+                    // Recognize(timeout) only limits the opening silence. Room noise
+                    // counts as sound, so a silent try ran to 20 s on Colin's bench
+                    // (2026-12-01). The babble limit stops that at the same time.
+                    var oldBabble = engine.BabbleTimeout;
+                    System.Speech.Recognition.RecognitionResult? result;
+                    try
+                    {
+                        engine.BabbleTimeout = timeout;
+                        result = await Task.Run(() => engine.Recognize(timeout));
+                    }
+                    finally
+                    {
+                        try { engine.BabbleTimeout = oldBabble; } catch { /* engine gone */ }
+                    }
                     if (result == null)
                     {
                         _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech)");

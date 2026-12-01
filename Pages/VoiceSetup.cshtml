@@ -40,6 +40,7 @@
         .vs-group-count { font-weight: 400; font-size: 1rem; margin-left: 0.4rem; }
 
         .vs-sub { flex: 0 0 auto; display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; padding: 0.4rem 1.2rem 0; }
+        #vsHow { font-size: 1.2rem; }
         #vsHint { font-size: 1.2rem; }
         #vsSummary { color: var(--vs-muted); font-size: 1.1rem; }
         #vsMessage { margin-left: auto; font-size: 1.2rem; font-weight: 600; color: var(--vs-green); }
@@ -123,6 +124,7 @@
 
     <nav id="vsGroups" aria-label="Word groups"></nav>
     <div class="vs-sub">
+        <span id="vsHow"><strong>Tap a tile, then say its word 3 times</strong>, once after each beep.</span>
         <span id="vsHint"></span>
         <span id="vsSummary" aria-live="polite"></span>
         <span id="vsMessage" aria-live="assertive"></span>
