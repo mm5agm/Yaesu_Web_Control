@@ -2897,6 +2897,7 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 
 - **Orange**: stations that heard you. **Blue**: stations you heard. **Yellow**: you. Stations you decoded can also take a colour for what they are doing (below). **Colours** at the top changes any of them.
 - Each station shows once, at its latest spot, with a line from you. Spots from the last 3 minutes are drawn bigger.
+- **Short or long path** (*new in v2.5.7-pre1*): each line follows the great circle, the way a signal really travels, so on the flat map it curves. **Path** at the top draws them the **Short** way round the Earth (the start) or the **Long** way. PSK Reporter doesn't say which way a signal went, so pick the one you think it took. With **Long**, the tooltip also gives the long path distance; the list and Best DX stay short path.
 - Hold the mouse over a dot for the callsign, band, mode, SNR and how long ago.
 - **The grey line** (*new in v2.5.6-pre49*): the night side of the Earth is shaded, with a thin yellow line where the sun is rising or setting. Grey-line paths often open up along it. The ☀ marks where the sun is overhead. It moves with the time, and **Grey line** at the top hides or shows it.
 - **States and provinces** (*new in v2.5.6-pre52*): zoom in and the borders of the US states, Canadian provinces, Australian states and the regions of Russia, Brazil, China, India, Indonesia and South Africa appear, with their abbreviations (TX, ON, NSW), then their full names as you zoom in further. **States** at the top hides or shows them.
@@ -2912,7 +2913,7 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 
 Drag the bar between the map and the right-hand side to resize them.
 
-**At the top:** the **UTC clock** (*new in v2.5.6-pre49*) shows the time from your PC's clock. **Show** picks both kinds, or only one. **Last** picks how far back (5 minutes to 24 hours). **km**/**miles** sets the distance units. All of these are remembered.
+**At the top:** the **UTC clock** (*new in v2.5.6-pre49*) shows the time from your PC's clock. **Show** picks both kinds, or only one. **Last** picks how far back (5 minutes to 24 hours). **Path** picks short or long path. **km**/**miles** sets the distance units. All of these are remembered.
 
 **How quickly spots appear** (*new in v2.5.6-pre52*):
 
