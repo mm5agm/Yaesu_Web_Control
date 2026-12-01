@@ -223,3 +223,52 @@ public class VoiceSetupProgressStoreTests : IDisposable
         Assert.Equal(3, s.VoiceSetupGridRows);
     }
 }
+
+/// <summary>Hear tries: the last clip per tile, in memory only.</summary>
+public class VoiceSetupClipStoreTests
+{
+    private static readonly byte[] Wav = { 1, 2, 3 };
+
+    [Fact]
+    public void Keeps_the_last_clip_per_word_language_and_mic()
+    {
+        var s = new VoiceSetupClipStore();
+        s.Put("en-GB", "Mic A", "numbers", "Zero", Wav);
+        Assert.Equal(Wav, s.Get("en-GB", "Mic A", "numbers", "zero"));
+        Assert.Null(s.Get("en-GB", "Mic B", "numbers", "zero"));
+        Assert.Null(s.Get("en-US", "Mic A", "numbers", "zero"));
+        Assert.Equal(new[] { "numbers|zero" }, s.Words("en-GB", "Mic A"));
+    }
+
+    [Fact]
+    public void A_try_that_heard_nothing_removes_the_old_clip()
+    {
+        var s = new VoiceSetupClipStore();
+        s.Put("en-GB", null, "numbers", "zero", Wav);
+        s.Put("en-GB", null, "numbers", "zero", null);
+        Assert.Null(s.Get("en-GB", null, "numbers", "zero"));
+        Assert.Empty(s.Words("en-GB", null));
+    }
+
+    [Fact]
+    public void The_oldest_clip_goes_past_the_limit()
+    {
+        var s = new VoiceSetupClipStore();
+        for (int i = 0; i <= VoiceSetupClipStore.MaxClips; i++)
+            s.Put("en-GB", null, "numbers", $"w{i}", Wav);
+        Assert.Null(s.Get("en-GB", null, "numbers", "w0"));
+        Assert.NotNull(s.Get("en-GB", null, "numbers", $"w{VoiceSetupClipStore.MaxClips}"));
+        Assert.Equal(VoiceSetupClipStore.MaxClips, s.Words("en-GB", null).Count);
+    }
+
+    [Fact]
+    public void Clear_only_clears_that_language_and_mic()
+    {
+        var s = new VoiceSetupClipStore();
+        s.Put("en-GB", "Mic A", "numbers", "zero", Wav);
+        s.Put("en-GB", "Mic B", "numbers", "zero", Wav);
+        s.Clear("en-GB", "Mic A");
+        Assert.Null(s.Get("en-GB", "Mic A", "numbers", "zero"));
+        Assert.NotNull(s.Get("en-GB", "Mic B", "numbers", "zero"));
+    }
+}
