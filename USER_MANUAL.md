@@ -113,6 +113,7 @@
     - 17.5 [Privacy](#175-privacy)
     - 17.6 [Adding your own commands](#176-adding-your-own-commands)
     - 17.7 [More languages](#177-more-languages)
+    - 17.8 [Voice Setup: test your words](#178-voice-setup-test-your-words)
 18. [Remote Audio](#18-remote-audio)
     - 18.1 [Radio setup](#181-radio-setup)
     - 18.2 [YWC host setup](#182-ywc-host-setup)
@@ -4026,6 +4027,46 @@ Only **English (UK)** ships as the built-in default, but the language pack syste
 3. **Switching locale takes effect immediately** — no restart needed, unlike the initial enable toggle.
 
 The **Voice Phrases editor** itself currently only edits the **en-GB** pack in place; editing an *installed non-English pack* through the same in-app grid isn't wired up yet — for now, translate by hand-editing that culture's JSON file directly, or ask a fluent speaker to export their pack after editing it locally. If you'd like a particular language prioritised for a built-in default, or want the editor to support editing other locales directly, please open a GitHub discussion or issue and mention it.
+
+### 17.8 Voice Setup: test your words
+
+(*new in v2.5.7-pre2*)
+
+**Voice Setup** shows every voice word as a big tile, so you can test each one with your own voice, your own mic and your own room. Open it from **Settings → Voice Control → Open Voice Setup**, or go to `/voice-setup`. Voice control must be turned on, and the Windows speech pack for the active language installed (§17.2).
+
+**Nothing is sent to the radio from this page.** It only listens and shows what it heard, so it's safe to test any word.
+
+**Testing a word**
+
+1. Click (or tab to and press Space on) a tile. A big **Say "fourteen"** appears, with a beep.
+2. Say the word. You get three tries in a row, each up to 8 seconds. After each one the screen shows **✓ Heard**, **✗ Not heard**, or the word it heard instead.
+3. The tile then shows the result:
+   - **Green ✓ Works**: all three tries were heard, and none was heard as a different word.
+   - **Red ✗ Not heard**: at least one try was missed, or heard as another word. If it heard another word, the tile shows it ("heard: forty").
+   - **Orange, Not tested**: not tried yet with this mic and language.
+
+   The three dots on a tile are the last three tries: green for heard, red for missed.
+
+Each try is heard against all the words in the group, not just the one on the tile. That's how a near miss shows up: if you say "fourteen" and it hears "forty", you know those two sound too alike for this mic.
+
+**The groups**
+
+- **Numbers**: the words every frequency is made of: one to twenty, thirty, forty and so on, the digit words after the point ("zero", "oh"), the decimal word ("point"), "megahertz" and the start words ("tune to"). "Twenty one" has no tile of its own: once "twenty" and "one" work, it does too.
+- **Whole frequencies**: a few full frequencies said in one go, such as "tune to fourteen point zero seven four megahertz". Words that work alone can still fail in a run. If one fails, check the red Numbers tiles first. 2 m and 70 cm examples appear only on radios that tune those bands.
+- **Modes** and **Bands**: the words for each, and the start word. Bands your radio can't tune are left out.
+
+The tiles come from the active voice pack, so if you change a phrase in the **Voice Phrases** editor, or switch language, the tiles change too.
+
+**The bar under the tiles**
+
+- **Back** and **Next** move between pages. **Page 2 of 4** says where you are.
+- **Test this page** tests every tile on the page that isn't green, one after another, so a switch user doesn't need to pick each tile. When the whole page is green it tests them all again. **Stop testing** (or **Stop** on the big panel, or Esc) stops after the current try; a word stopped part-way isn't saved.
+- **Grid size** sets the number of columns and rows, each 1 to 6. 3 × 3 suits a tablet across the room; 5 × 5 suits a big monitor. The word text grows and shrinks with the tiles, and the page tells you if it's getting too small to read. The size is saved with your settings.
+- **Clear results** wipes the results for this language and mic (tap twice to confirm). Your voice words are not changed.
+
+Results are kept per language and per microphone, in `%APPDATA%\MM5AGM\Yaesu Web Control\Voice\setup-progress.json`, so a new mic starts a fresh set. No recordings are kept.
+
+**If a word keeps failing**, try it a little louder or closer to the mic, or try a quieter room. You can add other words for it in the **Voice Phrases** editor (for example "oh" for zero, or "niner" for nine) and test those. A later version will suggest other words on the page itself.
 
 ---
 

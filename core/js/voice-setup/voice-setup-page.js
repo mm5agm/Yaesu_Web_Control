@@ -1,0 +1,342 @@
+// Voice Setup page (docs/design/voice-setup-tiles.md): a grid of word tiles.
+// Tap a tile, say the word three times, and the tile shows whether the
+// Windows speech engine heard it. The page only calls /api/voice/setup/*,
+// which listens and saves results: nothing is ever sent to the radio.
+//
+// Shared by YWC and IWC. The grid rules are in voice-setup-grid.js (tested in Node).
+
+import {
+    clampGrid, pageCount, clampPage, pageItems, tileView, summarise, wordsToTest,
+    wordSize, wordKey, TRIES,
+} from './voice-setup-grid.js';
+
+const $ = (id) => document.getElementById(id);
+
+const state = {
+    groups: [],
+    groupId: null,
+    page: 0,
+    cols: 3,
+    rows: 3,
+    progress: {},      // "group|word" -> { tries: [...], testedUtc }
+    testing: false,    // a tile or a page is being tested
+    stopAsked: false,
+    showGrid: false,
+};
+
+// ── server ──────────────────────────────────────────────────────────────────
+
+async function api(url, body) {
+    const opts = body === undefined
+        ? { cache: 'no-store' }
+        : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    let r;
+    try { r = await fetch(url, opts); }
+    catch { return { ok: false, status: 0, data: { error: "The program isn't answering." } }; }
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+}
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+
+const group = () => state.groups.find(g => g.id === state.groupId) ?? state.groups[0];
+const perPage = () => state.cols * state.rows;
+const triesFor = (g, word) => state.progress[wordKey(g, word)]?.tries ?? [];
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+let messageTimer = null;
+function showMessage(text, error = false) {
+    const box = $('vsMessage');
+    box.textContent = text;
+    box.classList.toggle('vs-error', !!error);
+    clearTimeout(messageTimer);
+    if (text) messageTimer = setTimeout(() => { box.textContent = ''; box.classList.remove('vs-error'); }, 8000);
+}
+
+let audio = null;
+function beep() {
+    try {
+        audio ??= new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.15);
+        osc.connect(gain).connect(audio.destination);
+        osc.start();
+        osc.stop(audio.currentTime + 0.16);
+    } catch { /* no sound is fine: the screen says when to speak */ }
+}
+
+// ── drawing ─────────────────────────────────────────────────────────────────
+
+function renderGroups() {
+    const nav = $('vsGroups');
+    nav.replaceChildren();
+    for (const g of state.groups) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'vs-group';
+        b.setAttribute('aria-pressed', String(g.id === group()?.id));
+        const s = summarise(g.tiles.map(t => t.word), w => triesFor(g.id, w));
+        b.append(g.title);
+        const count = document.createElement('span');
+        count.className = 'vs-group-count';
+        count.textContent = `${s.works} of ${g.tiles.length}`;
+        b.append(count);
+        b.setAttribute('aria-label', `${g.title}, ${s.works} of ${g.tiles.length} work`);
+        b.addEventListener('click', () => {
+            if (state.testing) return;
+            state.groupId = g.id;
+            state.page = 0;
+            render();
+        });
+        nav.append(b);
+    }
+}
+
+function tileButton(g, tile) {
+    const view = tileView(tile.word, triesFor(g.id, tile.word));
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.state === 'failed' ? ' vs-failed' : '');
+    b.dataset.word = tile.word;
+    b.setAttribute('aria-label', view.aria + (tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
+
+    const word = document.createElement('span');
+    word.className = 'vs-word';
+    word.textContent = tile.word;
+
+    const st = document.createElement('span');
+    st.className = 'vs-state';
+    st.textContent = view.symbol ? `${view.symbol} ${view.text}` : view.text;
+
+    const dots = document.createElement('span');
+    dots.className = 'vs-dots';
+    dots.setAttribute('aria-hidden', 'true');
+    for (const d of view.dots) {
+        const dot = document.createElement('span');
+        dot.className = 'vs-dot' + (d === 'heard' ? ' vs-heard' : d === 'missed' ? ' vs-missed' : '');
+        dots.append(dot);
+    }
+
+    b.append(word, st, dots);
+    if (view.heardInstead) {
+        const inst = document.createElement('span');
+        inst.className = 'vs-instead';
+        inst.textContent = view.heardInstead;
+        b.append(inst);
+    }
+    // One small line under the dots: what it heard instead, else what the word is for.
+    else if (tile.uses?.length) {
+        const uses = document.createElement('span');
+        uses.className = 'vs-uses';
+        uses.textContent = tile.uses.join(' · ');
+        b.append(uses);
+    }
+    b.addEventListener('click', () => { if (!state.testing) testWords([tile.word]); });
+    return b;
+}
+
+function render() {
+    const g = group();
+    if (!g) return;
+    state.groupId = g.id;
+    renderGroups();
+
+    $('vsHint').textContent = g.hint;
+    const s = summarise(g.tiles.map(t => t.word), w => triesFor(g.id, w));
+    $('vsSummary').textContent = `${s.works} work, ${s.failed} not heard, ${s.untested} not tested`;
+
+    const per = perPage();
+    state.page = clampPage(state.page, g.tiles.length, per);
+    const pages = pageCount(g.tiles.length, per);
+    const items = pageItems(g.tiles, state.page, per);
+
+    const grid = $('vsGrid');
+    grid.style.gridTemplateColumns = `repeat(${state.cols}, minmax(0, 1fr))`;
+    grid.style.gridTemplateRows = `repeat(${state.rows}, minmax(0, 1fr))`;
+    const focusedWord = document.activeElement?.dataset?.word;
+    grid.replaceChildren(...items.map(t => tileButton(g, t)));
+    for (let i = items.length; i < per; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'vs-tile vs-blank';
+        blank.setAttribute('aria-hidden', 'true');
+        grid.append(blank);
+    }
+    if (focusedWord) grid.querySelector(`[data-word="${CSS.escape(focusedWord)}"]`)?.focus();
+
+    $('vsPage').textContent = `Page ${state.page + 1} of ${pages}`;
+    $('vsBack').disabled = state.testing || state.page === 0;
+    $('vsNext').disabled = state.testing || state.page >= pages - 1;
+    $('vsTestPage').disabled = state.testing;
+    $('vsTestPage').textContent = wordsToTest(items.map(t => t.word), w => triesFor(g.id, w)).length
+        ? 'Test this page' : 'Test this page again';
+    $('vsStop').hidden = !state.testing;
+    $('vsGridSize').disabled = state.testing;
+    $('vsClear').disabled = state.testing;
+    $('vsCols').textContent = state.cols;
+    $('vsRows').textContent = state.rows;
+    requestAnimationFrame(sizeWords);
+}
+
+// Every tile on the page gets the same word size, set by the longest word.
+function sizeWords() {
+    const first = $('vsGrid').querySelector('.vs-tile');
+    if (!first) return;
+    const longest = Math.max(0, ...[...document.querySelectorAll('.vs-word')].map(w => w.textContent.length));
+    const { px, tooSmall } = wordSize(first.clientWidth, first.clientHeight, longest);
+    document.querySelectorAll('.vs-word').forEach(w => { w.style.fontSize = `${px}px`; });
+    $('vsTooSmall').hidden = !tooSmall;
+}
+
+// ── testing ─────────────────────────────────────────────────────────────────
+
+function sayPanel(word, tryNo, note) {
+    $('vsSay').hidden = false;
+    $('vsSayWord').textContent = word;
+    $('vsSayTry').textContent = `Try ${tryNo} of ${TRIES}`;
+    $('vsSayNote').textContent = note;
+}
+
+/** Tests each word in turn: three tries each, then saves. Returns when done or stopped. */
+async function testWords(words) {
+    const g = group();
+    if (!g || !words.length) return;
+    state.testing = true;
+    state.stopAsked = false;
+    render();
+    $('vsSayStop').focus();
+
+    let error = null;
+    let tested = 0;
+    for (const word of words) {
+        if (state.stopAsked) break;
+        document.querySelector(`.vs-tile[data-word="${CSS.escape(word)}"]`)?.classList.add('vs-busy');
+        const tries = [];
+        for (let i = 1; i <= TRIES && !state.stopAsked; i++) {
+            sayPanel(word, i, i === 1 ? 'Listening… say it now' : 'Again… say it now');
+            beep();
+            const r = await api('/api/voice/setup/try', { group: g.id, word });
+            if (!r.ok) { error = r.data?.error || `Voice Setup failed (${r.status}).`; break; }
+            tries.push(r.data);
+            sayPanel(word, i, r.data.heard ? '✓ Heard'
+                : r.data.wrongWord ? `✗ Heard "${r.data.wrongWord}"` : '✗ Not heard');
+            await sleep(700);
+        }
+        if (error) break;
+        if (state.stopAsked && tries.length < TRIES) break;   // a half test is not saved
+        const saved = await api('/api/voice/setup/result', { group: g.id, word, tries });
+        if (!saved.ok) { error = saved.data?.error || 'Could not save the result.'; break; }
+        state.progress[wordKey(g.id, word)] = saved.data;
+        tested++;
+        render();
+    }
+
+    $('vsSay').hidden = true;
+    state.testing = false;
+    render();
+    if (error) showMessage(error, true);
+    else if (state.stopAsked) showMessage(tested ? `Stopped. ${tested} word${tested === 1 ? '' : 's'} saved.` : 'Stopped.');
+    else if (words.length > 1) showMessage(`Page tested: ${tested} word${tested === 1 ? '' : 's'}.`);
+    const focus = document.querySelector(`.vs-tile[data-word="${CSS.escape(words[0])}"]`);
+    (focus ?? $('vsTestPage')).focus();
+}
+
+function stopTesting() {
+    if (!state.testing) return;
+    state.stopAsked = true;
+    $('vsSayNote').textContent = 'Stopping after this try…';
+}
+
+// ── bar ─────────────────────────────────────────────────────────────────────
+
+let gridSaveTimer = null;
+function changeGrid(dCols, dRows) {
+    state.cols = clampGrid(state.cols + dCols);
+    state.rows = clampGrid(state.rows + dRows);
+    render();
+    clearTimeout(gridSaveTimer);
+    gridSaveTimer = setTimeout(async () => {
+        const r = await api('/api/voice/setup/grid', { columns: state.cols, rows: state.rows });
+        if (!r.ok) showMessage(r.data?.error || 'Could not save the grid size.', true);
+    }, 600);
+}
+
+let clearTimer = null;
+async function clearResults() {
+    const b = $('vsClear');
+    if (!b.classList.contains('vs-confirm')) {
+        b.classList.add('vs-confirm');
+        b.textContent = 'Tap again to clear';
+        clearTimer = setTimeout(() => { b.classList.remove('vs-confirm'); b.textContent = 'Clear results'; }, 4000);
+        return;
+    }
+    clearTimeout(clearTimer);
+    b.classList.remove('vs-confirm');
+    b.textContent = 'Clear results';
+    const r = await api('/api/voice/setup/clear', {});
+    if (!r.ok) { showMessage(r.data?.error || 'Could not clear the results.', true); return; }
+    state.progress = {};
+    render();
+    showMessage('Results cleared for this language and microphone. Your voice words are unchanged.');
+}
+
+function wire() {
+    $('vsBack').addEventListener('click', () => { state.page--; render(); });
+    $('vsNext').addEventListener('click', () => { state.page++; render(); });
+    $('vsTestPage').addEventListener('click', () => {
+        const g = group();
+        const words = pageItems(g.tiles, state.page, perPage()).map(t => t.word);
+        const todo = wordsToTest(words, w => triesFor(g.id, w));
+        testWords(todo.length ? todo : words);
+    });
+    $('vsStop').addEventListener('click', stopTesting);
+    $('vsSayStop').addEventListener('click', stopTesting);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') stopTesting(); });
+    $('vsGridSize').addEventListener('click', () => {
+        state.showGrid = !state.showGrid;
+        $('vsGridPanel').hidden = !state.showGrid;
+        $('vsGridSize').setAttribute('aria-expanded', String(state.showGrid));
+        requestAnimationFrame(sizeWords);
+    });
+    $('vsColsDown').addEventListener('click', () => changeGrid(-1, 0));
+    $('vsColsUp').addEventListener('click', () => changeGrid(1, 0));
+    $('vsRowsDown').addEventListener('click', () => changeGrid(0, -1));
+    $('vsRowsUp').addEventListener('click', () => changeGrid(0, 1));
+    $('vsClear').addEventListener('click', clearResults);
+    new ResizeObserver(() => sizeWords()).observe($('vsGrid'));
+}
+
+function showOff(title, text) {
+    $('vsOffTitle').textContent = title;
+    $('vsOffText').textContent = text;
+    $('vsOff').hidden = false;
+    for (const id of ['vsGroups', 'vsGrid', 'vsGridPanel']) $(id).hidden = true;
+    document.querySelector('.vs-sub').hidden = true;
+    document.querySelector('.vs-bar').hidden = true;
+}
+
+async function start() {
+    wire();
+    const r = await api('/api/voice/setup/catalog');
+    if (!r.ok) {
+        showOff("Voice Setup can't start.", r.status === 404
+            ? 'Voice control needs Windows. It is not available on this computer.'
+            : (r.data?.error || "The program isn't answering."));
+        return;
+    }
+    const c = r.data;
+    state.groups = c.groups ?? [];
+    state.cols = clampGrid(c.columns);
+    state.rows = clampGrid(c.rows);
+    state.progress = c.progress ?? {};
+    $('vsRun').textContent = `${c.culture} · ${c.microphone}${c.radioModel ? ' · ' + c.radioModel : ''}`;
+    if (!state.groups.length) {
+        showOff('No words to test.', 'The active voice pack has no words. Check Settings → Voice.');
+        return;
+    }
+    render();
+}
+
+start();

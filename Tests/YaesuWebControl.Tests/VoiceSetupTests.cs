@@ -1,0 +1,198 @@
+using Yaesu_Web_Control.Models;
+using Yaesu_Web_Control.Services;
+using Yaesu_Web_Control.Services.Voice;
+
+namespace YaesuWebControl.Tests;
+
+/// <summary>
+/// Voice Setup tiles (docs/design/voice-setup-tiles.md): the tile groups built
+/// from the pack, the judgement of one try, and the progress file. Nothing
+/// here listens or touches a radio.
+/// </summary>
+public class VoiceSetupCatalogTests
+{
+    // A pack shaped like the shipped English one, small enough to read.
+    private static VoicePhrasesConfig Pack() => new()
+    {
+        SetFrequency = new()
+        {
+            Triggers = ["tune to", "set frequency to"],
+            Megahertz = ["megahertz"],
+            Point = ["point"],
+            FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+            Mhz = VoiceMhzWords.Defaults(),
+        },
+        SetMode = new() { Triggers = ["mode"], Vocabulary = new() { ["USB"] = ["u s b", "upper sideband"], ["CW-U"] = ["c w"] } },
+        SetBand = new()
+        {
+            Triggers = ["go to"],
+            Vocabulary = new() { ["20"] = ["twenty metres", "two zero metres"], ["4"] = ["four metres"] },
+        },
+    };
+
+    private static VoiceSetupGroup Group(string id, Func<long, bool>? canTune = null) =>
+        VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(Pack(), canTune), id)!;
+
+    [Fact]
+    public void Groups_come_in_order() =>
+        Assert.Equal(["numbers", "frequencies", "modes", "bands"],
+            VoiceSetupCatalog.Build(Pack()).Select(g => g.Id));
+
+    [Fact]
+    public void Number_words_are_single_words_each_once()
+    {
+        var words = Group("numbers").Words;
+        Assert.Equal(words.Count, words.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Contains("fourteen", words);
+        Assert.Contains("twenty", words);
+        Assert.Contains("hundred", words);
+        Assert.DoesNotContain("twenty one", words);   // "twenty" and "one" cover it
+        Assert.DoesNotContain("and", words);
+    }
+
+    [Fact]
+    public void Number_group_has_the_decimal_unit_and_start_words()
+    {
+        var words = Group("numbers").Words;
+        foreach (var w in new[] { "oh", "point", "megahertz", "tune to", "set frequency to" })
+            Assert.Contains(w, words);
+        Assert.Equal("one", words[0]);   // whole MHz first, in number order
+    }
+
+    [Fact]
+    public void A_word_lists_every_use()
+    {
+        var one = Group("numbers").Tiles.Single(t => t.Word == "one");
+        Assert.Contains("1 MHz", one.Uses);
+        Assert.Contains("after the decimal word", one.Uses);
+    }
+
+    [Fact]
+    public void Changing_the_pack_changes_the_tiles()
+    {
+        var pack = Pack();
+        pack.SetFrequency.Point = ["komma"];
+        var words = VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(pack), "numbers")!.Words;
+        Assert.Contains("komma", words);
+        Assert.DoesNotContain("point", words);
+    }
+
+    [Fact]
+    public void Whole_frequencies_are_built_from_the_pack() =>
+        Assert.Contains("tune to fourteen point zero seven four megahertz", Group("frequencies").Words);
+
+    [Fact]
+    public void Two_metre_examples_only_for_a_radio_that_tunes_them()
+    {
+        bool hfOnly(long hz) => hz < 75_000_000;
+        Assert.DoesNotContain(Group("frequencies", hfOnly).Words, w => w.Contains("one four four"));
+        Assert.Contains("tune to one four four point one seven four megahertz", Group("frequencies").Words);
+    }
+
+    [Fact]
+    public void No_frequency_examples_when_a_word_is_missing()
+    {
+        var pack = Pack();
+        pack.SetFrequency.Point = [];
+        Assert.Null(VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(pack), "frequencies"));
+    }
+
+    [Fact]
+    public void Modes_have_each_phrase_and_the_start_word() =>
+        Assert.Equal(["u s b", "upper sideband", "c w", "mode"], Group("modes").Words);
+
+    [Fact]
+    public void Bands_follow_the_radio()
+    {
+        Assert.Contains("four metres", Group("bands").Words);
+        Assert.DoesNotContain("four metres", Group("bands", hz => hz < 60_000_000).Words);
+        Assert.Contains("two zero metres", Group("bands", hz => hz < 60_000_000).Words);
+    }
+
+    [Fact]
+    public void Ftdx101_gets_no_2m_examples() =>
+        Assert.DoesNotContain(Group("frequencies", hz => RadioCapabilities.IsTunableFrequency("FTdx101MP", hz)).Words,
+            w => w.Contains("one four four"));
+
+    [Theory]
+    [InlineData("fourteen", true, "fourteen", true, null)]
+    [InlineData("fourteen", true, "Fourteen", true, null)]
+    [InlineData("fourteen", true, "forty", false, "forty")]     // a near miss
+    [InlineData("fourteen", false, "forty", false, null)]       // unsure: noise, not a near miss
+    [InlineData("fourteen", false, "fourteen", false, null)]    // its own word, but unsure
+    [InlineData("fourteen", false, null, false, null)]          // nothing heard
+    public void Judging_a_try(string word, bool clear, string? heardText, bool heard, string? wrong)
+    {
+        var t = VoiceSetupCatalog.Judge(word, clear, heardText, 0.6f);
+        Assert.Equal(heard, t.Heard);
+        Assert.Equal(wrong, t.WrongWord);
+    }
+}
+
+public class VoiceSetupProgressStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ywc-voice-setup-" + Guid.NewGuid().ToString("N"));
+    private string FilePath => Path.Combine(_dir, "Voice", "setup-progress.json");
+    public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
+
+    private static VoiceSetupTry T(bool heard) => new() { Heard = heard };
+
+    [Fact]
+    public void Results_round_trip_through_the_file()
+    {
+        new VoiceSetupProgressStore(FilePath).Save("en-GB", "", "numbers", "Fourteen", [T(true), T(true), T(false)]);
+        var run = new VoiceSetupProgressStore(FilePath).Get("en-GB", "");
+        var r = run[VoiceSetupProgressStore.WordKey("numbers", "fourteen")];
+        Assert.Equal([true, true, false], r.Tries.Select(t => t.Heard));
+    }
+
+    [Fact]
+    public void Only_the_last_three_tries_are_kept()
+    {
+        var store = new VoiceSetupProgressStore(FilePath);
+        var r = store.Save("en-GB", "", "numbers", "one", [T(false), T(true), T(true), T(true)]);
+        Assert.All(r.Tries, t => Assert.True(t.Heard));
+        Assert.Equal(3, r.Tries.Count);
+    }
+
+    [Fact]
+    public void Each_language_and_mic_has_its_own_results()
+    {
+        var store = new VoiceSetupProgressStore(FilePath);
+        store.Save("en-GB", "Headset", "numbers", "one", [T(true)]);
+        Assert.Empty(store.Get("en-GB", "Desk mic"));
+        Assert.Empty(store.Get("en-US", "Headset"));
+        Assert.Single(store.Get("en-GB", "Headset"));
+        Assert.Equal(VoiceSetupProgressStore.RunKey("en-GB", ""), VoiceSetupProgressStore.RunKey("en-GB", null));
+    }
+
+    [Fact]
+    public void Start_again_clears_only_this_run()
+    {
+        var store = new VoiceSetupProgressStore(FilePath);
+        store.Save("en-GB", "", "numbers", "one", [T(true)]);
+        store.Save("en-GB", "Headset", "numbers", "one", [T(true)]);
+        store.Clear("en-GB", "");
+        Assert.Empty(store.Get("en-GB", ""));
+        Assert.Single(store.Get("en-GB", "Headset"));
+    }
+
+    [Fact]
+    public void A_damaged_file_starts_fresh()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, "{ not json");
+        var store = new VoiceSetupProgressStore(FilePath);
+        Assert.Empty(store.Get("en-GB", ""));
+        store.Save("en-GB", "", "numbers", "one", [T(true)]);
+        Assert.Single(store.Get("en-GB", ""));
+    }
+
+    [Fact]
+    public void Grid_defaults_to_three_by_three()
+    {
+        var s = new ApplicationSettings();
+        Assert.Equal(3, s.VoiceSetupGridColumns);
+        Assert.Equal(3, s.VoiceSetupGridRows);
+    }
+}

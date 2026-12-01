@@ -498,6 +498,12 @@
         // plays it via NAudio (see Services/Voice/AudioOutput.cs, VoiceTtsService).
         public string VoiceOutputDeviceName { get; set; } = "";
 
+        // Voice Setup page (docs/design/voice-setup-tiles.md §2): how many word
+        // tiles across and down, each 1 to 6. 3 x 3 gives big tiles for a
+        // switch or eye-gaze user; 5 x 5 suits a big monitor.
+        public int VoiceSetupGridColumns { get; set; } = 3;
+        public int VoiceSetupGridRows { get; set; } = 3;
+
         // ── Remote Audio (browser ↔ radio USB) ─────────────────────────────
         // Opt-in Opus/PCM bridge so a remote browser can hear radio RX and send
         // mic audio into radio TX over the existing LAN/VPN path. Off by default.

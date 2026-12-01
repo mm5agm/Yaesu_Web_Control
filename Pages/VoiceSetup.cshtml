@@ -1,0 +1,171 @@
+@page "/voice-setup"
+@model Yaesu_Web_Control.Pages.VoiceSetupModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Voice Setup - Yaesu Web Control</title>
+    <style>
+        :root {
+            --vs-bg: #eef1f5; --vs-head: #1b2433; --vs-ink: #1b2433; --vs-muted: #5b6575;
+            --vs-green: #2e7d32; --vs-green-bg: #e3f1d4; --vs-red: #c62828; --vs-red-bg: #fde8e8;
+            --vs-orange: #b26a00; --vs-orange-bg: #fff4e0; --vs-blue: #1e63c6;
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            display: flex; flex-direction: column; background: var(--vs-bg); color: var(--vs-ink);
+            font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden;
+        }
+        header {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap;
+            background: var(--vs-head); color: #fff; padding: 0.6rem 1.2rem;
+        }
+        header h1 { font-size: 1.8rem; margin: 0; font-weight: 600; }
+        #vsRun { font-size: 1.1rem; color: #cfd6e2; }
+        #vsSafe { margin-left: auto; font-size: 1.1rem; color: #b9e6a8; }
+        #vsMainPage { font-size: 1.2rem; font-weight: 600; padding: 0.35rem 1rem; border-radius: 0.5rem;
+                      background: #fff; color: var(--vs-head); text-decoration: none; }
+
+        #vsGroups { flex: 0 0 auto; display: flex; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 1.2rem 0; }
+        .vs-group { font: inherit; font-size: 1.25rem; font-weight: 600; padding: 0.45rem 1.1rem;
+                    border-radius: 0.6rem; border: 3px solid #6b7685; background: #fff; color: var(--vs-ink); cursor: pointer; }
+        .vs-group[aria-pressed="true"] { background: var(--vs-head); border-color: var(--vs-head); color: #fff; }
+        .vs-group-count { font-weight: 400; font-size: 1rem; margin-left: 0.4rem; }
+
+        .vs-sub { flex: 0 0 auto; display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; padding: 0.4rem 1.2rem 0; }
+        #vsHint { font-size: 1.2rem; }
+        #vsSummary { color: var(--vs-muted); font-size: 1.1rem; }
+        #vsMessage { margin-left: auto; font-size: 1.2rem; font-weight: 600; color: var(--vs-green); }
+        #vsMessage.vs-error { color: var(--vs-red); }
+
+        main { flex: 1 1 auto; min-height: 0; display: grid; gap: 0.7rem; padding: 0.6rem 1.2rem; }
+        .vs-tile {
+            position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            min-height: 0; min-width: 0; overflow: hidden; padding: 0.4rem 0.6rem; text-align: center;
+            border: 4px solid var(--vs-orange); border-radius: 0.8rem; background: var(--vs-orange-bg);
+            color: var(--vs-ink); font: inherit; cursor: pointer;
+        }
+        .vs-tile:focus-visible, .vs-bar button:focus-visible, .vs-group:focus-visible { outline: 5px solid var(--vs-blue); outline-offset: 3px; }
+        .vs-tile.vs-works { border-color: var(--vs-green); background: var(--vs-green-bg); }
+        .vs-tile.vs-failed { border-color: var(--vs-red); background: var(--vs-red-bg); }
+        .vs-tile.vs-busy { box-shadow: 0 0 0 6px #bcd3f5; }
+        .vs-tile.vs-blank { visibility: hidden; }
+        .vs-word { font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+        .vs-state { font-size: clamp(0.9rem, 2vh, 1.3rem); font-weight: 600; margin-top: 0.2rem; }
+        .vs-works .vs-state { color: var(--vs-green); }
+        .vs-failed .vs-state { color: var(--vs-red); }
+        .vs-tile:not(.vs-works):not(.vs-failed) .vs-state { color: var(--vs-orange); }
+        .vs-instead { font-size: clamp(0.85rem, 1.8vh, 1.1rem); color: var(--vs-red); }
+        .vs-dots { display: flex; gap: 0.35rem; margin-top: 0.3rem; }
+        .vs-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--vs-muted); }
+        .vs-dot.vs-heard { background: var(--vs-green); border-color: var(--vs-green); }
+        .vs-dot.vs-missed { background: #fff; border-color: var(--vs-red); }
+        .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem; }
+
+        .vs-bar { flex: 0 0 auto; display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: stretch; padding: 0 1.2rem 0.9rem; }
+        .vs-bar button { font: inherit; font-size: 1.3rem; font-weight: 600; padding: 0.6rem 1.2rem; min-height: 3.6rem;
+                         border-radius: 0.7rem; border: 3px solid #6b7685; background: #fff; color: var(--vs-ink); cursor: pointer; }
+        .vs-bar button:disabled { opacity: 0.4; cursor: default; }
+        #vsPage { align-self: center; font-size: 1.3rem; font-weight: 600; min-width: 8rem; text-align: center; }
+        #vsTestPage { border-color: var(--vs-green); }
+        #vsClear { margin-left: auto; border-color: var(--vs-red); }
+        #vsClear.vs-confirm { background: var(--vs-red); color: #fff; }
+        #vsStop { border-color: var(--vs-red); background: var(--vs-red); color: #fff; }
+        #vsStop[hidden] { display: none; }
+
+        #vsGridPanel { flex: 0 0 auto; display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center;
+                       margin: 0 1.2rem 0.7rem; padding: 0.6rem 1rem; background: #fff; border-radius: 0.7rem; font-size: 1.2rem; }
+        #vsGridPanel[hidden] { display: none; }
+        #vsGridPanel button { font: inherit; font-size: 1.4rem; font-weight: 700; width: 3.2rem; height: 3.2rem;
+                              border-radius: 0.6rem; border: 3px solid #6b7685; background: #fff; cursor: pointer; }
+        #vsGridPanel output { display: inline-block; min-width: 2rem; text-align: center; font-size: 1.5rem; font-weight: 700; }
+        #vsTooSmall { color: var(--vs-red); font-weight: 600; }
+        #vsTooSmall[hidden] { display: none; }
+
+        #vsSay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 gap: 1rem; background: rgba(27, 36, 51, 0.93); color: #fff; text-align: center; padding: 2rem; z-index: 10; }
+        #vsSay[hidden] { display: none; }
+        #vsSayTry { font-size: 1.6rem; color: #cfd6e2; }
+        #vsSayWord { font-size: clamp(2.5rem, 12vw, 7rem); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+        #vsSayNote { font-size: 1.5rem; min-height: 2rem; }
+        #vsSayStop { font: inherit; font-size: 1.5rem; font-weight: 700; padding: 0.7rem 2rem; border-radius: 0.7rem;
+                     border: 3px solid #fff; background: var(--vs-red); color: #fff; cursor: pointer; }
+        #vsSayStop:focus-visible { outline: 5px solid #ffd27a; outline-offset: 3px; }
+
+        #vsOff { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: center;
+                 gap: 1rem; padding: 2rem; text-align: center; font-size: 1.4rem; }
+        #vsOff[hidden] { display: none; }
+        #vsOff a { color: var(--vs-blue); font-weight: 600; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Voice Setup</h1>
+        <span id="vsRun"></span>
+        <span id="vsSafe">Nothing is sent to the radio from this page</span>
+        <a id="vsMainPage" href="/radio">Main page</a>
+    </header>
+
+    <div id="vsOff" hidden>
+        <strong id="vsOffTitle">Voice Setup can't start.</strong>
+        <span id="vsOffText"></span>
+        <a href="/Settings#tab-voice">Open Settings → Voice</a>
+    </div>
+
+    <nav id="vsGroups" aria-label="Word groups"></nav>
+    <div class="vs-sub">
+        <span id="vsHint"></span>
+        <span id="vsSummary" aria-live="polite"></span>
+        <span id="vsMessage" aria-live="assertive"></span>
+    </div>
+
+    <main id="vsGrid" aria-label="Word tiles"></main>
+
+    <div id="vsGridPanel" hidden>
+        <span>Columns</span>
+        <button type="button" id="vsColsDown" aria-label="Fewer columns">−</button>
+        <output id="vsCols" aria-live="polite">3</output>
+        <button type="button" id="vsColsUp" aria-label="More columns">+</button>
+        <span>Rows</span>
+        <button type="button" id="vsRowsDown" aria-label="Fewer rows">−</button>
+        <output id="vsRows" aria-live="polite">3</output>
+        <button type="button" id="vsRowsUp" aria-label="More rows">+</button>
+        <span id="vsTooSmall" hidden>The words are getting small. Try fewer columns or rows.</span>
+    </div>
+
+    <div class="vs-bar">
+        <button type="button" id="vsBack">Back</button>
+        <span id="vsPage" aria-live="polite">Page 1 of 1</span>
+        <button type="button" id="vsNext">Next</button>
+        <button type="button" id="vsTestPage">Test this page</button>
+        <button type="button" id="vsStop" hidden>Stop testing</button>
+        <button type="button" id="vsGridSize" aria-expanded="false" aria-controls="vsGridPanel">Grid size</button>
+        <button type="button" id="vsClear">Clear results</button>
+    </div>
+
+    <div id="vsSay" role="dialog" aria-modal="true" aria-labelledby="vsSayWord" hidden>
+        <span id="vsSayTry">Try 1 of 3</span>
+        <span>Say</span>
+        <span id="vsSayWord"></span>
+        <span id="vsSayNote" aria-live="assertive"></span>
+        <button type="button" id="vsSayStop">Stop</button>
+    </div>
+
+    @* No _Layout, so the page keeps the host up itself, like FT8 Tiles. *@
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module" src="~/js/voice-setup/voice-setup-page.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
