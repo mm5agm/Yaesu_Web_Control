@@ -264,8 +264,10 @@ async function testWords(words) {
             sayPanel(word, i, i === 1 ? 'Listening… say it now' : 'Again… say it now');
             beep();
             await sleep(250);   // let the beep finish so the mic doesn't hear it as the word
+            if (state.stopAsked) break;
             const r = await api('/api/voice/setup/try', { group: g.id, word });
             if (!r.ok) { error = r.data?.error || `Voice Setup failed (${r.status}).`; break; }
+            if (r.data?.stopped) break;   // Stop ended this try: it isn't saved
             const { clip, ...tryResult } = r.data;
             if (clip) state.clips.add(wordKey(g.id, word)); else state.clips.delete(wordKey(g.id, word));
             // Save this try straight away; the server keeps the last three.
@@ -327,10 +329,12 @@ function toggleHear() {
         : '');
 }
 
+/** Stop ends the try that's listening now, straight away. That try isn't saved. */
 function stopTesting() {
-    if (!state.testing) return;
+    if (!state.testing || state.stopAsked) return;
     state.stopAsked = true;
-    $('vsSayNote').textContent = 'Stopping after this try…';
+    $('vsSayNote').textContent = 'Stopping…';
+    api('/api/voice/setup/stop', {});
 }
 
 // ── bar ─────────────────────────────────────────────────────────────────────
