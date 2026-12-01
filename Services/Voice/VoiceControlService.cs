@@ -399,6 +399,11 @@ namespace Yaesu_Web_Control.Services.Voice
             }
         }
 
+        /// <summary>A try that ends sooner than this after it starts is noise: keep listening.</summary>
+        internal static readonly TimeSpan TryTooQuick = TimeSpan.FromSeconds(1);
+        /// <summary>Not worth listening again with less than this left.</summary>
+        internal static readonly TimeSpan TryMinListen = TimeSpan.FromMilliseconds(500);
+
         /// <summary>
         /// Per-row "Try it" test (§2.5): briefly swaps the live engine's
         /// grammar for a one-off Choices grammar built from just the phrases
@@ -478,10 +483,22 @@ namespace Yaesu_Web_Control.Services.Voice
                     // (2026-12-01). The babble limit stops that at the same time.
                     var oldBabble = engine.BabbleTimeout;
                     System.Speech.Recognition.RecognitionResult? result;
+                    var listened = System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
-                        engine.BabbleTimeout = timeout;
-                        result = await Task.Run(() => engine.Recognize(timeout));
+                        while (true)
+                        {
+                            var left = timeout - listened.Elapsed;
+                            if (left < TryMinListen) { result = null; break; }
+                            engine.BabbleTimeout = left;
+                            result = await Task.Run(() => engine.Recognize(left));
+                            // Nobody can hear the beep and finish a word this fast. It's the
+                            // beep or the tail of the last try (Colin's bench, 2026-12-01:
+                            // tries ended after 0.7 s), so keep listening for the rest.
+                            if (listened.Elapsed >= TryTooQuick) break;
+                            _logger.LogInformation("[Voice] Try-it: ignored a sound {Ms} ms in (too quick to be speech): {Text}",
+                                (int)listened.Elapsed.TotalMilliseconds, result?.Text ?? "(nothing)");
+                        }
                     }
                     finally
                     {

@@ -6,7 +6,7 @@
 // Shared by YWC and IWC. The grid rules are in voice-setup-grid.js (tested in Node).
 
 import {
-    clampGrid, pageCount, clampPage, pageItems, tileView, summarise, wordsToTest,
+    clampGrid, pageCount, clampPage, pageItems, tileState, tileView, summarise, wordsToTest,
     wordSize, wordKey, usesLine, TRIES,
 } from './voice-setup-grid.js';
 
@@ -99,7 +99,8 @@ function tileButton(g, tile) {
     const view = tileView(tile.word, triesFor(g.id, tile.word));
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.state === 'failed' ? ' vs-failed' : '');
+    b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.state === 'failed' ? ' vs-failed'
+        : view.state === 'partial' ? ' vs-partial' : '');
     b.dataset.word = tile.word;
     b.setAttribute('aria-label', view.aria + (tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
 
@@ -146,7 +147,9 @@ function render() {
 
     $('vsHint').textContent = g.hint;
     const s = summarise(g.tiles.map(t => t.word), w => triesFor(g.id, w));
-    $('vsSummary').textContent = `${s.works} work, ${s.failed} not heard, ${s.untested} not tested`;
+    $('vsSummary').textContent = `${s.works} work, `
+        + (s.partial ? `${s.partial} part done, ` : '')
+        + `${s.failed} not heard, ${s.untested} not tested`;
 
     const per = perPage();
     state.page = clampPage(state.page, g.tiles.length, per);
@@ -217,11 +220,15 @@ function fitUses(tile) {
 function sayPanel(word, tryNo, note) {
     $('vsSay').hidden = false;
     $('vsSayWord').textContent = word;
-    $('vsSayTry').textContent = `Say it ${TRIES} times: try ${tryNo} of ${TRIES}`;
+    $('vsSayTry').textContent = `Say it after each beep: try ${tryNo} of ${TRIES}`;
     $('vsSayNote').textContent = note;
 }
 
-/** Tests each word in turn: three tries each, then saves. Returns when done or stopped. */
+/**
+ * Tests each word in turn. Every try is saved and coloured at once, so a user
+ * can stop and come back. A word gets up to three tries per tap and stops as
+ * soon as its last three are all heard.
+ */
 async function testWords(words) {
     const g = group();
     if (!g || !words.length) return;
@@ -232,31 +239,31 @@ async function testWords(words) {
 
     let error = null;
     let tested = 0;
-    let unsaved = null;   // a word stopped part way: { word, tries }
     for (const word of words) {
         if (state.stopAsked) break;
         document.querySelector(`.vs-tile[data-word="${CSS.escape(word)}"]`)?.classList.add('vs-busy');
-        const tries = [];
+        let triedThis = false;
         for (let i = 1; i <= TRIES && !state.stopAsked; i++) {
             sayPanel(word, i, i === 1 ? 'Listening… say it now' : 'Again… say it now');
             beep();
+            await sleep(250);   // let the beep finish so the mic doesn't hear it as the word
             const r = await api('/api/voice/setup/try', { group: g.id, word });
             if (!r.ok) { error = r.data?.error || `Voice Setup failed (${r.status}).`; break; }
-            tries.push(r.data);
+            // Save this try straight away; the server keeps the last three.
+            const saved = await api('/api/voice/setup/result',
+                { group: g.id, word, tries: [...triesFor(g.id, word), r.data] });
+            if (!saved.ok) { error = saved.data?.error || 'Could not save the result.'; break; }
+            state.progress[wordKey(g.id, word)] = saved.data;
+            triedThis = true;
+            render();
+            document.querySelector(`.vs-tile[data-word="${CSS.escape(word)}"]`)?.classList.add('vs-busy');
             sayPanel(word, i, r.data.heard ? '✓ Heard'
                 : r.data.wrongWord ? `✗ Heard "${r.data.wrongWord}"` : '✗ Not heard');
             await sleep(700);
+            if (tileState(triesFor(g.id, word)) === 'works') break;
         }
+        if (triedThis) tested++;
         if (error) break;
-        if (state.stopAsked && tries.length < TRIES) {        // a half test is not saved: say so
-            if (tries.length) unsaved = { word, tries: tries.length };
-            break;
-        }
-        const saved = await api('/api/voice/setup/result', { group: g.id, word, tries });
-        if (!saved.ok) { error = saved.data?.error || 'Could not save the result.'; break; }
-        state.progress[wordKey(g.id, word)] = saved.data;
-        tested++;
-        render();
     }
 
     $('vsSay').hidden = true;
@@ -264,11 +271,7 @@ async function testWords(words) {
     render();
     if (error) showMessage(error, true);
     else if (state.stopAsked) {
-        const savedNote = tested ? ` ${tested} word${tested === 1 ? '' : 's'} saved.` : '';
-        const lost = unsaved
-            ? ` "${unsaved.word}" had ${unsaved.tries} of ${TRIES} tries, so it wasn't saved: a word needs all ${TRIES}.`
-            : '';
-        showMessage(`Stopped.${savedNote}${lost}`);
+        showMessage(tested ? 'Stopped. Every try so far is saved, so you can carry on later.' : 'Stopped.');
     }
     else if (words.length > 1) showMessage(`Page tested: ${tested} word${tested === 1 ? '' : 's'}.`);
     const focus = document.querySelector(`.vs-tile[data-word="${CSS.escape(words[0])}"]`);
