@@ -102,6 +102,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 tiles.Add(word, "the unit");
             foreach (var word in f.Triggers ?? new())
                 tiles.Add(word, "starts a frequency");
+            tiles.SortBy(w => NumberValue(f, w));
             return new VoiceSetupGroup(Numbers, "Numbers",
                 "Say each word on its own. These are the words every frequency is made of.", tiles.ToList());
         }
@@ -160,6 +161,40 @@ namespace Yaesu_Web_Control.Services.Voice
             return names.Select(n => n.Trim()).FirstOrDefault(n => frac.Contains(n, StringComparer.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// The number a word stands for, worked out from the pack so it suits any
+        /// language: the zero digit word is 0; a word that alone names a whole MHz
+        /// is that number ("fourteen" = 14); a word that only appears inside a
+        /// longer name takes its value from where it sits ("one forty four" = 144,
+        /// so "forty" = 40; "four forty" = 440, so again 40). Null when it can't
+        /// be told ("hundred", "point", "tune to"): those keep their place after
+        /// the numbered words. Colin, 2026-12-01: zero before one, forty after thirty.
+        /// </summary>
+        internal static int? NumberValue(SetFrequencyPhrases f, string word)
+        {
+            if (string.Equals(DigitWord(f, 0), word, StringComparison.OrdinalIgnoreCase)) return 0;
+            var names = (f.Mhz ?? new())
+                .Where(kv => int.TryParse(kv.Key, out _) && kv.Value != null)
+                .SelectMany(kv => kv.Value!.Select(p => (Mhz: int.Parse(kv.Key), Words: SplitWords(p).ToList())))
+                .OrderBy(n => n.Mhz)
+                .ToList();
+            foreach (var n in names)
+                if (n.Words.Count == 1 && string.Equals(n.Words[0], word, StringComparison.OrdinalIgnoreCase))
+                    return n.Mhz;
+            int? Single(string w) => names.FirstOrDefault(n => n.Words.Count == 1 &&
+                string.Equals(n.Words[0], w, StringComparison.OrdinalIgnoreCase)).Mhz is var m && m > 0 ? m : null;
+            foreach (var n in names)
+            {
+                var i = n.Words.FindIndex(w => string.Equals(w, word, StringComparison.OrdinalIgnoreCase));
+                if (i < 1) continue;   // needs a word before it, so "forty" in "forty four" alone isn't guessed
+                int rest = n.Mhz % 100;
+                if (i == n.Words.Count - 1) { if (rest >= 10 && rest % 10 == 0) return rest; continue; }
+                if (i == n.Words.Count - 2 && Single(n.Words[i + 1]) is int d && d < 10 && rest - d >= 10 && (rest - d) % 10 == 0)
+                    return rest - d;
+            }
+            return null;
+        }
+
         private static VoiceSetupGroup VocabularyGroup(string id, string title, string hint, DecomposedCommand? cmd,
             Func<string, string> useOf, Func<string, bool> include)
         {
@@ -193,6 +228,16 @@ namespace Yaesu_Web_Control.Services.Voice
                 var have = _tiles.FindIndex(t => string.Equals(t.Word, word, StringComparison.OrdinalIgnoreCase));
                 if (have < 0) _tiles.Add((word, new List<string> { use }));
                 else if (!_tiles[have].Uses.Contains(use)) _tiles[have].Uses.Add(use);
+            }
+
+            /// <summary>Numbered words first, smallest first; the rest after, in the order they came.</summary>
+            public void SortBy(Func<string, int?> value)
+            {
+                var sorted = _tiles.Select((t, i) => (t, i, v: value(t.Word)))
+                    .OrderBy(x => x.v.HasValue ? 0 : 1).ThenBy(x => x.v ?? 0).ThenBy(x => x.i)
+                    .Select(x => x.t).ToList();
+                _tiles.Clear();
+                _tiles.AddRange(sorted);
             }
 
             public List<VoiceSetupTile> ToList() => _tiles.Select(t => new VoiceSetupTile(t.Word, t.Uses)).ToList();
