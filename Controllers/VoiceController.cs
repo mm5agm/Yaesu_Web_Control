@@ -263,12 +263,22 @@ namespace Yaesu_Web_Control.Controllers
                 return BadRequest(new { error = "That word isn't in the voice pack any more. Reload the page." });
 
             var (clear, heardText, confidence, error, audio) = await _voice.TryPhraseAsync(group.Words, SetupTryTimeout);
+            if (error == VoiceControlService.TryStopped)
+                return Ok(new { stopped = true });
             if (error != null)
                 return StatusCode(503, new { error });
 
             _setupClips.Put(_voice.ActiveCulture, SetupMic(), group.Id, word, audio);
             var t = VoiceSetupCatalog.Judge(word, clear, heardText, confidence);
             return Ok(new { heard = t.Heard, heardText = t.HeardText, confidence = t.Confidence, wrongWord = t.WrongWord, clip = audio != null });
+        }
+
+        /// <summary>Stop: ends the try that's listening now. That try isn't saved.</summary>
+        [HttpPost("setup/stop")]
+        public IActionResult SetupStop()
+        {
+            _voice.CancelTry();
+            return Ok(new { stopped = true });
         }
 
         /// <summary>
