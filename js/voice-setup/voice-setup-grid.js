@@ -34,19 +34,20 @@ export function pageItems(items, page, perPage) {
 
 /**
  * A tile's state from its saved tries (the last three).
- * 3 of 3 rule (Colin, 2026-12-01): all three tries heard the word and none
- * heard a different word. A wrong word on any try is a fail.
+ * Last 3 rule (Colin, 2026-12-01): every try is saved as it happens. A word
+ * works when its last three tries all heard it. Fewer than three, all heard,
+ * is part done, so a user can stop and come back. Any try in the last three
+ * that missed or heard a different word is a fail until three in a row are heard.
  */
 export function tileState(tries) {
     const list = Array.isArray(tries) ? tries.slice(-TRIES) : [];
     if (list.length === 0) return 'untested';
-    if (list.some(t => t && t.wrongWord)) return 'failed';
-    if (list.length < TRIES) return 'failed';
-    return list.every(t => t && t.heard) ? 'works' : 'failed';
+    if (!list.every(t => t && t.heard && !t.wrongWord)) return 'failed';
+    return list.length < TRIES ? 'partial' : 'works';
 }
 
-const STATE_TEXT = { untested: 'Not tested', works: 'Works', failed: 'Not heard' };
-const STATE_SYMBOL = { untested: '', works: '✓', failed: '✗' };
+const STATE_TEXT = { untested: 'Not tested', partial: 'Keep going', works: 'Works', failed: 'Not heard' };
+const STATE_SYMBOL = { untested: '', partial: '…', works: '✓', failed: '✗' };
 
 /** What a tile shows and what a screen reader says for it. */
 export function tileView(word, tries) {
@@ -71,7 +72,7 @@ export function tileView(word, tries) {
 
 /** Counts for the summary line. */
 export function summarise(words, progressFor) {
-    const out = { works: 0, failed: 0, untested: 0 };
+    const out = { works: 0, partial: 0, failed: 0, untested: 0 };
     for (const w of words) out[tileState(progressFor(w))]++;
     return out;
 }

@@ -40,12 +40,23 @@ test('pages keep list order and the last page is short', () => {
     assert.equal(clampPage(-1, 11, 9), 0);
 });
 
-test('a tile passes on 3 of 3 heard', () => {
+test('a tile passes when its last 3 tries are heard', () => {
     assert.equal(tileState([]), 'untested');
     assert.equal(tileState(undefined), 'untested');
     assert.equal(tileState([H, H, H]), 'works');
     assert.equal(tileState([H, H, M]), 'failed');
-    assert.equal(tileState([H, H]), 'failed');           // stopped early
+    assert.equal(tileState([M]), 'failed');               // one miss colours it red
+});
+
+test('fewer than 3 tries, all heard, is part done so a user can come back', () => {
+    assert.equal(tileState([H]), 'partial');
+    assert.equal(tileState([H, H]), 'partial');
+    assert.equal(tileState([M, H, H]), 'failed');         // the miss is still in the last 3
+    assert.equal(tileState([M, H, H, H]), 'works');       // three in a row push it out
+    const v = tileView('seven', [H, H]);
+    assert.equal(v.text, 'Keep going');
+    assert.equal(v.aria, 'seven, keep going, 2 of 3 heard');
+    assert.deepEqual(v.dots, ['heard', 'heard', 'none']);
 });
 
 test('a wrong word on any try fails, even with the others heard', () => {
@@ -77,8 +88,11 @@ test('labels carry the state in words and symbols, not only colour', () => {
 test('summary and Test this page pick the right words', () => {
     const p = { one: [H, H, H], two: [M, M, M] };
     const at = w => p[w];
-    assert.deepEqual(summarise(['one', 'two', 'three'], at), { works: 1, failed: 1, untested: 1 });
+    assert.deepEqual(summarise(['one', 'two', 'three'], at), { works: 1, partial: 0, failed: 1, untested: 1 });
     assert.deepEqual(wordsToTest(['one', 'two', 'three'], at), ['two', 'three']);
+    const q = { one: [H] };
+    assert.deepEqual(summarise(['one'], w => q[w]), { works: 0, partial: 1, failed: 0, untested: 0 });
+    assert.deepEqual(wordsToTest(['one'], w => q[w]), ['one']);
 });
 
 test('word size shrinks with the tile and warns when too small', () => {
