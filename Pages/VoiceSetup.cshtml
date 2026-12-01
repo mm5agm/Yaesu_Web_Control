@@ -80,6 +80,9 @@
         .vs-bar button:disabled { opacity: 0.4; cursor: default; }
         #vsPage { align-self: center; font-size: 1.3rem; font-weight: 600; min-width: 8rem; text-align: center; }
         #vsTestPage { border-color: var(--vs-green); }
+        #vsHear[aria-pressed="true"] { background: var(--vs-blue); border-color: var(--vs-blue); color: #fff; }
+        .vs-tile.vs-hear .vs-state { color: var(--vs-blue); }
+        .vs-tile.vs-noclip { opacity: 0.55; }
         #vsClear { margin-left: auto; border-color: var(--vs-red); }
         #vsClear.vs-confirm { background: var(--vs-red); color: #fff; }
         #vsStop { border-color: var(--vs-red); background: var(--vs-red); color: #fff; }
@@ -152,6 +155,7 @@
         <button type="button" id="vsNext">Next</button>
         <button type="button" id="vsTestPage">Test this page</button>
         <button type="button" id="vsStop" hidden>Stop testing</button>
+        <button type="button" id="vsHear" aria-pressed="false">Hear tries</button>
         <button type="button" id="vsGridSize" aria-expanded="false" aria-controls="vsGridPanel">Grid size</button>
         <button type="button" id="vsClear">Clear results</button>
     </div>

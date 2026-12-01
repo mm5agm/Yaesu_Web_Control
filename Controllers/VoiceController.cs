@@ -24,15 +24,17 @@ namespace Yaesu_Web_Control.Controllers
         private readonly ISettingsService _settings;
         private readonly ILogger<VoiceController> _logger;
         private readonly VoiceSetupProgressStore _setupProgress;
+        private readonly VoiceSetupClipStore _setupClips;
 
         public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings,
-            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress)
+            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress, VoiceSetupClipStore setupClips)
         {
             _voice = voice;
             _phraseStore = phraseStore;
             _settings = settings;
             _logger = logger;
             _setupProgress = setupProgress;
+            _setupClips = setupClips;
         }
 
         /// <summary>
@@ -196,7 +198,7 @@ namespace Yaesu_Web_Control.Controllers
             if (request?.Phrases == null || request.Phrases.Count == 0)
                 return BadRequest(new { error = "No phrases to test." });
 
-            var (matched, heard, confidence, error) = await _voice.TryPhraseAsync(request.Phrases, TimeSpan.FromSeconds(3));
+            var (matched, heard, confidence, error, _) = await _voice.TryPhraseAsync(request.Phrases, TimeSpan.FromSeconds(3));
             if (error != null)
                 return StatusCode(503, new { error });
 
@@ -243,6 +245,7 @@ namespace Yaesu_Web_Control.Controllers
                     tiles = g.Tiles.Select(t => new { word = t.Word, uses = t.Uses }),
                 }),
                 progress = _setupProgress.Get(_voice.ActiveCulture, mic),
+                clips = _setupClips.Words(_voice.ActiveCulture, mic),
             });
         }
 
@@ -259,11 +262,28 @@ namespace Yaesu_Web_Control.Controllers
             if (group == null || word == null)
                 return BadRequest(new { error = "That word isn't in the voice pack any more. Reload the page." });
 
-            var (clear, heardText, confidence, error) = await _voice.TryPhraseAsync(group.Words, SetupTryTimeout);
+            var (clear, heardText, confidence, error, audio) = await _voice.TryPhraseAsync(group.Words, SetupTryTimeout);
             if (error != null)
                 return StatusCode(503, new { error });
 
-            return Ok(VoiceSetupCatalog.Judge(word, clear, heardText, confidence));
+            _setupClips.Put(_voice.ActiveCulture, SetupMic(), group.Id, word, audio);
+            var t = VoiceSetupCatalog.Judge(word, clear, heardText, confidence);
+            return Ok(new { heard = t.Heard, heardText = t.HeardText, confidence = t.Confidence, wrongWord = t.WrongWord, clip = audio != null });
+        }
+
+        /// <summary>
+        /// Plays back what the engine heard on a tile's last try. Kept in memory
+        /// only, so it's gone after a restart. 404 when there's nothing to play.
+        /// </summary>
+        [HttpGet("setup/clip")]
+        public IActionResult SetupClip([FromQuery] string? group, [FromQuery] string? word)
+        {
+            if (string.IsNullOrWhiteSpace(group) || string.IsNullOrWhiteSpace(word))
+                return BadRequest(new { error = "Group and word are needed." });
+            var wav = _setupClips.Get(_voice.ActiveCulture, SetupMic(), group, word);
+            if (wav == null) return NotFound(new { error = "Nothing was recorded for that word's last try." });
+            Response.Headers.CacheControl = "no-store";
+            return File(wav, "audio/wav");
         }
 
         /// <summary>Saves a tile's three tries for this language and microphone.</summary>
@@ -281,6 +301,7 @@ namespace Yaesu_Web_Control.Controllers
         public IActionResult SetupClear()
         {
             _setupProgress.Clear(_voice.ActiveCulture, SetupMic());
+            _setupClips.Clear(_voice.ActiveCulture, SetupMic());
             return Ok(new { cleared = true });
         }
 

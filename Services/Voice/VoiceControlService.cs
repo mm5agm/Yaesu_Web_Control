@@ -412,13 +412,14 @@ namespace Yaesu_Web_Control.Services.Voice
         /// state was active before. Reuses the single live engine (rather
         /// than spinning up a second SpeechRecognitionEngine) so it can't
         /// fight the main recogniser over exclusive audio-device access.
-        /// Returns (matched, heardText, error).
+        /// Returns (matched, heardText, confidence, error, audio). Audio is a WAV
+        /// of what the engine heard on this try, or null if it heard nothing.
         /// </summary>
-        public async Task<(bool Matched, string? Heard, float? Confidence, string? Error)> TryPhraseAsync(
+        public async Task<(bool Matched, string? Heard, float? Confidence, string? Error, byte[]? Audio)> TryPhraseAsync(
             IReadOnlyList<string> phrases, TimeSpan timeout)
         {
             if (phrases == null || phrases.Count == 0)
-                return (false, null, null, "No phrases to test.");
+                return (false, null, null, "No phrases to test.", null);
 
             // Serialize the whole test end-to-end -- see _tryPhraseGate's
             // doc comment for why _engineLock alone isn't sufficient here.
@@ -431,7 +432,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 {
                     engine = _engine;
                     if (engine == null)
-                        return (false, null, null, $"Speech recogniser not available (check Windows {_activeCulture} speech pack)");
+                        return (false, null, null, $"Speech recogniser not available (check Windows {_activeCulture} speech pack)", null);
 
                     wasListening = _status.State == VoiceState.Listening;
                     if (wasListening) engine.RecognizeAsyncCancel();
@@ -466,7 +467,7 @@ namespace Yaesu_Web_Control.Services.Voice
                     {
                         _logger.LogError(ex, "[Voice] Try-it: failed to build test grammar");
                         RestoreLiveGrammar(engine, wasListening);
-                        return (false, null, null, ex.Message);
+                        return (false, null, null, ex.Message, null);
                     }
                 }
 
@@ -484,13 +485,19 @@ namespace Yaesu_Web_Control.Services.Voice
                     var oldBabble = engine.BabbleTimeout;
                     System.Speech.Recognition.RecognitionResult? result;
                     var listened = System.Diagnostics.Stopwatch.StartNew();
+                    // Speech the engine couldn't match comes back as null, but the
+                    // rejected event still carries its audio for playback.
+                    byte[]? rejectedWav = null;
+                    EventHandler<SpeechRecognitionRejectedEventArgs> onRejected = (_, e) => rejectedWav = ToWav(e.Result?.Audio);
+                    engine.SpeechRecognitionRejected += onRejected;
                     try
                     {
                         while (true)
                         {
                             var left = timeout - listened.Elapsed;
-                            if (left < TryMinListen) { result = null; break; }
+                            if (left < TryMinListen) { result = null; rejectedWav = null; break; }
                             engine.BabbleTimeout = left;
+                            rejectedWav = null;
                             result = await Task.Run(() => engine.Recognize(left));
                             // Nobody can hear the beep and finish a word this fast. It's the
                             // beep or the tail of the last try (Colin's bench, 2026-12-01:
@@ -502,12 +509,14 @@ namespace Yaesu_Web_Control.Services.Voice
                     }
                     finally
                     {
+                        engine.SpeechRecognitionRejected -= onRejected;
                         try { engine.BabbleTimeout = oldBabble; } catch { /* engine gone */ }
                     }
                     if (result == null)
                     {
-                        _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech)");
-                        return (false, null, null, (string?)null);
+                        _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech){Audio}",
+                            rejectedWav != null ? ", rejected speech kept for playback" : "");
+                        return (false, null, null, (string?)null, rejectedWav);
                     }
                     _logger.LogInformation("[Voice] Try-it: Recognize() returned Text=\"{Text}\" Confidence={Confidence} Grammar={Grammar}",
                         result.Text, result.Confidence, result.Grammar?.Name);
@@ -520,12 +529,12 @@ namespace Yaesu_Web_Control.Services.Voice
                     // threshold the live recogniser uses, or every Try It would
                     // report "heard" regardless of what was actually said.
                     bool matched = result.Confidence >= MinConfidence;
-                    return (matched, result.Text, result.Confidence, (string?)null);
+                    return (matched, result.Text, result.Confidence, (string?)null, ToWav(result.Audio));
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "[Voice] Try-it: recognition failed");
-                    return (false, null, null, ex.Message);
+                    return (false, null, null, ex.Message, null);
                 }
                 finally
                 {
@@ -539,6 +548,19 @@ namespace Yaesu_Web_Control.Services.Voice
             {
                 _tryPhraseGate.Release();
             }
+        }
+
+        /// <summary>The engine's copy of what it heard, as a WAV file, or null.</summary>
+        private static byte[]? ToWav(RecognizedAudio? audio)
+        {
+            if (audio == null) return null;
+            try
+            {
+                using var ms = new MemoryStream();
+                audio.WriteToWaveStream(ms);
+                return ms.ToArray();
+            }
+            catch { return null; }
         }
 
         /// <summary>Must be called with _engineLock held.</summary>

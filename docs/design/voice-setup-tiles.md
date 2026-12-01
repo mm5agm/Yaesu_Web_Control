@@ -46,6 +46,8 @@ Each tile also shows three small dots for the last three tries (green = heard, r
 
 The screen reader label reads like this: "fourteen, works, 3 of 3 heard".
 
+**Hear tries** (Colin, 2026-12-01). A bar button switches the tiles from testing to playback: a tap plays what the speech engine heard on that word's last try, so the user can tell a mic, noise or pronunciation problem apart. The clip is the engine's own audio for the try, matched or rejected. It's held in memory only (`VoiceSetupClipStore`, last clip per word, 100 at most), never written to disk, and gone after a restart. A try that heard nothing removes the word's clip. Clear results clears the clips too.
+
 ---
 
 ## 4. Testing a tile
