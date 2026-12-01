@@ -1,4 +1,4 @@
-@page "/voice-setup"
+﻿@page "/voice-setup"
 @model Yaesu_Web_Control.Pages.VoiceSetupModel
 @{
     Layout = null;
@@ -67,7 +67,9 @@
         .vs-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--vs-muted); }
         .vs-dot.vs-heard { background: var(--vs-green); border-color: var(--vs-green); }
         .vs-dot.vs-missed { background: #fff; border-color: var(--vs-red); }
-        .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem; }
+        .vs-word, .vs-state, .vs-dots, .vs-uses { flex-shrink: 0; }
+        .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem;
+                   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
         .vs-bar { flex: 0 0 auto; display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: stretch; padding: 0 1.2rem 0.9rem; }
         .vs-bar button { font: inherit; font-size: 1.3rem; font-weight: 600; padding: 0.6rem 1.2rem; min-height: 3.6rem;
@@ -116,7 +118,7 @@
     <div id="vsOff" hidden>
         <strong id="vsOffTitle">Voice Setup can't start.</strong>
         <span id="vsOffText"></span>
-        <a href="/Settings#tab-voice">Open Settings → Voice</a>
+        <a href="/Settings#tab-voice">Open Settings â†’ Voice</a>
     </div>
 
     <nav id="vsGroups" aria-label="Word groups"></nav>
@@ -130,11 +132,11 @@
 
     <div id="vsGridPanel" hidden>
         <span>Columns</span>
-        <button type="button" id="vsColsDown" aria-label="Fewer columns">−</button>
+        <button type="button" id="vsColsDown" aria-label="Fewer columns">âˆ’</button>
         <output id="vsCols" aria-live="polite">3</output>
         <button type="button" id="vsColsUp" aria-label="More columns">+</button>
         <span>Rows</span>
-        <button type="button" id="vsRowsDown" aria-label="Fewer rows">−</button>
+        <button type="button" id="vsRowsDown" aria-label="Fewer rows">âˆ’</button>
         <output id="vsRows" aria-live="polite">3</output>
         <button type="button" id="vsRowsUp" aria-label="More rows">+</button>
         <span id="vsTooSmall" hidden>The words are getting small. Try fewer columns or rows.</span>

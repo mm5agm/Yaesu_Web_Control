@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    clampGrid, pageCount, clampPage, pageItems, tileState, tileView,
+    clampGrid, pageCount, clampPage, pageItems, tileState, tileView, usesLine, MAX_USES_SHOWN,
     summarise, wordsToTest, wordSize, wordKey, MIN_TEXT_PX,
 } from '../../js/voice-setup/voice-setup-grid.js';
 
@@ -91,4 +91,13 @@ test('word size shrinks with the tile and warns when too small', () => {
 
 test('word key matches the server', () => {
     assert.equal(wordKey('Numbers', ' Fourteen '), 'numbers|fourteen');
+});
+
+test('a long uses list is cut short so the word stays on the tile', () => {
+    assert.equal(usesLine(['10 MHz']), '10 MHz');
+    assert.equal(usesLine([]), '');
+    assert.equal(usesLine(undefined), '');
+    const many = Array.from({ length: 31 }, (_, i) => `${i + 1} MHz`);
+    assert.equal(usesLine(many), `1 MHz · 2 MHz · 3 MHz · 4 MHz + ${31 - MAX_USES_SHOWN} more`);
+    assert.equal(usesLine(many.slice(0, MAX_USES_SHOWN)).includes('more'), false);
 });
