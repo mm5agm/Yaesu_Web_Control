@@ -246,6 +246,7 @@ async function testWords(words) {
         for (let i = 1; i <= TRIES && !state.stopAsked; i++) {
             sayPanel(word, i, i === 1 ? 'Listening… say it now' : 'Again… say it now');
             beep();
+            await sleep(250);   // let the beep finish so the mic doesn't hear it as the word
             const r = await api('/api/voice/setup/try', { group: g.id, word });
             if (!r.ok) { error = r.data?.error || `Voice Setup failed (${r.status}).`; break; }
             // Save this try straight away; the server keeps the last three.
