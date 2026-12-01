@@ -98,6 +98,9 @@ namespace Yaesu_Web_Control.Services.Voice
                 // "key transmitter" out.
                 if (config.Version < 9)
                     MigrateToV9(config);
+                // Version 10 added 2 m and 70 cm, and digit-by-digit whole MHz.
+                if (config.Version < 10)
+                    MigrateToV10(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -388,13 +391,26 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 9;
         }
 
+        /// <summary>
+        /// v9 -> v10: frequencies on 2 m and 70 cm, and whole MHz said digit by
+        /// digit. Only adds phrases, and only to an English pack: see
+        /// <see cref="VoiceMhzWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV10(VoicePhrasesConfig config)
+        {
+            if (config.SetFrequency?.Mhz != null)
+                VoiceMhzWords.AddToEnglishPack(config.SetFrequency.Mhz);
+            config.Version = 10;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
             // Existing v7 packs aren't reset — BackfillMissingCommands adds
             // just the new keys on load so a user's customisations survive.
             // v9 made transmit commands wait for "confirm": see MigrateToV9.
-            Version = 9,
+            // v10 added 2 m, 70 cm and digit-by-digit whole MHz: see MigrateToV10.
+            Version = 10,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -548,21 +564,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 Megahertz  = ["megahertz", "mega hertz"],
                 Point      = ["point"],
                 FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
-                Mhz        = new()
-                {
-                    ["1"]  = ["one"],   ["2"]  = ["two"],   ["3"]  = ["three"],
-                    ["4"]  = ["four"],  ["5"]  = ["five"],  ["6"]  = ["six"],
-                    ["7"]  = ["seven"], ["8"]  = ["eight"], ["9"]  = ["nine"],
-                    ["10"] = ["ten"],   ["11"] = ["eleven"],["12"] = ["twelve"],
-                    ["13"] = ["thirteen"], ["14"] = ["fourteen"], ["15"] = ["fifteen"],
-                    ["16"] = ["sixteen"],  ["17"] = ["seventeen"],["18"] = ["eighteen"],
-                    ["19"] = ["nineteen"], ["20"] = ["twenty"],
-                    ["21"] = ["twenty one"],  ["24"] = ["twenty four"],
-                    ["28"] = ["twenty eight"],["29"] = ["twenty nine"],
-                    ["30"] = ["thirty"],
-                    ["50"] = ["fifty"],  ["51"] = ["fifty one"], ["52"] = ["fifty two"],
-                    ["70"] = ["seventy"],["71"] = ["seventy one"],
-                },
+                Mhz        = VoiceMhzWords.Defaults(),
             },
         };
     }
