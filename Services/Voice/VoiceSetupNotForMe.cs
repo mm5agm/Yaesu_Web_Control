@@ -47,7 +47,7 @@ namespace Yaesu_Web_Control.Services.Voice
                     break;
                 case VoiceSetupCatalog.Bands:
                     RemoveVocabulary(config.SetBand ??= new(), word, VoiceSetupRemoved.Band, VoiceSetupRemoved.BandTrigger,
-                        key => $"{key} m", removed, kept);
+                        VoiceBandWords.Name, removed, kept);
                     break;
                 case VoiceSetupCatalog.Numbers:
                     RemoveNumber(config.SetFrequency ??= new(), word, removed, kept);

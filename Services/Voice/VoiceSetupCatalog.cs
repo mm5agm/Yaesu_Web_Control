@@ -57,7 +57,7 @@ namespace Yaesu_Web_Control.Services.Voice
             Add(FrequencyGroup(config.SetFrequency ?? new(), canTune));
             Add(ModeGroup(config.SetMode, radioModel));
             Add(VocabularyGroup(Bands, "Bands", "Say each band as it's written.",
-                config.SetBand, key => $"{key} m",
+                config.SetBand, VoiceBandWords.Name,
                 key => canTune == null || !BandHz.TryGetValue(key, out var hz) || canTune(hz)));
             return groups;
         }

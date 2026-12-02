@@ -42,7 +42,7 @@ public class VoiceDefaultPhrasesTests
         Assert.True(mhz.Success, "Megahertz not found in BuildDefaults");
         Assert.Contains("\"megahertz\"", mhz.Groups[1].Value);
         Assert.DoesNotContain("\"mega hertz\"", mhz.Groups[1].Value);
-        Assert.Contains("Version = 13,", src);
+        Assert.Contains("Version = 14,", src);
         Assert.Contains("if (config.Version < 12)", src);
         Assert.Contains("MigrateToV12(config);", src);
     }
