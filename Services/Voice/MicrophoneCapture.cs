@@ -324,14 +324,24 @@ namespace Yaesu_Web_Control.Services.Voice
         /// session starts so ambient noise (or the tail of a previous
         /// utterance) captured while idle isn't replayed as the first match.
         /// </summary>
-        public void DiscardBuffered()
+        /// <param name="keepMs">Keep this much of the newest audio: a Voice
+        /// Setup try keeps the start of a word said straight after the beep.</param>
+        public void DiscardBuffered(int keepMs = 0)
         {
             lock (_lock)
             {
-                _chunks.Clear();
-                _queuedBytes = 0;
                 _current = null;
                 _currentPos = 0;
+                if (keepMs <= 0)
+                {
+                    _chunks.Clear();
+                    _queuedBytes = 0;
+                    return;
+                }
+                _queuedBytes = AudioTail.KeepLast(_chunks,
+                    AudioTail.BytesFor(keepMs, MicrophoneCapture.SampleRate, MicrophoneCapture.Bits / 8 * MicrophoneCapture.Channels),
+                    out var partial, out var pos);
+                if (partial != null) { _current = partial; _currentPos = pos; }
             }
         }
 
