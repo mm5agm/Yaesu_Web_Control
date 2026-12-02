@@ -62,6 +62,17 @@ namespace Yaesu_Web_Control.Services.Voice
             return groups;
         }
 
+        /// <summary>The groups less the "Not for me" tiles. A group left with no tiles goes.</summary>
+        public static IReadOnlyList<VoiceSetupGroup> WithoutHidden(IReadOnlyList<VoiceSetupGroup> groups,
+            IReadOnlyCollection<VoiceSetupHiddenTile> hidden)
+        {
+            if (hidden.Count == 0) return groups;
+            return groups
+                .Select(g => g with { Tiles = g.Tiles.Where(t => !VoiceSetupHiddenStore.IsHidden(hidden, g.Id, t.Word)).ToList() })
+                .Where(g => g.Tiles.Count > 0)
+                .ToList();
+        }
+
         public static VoiceSetupGroup? Find(IReadOnlyList<VoiceSetupGroup> groups, string? id) =>
             groups.FirstOrDefault(g => string.Equals(g.Id, id, StringComparison.OrdinalIgnoreCase));
 

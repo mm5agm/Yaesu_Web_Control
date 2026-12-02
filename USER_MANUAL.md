@@ -4078,7 +4078,21 @@ The tiles come from the active voice pack, so if you change a phrase in the **Vo
 - **Back** and **Next** move between pages. **Page 2 of 4** says where you are.
 - **Test this page** tests every tile on the page that isn't green, one after another, so a switch user doesn't need to pick each tile. When the whole page is green it tests them all again. **Stop testing** (or **Stop** on the big panel, or Esc) stops after the current try; a word stopped part-way isn't saved.
 - **Grid size** sets the number of columns and rows, each 1 to 6. 3 × 3 suits a tablet across the room; 5 × 5 suits a big monitor. The word text grows and shrinks with the tiles, and the page tells you if it's getting too small to read. The size is saved with your settings.
+- **Hear tries** plays back what the speech engine heard on a tile's last try. Tap **Back to testing** when done.
+- **Not for me** is for words you'll never say. Tap it, then tap each tile you won't use, such as "one seven metres" if you always say "seventeen metres". The tile goes, and the word leaves your voice words, so the speech engine stops listening for it and can't mishear something else as it. Tap **Back to testing** when done. See **Words you won't say** below.
+- **Undo** brings back the last tile you hid, and its words.
+- **Show hidden (3)** brings back every hidden tile and its words (tap twice to confirm).
 - **Clear results** wipes the results for this language and mic (tap twice to confirm). Your voice words are not changed.
+
+**Words you won't say**
+
+You only need to test the words you'll use. **Not for me** takes a word out of your voice words only where something else still says the same thing, so every mode, band and frequency can always be said:
+
+- **Modes and Bands**: the word leaves your voice words, unless it's the only word for that mode or band, or the only start word. Then the tile is only hidden, and a message says why.
+- **Numbers**: the digit words, "point" and "megahertz" are in every frequency, so those tiles are only hidden. Other number words leave the frequency names that use them, where the number keeps another name: hiding "hundred" takes out "one hundred and forty four" but keeps "one forty four".
+- **Whole frequencies**: only hidden.
+
+Hidden tiles are kept per language, in `%APPDATA%\MM5AGM\Yaesu Web Control\Voice\setup-hidden.json`. To bring a word back by hand, add it again in the **Voice Phrases** editor.
 
 Results are kept per language and per microphone, in `%APPDATA%\MM5AGM\Yaesu Web Control\Voice\setup-progress.json`, so a new mic starts a fresh set. No recordings are kept.
 

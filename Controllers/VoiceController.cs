@@ -25,9 +25,11 @@ namespace Yaesu_Web_Control.Controllers
         private readonly ILogger<VoiceController> _logger;
         private readonly VoiceSetupProgressStore _setupProgress;
         private readonly VoiceSetupClipStore _setupClips;
+        private readonly VoiceSetupHiddenStore _setupHidden;
 
         public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings,
-            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress, VoiceSetupClipStore setupClips)
+            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress, VoiceSetupClipStore setupClips,
+            VoiceSetupHiddenStore setupHidden)
         {
             _voice = voice;
             _phraseStore = phraseStore;
@@ -35,6 +37,7 @@ namespace Yaesu_Web_Control.Controllers
             _logger = logger;
             _setupProgress = setupProgress;
             _setupClips = setupClips;
+            _setupHidden = setupHidden;
         }
 
         /// <summary>
@@ -216,12 +219,22 @@ namespace Yaesu_Web_Control.Controllers
         public record SetupTryRequest(string Group, string Word);
         public record SetupResultRequest(string Group, string Word, List<VoiceSetupTry> Tries);
         public record SetupGridRequest(int Columns, int Rows);
+        public record SetupHideRequest(string? Group, string? Word, bool Undo = false);
 
         private IReadOnlyList<VoiceSetupGroup> SetupGroups()
         {
             var model = _settings.GetCachedSettings().RadioModel ?? "";
-            return VoiceSetupCatalog.Build(_phraseStore.Load(_voice.ActiveCulture),
+            var all = VoiceSetupCatalog.Build(_phraseStore.Load(_voice.ActiveCulture),
                 hz => RadioCapabilities.IsTunableFrequency(model, hz), model);
+            return VoiceSetupCatalog.WithoutHidden(all, _setupHidden.Get(_voice.ActiveCulture));
+        }
+
+        // Saves the active language's pack after "Not for me" or Show hidden,
+        // and reloads the live grammar so the change counts straight away.
+        private void SaveSetupPack(VoicePhrasesConfig config)
+        {
+            _phraseStore.Save(config, _voice.ActiveCulture);
+            _voice.ReloadGrammar();
         }
 
         private string SetupMic() => _settings.GetCachedSettings().VoiceInputDeviceName ?? "";
@@ -246,7 +259,48 @@ namespace Yaesu_Web_Control.Controllers
                 }),
                 progress = _setupProgress.Get(_voice.ActiveCulture, mic),
                 clips = _setupClips.Words(_voice.ActiveCulture, mic),
+                hidden = _setupHidden.Get(_voice.ActiveCulture).Select(h => new { group = h.Group, word = h.Word }),
             });
+        }
+
+        /// <summary>
+        /// "Not for me": the user won't say this tile's word. Its phrases leave
+        /// the voice pack where something else still says the same thing
+        /// (VoiceSetupNotForMe), and the tile is hidden. Show hidden puts it back.
+        /// </summary>
+        [HttpPost("setup/not-for-me")]
+        public IActionResult SetupNotForMe([FromBody] SetupHideRequest request)
+        {
+            var group = VoiceSetupCatalog.Find(SetupGroups(), request?.Group);
+            var word = group?.Words.FirstOrDefault(w => string.Equals(w, request?.Word?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (group == null || word == null)
+                return BadRequest(new { error = "That word isn't on the page any more. Reload the page." });
+
+            var config = _phraseStore.Load(_voice.ActiveCulture);
+            var result = VoiceSetupNotForMe.Remove(config, group.Id, word);
+            if (result.Removed.Count > 0) SaveSetupPack(config);
+            _setupHidden.Add(_voice.ActiveCulture, group.Id, word, result.Removed);
+            _logger.LogInformation("[Voice] Setup: \"{Word}\" ({Group}) not for me, {Count} phrase(s) out of the pack",
+                word, group.Id, result.Removed.Count);
+            return Ok(new { word, removed = result.Removed.Count, note = result.Note });
+        }
+
+        /// <summary>
+        /// Brings hidden tiles back and puts their phrases back in the pack:
+        /// one tile (group and word), the newest (undo), or all of them.
+        /// </summary>
+        [HttpPost("setup/show-hidden")]
+        public IActionResult SetupShowHidden([FromBody] SetupHideRequest? request)
+        {
+            var tiles = _setupHidden.Take(_voice.ActiveCulture, request?.Group, request?.Word, request?.Undo == true);
+            var removed = tiles.SelectMany(t => t.Removed).ToList();
+            if (removed.Count > 0)
+            {
+                var config = _phraseStore.Load(_voice.ActiveCulture);
+                VoiceSetupNotForMe.Restore(config, removed);
+                SaveSetupPack(config);
+            }
+            return Ok(new { shown = tiles.Select(t => new { group = t.Group, word = t.Word }) });
         }
 
         /// <summary>

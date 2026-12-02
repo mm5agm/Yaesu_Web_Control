@@ -24,6 +24,9 @@ const state = {
     showGrid: false,
     hearMode: false,   // Hear tries: a tap plays the last try instead of testing
     clips: new Set(),  // "group|word" keys with a clip to play (held in memory on the server)
+    hideMode: false,   // Not for me: a tap hides the tile and takes its word out of the voice pack
+    hidden: [],        // [{ group, word }] tiles marked Not for me
+    lastHidden: null,  // the word Undo brings back
 };
 
 // ── server ──────────────────────────────────────────────────────────────────
@@ -131,6 +134,11 @@ function tileButton(g, tile) {
         if (!can) b.classList.add('vs-noclip');
         b.setAttribute('aria-label', `${tile.word}, ${can ? 'tap to hear its last try' : 'nothing to play'}`);
     }
+    if (state.hideMode) {
+        st.textContent = '✕ Tap: not for me';
+        b.classList.add('vs-hide');
+        b.setAttribute('aria-label', `${tile.word}, tap if you won't say it`);
+    }
 
     const dots = document.createElement('span');
     dots.className = 'vs-dots';
@@ -158,7 +166,8 @@ function tileButton(g, tile) {
     }
     b.addEventListener('click', () => {
         if (state.testing) return;
-        if (state.hearMode) playClip(g, tile.word);
+        if (state.hideMode) hideTile(g, tile.word);
+        else if (state.hearMode) playClip(g, tile.word);
         else testWords([tile.word]);
     });
     return b;
@@ -166,7 +175,17 @@ function tileButton(g, tile) {
 
 function render() {
     const g = group();
-    if (!g) return;
+    if (!g) {
+        // Every tile is hidden: only Show hidden is left to press.
+        renderGroups();
+        $('vsGrid').replaceChildren();
+        $('vsHint').textContent = 'Every word is hidden. Tap Show hidden to bring them back.';
+        $('vsSummary').textContent = '';
+        $('vsUndo').hidden = !state.lastHidden;
+        $('vsShowHidden').hidden = !state.hidden.length;
+        $('vsShowHidden').textContent = `Show hidden (${state.hidden.length})`;
+        return;
+    }
     state.groupId = g.id;
     renderGroups();
 
@@ -200,10 +219,20 @@ function render() {
     $('vsPage').textContent = `Page ${state.page + 1} of ${pages}`;
     $('vsBack').disabled = state.testing || state.page === 0;
     $('vsNext').disabled = state.testing || state.page >= pages - 1;
-    $('vsTestPage').disabled = state.testing || state.hearMode;
+    $('vsTestPage').disabled = state.testing || state.hearMode || state.hideMode;
     $('vsHear').disabled = state.testing;
     $('vsHear').setAttribute('aria-pressed', String(state.hearMode));
     $('vsHear').textContent = state.hearMode ? 'Back to testing' : 'Hear tries';
+    $('vsNotForMe').disabled = state.testing;
+    $('vsNotForMe').setAttribute('aria-pressed', String(state.hideMode));
+    $('vsNotForMe').textContent = state.hideMode ? 'Back to testing' : 'Not for me';
+    $('vsUndo').hidden = !state.lastHidden;
+    $('vsUndo').disabled = state.testing;
+    $('vsUndo').textContent = state.lastHidden ? `Undo "${state.lastHidden}"` : 'Undo';
+    const showHidden = $('vsShowHidden');
+    showHidden.hidden = state.hidden.length === 0;
+    showHidden.disabled = state.testing;
+    if (!showHidden.classList.contains('vs-confirm')) showHidden.textContent = `Show hidden (${state.hidden.length})`;
     $('vsTestPage').textContent = wordsToTest(items.map(t => t.word), w => triesFor(g.id, w)).length
         ? 'Test this page' : 'Test this page again';
     $('vsStop').hidden = !state.testing;
@@ -341,11 +370,63 @@ async function playClip(g, word) {
 function toggleHear() {
     if (state.testing) return;
     state.hearMode = !state.hearMode;
+    if (state.hearMode) state.hideMode = false;
     if (!state.hearMode) player?.pause();
     render();
     showMessage(state.hearMode
         ? 'Tap a tile to hear what the program heard on its last try. Tap Back to testing when done.'
         : '');
+}
+
+// ── not for me ──────────────────────────────────────────────────────────────
+
+function toggleHide() {
+    if (state.testing) return;
+    state.hideMode = !state.hideMode;
+    if (state.hideMode) { state.hearMode = false; player?.pause(); }
+    render();
+    showMessage(state.hideMode
+        ? "Tap each word you won't say. Mode and band words leave your voice words, so they can't be misheard. "
+          + 'Number words that frequencies need stay: those are only hidden. Tap Back to testing when done.'
+        : '');
+}
+
+/** Hides a tile the user won't say; the server takes its word out of the voice pack where it safely can. */
+async function hideTile(g, word) {
+    const r = await api('/api/voice/setup/not-for-me', { group: g.id, word });
+    if (!r.ok) { showMessage(r.data?.error || `Could not hide "${word}".`, true); return; }
+    g.tiles = g.tiles.filter(t => t.word !== word);
+    state.hidden.push({ group: g.id, word });
+    state.lastHidden = word;
+    if (!g.tiles.length) state.groups = state.groups.filter(x => x !== g);
+    render();
+    showMessage(r.data.note
+        ? `"${word}" is hidden. ${r.data.note}`
+        : `"${word}" is gone from your voice words, so it can't be misheard.`);
+}
+
+/** Undo (the newest hidden tile) or Show hidden (all of them): puts the words back in the voice pack. */
+async function showHidden(undo) {
+    const r = await api('/api/voice/setup/show-hidden', undo ? { undo: true } : {});
+    if (!r.ok) { showMessage(r.data?.error || 'Could not bring the words back.', true); return; }
+    state.lastHidden = null;
+    if (!await loadCatalog()) return;
+    const shown = (r.data.shown ?? []).map(s => `"${s.word}"`);
+    showMessage(shown.length ? `Back: ${shown.join(', ')}.` : 'Nothing was hidden.');
+}
+
+let showHiddenTimer = null;
+function confirmShowHidden() {
+    const b = $('vsShowHidden');
+    if (!b.classList.contains('vs-confirm')) {
+        b.classList.add('vs-confirm');
+        b.textContent = `Tap again to bring back ${state.hidden.length}`;
+        showHiddenTimer = setTimeout(() => { b.classList.remove('vs-confirm'); render(); }, 4000);
+        return;
+    }
+    clearTimeout(showHiddenTimer);
+    b.classList.remove('vs-confirm');
+    showHidden(false);
 }
 
 /** Stop ends the try that's listening now, straight away. That try isn't saved. */
@@ -401,6 +482,9 @@ function wire() {
     });
     $('vsStop').addEventListener('click', stopTesting);
     $('vsHear').addEventListener('click', toggleHear);
+    $('vsNotForMe').addEventListener('click', toggleHide);
+    $('vsUndo').addEventListener('click', () => showHidden(true));
+    $('vsShowHidden').addEventListener('click', confirmShowHidden);
     $('vsSayStop').addEventListener('click', stopTesting);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') stopTesting(); });
     $('vsGridSize').addEventListener('click', () => {
@@ -426,14 +510,14 @@ function showOff(title, text) {
     document.querySelector('.vs-bar').hidden = true;
 }
 
-async function start() {
-    wire();
+/** Loads (or reloads, after Show hidden) the tiles, grid size and results. False if the page can't go on. */
+async function loadCatalog() {
     const r = await api('/api/voice/setup/catalog');
     if (!r.ok) {
         showOff("Voice Setup can't start.", r.status === 404
             ? 'Voice control needs Windows. It is not available on this computer.'
             : (r.data?.error || "The program isn't answering."));
-        return;
+        return false;
     }
     const c = r.data;
     state.groups = c.groups ?? [];
@@ -441,12 +525,19 @@ async function start() {
     state.rows = clampGrid(c.rows);
     state.progress = c.progress ?? {};
     state.clips = new Set(c.clips ?? []);
+    state.hidden = c.hidden ?? [];
     $('vsRun').textContent = `${c.culture} · ${c.microphone}${c.radioModel ? ' · ' + c.radioModel : ''}`;
-    if (!state.groups.length) {
+    if (!state.groups.length && !state.hidden.length) {
         showOff('No words to test.', 'The active voice pack has no words. Check Settings → Voice.');
-        return;
+        return false;
     }
     render();
+    return true;
+}
+
+async function start() {
+    wire();
+    await loadCatalog();
 }
 
 start();
