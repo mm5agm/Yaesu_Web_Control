@@ -104,6 +104,9 @@ namespace Yaesu_Web_Control.Services.Voice
                 // Version 11 took "oh" out of the decimal digits.
                 if (config.Version < 11)
                     MigrateToV11(config);
+                // Version 12 took "mega hertz" out: it's the same sound as "megahertz".
+                if (config.Version < 12)
+                    MigrateToV12(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -420,6 +423,20 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 11;
         }
 
+        /// <summary>
+        /// v11 -> v12: "mega hertz" leaves the megahertz words. It sounds the same
+        /// as "megahertz", so it only gave Voice Setup a second tile for the same
+        /// word (Colin, 2026-12-02: both green). A pack where it was the only
+        /// megahertz word keeps it.
+        /// </summary>
+        public static void MigrateToV12(VoicePhrasesConfig config)
+        {
+            var words = config.SetFrequency?.Megahertz;
+            if (words != null && words.Any(w => string.Equals(w?.Trim(), "megahertz", StringComparison.OrdinalIgnoreCase)))
+                words.RemoveAll(w => string.Equals(w?.Trim(), "mega hertz", StringComparison.OrdinalIgnoreCase));
+            config.Version = 12;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
@@ -428,7 +445,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // v9 made transmit commands wait for "confirm": see MigrateToV9.
             // v10 added 2 m, 70 cm and digit-by-digit whole MHz: see MigrateToV10.
             // v11 took "oh" out of the decimal digits: see MigrateToV11.
-            Version = 11,
+            // v12 took "mega hertz" out (same sound as "megahertz"): see MigrateToV12.
+            Version = 12,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -579,7 +597,7 @@ namespace Yaesu_Web_Control.Services.Voice
             SetFrequency = new()
             {
                 Triggers   = ["tune to", "set frequency to", "set the frequency to", "tune tae"],
-                Megahertz  = ["megahertz", "mega hertz"],
+                Megahertz  = ["megahertz"],
                 Point      = ["point"],
                 FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
                 Mhz        = VoiceMhzWords.Defaults(),
