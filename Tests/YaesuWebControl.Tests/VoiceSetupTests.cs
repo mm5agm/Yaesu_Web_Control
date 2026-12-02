@@ -19,7 +19,7 @@ public class VoiceSetupCatalogTests
             Triggers = ["tune to", "set frequency to"],
             Megahertz = ["megahertz"],
             Point = ["point"],
-            FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+            FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
             Mhz = VoiceMhzWords.Defaults(),
         },
         SetMode = new() { Triggers = ["mode"], Vocabulary = new() { ["USB"] = ["u s b", "upper sideband"], ["CW-U"] = ["c w"] } },
@@ -54,7 +54,7 @@ public class VoiceSetupCatalogTests
     public void Number_group_has_the_decimal_unit_and_start_words()
     {
         var words = Group("numbers").Words;
-        foreach (var w in new[] { "oh", "point", "megahertz", "tune to", "set frequency to" })
+        foreach (var w in new[] { "point", "megahertz", "tune to", "set frequency to" })
             Assert.Contains(w, words);
         Assert.Equal("zero", words[0]);   // numbers first, in number order, zero leading
         Assert.Equal("one", words[1]);
@@ -81,7 +81,6 @@ public class VoiceSetupCatalogTests
         Assert.Equal(0, VoiceSetupCatalog.NumberValue(f, "zero"));
         Assert.Equal(14, VoiceSetupCatalog.NumberValue(f, "fourteen"));
         Assert.Equal(40, VoiceSetupCatalog.NumberValue(f, "forty"));
-        Assert.Null(VoiceSetupCatalog.NumberValue(f, "oh"));
         Assert.Null(VoiceSetupCatalog.NumberValue(f, "point"));
         Assert.Null(VoiceSetupCatalog.NumberValue(f, "hundred"));
     }

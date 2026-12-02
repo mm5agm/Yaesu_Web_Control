@@ -101,6 +101,9 @@ namespace Yaesu_Web_Control.Services.Voice
                 // Version 10 added 2 m and 70 cm, and digit-by-digit whole MHz.
                 if (config.Version < 10)
                     MigrateToV10(config);
+                // Version 11 took "oh" out of the decimal digits.
+                if (config.Version < 11)
+                    MigrateToV11(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -403,6 +406,20 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 10;
         }
 
+        /// <summary>
+        /// v10 -> v11: "oh" leaves the decimal digits. The recogniser took "two"
+        /// for "oh" (Voice Setup, 2026-12-02), so it set a 0 where the user said
+        /// a 2. "zero" stays. A pack where "oh" was the only word for 0 keeps it,
+        /// because taking it out would leave no way to say a 0.
+        /// </summary>
+        public static void MigrateToV11(VoicePhrasesConfig config)
+        {
+            var digits = config.SetFrequency?.FracDigits;
+            if (digits != null && digits.Any(w => string.Equals(w?.Trim(), "zero", StringComparison.OrdinalIgnoreCase)))
+                digits.RemoveAll(w => string.Equals(w?.Trim(), "oh", StringComparison.OrdinalIgnoreCase));
+            config.Version = 11;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
@@ -410,7 +427,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // just the new keys on load so a user's customisations survive.
             // v9 made transmit commands wait for "confirm": see MigrateToV9.
             // v10 added 2 m, 70 cm and digit-by-digit whole MHz: see MigrateToV10.
-            Version = 10,
+            // v11 took "oh" out of the decimal digits: see MigrateToV11.
+            Version = 11,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -563,7 +581,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 Triggers   = ["tune to", "set frequency to", "set the frequency to", "tune tae"],
                 Megahertz  = ["megahertz", "mega hertz"],
                 Point      = ["point"],
-                FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+                FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
                 Mhz        = VoiceMhzWords.Defaults(),
             },
         };

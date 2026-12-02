@@ -17,6 +17,22 @@ namespace YaesuWebControl.Tests;
 /// </summary>
 public class VoiceDefaultPhrasesTests
 {
+    // "oh" was taken out of the decimal digits in pack v11: the recogniser took
+    // "two" for "oh" and set a 0. New installs don't get it, and the v11 upgrade
+    // takes it out of older packs unless it is their only word for 0.
+    [Fact]
+    public void Decimal_digits_have_no_oh()
+    {
+        var src = File.ReadAllText(Locate("Services/Voice/VoicePhraseStore.cs"));
+        var frac = Regex.Match(src, @"FracDigits\s*=\s*\[([^\]]*)\]");
+        Assert.True(frac.Success, "FracDigits not found in BuildDefaults");
+        Assert.Contains("\"zero\"", frac.Groups[1].Value);
+        Assert.DoesNotContain("\"oh\"", frac.Groups[1].Value);
+        Assert.Contains("Version = 11,", src);
+        Assert.Contains("if (config.Version < 11)", src);
+        Assert.Contains("MigrateToV11(config);", src);
+    }
+
     // (scope, phrase): scope is "" for phrases said on their own, or the
     // command name ("SetAttenuator") for its value words.
     private static List<(string Scope, string Phrase)> DefaultPhrases()
