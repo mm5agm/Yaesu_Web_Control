@@ -1,0 +1,59 @@
+/* voice-mic.css - the voice control mic button and the voice command list
+   (right-click a mic button). Shared by Classic (_Layout), Experimental
+   (_FlexLayout) and the Radio page, which has no Bootstrap and adds its own
+   colour rules in radio-voice.css. */
+
+/* Voice PTT button — three visually distinct states so the operator can
+   always tell whether it's listening:
+     1. Rest / hover (armed, NOT listening) -> amber outline. Bootstrap
+        normally fills btn-outline-danger solid RED on hover, which was
+        indistinguishable from the pressed/listening red; we override that
+        to amber so "hovering" never looks like "listening".
+     2. Pressed / listening -> solid red, pressed *in* (scaled down), with a
+        bright pulsing ring and a breathing icon. Impossible to mistake.
+     3. Release (pointer still on the button) -> snaps back to the amber
+        hover look, so the red->amber change is proof the release registered.
+   The pressed-in scale means the shape changes too, not just colour, which
+   helps a partially-sighted operator. */
+
+/* Armed hover — amber, deliberately not red. :not(.voice-mic-listening)
+   so it never fights the pressed state. */
+.voice-mic-btn.btn-outline-danger:hover:not(.voice-mic-listening) {
+    background-color: #ffe69c;
+    border-color: #ffc107;
+    color: #664d03;
+}
+
+/* Pressed / listening — wins over every other state. */
+.voice-mic-btn.voice-mic-listening,
+.voice-mic-btn.voice-mic-listening:hover {
+    background-color: #dc3545 !important;
+    border-color: #b02a37 !important;
+    color: #fff !important;
+    transform: scale(0.94);
+    animation: voiceMicPulse 1s ease-in-out infinite;
+}
+.voice-mic-btn.voice-mic-listening > i {
+    animation: voiceMicIcon 1s ease-in-out infinite;
+}
+@keyframes voiceMicPulse {
+    0%   { box-shadow: 0 0 0 0    rgba(220, 53, 69, 0.75); }
+    70%  { box-shadow: 0 0 0 18px rgba(220, 53, 69, 0);    }
+    100% { box-shadow: 0 0 0 0    rgba(220, 53, 69, 0);    }
+}
+@keyframes voiceMicIcon {
+    0%, 100% { transform: scale(1);    opacity: 1;   }
+    50%      { transform: scale(1.12); opacity: 0.85; }
+}
+
+/* Voice command help popup (right-click a mic button). */
+#voiceHelpBody .vh-intro   { color: #bbb; font-size: 0.85rem; margin-bottom: 0.75rem; }
+#voiceHelpBody .vh-group   { margin-bottom: 0.85rem; }
+#voiceHelpBody .vh-group h6 { color: #4db8ff; font-size: 0.8rem; text-transform: uppercase;
+                              letter-spacing: 0.04em; margin: 0 0 0.35rem 0; }
+#voiceHelpBody .vh-item    { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem;
+                             align-items: baseline; padding: 0.15rem 0; }
+#voiceHelpBody .vh-what    { flex: 0 0 auto; min-width: 190px; }
+#voiceHelpBody .vh-ex      { color: #ffd47a; font-size: 0.85rem; }
+#voiceHelpBody .vh-ex code { color: #ffd47a; background: #333; border-radius: 3px;
+                             padding: 1px 5px; margin-right: 4px; white-space: nowrap; }

@@ -105,6 +105,58 @@ export const YAESU_WINDOWS = [
     ] },
 ];
 
+// VOICE: a hold-to-speak mic for each receiver, the same control Classic and
+// Experimental have beside each VFO (voice-control.js drives all three). Only
+// on a page where voice control is turned on (Settings > Voice Control), so it
+// is not in YAESU_WINDOWS: radio-panel-yaesu.js adds it. A single-receiver
+// radio gets VFO-A only, as on Classic. Nothing here transmits: the mic only
+// listens for a command.
+export function voiceWindow(dual) {
+    return {
+        id: 'voice', key: 'VOICE', title: 'VOICE',
+        tip: 'Open or close voice control: hold a mic key and say a command',
+        pos: dual ? [520, 160, 760, 360] : [640, 160, 400, 360],
+        panels: dual
+            ? [{ id: 'voiceA', title: 'MAIN', w: 380 }, { id: 'voiceB', title: 'SUB' }]
+            : [{ id: 'voiceA', title: 'VFO-A' }],
+    };
+}
+
+const VOICE_STEPS = [[1, '1 Hz'], [10, '10 Hz'], [100, '100 Hz'], [1000, '1 kHz'], [10000, '10 kHz'], [100000, '100 kHz']];
+const MIC_SVG = '<svg viewBox="0 0 16 16" width="64" height="64" fill="currentColor" aria-hidden="true">'
+    + '<path d="M5 3a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"/>'
+    + '<path d="M3.5 6.5A.5.5 0 0 1 4 7v1a4 4 0 0 0 8 0V7a.5.5 0 0 1 1 0v1a5 5 0 0 1-4.5 4.975V15h3a.5.5 0 0 1 0 1h-7a.5.5 0 0 1 0-1h3v-2.025A5 5 0 0 1 3 8V7a.5.5 0 0 1 .5-.5"/></svg>';
+
+// The ids are Classic's (voiceMicBtnA and so on): voice-control.js finds the
+// controls by them. It shows the container once it has bound the button.
+function voicePanel(body, vfo, name) {
+    const box = h('div', 'rp-voice');
+    box.id = 'voiceMicContainer' + vfo;
+    box.style.display = 'none';
+    const row = h('div', 'rp-voice-row');
+    const step = h('select', 'rp-voice-step');
+    step.id = 'voiceNudgeStepSelect' + vfo;
+    step.title = `Voice nudge step: how far "tune up" and "tune down" move ${name}`;
+    step.setAttribute('aria-label', `${name} voice nudge step size`);
+    for (const [hz, text] of VOICE_STEPS) {
+        const o = h('option', null, text);
+        o.value = String(hz);
+        step.append(o);
+    }
+    const btn = h('button', 'voice-mic-btn btn-outline-danger');
+    btn.type = 'button';
+    btn.id = 'voiceMicBtn' + vfo;
+    btn.title = `Hold to give a ${name} voice command (right-click for the command list)`;
+    btn.setAttribute('aria-label', `Voice command ${name}, hold to speak`);
+    btn.innerHTML = MIC_SVG;
+    row.append(step, btn);
+    const heard = h('div', 'rp-voice-heard');
+    heard.id = 'voiceLastHeard' + vfo;
+    heard.setAttribute('aria-live', 'polite');
+    box.append(row, heard);
+    body.append(box);
+}
+
 // The pop-out pages' own window controls mean nothing in a frame: the panel
 // window has its own title, close and tear-off.
 const EMBED_CSS = `
@@ -1073,6 +1125,26 @@ export function startYaesuWindows(windows, ctx) {
     // AFSK or keying FSK from the app. Left for Colin's decision.
     const rttySend = slot('rtty', 'rttySend');
     if (rttySend) note(rttySend, 'Not built. The radio has no CAT command that sends RTTY text, so sending needs AFSK audio or FSK keying from YWC. For now, send RTTY from your RTTY program.');
+
+    // ---- voice (only when radio-panel-yaesu.js added the VOICE window) ----
+    const voiceA = slot('voice', 'voiceA');
+    if (voiceA) {
+        voicePanel(voiceA, 'A', rxName('A'));
+        const voiceB = slot('voice', 'voiceB');
+        if (voiceB) voicePanel(voiceB, 'B', rxName('B'));
+        note(voiceA, 'Hold a mic key and speak, then let go. Right-click it for the list of commands.');
+        const setup = h('a', 'rp-wkey rp-voice-setup', 'VOICE SETUP');
+        setup.href = '/voice-setup';
+        setup.title = 'Test each word, and set the voice options';
+        voiceA.append(setup);
+        // A panel's body is only in the page while its window is open, and
+        // voice-control.js finds the mic keys by id, so it looks each time a
+        // voice panel is shown (it binds a key only once).
+        const scan = shown => { if (shown) window.ywcVoice?.scan(); };
+        shows['voice/voiceA'] = scan;
+        if (voiceB) shows['voice/voiceB'] = scan;
+        scan(true);
+    }
 
     // ---- placeholders for the windows still to come ----------------------
     for (const g of YAESU_WINDOWS)

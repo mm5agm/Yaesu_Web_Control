@@ -3965,6 +3965,14 @@ Both lists are read once when the Settings page opens, so a microphone or headse
 
 After restart, you should see a **mic button on the Index page beside each VFO panel** — VFO A's next to VFO A's band/mode controls, and (on dual-receiver radios) VFO B's next to VFO B's. If you don't see them, jump to [§17.4 Troubleshooting](#174-troubleshooting).
 
+The mic buttons are on every main view:
+
+- **Classic** (the Index page): beside each VFO panel, as above.
+- **Experimental UI**: inside the **VFO A** and **VFO B** panels.
+- **Radio**: press the **VOICE** key under WINDOWS. The VOICE window has a mic for MAIN and, on dual-receiver radios, one for SUB, each with its step size, plus a **VOICE SETUP** link. The key only appears when voice control is on.
+
+They all work the same way, and right-clicking any of them shows the command list.
+
 ### 17.3 Using the mic buttons
 
 Each mic button is a **press-and-hold** control — it doesn't latch. The two VFOs' buttons are independent, but only one can be listening at a time (there's a single speech engine underneath); holding one button while the other is already listening simply has no effect until you release the first.
