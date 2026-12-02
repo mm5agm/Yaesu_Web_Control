@@ -110,6 +110,9 @@ namespace Yaesu_Web_Control.Services.Voice
                 // Version 13 has every dropdown mode, "ritty", no "see double you".
                 if (config.Version < 13)
                     MigrateToV13(config);
+                // Version 14 added 2 m and 70 cm band words.
+                if (config.Version < 14)
+                    MigrateToV14(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -452,6 +455,17 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 13;
         }
 
+        /// <summary>
+        /// v13 -> v14: "two metres" and "seventy centimetres" band words. English
+        /// packs only: see <see cref="VoiceBandWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV14(VoicePhrasesConfig config)
+        {
+            if (config.SetBand?.Vocabulary != null)
+                VoiceBandWords.AddToEnglishPack(config.SetBand.Vocabulary);
+            config.Version = 14;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
@@ -462,7 +476,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // v11 took "oh" out of the decimal digits: see MigrateToV11.
             // v12 took "mega hertz" out (same sound as "megahertz"): see MigrateToV12.
             // v13: every dropdown mode, "ritty", no "see double you": see MigrateToV13.
-            Version = 13,
+            // v14: 2 m and 70 cm band words: see MigrateToV14.
+            Version = 14,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -518,6 +533,8 @@ namespace Yaesu_Web_Control.Services.Voice
                     ["10"]  = ["ten metres",       "one zero metres"],
                     ["6"]   = ["six metres"],
                     ["4"]   = ["four metres"],
+                    ["2"]   = ["two metres"],
+                    ["70"]  = ["seventy centimetres"],
                 },
             },
             Macros = new()

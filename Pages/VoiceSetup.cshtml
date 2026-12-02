@@ -90,6 +90,11 @@
         #vsHear[aria-pressed="true"] { background: var(--vs-blue); border-color: var(--vs-blue); color: #fff; }
         .vs-tile.vs-hear .vs-state { color: var(--vs-blue); }
         .vs-tile.vs-noclip { opacity: 0.55; }
+        #vsNotForMe[aria-pressed="true"] { background: var(--vs-orange); border-color: var(--vs-orange); color: #fff; }
+        .vs-tile.vs-hide { border-style: dashed; border-color: var(--vs-orange); }
+        .vs-tile.vs-hide .vs-state { color: var(--vs-orange); }
+        #vsShowHidden.vs-confirm { background: var(--vs-orange); border-color: var(--vs-orange); color: #fff; }
+        #vsUndo[hidden], #vsShowHidden[hidden] { display: none; }
         #vsClear { margin-left: auto; border-color: var(--vs-red); }
         #vsClear.vs-confirm { background: var(--vs-red); color: #fff; }
         #vsStop { border-color: var(--vs-red); background: var(--vs-red); color: #fff; }
@@ -147,11 +152,11 @@
 
     <div id="vsGridPanel" hidden>
         <span>Columns</span>
-        <button type="button" id="vsColsDown" aria-label="Fewer columns">âˆ’</button>
+        <button type="button" id="vsColsDown" aria-label="Fewer columns">−</button>
         <output id="vsCols" aria-live="polite">3</output>
         <button type="button" id="vsColsUp" aria-label="More columns">+</button>
         <span>Rows</span>
-        <button type="button" id="vsRowsDown" aria-label="Fewer rows">âˆ’</button>
+        <button type="button" id="vsRowsDown" aria-label="Fewer rows">−</button>
         <output id="vsRows" aria-live="polite">3</output>
         <button type="button" id="vsRowsUp" aria-label="More rows">+</button>
         <span id="vsTooSmall" hidden>The words are getting small. Try fewer columns or rows.</span>
@@ -164,6 +169,9 @@
         <button type="button" id="vsTestPage">Test this page</button>
         <button type="button" id="vsStop" hidden>Stop testing</button>
         <button type="button" id="vsHear" aria-pressed="false">Hear tries</button>
+        <button type="button" id="vsNotForMe" aria-pressed="false">Not for me</button>
+        <button type="button" id="vsUndo" hidden>Undo</button>
+        <button type="button" id="vsShowHidden" hidden>Show hidden</button>
         <button type="button" id="vsGridSize" aria-expanded="false" aria-controls="vsGridPanel">Grid size</button>
         <button type="button" id="vsClear">Clear results</button>
     </div>
