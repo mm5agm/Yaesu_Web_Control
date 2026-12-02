@@ -128,6 +128,30 @@ public class VoiceSetupCatalogTests
         Assert.Equal(["u s b", "upper sideband", "c w", "mode"], Group("modes").Words);
 
     [Fact]
+    public void Mode_tiles_are_labelled_and_ordered_like_the_dropdown()
+    {
+        var pack = Pack();
+        pack.SetMode.Vocabulary = VoiceModeWords.Defaults();
+        var tiles = VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(pack, null, "FTDX101MP"), "modes")!.Tiles;
+        var labels = tiles.Where(t => t.Label != null).Select(t => t.Label).Distinct().ToList();
+        Assert.Equal(["LSB", "USB", "CW-U", "CW-L", "FM", "FM-N", "AM", "AM-N", "RTTY-L", "RTTY-U",
+            "DATA-L", "DATA-U", "DATA-FM", "D-FM-N", "PSK"], labels);   // 15, as in the dropdown
+        Assert.Equal("RTTY-L", tiles.Single(t => t.Word == "ritty").Label);
+        Assert.DoesNotContain(tiles, t => t.Word == "see double you");
+        Assert.Null(tiles.Single(t => t.Word == "mode").Label);
+    }
+
+    [Fact]
+    public void FT991A_mode_tiles_have_C4FM_not_PSK()
+    {
+        var pack = Pack();
+        pack.SetMode.Vocabulary = VoiceModeWords.Defaults();
+        var labels = VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(pack, null, "FT-991A"), "modes")!.Tiles.Select(t => t.Label).ToList();
+        Assert.Contains("C4FM", labels);
+        Assert.DoesNotContain("PSK", labels);
+    }
+
+    [Fact]
     public void Bands_follow_the_radio()
     {
         Assert.Contains("four metres", Group("bands").Words);

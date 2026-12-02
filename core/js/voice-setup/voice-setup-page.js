@@ -105,7 +105,17 @@ function tileButton(g, tile) {
     b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.nearly ? ' vs-nearly' : view.state === 'failed' ? ' vs-failed'
         : view.state === 'partial' ? ' vs-partial' : '');
     b.dataset.word = tile.word;
-    b.setAttribute('aria-label', view.aria + (tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
+    b.setAttribute('aria-label', (tile.label ? `${tile.label}: ` : '') + view.aria
+        + (!tile.label && tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
+    if (tile.label) b.classList.add('vs-labelled');
+
+    // A mode tile is headed with the mode as the mode list names it ("DATA-U").
+    let label = null;
+    if (tile.label) {
+        label = document.createElement('span');
+        label.className = 'vs-label';
+        label.textContent = tile.label;
+    }
 
     const word = document.createElement('span');
     word.className = 'vs-word';
@@ -131,6 +141,7 @@ function tileButton(g, tile) {
         dots.append(dot);
     }
 
+    if (label) b.append(label);
     b.append(word, st, dots);
     if (view.heardInstead) {
         const inst = document.createElement('span');
@@ -139,7 +150,7 @@ function tileButton(g, tile) {
         b.append(inst);
     }
     // One small line under the dots: what it heard instead, else what the word is for.
-    else if (tile.uses?.length) {
+    else if (tile.uses?.length && !tile.label) {
         const uses = document.createElement('span');
         uses.className = 'vs-uses';
         uses.textContent = usesLine(tile.uses);

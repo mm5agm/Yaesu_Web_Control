@@ -107,6 +107,9 @@ namespace Yaesu_Web_Control.Services.Voice
                 // Version 12 took "mega hertz" out: it's the same sound as "megahertz".
                 if (config.Version < 12)
                     MigrateToV12(config);
+                // Version 13 has every dropdown mode, "ritty", no "see double you".
+                if (config.Version < 13)
+                    MigrateToV13(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -437,6 +440,18 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 12;
         }
 
+        /// <summary>
+        /// v12 -> v13: every mode in the mode dropdown, "ritty" for RTTY, and no
+        /// "see double you". English packs only: see
+        /// <see cref="VoiceModeWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV13(VoicePhrasesConfig config)
+        {
+            if (config.SetMode?.Vocabulary != null)
+                VoiceModeWords.AddToEnglishPack(config.SetMode.Vocabulary);
+            config.Version = 13;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
@@ -446,7 +461,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // v10 added 2 m, 70 cm and digit-by-digit whole MHz: see MigrateToV10.
             // v11 took "oh" out of the decimal digits: see MigrateToV11.
             // v12 took "mega hertz" out (same sound as "megahertz"): see MigrateToV12.
-            Version = 12,
+            // v13: every dropdown mode, "ritty", no "see double you": see MigrateToV13.
+            Version = 13,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -474,17 +490,8 @@ namespace Yaesu_Web_Control.Services.Voice
             SetMode = new()
             {
                 Triggers   = ["mode", "set mode"],
-                Vocabulary = new()
-                {
-                    ["USB"]    = ["u s b", "upper sideband"],
-                    ["LSB"]    = ["l s b", "lower sideband"],
-                    ["CW-U"]   = ["c w", "see double you"],
-                    ["AM"]     = ["a m"],
-                    ["FM"]     = ["f m"],
-                    ["DATA-U"] = ["data", "digital"],
-                    ["DATA-L"] = ["data l"],
-                    ["RTTY-L"] = ["r t t y"],
-                },
+                // Every mode in the mode dropdown: see VoiceModeWords.
+                Vocabulary = VoiceModeWords.Defaults(),
             },
             SetBand = new()
             {
