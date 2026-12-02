@@ -96,7 +96,7 @@ Each adopted change goes through the normal pack save, so a snapshot is taken an
 **Tiles are words, not frequencies.** A frequency is spoken as words from a short list, so we test those words once each:
 
 - Whole-MHz words, taken from the active pack's `SetFrequency.Mhz` phrases, split into single words: one to twenty, thirty, fifty, seventy, and so on. "Twenty one" doesn't need its own tile: once "twenty" and "one" work, so does "twenty one".
-- The digit words in `FracDigits`: zero, oh, one to nine. Words already tested as whole-MHz words aren't repeated.
+- The digit words in `FracDigits`: zero, one to nine. Words already tested as whole-MHz words aren't repeated.
 - The decimal word in `Point` (§7.2).
 - The unit word in `Megahertz`.
 - The start words in `SetFrequency.Triggers`: "tune to", "set frequency to".
