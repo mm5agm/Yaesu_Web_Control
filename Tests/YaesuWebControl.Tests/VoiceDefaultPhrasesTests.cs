@@ -28,9 +28,23 @@ public class VoiceDefaultPhrasesTests
         Assert.True(frac.Success, "FracDigits not found in BuildDefaults");
         Assert.Contains("\"zero\"", frac.Groups[1].Value);
         Assert.DoesNotContain("\"oh\"", frac.Groups[1].Value);
-        Assert.Contains("Version = 11,", src);
         Assert.Contains("if (config.Version < 11)", src);
         Assert.Contains("MigrateToV11(config);", src);
+    }
+
+    // "mega hertz" was taken out in pack v12: it is the same sound as
+    // "megahertz", so Voice Setup showed two tiles for one word.
+    [Fact]
+    public void Megahertz_is_said_one_way()
+    {
+        var src = File.ReadAllText(Locate("Services/Voice/VoicePhraseStore.cs"));
+        var mhz = Regex.Match(src, @"Megahertz\s*=\s*\[([^\]]*)\]");
+        Assert.True(mhz.Success, "Megahertz not found in BuildDefaults");
+        Assert.Contains("\"megahertz\"", mhz.Groups[1].Value);
+        Assert.DoesNotContain("\"mega hertz\"", mhz.Groups[1].Value);
+        Assert.Contains("Version = 12,", src);
+        Assert.Contains("if (config.Version < 12)", src);
+        Assert.Contains("MigrateToV12(config);", src);
     }
 
     // (scope, phrase): scope is "" for phrases said on their own, or the
