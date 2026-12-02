@@ -440,7 +440,9 @@ namespace Yaesu_Web_Control.Services.Voice
         /// state was active before. Reuses the single live engine (rather
         /// than spinning up a second SpeechRecognitionEngine) so it can't
         /// fight the main recogniser over exclusive audio-device access.
-        /// Returns (matched, heardText, confidence, error, audio). Audio is a WAV
+        /// Returns (matched, heardText, confidence, error, audio). When nothing
+        /// matched, heardText and confidence are the engine's best guess, if it
+        /// had one, so a caller can say "too unsure". Audio is a WAV
         /// of what the engine heard on this try, or null if it heard nothing.
         /// </summary>
         public async Task<(bool Matched, string? Heard, float? Confidence, string? Error, byte[]? Audio)> TryPhraseAsync(
@@ -520,16 +522,28 @@ namespace Yaesu_Web_Control.Services.Voice
                         // Speech the engine couldn't match comes back as null, but the
                         // rejected event still carries its audio for playback.
                         byte[]? rejectedWav = null;
-                        EventHandler<SpeechRecognitionRejectedEventArgs> onRejected = (_, e) => rejectedWav = ToWav(e.Result?.Audio);
+                        // Its best guess too: the right word guessed unsure is a near miss
+                        // worth showing ("too unsure"), not the same as hearing nothing.
+                        string? rejectedGuess = null;
+                        float? rejectedConfidence = null;
+                        EventHandler<SpeechRecognitionRejectedEventArgs> onRejected = (_, e) =>
+                        {
+                            rejectedWav = ToWav(e.Result?.Audio);
+                            var alt = e.Result?.Alternates?.FirstOrDefault();
+                            rejectedGuess = string.IsNullOrWhiteSpace(alt?.Text) ? null : alt.Text;
+                            rejectedConfidence = rejectedGuess == null ? null : alt?.Confidence;
+                        };
                         engine.SpeechRecognitionRejected += onRejected;
                         try
                         {
                             while (true)
                             {
                                 var left = timeout - listened.Elapsed;
-                                if (left < TryMinListen) { result = null; rejectedWav = null; break; }
+                                if (left < TryMinListen) { result = null; rejectedWav = null; rejectedGuess = null; rejectedConfidence = null; break; }
                                 engine.BabbleTimeout = left;
                                 rejectedWav = null;
+                                rejectedGuess = null;
+                                rejectedConfidence = null;
                                 _tryListening = true;
                                 try { result = _tryCancelled ? null : await Task.Run(() => engine.Recognize(left)); }
                                 finally { _tryListening = false; }
@@ -552,7 +566,7 @@ namespace Yaesu_Web_Control.Services.Voice
                         {
                             _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech){Audio}",
                                 rejectedWav != null ? ", rejected speech kept for playback" : "");
-                            return (false, null, null, (string?)null, rejectedWav);
+                            return (false, rejectedGuess, rejectedConfidence, (string?)null, rejectedWav);
                         }
                         _logger.LogInformation("[Voice] Try-it: Recognize() returned Text=\"{Text}\" Confidence={Confidence} Grammar={Grammar}",
                             result.Text, result.Confidence, result.Grammar?.Name);

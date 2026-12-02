@@ -3919,7 +3919,7 @@ A few notes on phrasing:
 - **Spell out mode letters.** Say "U S B" (three letters), not "USB" as a word — the speech engine handles letter-by-letter spelling much more reliably for short acronyms.
 - **Fractional frequencies are spoken digit-by-digit** after "point". "Fourteen point zero seven four" parses as 14.074, not "fourteen point seventy-four". Say "zero", not "oh": "oh" was taken out in v2.5.7-pre2 because the speech engine confused it with "two".
 - **"megahertz" is optional.** Both "set frequency to fourteen point zero seven four megahertz" and "tune to fourteen point zero seven four" work — say it or skip it.
-- **MHz only — no kHz.** The grammar recognises frequencies in whole-or-decimal **megahertz**, from 1 MHz up to 71 MHz (covering HF + 6 m + 4 m), plus 144 to 148 MHz (2 m) and 430 to 450 MHz (70 cm) on radios that have them (*new in v2.5.7-pre2*). Whole megahertz can also be said digit by digit: "tune to one four point zero seven four" works as well as "tune to fourteen point zero seven four", and 2 m and 70 cm can be "one four four", "one forty four" or "one hundred and forty four". A voice pack saved by an older version gets the new words when YWC loads it; your own words are kept. It does **not** recognise kilohertz input. If you say something the grammar can't parse — e.g. "tune to thirty kilohertz" — the engine will fuzzy-match to the nearest valid in-range phrase ("tune to thirty point eight") and act on that instead. **Listen to the spoken confirmation** that follows every command: it tells you exactly what got recognised, which is the safety net against misrecognition. For sub-MHz tuning (LF, MF, the 30 kHz lower limit on the FTdx101), use the mouse or the keyboard-driven frequency display instead — see §16.7.
+- **MHz only — no kHz.** The grammar recognises frequencies in whole-or-decimal **megahertz** on HF, 6 m and 4 m, plus 144 to 148 MHz (2 m) and 430 to 450 MHz (70 cm) on radios that have them (*new in v2.5.7-pre2*). **Only whole MHz in or at the edge of an amateur band can be said**: 1, 2, 3, 4, 5, 7, 10, 14, 18, 21, 24, 28, 29, 50 to 54 and 70, plus 144 to 148 and 430 to 450 (*new in v2.5.7-pre2*). The speech engine mixes up "-teen" and "-ty" words (fifteen and fifty, thirteen and thirty), so the in-between MHz are left out: "tune to fifteen point two" isn't a command, and "fourteen" can't turn into "forty". For a frequency outside the ham bands, use the keyboard or the mouse. Whole megahertz can also be said digit by digit: "tune to one four point zero seven four" works as well as "tune to fourteen point zero seven four", and 2 m and 70 cm can be "one four four", "one forty four" or "one hundred and forty four". A voice pack saved by an older version gets the new words when YWC loads it; your own words are kept. It does **not** recognise kilohertz input. If you say something the grammar can't parse — e.g. "tune to thirty kilohertz" — the engine will fuzzy-match to the nearest valid phrase (perhaps "tune to three point eight") and act on that instead. **Listen to the spoken confirmation** that follows every command: it tells you exactly what got recognised, which is the safety net against misrecognition. For sub-MHz tuning (LF, MF, the 30 kHz lower limit on the FTdx101), use the mouse or the keyboard-driven frequency display instead — see §16.7.
 - **Bands supported:** 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6 and 4 metres. The default frequency picked for each band is roughly the FT8 / digital hangout — adjust with a follow-up "set frequency to …" or "tune up" / "tune down".
 - **Band and step phrases work with or without the lead-in word.** "forty metres" is the same as "go to forty metres", and "ten kilohertz" is the same as "set step to ten kilohertz". Say whichever feels natural.
 - **Digit-form band names for tricky mics/accents.** "twenty metres" and "eighty metres" share the same rhythm, so on a quiet microphone or with a strong accent the speech engine can confuse them. Every band therefore also accepts a **digit form** where the leading word is unmistakable — "two zero metres", "eight zero metres", "four zero metres", and so on. "two" and "eight" sound nothing alike, so these are recognised reliably when the natural form isn't. "top band" is also accepted for 160 m.
@@ -3935,7 +3935,7 @@ A few notes on phrasing:
 - *"Antenna tuning"* — for "tune antenna". This one is a plain acknowledgement rather than a "successful"/"unsuccessful" verdict, because the radio doesn't report whether the tune cycle found a match.
 - If the command was rejected (e.g. frequency out of range), the suffix is *"unsuccessful"* instead.
 
-This is a primary accessibility feature: a partially-sighted operator can drive the radio without watching the screen and hear exactly what happened to each command. The confirmation also doubles as the safety net for misrecognition — if you said "tune to fourteen" but heard *"Move to forty megahertz, successful"*, the spoken readback tells you the engine misheard and you can issue the command again. Confirmations don't name the VFO — you already know which one from which mic button you were holding. Disable in **Settings → Voice Control → Speak confirmation after each voice command** if you find it chatty.
+This is a primary accessibility feature: a partially-sighted operator can drive the radio without watching the screen and hear exactly what happened to each command. The confirmation also doubles as the safety net for misrecognition — if you said "tune to fourteen" but heard *"Move to eighteen megahertz, successful"*, the spoken readback tells you the engine misheard and you can issue the command again. Confirmations don't name the VFO — you already know which one from which mic button you were holding. Disable in **Settings → Voice Control → Speak confirmation after each voice command** if you find it chatty.
 
 ### 17.2 Enabling voice control
 
@@ -4039,19 +4039,20 @@ The **Voice Phrases editor** itself currently only edits the **en-GB** pack in p
 **Testing a word**
 
 1. Click (or tab to and press Space on) a tile. A big **Say "fourteen"** appears, with a beep.
-2. Say the word. You get three tries in a row, each up to 8 seconds. After each one the screen shows **✓ Heard**, **✗ Not heard**, or the word it heard instead.
+2. Say the word. You get three tries in a row, each up to 8 seconds. After each one the screen shows **✓ Heard**, **✗ Not heard**, **~ Nearly**, or the word it heard instead.
 3. The tile then shows the result:
    - **Green ✓ Works**: all three tries were heard, and none was heard as a different word.
    - **Red ✗ Not heard**: at least one try was missed, or heard as another word. If it heard another word, the tile shows it ("heard: forty").
+   - **Orange ~ Nearly**: the speech engine's best guess was the right word, but it wasn't sure enough to act on it (the tile shows how sure, for example "nearly (35%)"). Live voice control would ignore a try like that. Say the word a little more clearly or closer to the mic, or train Windows to your voice (below).
    - **Orange, Not tested**: not tried yet with this mic and language.
 
-   The three dots on a tile are the last three tries: green for heard, red for missed.
+   The three dots on a tile are the last three tries: green for heard, orange for nearly, red for missed.
 
 Each try is heard against all the words in the group, not just the one on the tile. That's how a near miss shows up: if you say "fourteen" and it hears "forty", you know those two sound too alike for this mic.
 
 **The groups**
 
-- **Numbers**: the words every frequency is made of: one to twenty, thirty, forty and so on, the digit words after the point ("zero", "oh"), the decimal word ("point"), "megahertz" and the start words ("tune to"). "Twenty one" has no tile of its own: once "twenty" and "one" work, it does too.
+- **Numbers**: the words every frequency is made of: the whole MHz you can say (only those in the ham bands, see §17.1), the digit words after the point ("zero" to "nine"), the decimal word ("point"), "megahertz" and the start words ("tune to"). "Twenty one" has no tile of its own: once "twenty" and "one" work, it does too.
 - **Whole frequencies**: a few full frequencies said in one go, such as "tune to fourteen point zero seven four megahertz". Words that work alone can still fail in a run. If one fails, check the red Numbers tiles first. 2 m and 70 cm examples appear only on radios that tune those bands.
 - **Modes** and **Bands**: the words for each, and the start word. Bands your radio can't tune are left out.
 
@@ -4066,7 +4067,20 @@ The tiles come from the active voice pack, so if you change a phrase in the **Vo
 
 Results are kept per language and per microphone, in `%APPDATA%\MM5AGM\Yaesu Web Control\Voice\setup-progress.json`, so a new mic starts a fresh set. No recordings are kept.
 
-**If a word keeps failing**, try it a little louder or closer to the mic, or try a quieter room. You can add other words for it in the **Voice Phrases** editor (for example "oh" for zero, or "niner" for nine) and test those. A later version will suggest other words on the page itself.
+**If a word keeps failing**, try it a little louder or closer to the mic, or try a quieter room. You can add other words for it in the **Voice Phrases** editor (for example "niner" for nine) and test those. A later version will suggest other words on the page itself.
+
+**Train Windows to your voice.** Windows has a speech training wizard: you read some sentences aloud, and it learns how you speak. Voice Control uses the same Windows speech engine, so training helps it too, especially with words that come up **~ Nearly**. It takes about 10 minutes. Train with the mic you use for Voice Control, in the room you use it in.
+
+- **Windows 11**: the wizard is still there, but Settings no longer links to it. Press **Win + R**, paste this line and press Enter:
+
+  `C:\Windows\System32\Speech\SpeechUX\SpeechUXWiz.exe UserTraining`
+
+  Or press **Win + R**, type `control /name Microsoft.SpeechRecognition` and press Enter, then click **Train your computer to better understand you**. If it asks you to set up the microphone first, do that.
+- **Windows 10, 8.1 and 7**: **Control Panel → Ease of Access → Speech Recognition → Train your computer to better understand you**.
+
+You can run it more than once; each run adds to what it has learned. Afterwards, test the words that failed again on this page.
+
+**Mac and Linux**: Voice Control and Voice Setup run on the Windows host only (§17), so there's nothing to train on a Mac. If YWC runs on a Mac or Linux host, Voice Control isn't available; a Windows PC running YWC is needed for it.
 
 ---
 
