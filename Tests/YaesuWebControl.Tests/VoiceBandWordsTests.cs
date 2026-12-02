@@ -77,4 +77,27 @@ public class VoiceBandWordsTests
         Assert.False(vocab.ContainsKey("2"));
         Assert.False(vocab.ContainsKey("70"));
     }
+
+    private static VoiceSetupGroup Numbers(string model)
+    {
+        var pack = new VoicePhrasesConfig
+        {
+            SetFrequency = new() { Triggers = ["tune to"], Megahertz = ["megahertz"], Point = ["point"],
+                FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+                Mhz = VoiceMhzWords.Defaults() },
+        };
+        return VoiceSetupCatalog.Find(VoiceSetupCatalog.Build(pack, hz => RadioCapabilities.IsTunableFrequency(model, hz), model), "numbers")!;
+    }
+
+    [Fact]
+    public void Number_tiles_name_only_the_MHz_the_radio_tunes()
+    {
+        var hf = Numbers("FTdx101MP");
+        Assert.DoesNotContain(hf.Tiles, t => t.Uses.Contains("144 MHz") || t.Uses.Contains("430 MHz"));
+        Assert.Contains(hf.Tiles, t => t.Uses.Contains("14 MHz"));
+
+        var vu = Numbers("FT-991A");
+        Assert.Contains(vu.Tiles, t => t.Uses.Contains("144 MHz"));
+        Assert.Contains(vu.Tiles, t => t.Uses.Contains("432 MHz"));
+    }
 }

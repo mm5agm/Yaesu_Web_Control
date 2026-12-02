@@ -53,7 +53,7 @@ namespace Yaesu_Web_Control.Services.Voice
             var groups = new List<VoiceSetupGroup>();
             void Add(VoiceSetupGroup g) { if (g.Tiles.Count > 0) groups.Add(g); }
 
-            Add(NumberGroup(config.SetFrequency ?? new()));
+            Add(NumberGroup(config.SetFrequency ?? new(), canTune));
             Add(FrequencyGroup(config.SetFrequency ?? new(), canTune));
             Add(ModeGroup(config.SetMode, radioModel));
             Add(VocabularyGroup(Bands, "Bands", "Say each band as it's written.",
@@ -102,12 +102,13 @@ namespace Yaesu_Web_Control.Services.Voice
         /// The number words, each once: whole-MHz words split into single words
         /// (once "twenty" and "one" work, "twenty one" does too), then the digit
         /// words after the decimal word, the decimal word, the unit word and the
-        /// words that start a frequency command.
+        /// words that start a frequency command. Only the whole MHz the radio
+        /// can tune: no 144 or 430 MHz words on a radio that stops at 4 m.
         /// </summary>
-        private static VoiceSetupGroup NumberGroup(SetFrequencyPhrases f)
+        private static VoiceSetupGroup NumberGroup(SetFrequencyPhrases f, Func<long, bool>? canTune)
         {
             var tiles = new TileList();
-            foreach (var (key, phrases) in (f.Mhz ?? new()).Where(kv => VoiceHamMhz.IsAllowed(kv.Key)).OrderBy(kv => KeyOrder(kv.Key)))
+            foreach (var (key, phrases) in (f.Mhz ?? new()).Where(kv => VoiceHamMhz.IsAllowed(kv.Key) && TunesMhz(kv.Key, canTune)).OrderBy(kv => KeyOrder(kv.Key)))
                 foreach (var phrase in phrases ?? new())
                     foreach (var word in SplitWords(phrase))
                         if (!NotATile.Contains(word))
@@ -124,6 +125,10 @@ namespace Yaesu_Web_Control.Services.Voice
             return new VoiceSetupGroup(Numbers, "Numbers",
                 "Say each word on its own. These are the words every frequency is made of.", tiles.ToList());
         }
+
+        /// <summary>True when the radio tunes some of this whole MHz (its start or its end).</summary>
+        private static bool TunesMhz(string key, Func<long, bool>? canTune) =>
+            canTune == null || !long.TryParse(key, out var mhz) || canTune(mhz * 1_000_000) || canTune(mhz * 1_000_000 + 999_999);
 
         /// <summary>
         /// Whole frequencies as a last check: words that work alone can still

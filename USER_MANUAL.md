@@ -4066,7 +4066,7 @@ Each try is heard against all the words in the group, not just the one on the ti
 
 **The groups**
 
-- **Numbers**: the words every frequency is made of: the whole MHz you can say (only those in the ham bands, see §17.1), the digit words after the point ("zero" to "nine"), the decimal word ("point"), "megahertz" and the start words ("tune to"). "Twenty one" has no tile of its own: once "twenty" and "one" work, it does too.
+- **Numbers**: the words every frequency is made of: the whole MHz you can say (only those in the ham bands your radio tunes, see §17.1: no 144 or 430 MHz words on a radio that stops at 4 m), the digit words after the point ("zero" to "nine"), the decimal word ("point"), "megahertz" and the start words ("tune to"). "Twenty one" has no tile of its own: once "twenty" and "one" work, it does too.
 - **Whole frequencies**: a few full frequencies said in one go, such as "tune to fourteen point zero seven four megahertz". Words that work alone can still fail in a run. If one fails, check the red Numbers tiles first. 2 m and 70 cm examples appear only on radios that tune those bands.
 - **Modes**: one tile per mode word, in the same order as the mode list on the main page. Each tile is headed with the mode as the list names it (**DATA-U**, **RTTY-L**, **D-FM-N**), with the word to say underneath, such as "data upper" or "ritty". A mode with two words has two tiles. PSK appears on most radios; the FT-991A has C4FM instead.
 - **Bands**: the words for each band, and the start word. Bands your radio can't tune are left out: "two metres" and "seventy centimetres" show only on a radio with 2 m and 70 cm, such as the FT-991A.
