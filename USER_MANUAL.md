@@ -3889,6 +3889,8 @@ YWC includes hands-free voice control of common operating actions. **Each VFO ha
 
 Voice control is **off by default** — it has to be turned on in Settings before the mic buttons appear (see [§17.2](#172-enabling-voice-control)).
 
+> **You must teach Windows your voice before Voice Control will work well.** Windows' speech engine has to learn how you speak, and it learns by having you read sentences aloud in its training wizard. This takes time, so set some aside. Without it, numbers in particular get misheard or ignored. It's step 6 in [§17.2](#172-enabling-voice-control).
+
 ### 17.1 What you can say
 
 Every command below targets whichever VFO's mic button you're holding down — a command spoken into VFO B's button only ever touches VFO B, and vice versa. The phrases are the built-in English (UK) defaults; they're editable (see [§17.6](#176-adding-your-own-commands)), so if your installation has custom phrases, "Settings → Voice Control → Voice Phrases" is the definitive list, not this table.
@@ -3944,6 +3946,18 @@ This is a primary accessibility feature: a partially-sighted operator can drive 
 3. Tick **Enable voice control**, then click **Save Settings**. Every long section on the Settings page now has its own **Save Settings** button, so you can save in place without scrolling to the bottom — the one in the Voice Control section sits just above the Voice Phrases editor.
 4. **Restart YWC.** The speech engine is loaded once at startup; the toggle takes effect on the next launch.
 5. Confirm the **Windows speech recognition pack for your active language** is installed. Open Windows → Settings → Time &amp; Language → Speech and check the installed-languages list. The active language defaults to English (United Kingdom) — if it isn't listed, install it from there (most UK Windows installs already have it). The **Active language** dropdown in the Voice Control section lets you switch to any other installed language pack (see [§17.7](#177-more-languages)).
+6. **Teach Windows your voice. This is required, and it takes time.** Windows' speech engine doesn't know your voice until you train it: the training wizard has you read sentences aloud and learns how you speak. Voice Control uses that engine, so without training it mishears words (fifteen as thirteen, for example) or isn't sure enough to act on them. Set aside time to do it in one go. Use the microphone you'll use for Voice Control, in the room you'll use it in.
+
+   - **Windows 11**: the wizard is still there, but Settings no longer links to it. Press **Win + R**, paste this line and press Enter:
+
+     `C:\Windows\System32\Speech\SpeechUX\SpeechUXWiz.exe UserTraining`
+
+     Or press **Win + R**, type `control /name Microsoft.SpeechRecognition` and press Enter, then click **Train your computer to better understand you**. If it asks you to set up the microphone first, do that.
+   - **Windows 10, 8.1 and 7**: **Control Panel → Ease of Access → Speech Recognition → Train your computer to better understand you**.
+
+   You can run it more than once; each run adds to what it has learned. A new microphone or a different room may need another run. When it's done, test your words on the **Voice Setup** page (§17.8).
+
+   **Mac and Linux**: Voice Control runs on the Windows host only, so there's nothing to train on a Mac. On a Mac or Linux host, Voice Control isn't available; it needs YWC running on a Windows PC.
 
 **Choosing the microphone and speaker.** The Voice Control section also lets you pick which **microphone** the recogniser listens to and which **speaker** the spoken confirmations play through, each with a **Test** button. Leave them on the Windows defaults to follow your system settings — but if your default output is tied up by another program (WSJT-X, rig audio) you may never hear the confirmations, so it's worth picking your own speakers here. Picking a device in YWC does **not** change your Windows defaults.
 
@@ -4032,7 +4046,7 @@ The **Voice Phrases editor** itself currently only edits the **en-GB** pack in p
 
 (*new in v2.5.7-pre2*)
 
-**Voice Setup** shows every voice word as a big tile, so you can test each one with your own voice, your own mic and your own room. Open it from **Settings → Voice Control → Open Voice Setup**, or go to `/voice-setup`. Voice control must be turned on, and the Windows speech pack for the active language installed (§17.2).
+**Voice Setup** shows every voice word as a big tile, so you can test each one with your own voice, your own mic and your own room. Open it from **Settings → Voice Control → Open Voice Setup**, or go to `/voice-setup`. Voice control must be turned on, and the Windows speech pack for the active language installed (§17.2). **Teach Windows your voice first** (§17.2, step 6): untrained, most number words fail.
 
 **Nothing is sent to the radio from this page.** It only listens and shows what it heard, so it's safe to test any word.
 
@@ -4069,18 +4083,7 @@ Results are kept per language and per microphone, in `%APPDATA%\MM5AGM\Yaesu Web
 
 **If a word keeps failing**, try it a little louder or closer to the mic, or try a quieter room. You can add other words for it in the **Voice Phrases** editor (for example "niner" for nine) and test those. A later version will suggest other words on the page itself.
 
-**Train Windows to your voice.** Windows has a speech training wizard: you read some sentences aloud, and it learns how you speak. Voice Control uses the same Windows speech engine, so training helps it too, especially with words that come up **~ Nearly**. It takes about 10 minutes. Train with the mic you use for Voice Control, in the room you use it in.
-
-- **Windows 11**: the wizard is still there, but Settings no longer links to it. Press **Win + R**, paste this line and press Enter:
-
-  `C:\Windows\System32\Speech\SpeechUX\SpeechUXWiz.exe UserTraining`
-
-  Or press **Win + R**, type `control /name Microsoft.SpeechRecognition` and press Enter, then click **Train your computer to better understand you**. If it asks you to set up the microphone first, do that.
-- **Windows 10, 8.1 and 7**: **Control Panel → Ease of Access → Speech Recognition → Train your computer to better understand you**.
-
-You can run it more than once; each run adds to what it has learned. Afterwards, test the words that failed again on this page.
-
-**Mac and Linux**: Voice Control and Voice Setup run on the Windows host only (§17), so there's nothing to train on a Mac. If YWC runs on a Mac or Linux host, Voice Control isn't available; a Windows PC running YWC is needed for it.
+**If words still come up ~ Nearly or Not heard**, run the Windows voice training again ([§17.2](#172-enabling-voice-control), step 6). Each run adds to what it has learned. Then test the failed words again here.
 
 ---
 

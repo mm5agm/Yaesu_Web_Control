@@ -42,6 +42,8 @@
         .vs-sub { flex: 0 0 auto; display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; padding: 0.4rem 1.2rem 0; }
         #vsHow { font-size: 1.2rem; }
         #vsHint { font-size: 1.2rem; }
+        #vsTrain { flex-basis: 100%; font-size: 1.1rem; }
+        #vsTrain code { word-break: break-all; color: inherit; }
         #vsSummary { color: var(--vs-muted); font-size: 1.1rem; }
         #vsMessage { margin-left: auto; font-size: 1.2rem; font-weight: 600; color: var(--vs-green); }
         #vsMessage.vs-error { color: var(--vs-red); }
@@ -127,12 +129,13 @@
     <div id="vsOff" hidden>
         <strong id="vsOffTitle">Voice Setup can't start.</strong>
         <span id="vsOffText"></span>
-        <a href="/Settings#tab-voice">Open Settings â†’ Voice</a>
+        <a href="/Settings#tab-voice">Open Settings → Voice</a>
     </div>
 
     <nav id="vsGroups" aria-label="Word groups"></nav>
     <div class="vs-sub">
         <span id="vsHow"><strong>Tap a tile and say its word after each beep.</strong> A word works when its last 3 tries are heard. Every try is saved, so you can stop and come back.</span>
+        <span id="vsTrain"><strong>First time?</strong> Teach Windows your voice before testing: it takes a while, but without it most number words fail. Press Win + R and run <code>C:\Windows\System32\Speech\SpeechUX\SpeechUXWiz.exe UserTraining</code> (manual §17.2, step 6).</span>
         <span id="vsHint"></span>
         <span id="vsSummary" aria-live="polite"></span>
         <span id="vsMessage" aria-live="assertive"></span>
