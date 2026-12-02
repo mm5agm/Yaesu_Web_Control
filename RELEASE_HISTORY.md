@@ -12,6 +12,38 @@ a different and much older format.
 
 ---
 
+## 2026-12-02 - v2.5.7-pre2 (pre-release)
+
+*A new Voice Setup page tests each voice word one by one, voice can now reach 2 m and 70 cm on radios that have them, and the RTTY tuner no longer freezes on start. Everything in v2.5.7-pre1 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice Setup: test your words** [§17.8](USER_MANUAL.md#178-voice-setup-test-your-words)
+
+- A new page, opened from Settings → Voice Control. Every word you can say is a big tile: tap it, say the word up to 3 times, and the tile goes green (**Works**), red (**Not heard**, with what it heard instead, such as "heard: forty") or orange (**Nearly**, the right word but not sure enough to act on).
+- Groups: **Numbers**, **Whole frequencies**, **Modes** (in the same order as the mode list) and **Bands**. Only the bands and MHz your radio can tune are shown.
+- Choose the grid size, from 1 × 1 up to 6 × 6 tiles. Big tiles suit switch and eye-gaze users.
+- Results are saved after every try, so you can stop and carry on later.
+- **Hear tries** plays back what the program heard on a tile's last try. **Test this page** listens for any word on the page.
+- **Not for me** hides a tile for a word you'd never say, and takes it out of your voice words so it can't be heard by mistake. A word stays if it's the only way to say something. **Undo** and **Show hidden** bring tiles back.
+
+**Teach Windows your voice first** [§17.2](USER_MANUAL.md#172-enabling-voice-control)
+
+- Voice control works much better after Windows Speech Recognition training, which takes about 15 minutes. The manual, Settings and the Voice Setup page now say how to start it. Without it, the speech engine mishears number words such as fifteen and thirteen.
+
+**Voice words** [§17.1](USER_MANUAL.md#171-what-you-can-say)
+
+- Frequencies on 2 m and 70 cm can now be said, such as "tune to one four four point one seven four megahertz", and the bands as "two metres" and "seventy centimetres". Only on a radio that tunes them, such as the FT-991A.
+- Whole MHz can be said digit by digit too: "one four point zero seven four" for 14.074.
+- Only whole MHz in the ham bands are listened for, so fewer numbers get mixed up.
+- New mode words, so every mode in the mode list can be said, including "ritty" for RTTY.
+- "oh" for zero and "mega hertz" are gone; they were heard by mistake. Use "zero" and "megahertz".
+- The band command won't send a band the radio can't tune.
+
+**Fixes**
+
+- The RTTY tuner could freeze after starting, until YWC was restarted. The capture device was opened twice at once. Thanks to Bruce VK2RT, whose log showed it.
+
+---
+
 ## 2026-12-01 - v2.5.7-pre1 (pre-release)
 
 *Spot Map lines follow the great circle, the short or the long way round. Everything in v2.5.6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
