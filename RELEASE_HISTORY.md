@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-02 - v2.5.7-pre3 (pre-release)
+
+*Voice control now works on the Experimental UI and the Radio page, not just Classic. Everything in v2.5.7-pre2 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice control on every view** [§17.2](USER_MANUAL.md#172-enabling-voice-control)
+
+- **Experimental UI:** the mic buttons in the VFO A and VFO B panels now work. Before, they stayed hidden.
+- **Radio:** a new **VOICE** key under WINDOWS opens a window with a mic for MAIN and, on dual-receiver radios, SUB. Each has its step size and shows what was last heard. There is a **VOICE SETUP** link too. The key only appears when voice control is on in Settings.
+- Right-click any mic, on any view, for the list of commands you can say.
+
+---
+
 ## 2026-12-02 - v2.5.7-pre2 (pre-release)
 
 *A new Voice Setup page tests each voice word one by one, voice can now reach 2 m and 70 cm on radios that have them, and the RTTY tuner no longer freezes on start. Everything in v2.5.7-pre1 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
