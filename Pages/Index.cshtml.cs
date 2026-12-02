@@ -133,6 +133,11 @@ namespace Yaesu_Web_Control.Pages
         // value before it can fetch/receive anything.
         public long VoiceNudgeStepHzA { get; set; } = 10_000;
         public long VoiceNudgeStepHzB { get; set; } = 10_000;
+        // Voice control on (Settings > Voice Control). Windows only: SAPI does
+        // the recognising, so the CAT-only host never shows the mic keys.
+        // The Radio page uses it; Classic and Experimental read the setting in
+        // their layouts.
+        public bool VoiceEnabled { get; set; }
 
         public RadioStateService RadioState => _radioStateService;
 
@@ -154,6 +159,9 @@ namespace Yaesu_Web_Control.Pages
 
             // Load app button visibility and names
             var settings = await _settingsService.GetSettingsAsync();
+#if WINDOWS
+            VoiceEnabled = settings.VoiceControlEnabled;
+#endif
             // In Docker the buttons can't start anything: the container has no
             // desktop and none of the user's programs, so they're hidden there.
             var canLaunchApps = !HostRuntime.IsContainer;

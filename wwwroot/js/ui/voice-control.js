@@ -12,9 +12,18 @@
 // is being reported; a button ignores updates that aren't its own so the
 // other button doesn't flicker.
 //
-// window.ywcVoiceEnabled (server-rendered in _Layout.cshtml) gates whether
-// any mic button is shown at all. VFO B's button is additionally hidden on
-// single-receiver radios via #vfoRow's data-single-receiver attribute.
+// window.ywcVoiceEnabled (server-rendered in _Layout.cshtml, _FlexLayout.cshtml
+// and RadioPanel.cshtml) gates whether any mic button is shown at all. VFO B's
+// button is additionally hidden on single-receiver radios via #vfoRow's
+// data-single-receiver attribute.
+//
+// The mic buttons need not exist when this script runs. Classic has them in
+// the page; Experimental clones them from <template>s when its dock mounts the
+// VFO panels (ywc-flex-template-mounted), and can mount a panel again after it
+// is closed; the Radio page builds them inside its VOICE window. So binding is
+// a scan that can run any number of times: a button is bound once
+// (data-voice-bound), and window.ywcVoice.scan() lets a page ask for a scan
+// after it has added the markup.
 
 (function () {
     'use strict';
@@ -86,6 +95,8 @@
         const stepSelect = document.getElementById('voiceNudgeStepSelect' + suffix);
         const lastHeardEl = document.getElementById('voiceLastHeard' + suffix);
         if (!btn || !container) return null;
+        if (btn.dataset.voiceBound === '1') return null;
+        btn.dataset.voiceBound = '1';
 
         container.style.display = '';
 
@@ -184,12 +195,10 @@
             openVoiceHelp();
         });
 
-        // mouseup/touchend is listened on document (not just the button) so
+        // mouseup/touchend are listened on document (not just the button) so
         // that dragging the pointer off the button while held still stops
         // listening on release rather than sticking in the Listening state.
-        document.addEventListener('mouseup', function () { if (pressed) stopListening(); });
-        document.addEventListener('touchend', function () { if (pressed) stopListening(); });
-        document.addEventListener('touchcancel', function () { if (pressed) stopListening(); });
+        // One set of document listeners serves every bound button (below).
 
         function handleStatusUpdate(status) {
             // status: { state, lastHeard, lastIntent, errorMessage, vfo }
@@ -220,25 +229,51 @@
             }
         }
 
-        return { vfo, stepSelect, handleStatusUpdate };
+        return {
+            vfo, btn, stepSelect, handleStatusUpdate,
+            release: function () { if (pressed) stopListening(); },
+        };
     }
 
-    const controls = [
-        createVfoVoiceControl('A', window.ywcVoiceNudgeStepHzA),
-        createVfoVoiceControl('B', window.ywcVoiceNudgeStepHzB),
-    ].filter(Boolean);
+    // Every button bound so far. A button the page has since removed (an
+    // Experimental panel closed and mounted again) is dropped on the next scan.
+    let controls = [];
+    let lastStatus = null;
+
+    function scan() {
+        controls = controls.filter(function (c) { return c.btn.isConnected; });
+        ['A', 'B'].forEach(function (vfo) {
+            const c = createVfoVoiceControl(vfo, window['ywcVoiceNudgeStepHz' + vfo]);
+            if (!c) return;
+            controls.push(c);
+            if (lastStatus) c.handleStatusUpdate(lastStatus);
+        });
+    }
+    window.ywcVoice = { scan: scan };
 
     // VFO B's mic button exists in the DOM even on single-receiver radios
     // (it's rendered unconditionally, like the rest of the VFO B controls)
     // but #vfoRow hides the whole VFO B panel via CSS in that case, so no
     // extra gating is needed here.
 
-    if (controls.length === 0) return;
+    scan();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
+    // Experimental: the VFO panels are cloned from templates as the dock mounts them.
+    window.addEventListener('ywc-flex-template-mounted', function (e) {
+        const which = e && e.detail && e.detail.component;
+        if (!which || which === 'vfoA' || which === 'vfoB') scan();
+    });
+    window.addEventListener('ywc-flex-ready', scan);
+
+    function releaseAll() { controls.forEach(function (c) { c.release(); }); }
+    document.addEventListener('mouseup', releaseAll);
+    document.addEventListener('touchend', releaseAll);
+    document.addEventListener('touchcancel', releaseAll);
 
     // ---- SignalR status + nudge-step sync ---------------------------------
 
-    // The site.js module owns the SignalR connection lifecycle. It exposes
-    // window.signalRConnection (or similar) once connected. To avoid
+    // The page owns the SignalR connection lifecycle. site.js (Classic and
+    // Experimental) and RadioPanel.cshtml expose it as window.signalRConnection. To avoid
     // coupling, we just listen for events on whichever connection appears on
     // window.
     function tryAttachSignalR() {
@@ -248,6 +283,7 @@
             return;
         }
         conn.on('VoiceStatusUpdate', function (status) {
+            lastStatus = status;
             controls.forEach(function (c) { c.handleStatusUpdate(status); });
         });
         conn.on('RadioStateUpdate', function (update) {
@@ -269,6 +305,8 @@
     // Pull initial status once so each button reflects server state on page
     // load (e.g. Error if the configured SAPI locale is missing).
     fetch('/api/voice/status').then(r => r.ok ? r.json() : null).then(s => {
-        if (s) controls.forEach(function (c) { c.handleStatusUpdate(s); });
+        if (!s) return;
+        lastStatus = s;
+        controls.forEach(function (c) { c.handleStatusUpdate(s); });
     }).catch(() => {});
 })();

@@ -25,7 +25,7 @@
 // the board. It warns; it never unkeys the radio.
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
-import { YAESU_WINDOWS, startYaesuWindows } from '/js/ui/radio-panel-yaesu-windows.js';
+import { YAESU_WINDOWS, voiceWindow, startYaesuWindows } from '/js/ui/radio-panel-yaesu-windows.js';
 import { alignBins, txMeterFraction, rangeLegends } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
@@ -201,7 +201,8 @@ export function startYaesuRadioPanel(root, cfg) {
         // The SDR's spans (SpectrumSpanPlan.ValidSpans).
         spectrumSpans: [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6].map(hz => ({ hz })),
         screenViews: [{ id: 'tft', label: 'Radio screen' }],
-        windows: YAESU_WINDOWS,
+        // VOICE only when voice control is on (Settings > Voice Control).
+        windows: cfg.voice ? [...YAESU_WINDOWS, voiceWindow(dual)] : YAESU_WINDOWS,
         onWindowPanel: (g, p, shown) => { win?.onShow(g, p, shown); windowMode(g, p, shown); },
         onWindowPopout: (g, p) => { win?.popout(g, p); windowMode(g, p, true, true); },
         onWindowLaunch: g => win?.launch(g) ?? false,
