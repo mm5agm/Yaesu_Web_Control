@@ -63,13 +63,16 @@
         .vs-state { font-size: clamp(0.9rem, 2vh, 1.3rem); font-weight: 600; margin-top: 0.2rem; }
         .vs-works .vs-state { color: var(--vs-green); }
         .vs-failed .vs-state { color: var(--vs-red); }
+        .vs-tile.vs-nearly { border-color: var(--vs-orange); }
+        .vs-nearly .vs-state { color: var(--vs-orange); }
         .vs-partial .vs-state { color: var(--vs-blue); }
-        .vs-tile:not(.vs-works):not(.vs-failed):not(.vs-partial) .vs-state { color: var(--vs-orange); }
+        .vs-tile:not(.vs-works):not(.vs-failed):not(.vs-partial):not(.vs-nearly) .vs-state { color: var(--vs-orange); }
         .vs-instead { font-size: clamp(0.85rem, 1.8vh, 1.1rem); color: var(--vs-red); }
         .vs-dots { display: flex; gap: 0.35rem; margin-top: 0.3rem; }
         .vs-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--vs-muted); }
         .vs-dot.vs-heard { background: var(--vs-green); border-color: var(--vs-green); }
         .vs-dot.vs-missed { background: var(--vs-red); border-color: var(--vs-red); }
+        .vs-dot.vs-nearly { background: var(--vs-orange); border-color: var(--vs-orange); }
         .vs-word, .vs-state, .vs-dots, .vs-uses { flex-shrink: 0; }
         .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem;
                    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }

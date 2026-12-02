@@ -270,7 +270,7 @@ namespace Yaesu_Web_Control.Controllers
 
             _setupClips.Put(_voice.ActiveCulture, SetupMic(), group.Id, word, audio);
             var t = VoiceSetupCatalog.Judge(word, clear, heardText, confidence);
-            return Ok(new { heard = t.Heard, heardText = t.HeardText, confidence = t.Confidence, wrongWord = t.WrongWord, clip = audio != null });
+            return Ok(new { heard = t.Heard, heardText = t.HeardText, confidence = t.Confidence, wrongWord = t.WrongWord, nearly = t.Nearly, clip = audio != null });
         }
 
         /// <summary>Stop: ends the try that's listening now. That try isn't saved.</summary>

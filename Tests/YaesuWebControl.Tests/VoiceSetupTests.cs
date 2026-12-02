@@ -141,17 +141,39 @@ public class VoiceSetupCatalogTests
             w => w.Contains("one four four"));
 
     [Theory]
-    [InlineData("fourteen", true, "fourteen", true, null)]
-    [InlineData("fourteen", true, "Fourteen", true, null)]
-    [InlineData("fourteen", true, "forty", false, "forty")]     // a near miss
-    [InlineData("fourteen", false, "forty", false, null)]       // unsure: noise, not a near miss
-    [InlineData("fourteen", false, "fourteen", false, null)]    // its own word, but unsure
-    [InlineData("fourteen", false, null, false, null)]          // nothing heard
-    public void Judging_a_try(string word, bool clear, string? heardText, bool heard, string? wrong)
+    [InlineData("fourteen", true, "fourteen", true, null, false)]
+    [InlineData("fourteen", true, "Fourteen", true, null, false)]
+    [InlineData("fourteen", true, "forty", false, "forty", false)]     // a near miss
+    [InlineData("fourteen", false, "forty", false, null, false)]       // unsure: noise, not a near miss
+    [InlineData("fourteen", false, "fourteen", false, null, true)]     // its own word, but unsure: Nearly
+    [InlineData("fourteen", false, null, false, null, false)]          // nothing heard
+    public void Judging_a_try(string word, bool clear, string? heardText, bool heard, string? wrong, bool nearly)
     {
         var t = VoiceSetupCatalog.Judge(word, clear, heardText, 0.6f);
         Assert.Equal(heard, t.Heard);
         Assert.Equal(wrong, t.WrongWord);
+        Assert.Equal(nearly, t.Nearly);
+    }
+
+    // The engine mixes up -teen and -ty words (Colin, 2026-12-02), so only
+    // whole MHz in or at the edge of a ham band are in the grammar.
+    [Theory]
+    [InlineData(1, true)] [InlineData(3, true)] [InlineData(7, true)] [InlineData(14, true)]
+    [InlineData(21, true)] [InlineData(28, true)] [InlineData(50, true)] [InlineData(70, true)]
+    [InlineData(144, true)] [InlineData(432, true)]
+    [InlineData(13, false)] [InlineData(15, false)] [InlineData(17, false)] [InlineData(30, false)]
+    [InlineData(40, false)] [InlineData(71, false)] [InlineData(6, false)] [InlineData(200, false)]
+    public void Only_ham_band_mhz_are_spoken(int mhz, bool allowed) =>
+        Assert.Equal(allowed, VoiceHamMhz.IsAllowed(mhz));
+
+    [Fact]
+    public void Number_tiles_skip_mhz_outside_the_ham_bands()
+    {
+        var words = Group("numbers").Words;
+        foreach (var w in new[] { "thirteen", "fifteen", "sixteen", "seventeen", "nineteen", "eleven", "twelve" })
+            Assert.DoesNotContain(w, words);
+        foreach (var w in new[] { "fourteen", "eighteen", "ten", "twenty", "fifty", "seventy", "six" })
+            Assert.Contains(w, words);
     }
 }
 

@@ -67,6 +67,9 @@ namespace Yaesu_Web_Control.Services.Voice
         /// sure enough (the live listening bar). Heard = the tile's own word,
         /// clearly. A different word heard clearly is a near miss (WrongWord);
         /// a different word heard unsure is most likely noise, so just not heard.
+        /// The tile's own word heard unsure is Nearly: the engine's best guess was
+        /// right but below the live bar (Colin's "six", 2026-12-02: 23% and 35%),
+        /// so it needs saying more clearly, not a different word.
         /// </summary>
         public static VoiceSetupTry Judge(string word, bool clear, string? heardText, float? confidence)
         {
@@ -77,6 +80,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 HeardText = heardText,
                 Confidence = confidence,
                 WrongWord = clear && !sameWord && !string.IsNullOrWhiteSpace(heardText) ? heardText.Trim() : null,
+                Nearly = !clear && sameWord,
             };
         }
 
@@ -89,7 +93,7 @@ namespace Yaesu_Web_Control.Services.Voice
         private static VoiceSetupGroup NumberGroup(SetFrequencyPhrases f)
         {
             var tiles = new TileList();
-            foreach (var (key, phrases) in (f.Mhz ?? new()).OrderBy(kv => KeyOrder(kv.Key)))
+            foreach (var (key, phrases) in (f.Mhz ?? new()).Where(kv => VoiceHamMhz.IsAllowed(kv.Key)).OrderBy(kv => KeyOrder(kv.Key)))
                 foreach (var phrase in phrases ?? new())
                     foreach (var word in SplitWords(phrase))
                         if (!NotATile.Contains(word))

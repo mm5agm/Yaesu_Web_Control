@@ -11,6 +11,8 @@ namespace Yaesu_Web_Control.Services.Voice
         [JsonPropertyName("confidence")] public float? Confidence { get; set; }
         /// <summary>Another word of the group, heard clearly: a near miss.</summary>
         [JsonPropertyName("wrongWord")] public string? WrongWord { get; set; }
+        /// <summary>The tile's own word was the best guess, but too unsure to count.</summary>
+        [JsonPropertyName("nearly")] public bool Nearly { get; set; }
     }
 
     public sealed class VoiceSetupWordResult

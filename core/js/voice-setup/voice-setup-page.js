@@ -7,7 +7,7 @@
 
 import {
     clampGrid, pageCount, clampPage, pageItems, tileState, tileView, summarise, wordsToTest,
-    wordSize, wordKey, usesLine, TRIES,
+    wordSize, wordKey, usesLine, percent, TRIES,
 } from './voice-setup-grid.js';
 
 const $ = (id) => document.getElementById(id);
@@ -102,7 +102,7 @@ function tileButton(g, tile) {
     const view = tileView(tile.word, triesFor(g.id, tile.word));
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.state === 'failed' ? ' vs-failed'
+    b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.nearly ? ' vs-nearly' : view.state === 'failed' ? ' vs-failed'
         : view.state === 'partial' ? ' vs-partial' : '');
     b.dataset.word = tile.word;
     b.setAttribute('aria-label', view.aria + (tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
@@ -127,7 +127,7 @@ function tileButton(g, tile) {
     dots.setAttribute('aria-hidden', 'true');
     for (const d of view.dots) {
         const dot = document.createElement('span');
-        dot.className = 'vs-dot' + (d === 'heard' ? ' vs-heard' : d === 'missed' ? ' vs-missed' : '');
+        dot.className = 'vs-dot' + (d === 'heard' ? ' vs-heard' : d === 'nearly' ? ' vs-nearly' : d === 'missed' ? ' vs-missed' : '');
         dots.append(dot);
     }
 
@@ -279,7 +279,9 @@ async function testWords(words) {
             render();
             document.querySelector(`.vs-tile[data-word="${CSS.escape(word)}"]`)?.classList.add('vs-busy');
             sayPanel(word, i, r.data.heard ? '✓ Heard'
-                : r.data.wrongWord ? `✗ Heard "${r.data.wrongWord}"` : '✗ Not heard');
+                : r.data.wrongWord ? `✗ Heard "${r.data.wrongWord}"`
+                : r.data.nearly ? `~ Nearly${percent(r.data.confidence) ? ` (${percent(r.data.confidence)})` : ''}: say it a little more clearly`
+                : '✗ Not heard');
             await sleep(700);
             if (tileState(triesFor(g.id, word)) === 'works') break;
         }

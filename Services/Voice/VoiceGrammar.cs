@@ -280,6 +280,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 foreach (var (mhzKey, words) in cfg.Mhz)
                 {
                     if (!int.TryParse(mhzKey, out var mhz) || words == null) continue;
+                    if (!VoiceHamMhz.IsAllowed(mhz)) continue;
                     foreach (var w in words)
                         mhzItems.Add(new XElement(SrgsNs + "item", w, new XElement(SrgsNs + "tag", $"out={mhz};")));
                 }
@@ -433,6 +434,8 @@ namespace Yaesu_Web_Control.Services.Voice
             foreach (var (mhzKey, words) in cfg.Mhz)
             {
                 if (!int.TryParse(mhzKey, out var mhz)) continue;
+                // Only MHz in or at the edge of a ham band: see VoiceHamMhz.
+                if (!VoiceHamMhz.IsAllowed(mhz)) continue;
                 foreach (var w in words)
                     c.Add(new SemanticResultValue(w, mhz));
             }
