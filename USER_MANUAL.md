@@ -3889,7 +3889,7 @@ YWC includes hands-free voice control of common operating actions. **Each VFO ha
 
 Voice control is **off by default** — it has to be turned on in Settings before the mic buttons appear (see [§17.2](#172-enabling-voice-control)).
 
-> **You must teach Windows your voice before Voice Control will work well.** Windows' speech engine has to learn how you speak, and it learns by having you read sentences aloud in its training wizard. This takes time, so set some aside. Without it, numbers in particular get misheard or ignored. It's step 6 in [§17.2](#172-enabling-voice-control).
+> **You must teach Windows your voice before Voice Control will work well.** Windows' speech engine has to learn how you speak, and it learns by having you read sentences aloud in its training wizard. This takes about 15 minutes, so set the time aside. Without it, numbers in particular get misheard or ignored. It's step 6 in [§17.2](#172-enabling-voice-control).
 
 ### 17.1 What you can say
 
@@ -3946,7 +3946,7 @@ This is a primary accessibility feature: a partially-sighted operator can drive 
 3. Tick **Enable voice control**, then click **Save Settings**. Every long section on the Settings page now has its own **Save Settings** button, so you can save in place without scrolling to the bottom — the one in the Voice Control section sits just above the Voice Phrases editor.
 4. **Restart YWC.** The speech engine is loaded once at startup; the toggle takes effect on the next launch.
 5. Confirm the **Windows speech recognition pack for your active language** is installed. Open Windows → Settings → Time &amp; Language → Speech and check the installed-languages list. The active language defaults to English (United Kingdom) — if it isn't listed, install it from there (most UK Windows installs already have it). The **Active language** dropdown in the Voice Control section lets you switch to any other installed language pack (see [§17.7](#177-more-languages)).
-6. **Teach Windows your voice. This is required, and it takes time.** Windows' speech engine doesn't know your voice until you train it: the training wizard has you read sentences aloud and learns how you speak. Voice Control uses that engine, so without training it mishears words (fifteen as thirteen, for example) or isn't sure enough to act on them. Set aside time to do it in one go. Use the microphone you'll use for Voice Control, in the room you'll use it in.
+6. **Teach Windows your voice. This is required, and takes about 15 minutes.** Windows' speech engine doesn't know your voice until you train it: the training wizard has you read sentences aloud and learns how you speak. Voice Control uses that engine, so without training it mishears words (fifteen as thirteen, for example) or isn't sure enough to act on them. Allow about 15 minutes to do it in one go. Use the microphone you'll use for Voice Control, in the room you'll use it in.
 
    - **Windows 11**: the wizard is still there, but Settings no longer links to it. Press **Win + R**, paste this line and press Enter:
 
