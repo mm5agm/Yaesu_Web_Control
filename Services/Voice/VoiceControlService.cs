@@ -289,7 +289,7 @@ namespace Yaesu_Web_Control.Services.Voice
         /// SetInputToNull()+SetInputToDefaultAudioDevice(); for a chosen mic it
         /// clears the capture queue (or binds fresh, which is inherently clean).
         /// </summary>
-        private void FlushAudioInput()
+        private void FlushAudioInput(int keepMs = 0)
         {
             if (_engine == null) return;
 
@@ -307,7 +307,7 @@ namespace Yaesu_Web_Control.Services.Voice
             if (_micStream == null || _boundMicIndex != index || _micStream.IsDead)
                 EnsureAudioInput();          // fresh bind -> already clean
             else
-                _micStream.DiscardBuffered();
+                _micStream.DiscardBuffered(keepMs);
         }
 
         private void DisposeMicStream()
@@ -445,6 +445,9 @@ namespace Yaesu_Web_Control.Services.Voice
         /// had one, so a caller can say "too unsure". Audio is a WAV
         /// of what the engine heard on this try, or null if it heard nothing.
         /// </summary>
+        /// <summary>Audio kept from just before a Voice Setup try starts (chosen mic only).</summary>
+        private const int TryLeadInMs = 150;
+
         public async Task<(bool Matched, string? Heard, float? Confidence, string? Error, byte[]? Audio)> TryPhraseAsync(
             IReadOnlyList<string> phrases, TimeSpan timeout)
         {
@@ -485,7 +488,11 @@ namespace Yaesu_Web_Control.Services.Voice
                             // queue (whether the input is the Windows default device
                             // or a chosen mic) so each test only hears audio spoken
                             // after it starts.
-                            FlushAudioInput();
+                            // Keep the last TryLeadInMs, though: the try starts
+                            // 250 ms after the beep, and a word begun at once
+                            // lost its first sound ("thirty" heard as "forty").
+                            // The beep has faded out by then.
+                            FlushAudioInput(TryLeadInMs);
 
                             engine.UnloadAllGrammars();
                             var builder = new System.Speech.Recognition.GrammarBuilder(
