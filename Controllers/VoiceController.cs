@@ -221,7 +221,7 @@ namespace Yaesu_Web_Control.Controllers
         {
             var model = _settings.GetCachedSettings().RadioModel ?? "";
             return VoiceSetupCatalog.Build(_phraseStore.Load(_voice.ActiveCulture),
-                hz => RadioCapabilities.IsTunableFrequency(model, hz));
+                hz => RadioCapabilities.IsTunableFrequency(model, hz), model);
         }
 
         private string SetupMic() => _settings.GetCachedSettings().VoiceInputDeviceName ?? "";
@@ -242,7 +242,7 @@ namespace Yaesu_Web_Control.Controllers
                 groups = SetupGroups().Select(g => new
                 {
                     id = g.Id, title = g.Title, hint = g.Hint,
-                    tiles = g.Tiles.Select(t => new { word = t.Word, uses = t.Uses }),
+                    tiles = g.Tiles.Select(t => new { word = t.Word, uses = t.Uses, label = t.Label }),
                 }),
                 progress = _setupProgress.Get(_voice.ActiveCulture, mic),
                 clips = _setupClips.Words(_voice.ActiveCulture, mic),

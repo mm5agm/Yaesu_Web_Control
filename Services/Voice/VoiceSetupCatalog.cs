@@ -3,7 +3,9 @@ using Yaesu_Web_Control.Models;
 namespace Yaesu_Web_Control.Services.Voice
 {
     /// <summary>One word tile on the Voice Setup page: what to say, and what it's used for.</summary>
-    public sealed record VoiceSetupTile(string Word, IReadOnlyList<string> Uses);
+    /// <param name="Label">A heading shown above the word: the mode as the
+    /// mode dropdown names it ("DATA-U"), so the tiles match the dropdown.</param>
+    public sealed record VoiceSetupTile(string Word, IReadOnlyList<string> Uses, string? Label = null);
 
     /// <summary>
     /// A page group of tiles. Every try of a tile in the group is heard against
@@ -44,15 +46,16 @@ namespace Yaesu_Web_Control.Services.Voice
 
         /// <param name="canTune">Whether the radio can tune a frequency in Hz.
         /// Null means every band and example is shown.</param>
-        public static IReadOnlyList<VoiceSetupGroup> Build(VoicePhrasesConfig config, Func<long, bool>? canTune = null)
+        /// <param name="radioModel">Picks PSK or C4FM (the same MD code). Null shows both.</param>
+        public static IReadOnlyList<VoiceSetupGroup> Build(VoicePhrasesConfig config, Func<long, bool>? canTune = null,
+            string? radioModel = null)
         {
             var groups = new List<VoiceSetupGroup>();
             void Add(VoiceSetupGroup g) { if (g.Tiles.Count > 0) groups.Add(g); }
 
             Add(NumberGroup(config.SetFrequency ?? new()));
             Add(FrequencyGroup(config.SetFrequency ?? new(), canTune));
-            Add(VocabularyGroup(Modes, "Modes", "Say each word on its own: the mode words, and the word that starts a mode command.",
-                config.SetMode, key => key, _ => true));
+            Add(ModeGroup(config.SetMode, radioModel));
             Add(VocabularyGroup(Bands, "Bands", "Say each band as it's written.",
                 config.SetBand, key => $"{key} m",
                 key => canTune == null || !BandHz.TryGetValue(key, out var hz) || canTune(hz)));
@@ -215,6 +218,31 @@ namespace Yaesu_Web_Control.Services.Voice
             return new VoiceSetupGroup(id, title, hint, tiles.ToList());
         }
 
+        /// <summary>
+        /// The mode tiles, in the mode dropdown's order, each headed with the
+        /// mode as the dropdown shows it (Colin, 2026-12-02). Modes the radio's
+        /// dropdown doesn't have are left out; a mode the user added that isn't
+        /// in the dropdown comes after, under its own name.
+        /// </summary>
+        private static VoiceSetupGroup ModeGroup(DecomposedCommand? cmd, string? radioModel)
+        {
+            var tiles = new TileList();
+            if (cmd != null)
+            {
+                var vocab = cmd.Vocabulary ?? new();
+                var keys = VoiceModeWords.Order.Where(k => vocab.ContainsKey(k) && VoiceModeWords.OnRadio(k, radioModel))
+                    .Concat(vocab.Keys.Where(k => !VoiceModeWords.Order.Contains(k)));
+                foreach (var key in keys)
+                    foreach (var phrase in vocab[key] ?? new())
+                        tiles.Add(phrase, VoiceModeWords.Label(key), VoiceModeWords.Label(key));
+                foreach (var trigger in cmd.Triggers ?? new())
+                    tiles.Add(trigger, "starts the command");
+            }
+            return new VoiceSetupGroup(Modes, "Modes",
+                "Each tile shows the mode as the mode list names it, and the word to say for it. Say the word on its own.",
+                tiles.ToList());
+        }
+
         private static IEnumerable<string> SplitWords(string? phrase) =>
             (phrase ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -223,14 +251,14 @@ namespace Yaesu_Web_Control.Services.Voice
         /// <summary>Tiles in first-seen order, one per word (case ignored), each listing every use.</summary>
         private sealed class TileList
         {
-            private readonly List<(string Word, List<string> Uses)> _tiles = new();
+            private readonly List<(string Word, List<string> Uses, string? Label)> _tiles = new();
 
-            public void Add(string? word, string use)
+            public void Add(string? word, string use, string? label = null)
             {
                 word = word?.Trim();
                 if (string.IsNullOrEmpty(word)) return;
                 var have = _tiles.FindIndex(t => string.Equals(t.Word, word, StringComparison.OrdinalIgnoreCase));
-                if (have < 0) _tiles.Add((word, new List<string> { use }));
+                if (have < 0) _tiles.Add((word, new List<string> { use }, label));
                 else if (!_tiles[have].Uses.Contains(use)) _tiles[have].Uses.Add(use);
             }
 
@@ -244,7 +272,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 _tiles.AddRange(sorted);
             }
 
-            public List<VoiceSetupTile> ToList() => _tiles.Select(t => new VoiceSetupTile(t.Word, t.Uses)).ToList();
+            public List<VoiceSetupTile> ToList() => _tiles.Select(t => new VoiceSetupTile(t.Word, t.Uses, t.Label)).ToList();
         }
     }
 }

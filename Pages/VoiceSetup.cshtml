@@ -75,7 +75,9 @@
         .vs-dot.vs-heard { background: var(--vs-green); border-color: var(--vs-green); }
         .vs-dot.vs-missed { background: var(--vs-red); border-color: var(--vs-red); }
         .vs-dot.vs-nearly { background: var(--vs-orange); border-color: var(--vs-orange); }
-        .vs-word, .vs-state, .vs-dots, .vs-uses { flex-shrink: 0; }
+        .vs-label { font-weight: 800; font-size: clamp(0.9rem, 2.4vh, 1.5rem); line-height: 1.15; letter-spacing: 0.04em; padding: 0 0.5rem;
+                    border: 2px solid var(--vs-ink); border-radius: 0.4rem; background: #fff; margin-bottom: 0.15rem; }
+        .vs-word, .vs-state, .vs-dots, .vs-uses, .vs-label { flex-shrink: 0; }
         .vs-uses { font-size: clamp(0.75rem, 1.5vh, 0.95rem); color: var(--vs-muted); margin-top: 0.2rem;
                    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 

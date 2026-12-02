@@ -105,7 +105,17 @@ function tileButton(g, tile) {
     b.className = 'vs-tile' + (view.state === 'works' ? ' vs-works' : view.nearly ? ' vs-nearly' : view.state === 'failed' ? ' vs-failed'
         : view.state === 'partial' ? ' vs-partial' : '');
     b.dataset.word = tile.word;
-    b.setAttribute('aria-label', view.aria + (tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
+    b.setAttribute('aria-label', (tile.label ? `${tile.label}: ` : '') + view.aria
+        + (!tile.label && tile.uses?.length ? `. Used for ${tile.uses.join(', ')}` : ''));
+    if (tile.label) b.classList.add('vs-labelled');
+
+    // A mode tile is headed with the mode as the mode list names it ("DATA-U").
+    let label = null;
+    if (tile.label) {
+        label = document.createElement('span');
+        label.className = 'vs-label';
+        label.textContent = tile.label;
+    }
 
     const word = document.createElement('span');
     word.className = 'vs-word';
@@ -131,6 +141,7 @@ function tileButton(g, tile) {
         dots.append(dot);
     }
 
+    if (label) b.append(label);
     b.append(word, st, dots);
     if (view.heardInstead) {
         const inst = document.createElement('span');
@@ -139,7 +150,7 @@ function tileButton(g, tile) {
         b.append(inst);
     }
     // One small line under the dots: what it heard instead, else what the word is for.
-    else if (tile.uses?.length) {
+    else if (tile.uses?.length && !tile.label) {
         const uses = document.createElement('span');
         uses.className = 'vs-uses';
         uses.textContent = usesLine(tile.uses);
@@ -172,10 +183,13 @@ function render() {
 
     const grid = $('vsGrid');
     grid.style.gridTemplateColumns = `repeat(${state.cols}, minmax(0, 1fr))`;
-    grid.style.gridTemplateRows = `repeat(${state.rows}, minmax(0, 1fr))`;
+    // A group that fits on one page uses only the rows it fills, so its tiles
+    // get the empty rows' height (Colin, 2026-12-02: mode tiles too short).
+    const rows = pages === 1 ? Math.max(1, Math.ceil(items.length / state.cols)) : state.rows;
+    grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
     const focusedWord = document.activeElement?.dataset?.word;
     grid.replaceChildren(...items.map(t => tileButton(g, t)));
-    for (let i = items.length; i < per; i++) {
+    for (let i = items.length; i < rows * state.cols; i++) {
         const blank = document.createElement('div');
         blank.className = 'vs-tile vs-blank';
         blank.setAttribute('aria-hidden', 'true');
@@ -205,7 +219,10 @@ function sizeWords() {
     const first = $('vsGrid').querySelector('.vs-tile');
     if (!first) return;
     const longest = Math.max(0, ...[...document.querySelectorAll('.vs-word')].map(w => w.textContent.length));
-    const { px, tooSmall } = wordSize(first.clientWidth, first.clientHeight, longest);
+    // A mode tile's label takes height the word can't use.
+    const label = $('vsGrid').querySelector('.vs-label');
+    const height = first.clientHeight - (label ? label.offsetHeight : 0);
+    const { px, tooSmall } = wordSize(first.clientWidth, height, longest);
     document.querySelectorAll('.vs-word').forEach(w => { w.style.fontSize = `${px}px`; });
     $('vsTooSmall').hidden = !tooSmall;
     document.querySelectorAll('#vsGrid .vs-tile').forEach(fitUses);

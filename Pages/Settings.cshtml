@@ -1166,7 +1166,10 @@
                 html += row('Trigger phrases', 'setMode.triggers', phrasesToStr(cfg.setMode?.triggers));
                 html += '</tbody></table>';
                 html += `<table class="table table-sm table-bordered mb-3">${thead2}<tbody>`;
-                const modeLabels = { USB:'USB', LSB:'LSB', 'CW-U':'CW', AM:'AM', FM:'FM', 'DATA-U':'DATA-U', 'DATA-L':'DATA-L', 'RTTY-L':'RTTY' };
+                // Every mode in the mode dropdown, in its order and with its labels (VoiceModeWords).
+                const modeLabels = { LSB:'LSB', USB:'USB', 'CW-U':'CW-U', 'CW-L':'CW-L', FM:'FM', 'FM-N':'FM-N', AM:'AM', 'AM-N':'AM-N',
+                    'RTTY-L':'RTTY-L', 'RTTY-U':'RTTY-U', 'DATA-L':'DATA-L', 'DATA-U':'DATA-U', 'DATA-FM':'DATA-FM', 'DATA-FM-N':'D-FM-N',
+                    PSK:'PSK', C4FM:'C4FM (FT-991A)' };
                 for (const [key, label] of Object.entries(modeLabels))
                     html += row(label, `setMode.vocab.${key}`, phrasesToStr(cfg.setMode?.vocabulary?.[key]));
                 html += '</tbody></table>';
