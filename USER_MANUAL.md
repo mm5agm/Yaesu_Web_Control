@@ -2175,7 +2175,7 @@ To read them, YWC switches the main band through those modes, a few seconds, and
 
 - there is no saved file for this radio yet;
 - your newest file is 30 days old or more;
-- a front panel setting is not what your newest file holds, in the mode and on the band you are on now, for example *MIC GAIN changed from 50 to 0 in USB* or *IPO changed from AMP 1 to IPO on 20m*;
+- a front panel setting is not what your newest file holds, in the mode and on the band you are on now, for example *Mic gain changed from 50 to 0 in USB* or *Preamp changed from AMP 1 to IPO on 20m* (the message spells each setting out in words, such as *Squelch* and *Automatic gain control*; the file keeps the radio's own names);
 - your newest file was saved by an older YWC and has no front panel settings.
 
 **Save now** saves straight away, exactly like the button above. **Not now** hides the banner until YWC starts again. For the 30-day and changed reminders it also waits a week; if there is no save at all, YWC asks again at the next start. The same line shows under **Save radio menu to file** whenever it applies. To check, YWC reads only the mode, the band and the settings there: it never changes mode or sets anything. Changes made in the radio's own menu are not checked, which is why the 30-day reminder is there.

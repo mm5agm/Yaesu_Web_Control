@@ -87,8 +87,9 @@ public static class RadioMenuReminder
             if (!saved.TryGetValue(slot.Address, out var line)) continue;
             if (RadioKnobs.Encode(knob, line.Value, out _) is not int was || was == now) continue;
             // One not kept per mode can come in more than once; report it once.
-            if (changes.Any(c => c.Name == knob.Name && c.Where == slot.Where)) continue;
-            changes.Add(new(knob.Name, knob.Show(now), knob.Show(was), slot.Where));
+            var name = RadioKnobs.PlainName(knob.Name);
+            if (changes.Any(c => c.Name == name && c.Where == slot.Where)) continue;
+            changes.Add(new(name, knob.Show(now), knob.Show(was), slot.Where));
         }
         return changes;
     }
@@ -141,7 +142,7 @@ public static class RadioMenuReminder
         return knob is { PerMode: false } ? knob.Name : $"{knob?.Name ?? command} in {mode?.Name ?? modeCode}";
     }
 
-    /// <summary>"MIC GAIN changed from 50 to 0 in USB, RF POWER changed from 100 W to 50 W in DATA-U"</summary>
+    /// <summary>"Mic gain changed from 50 to 0 in USB, RF power changed from 100 W to 50 W in DATA-U"</summary>
     public static string Describe(IEnumerable<RadioMenuChange> changes) =>
         string.Join(", ", changes.Select(c => $"{c.Name} changed from {c.Saved} to {c.Now}{(c.Where.Length == 0 ? "" : " " + c.Where)}"));
 
