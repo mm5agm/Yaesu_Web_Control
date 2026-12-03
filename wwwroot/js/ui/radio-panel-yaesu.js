@@ -120,7 +120,7 @@ export function startYaesuRadioPanel(root, cfg) {
         views: cfg.views ?? [],
         menu: cfg.menu ?? [],
         audioUrl: cfg.audioUrl,
-        lamps: [{ id: 'cat', label: 'CAT', click: true, title: "The radio's CAT link: click to disconnect or connect, as Classic's Connect key" }, { id: 'sdr', label: 'SDR' }, { id: 'dx', label: 'DX' }],
+        lamps: [{ id: 'cat', label: 'CAT', click: true, title: "The radio's CAT link: click to disconnect or connect, as Classic's Connect key" }, { id: 'sdr', label: 'SDR', title: 'Light, not a switch: green while the spectrum source is sending, amber while it starts, red for a fault, dark with none set up. The spectrum is in the middle of the panel; its source is chosen in Settings > SDR Spectrum Display' }, { id: 'dx', label: 'DX' }],
         statusChips: [{ id: 'wsjtx', label: 'WSJT-X TX', title: 'Lit while WSJT-X is transmitting through YWC' }],
         keys: limitedCat ? (cfg.vfoSelect ? [mainsubKey] : []) : [
             mainsubKey,
