@@ -57,6 +57,7 @@ public class VoiceEveryViewTests
         var text = Read(page);
         Assert.Contains("id=\"voiceHelpDialog\"", text);
         Assert.Contains("id=\"voiceHelpBody\"", text);
+        Assert.Contains("href=\"/voice-setup\"", text);   // the list starts with Voice Setup
     }
 
     // Classic and Experimental get it from site.js; the Radio page has no

@@ -3987,7 +3987,7 @@ Each mic button is a **press-and-hold** control — it doesn't latch. The two VF
 
 If you change your mind mid-phrase, just release the button without speaking. Nothing is sent to the radio unless a full grammar match is found.
 
-**Right-click a mic button** (on desktop) to pop up the full list of commands you can say, grouped by category. The list is generated live from your current phrase set, so it always matches what your installation actually responds to — including any phrases you've customised — and it's a quick on-screen reference without leaving the main page. Close it with the red **✕** or the **Esc** key.
+**Right-click a mic button** (on desktop) to pop up the full list of commands you can say, grouped by category. The list is generated live from your current phrase set, so it always matches what your installation actually responds to — including any phrases you've customised — and it's a quick on-screen reference without leaving the main page. The **Voice Setup** link at the top of the list opens the page where you test each word with your own voice (§17.8). Close it with the red **✕** or the **Esc** key.
 
 **Low-confidence matches are rejected.** If you say something the engine isn't sure about — a phrase outside the grammar, background noise during PTT, an ambient TV in the room — the recognition is dropped rather than fitted to the closest rule. This stops random audio from accidentally firing a "set mode" or "go to band" command that would change the radio's state without you intending it. The "Last heard" hint under the mic button shows what the engine almost picked up; the Diagnostics block on the Settings page logs it as "Low-confidence match".
 
@@ -4056,7 +4056,7 @@ The **Voice Phrases editor** itself currently only edits the **en-GB** pack in p
 
 (*new in v2.5.7-pre2*)
 
-**Voice Setup** shows every voice word as a big tile, so you can test each one with your own voice, your own mic and your own room. Open it from **Settings → Voice Control → Open Voice Setup**, or go to `/voice-setup`. Voice control must be turned on, and the Windows speech pack for the active language installed (§17.2). **Teach Windows your voice first** (§17.2, step 6): untrained, most number words fail.
+**Voice Setup** shows every voice word as a big tile, so you can test each one with your own voice, your own mic and your own room. Open it from **Settings → Voice Control → Open Voice Setup**, from the link at the top of the voice command list (right-click a mic button), or go to `/voice-setup`. Voice control must be turned on, and the Windows speech pack for the active language installed (§17.2). **Teach Windows your voice first** (§17.2, step 6): untrained, most number words fail.
 
 **Nothing is sent to the radio from this page.** It only listens and shows what it heard, so it's safe to test any word.
 

@@ -47,6 +47,9 @@
 }
 
 /* Voice command help popup (right-click a mic button). */
+/* Voice Setup link at the top of the command list, on every page that has it. */
+#voiceHelpDialog .vh-setup { display: block; padding: 6px 14px; border-bottom: 1px solid #444;
+                             font-size: 0.85rem; color: #4db8ff; }
 #voiceHelpBody .vh-intro   { color: #bbb; font-size: 0.85rem; margin-bottom: 0.75rem; }
 #voiceHelpBody .vh-group   { margin-bottom: 0.85rem; }
 #voiceHelpBody .vh-group h6 { color: #4db8ff; font-size: 0.8rem; text-transform: uppercase;
