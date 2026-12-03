@@ -1,0 +1,60 @@
+@page "/setup"
+@model Yaesu_Web_Control.Pages.SetupModel
+@using Yaesu_Web_Control.Services
+@{
+    Layout = null;
+    ViewData["Title"] = "Set up";
+    var opts = new
+    {
+        models = SetupWizardOptions.Models.Select(m => new { value = m.Value, label = m.Label, note = m.Note }),
+        bauds = SetupWizardOptions.Bauds.Select(b => new { value = b, label = b == 38400 ? "38400 (Default)" : b.ToString() }),
+        bandPlans = SetupWizardOptions.BandPlans.Select(b => new { value = b.Value, label = b.Label }),
+        baudFor = SetupWizardOptions.Models.ToDictionary(m => m.Value, m => SetupWizardOptions.SuggestedBaud(m.Value)),
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Set up - Yaesu Web Control</title>
+</head>
+<body>
+    <main id="setupWizard"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    @* This page has no _Layout, so it keeps the host running itself. *@
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script id="setupOptions" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(opts))</script>
+    <script type="module">
+        import { startSetupWizard } from "/js/setup/setup-wizard-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        const opts = JSON.parse(document.getElementById('setupOptions').textContent);
+        // The CAT RATE menu on each radio, where the manuals give it.
+        const rateMenu = {
+            'FT-847': 'menu 37', 'FT-817': 'menu 14', 'FT-818': 'menu 14', 'FT-857': 'menu 019', 'FT-897': 'menu 019',
+        };
+        startSetupWizard(document.getElementById('setupWizard'), Object.assign(opts, {
+            api: '/api/setup-wizard',
+            portsApi: '/api/ports',
+            testApi: '/api/cat/reinitialize',
+            appName: 'Yaesu Web Control',
+            baudFallback: 38400,
+            catRole: 'yaesu-cat',
+            standardRole: 'yaesu-standard',
+            portHelp: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(OperatingSystem.IsWindows()
+                ? "A radio with a USB socket has two COM ports. Choose the Enhanced one, marked with a star; the Standard one is not for CAT. If the radio isn't listed, install the Silicon Labs CP210x driver from Yaesu's website."
+                : "Choose the radio's CAT port. On a Mac prefer cu.* over tty.*.")),
+            baudNote: m => rateMenu[m]
+                ? `Set the same rate in the radio's CAT RATE (${rateMenu[m]}); 4800 is its default.`
+                : 'Set the same rate in the radio’s CAT RATE menu.',
+            doneHref: '/radio',
+        }));
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
