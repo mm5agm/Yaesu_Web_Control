@@ -33,6 +33,7 @@ import {
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm,
 } from './spot-data.js';
 import { decodeRegions, gridFor } from './map-overlays.js';
+import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 
 // Spot colours, changeable on the page (Colours). The standard set stays apart
 // for normal sight and for red-green and blue-yellow colour blindness: the
@@ -162,6 +163,7 @@ const CSS = `
 .sm-pop button { background: #2d4f6e; color: #fff; border: 1px solid #3db4ff; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
 .sm-pop button:disabled { opacity: 0.6; cursor: default; }
 .sm-pop .sm-popnote { color: #666; font-size: 11px; max-width: 240px; }
+.sm-pop .sm-turn button { margin: 2px 4px 2px 0; }
 .sm-credit { position: absolute; bottom: 18px; left: 10px; z-index: 500; color: #889; font-size: 12px;
   background: rgba(17,17,17,.6); padding: 1px 4px; border-radius: 3px; pointer-events: none; }
 .sm-setup { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.75); display: flex;
@@ -218,8 +220,11 @@ async function fetchStation(url) {
  *                     stations WSJT-X decoded since ?since=seq, or ''. With it,
  *                     "I heard" appears straight away instead of waiting for
  *                     PSK Reporter, which gets WSJT-X's reports in batches.
+ * options.rotatorApi  the app's rotator API ('/api/rotator'), or ''. Once a
+ *                     rotator port is set up, a click on a station gives
+ *                     Turn rotator buttons; it only turns when one is pressed.
  */
-export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '' } = {}) {
+export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '' } = {}) {
     const L = window.L, mqtt = window.mqtt;
     for (const [k, v] of Object.entries(load('colours', {}) || {})) {
         if (k in DEFAULT_COLOURS && /^#[0-9a-f]{6}$/i.test(String(v))) COLOURS[k] = v;
@@ -673,7 +678,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // The station whose Call popup is open. A redraw rebuilds every marker,
     // which closes it, so draw() opens it again on the new marker.
     let openCall = '', redrawing = false;
-    map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.pop ?? ''; });
+    let rotatorOn = false;   // a rotator port is set up: Turn buttons in the popups
+    map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.key ?? ''; });
     map.on('popupclose', () => { if (!redrawing) openCall = ''; });
 
     // ---- "No spots yet" notice ----
@@ -734,8 +740,13 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 // Long path: its distance in the tooltip. The list and Best DX stay short path.
                 const lpKm = longPath && home && !approx ? longPathKm(home, ll) : null;
                 const lp = lpKm !== null ? `<br>Long path ${formatDistance(lpKm, unitsSel.value === 'mi')}` : '';
-                const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${lp}${doing}`
-                    + (useCall && s.ws ? '<br><i>Double-click to call</i>' : '');
+                // The beam heading from home, short and long path.
+                const beam = home ? bearingDeg(home, ll) : null;
+                const beamLine = beam !== null ? `<br>Beam ${beam}° ${compassPoint(beam)} · long path ${(beam + 180) % 360}°` : '';
+                const key = kind + ':' + s.call;
+                const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${lp}${beamLine}${doing}`
+                    + (useCall && s.ws ? '<br><i>Double-click to call</i>' : '')
+                    + (rotatorOn && beam !== null && !(useCall && s.ws) ? '<br><i>Click to turn the rotator</i>' : '');
                 // A great circle from home, the short or the long way, one copy per world.
                 const path = home ? greatCirclePath(home, ll, longPath) : null;
                 for (const shift of COPIES) {
@@ -755,16 +766,18 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                         fillColor: col, fillOpacity: 0.9,
                     }).bindTooltip(tip).addTo(layers[kind]);
                     if (useCall && s.ws) {
-                        m.bindPopup(() => callPopup(s), { maxWidth: 280 });
+                        m.bindPopup(() => callPopup(s, key, beam), { maxWidth: 280 });
                         // Double-click calls straight away, without zooming the map.
                         m.on('dblclick', e => { L.DomEvent.stop(e); m.openPopup(); sendCall(s.call); });
+                    } else if (rotatorOn && beam !== null) {
+                        m.bindPopup(() => turnPopup(s, key, beam, approx), { maxWidth: 280 });
                     }
                     if (shift === 0) markers.set(kind + ':' + s.call, m);
                 }
             }
         }
         redrawing = false;
-        const again = reopen ? markers.get('iHeard:' + reopen) : null;
+        const again = reopen ? markers.get(reopen) : null;
         if (again?.getPopup()) {
             const p = again.getPopup();
             p.options.autoPan = false;   // don't move the map under the mouse
@@ -973,7 +986,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         return 'Calling CQ';
     }
     // The popup a station from the decodes gets on a click, with its Call button.
-    function callPopup(spot) {
+    function callPopup(spot, key, beam) {
         const s = store.byKind.iHeard.get(spot.call) ?? spot;
         const st = spotState(s, Date.now() / 1000);
         const call = esc(s.call);
@@ -990,8 +1003,45 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             : `Like double-clicking its last decode in ${programName}: `
             + `${programName} then transmits if Enable Tx is on, or if its settings turn it on. `
             + `Double-clicking a station calls it straight away.`;
-        return `<div class="sm-pop" data-pop="${call}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
-            + `<p class="sm-popnote" data-callmsg>${esc(note)}</p></div>`;
+        return `<div class="sm-pop" data-pop="${call}" data-key="${esc(key)}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
+            + `<p class="sm-popnote" data-callmsg>${esc(note)}</p>${rotatorOn && beam !== null ? turnButtons(beam) : ''}</div>`;
+    }
+    // Turn rotator: shown only once a rotator port is set up (Rotator page,
+    // Setup), and it only turns when a button is pressed.
+    if (rotatorApi) {
+        fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : null)
+            .then(st => { if (st?.port) { rotatorOn = true; scheduleDraw(); } })
+            .catch(() => {});
+    }
+    const turnMsgs = new Map();   // beam -> its last result, kept through redraws
+    function turnButtons(beam) {
+        const lp = (beam + 180) % 360;
+        const last = turnMsgs.get(beam);
+        return `<p class="sm-turn"><button type="button" data-turn="${beam}">Turn rotator to ${beam}° ${compassPoint(beam)}</button>`
+            + `<button type="button" data-turn="${lp}">Long path ${lp}°</button></p>`
+            + `<p class="sm-popnote" data-turnmsg>${last && Date.now() - last.t < 60000 ? esc(last.text) : ''}</p>`;
+    }
+    function turnPopup(s, key, beam, approx) {
+        const where = approx ? `<p class="sm-popnote">Approximate heading: ${esc(s.approx)} (from the callsign).</p>` : '';
+        return `<div class="sm-pop" data-key="${esc(key)}"><p><b>${esc(s.call)}</b> · ${esc(s.band)} ${esc(s.mode)}</p>${where}${turnButtons(beam)}</div>`;
+    }
+    async function turnRotator(btn) {
+        const deg = Number(btn.dataset.turn);
+        const pop = btn.closest('.sm-pop');
+        const say = text => {
+            turnMsgs.set(Number(pop?.querySelector('button[data-turn]')?.dataset.turn), { text, t: Date.now() });
+            const m = pop?.querySelector('[data-turnmsg]');
+            if (m) m.textContent = text;
+        };
+        say('Turning…');
+        try {
+            const r = await fetch(`${rotatorApi}/turn`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bearing: deg }) });
+            const d = await r.json().catch(() => ({}));
+            say(r.ok ? `Rotator turning to ${deg}°. Watch it on the Rotator page.` : (d.error || 'The rotator could not be turned.'));
+        } catch {
+            say('Could not reach the app.');
+        }
     }
     // Asks the program to answer a station: from the Call button, or a
     // double-click on its dot or its row. The answer shows in its popup.
@@ -1032,6 +1082,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     root.addEventListener('click', e => {
         const btn = e.target.closest?.('button[data-call]');
         if (btn) sendCall(btn.dataset.call);
+        const turn = e.target.closest?.('button[data-turn]');
+        if (turn && rotatorOn) turnRotator(turn);
     }, true);
     async function pollHeard() {
         try {
