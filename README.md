@@ -125,6 +125,8 @@ Yaesu Web Control runs on your own PC and does not send your data anywhere. It m
 - To hamqsl.com, only while a Propagation page is open, for N0NBH's solar and band-condition figures. YWC fetches them at most once an hour and sends nothing about you or your station.
 - To hamqth.com or xmldata.qrz.com, only if you choose a callbook on the Callsign Lookup page and look a callsign up. YWC sends your callbook login and the callsign you looked up, and nothing else. The login is kept in a file on your PC and never shown back in the browser.
 
+The QSO Recorder's recordings stay on your PC, in the Yaesu Web Control Recordings folder in your Music folder. They are never uploaded.
+
 ## Feedback and updates
 
 I operate FT8 on an FTdx101MP with an SDRplay, so that's the combination that actually gets tested, and new features depend on what other operators ask for. If you use another mode, radio or SDR, or a tablet, even a one-line "works fine" or "this is annoying because..." on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions) tells me something I can't find out on my own.
