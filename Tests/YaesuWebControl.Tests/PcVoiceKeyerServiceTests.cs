@@ -86,11 +86,13 @@ public class PcVoiceKeyerServiceTests : IDisposable
         Assert.Equal(new[] { "TX1;" }, _cat.Keying);
         Assert.Equal("Speakers (USB AUDIO  CODEC)", _audio.PlayedTo);
         Assert.Equal(id, _keyer.PlayingId);
+        Assert.True(_state.PcVoiceKeyerSending);   // the meter poller shows POW, not COMP
 
         _audio.End();
         await WaitFor(() => _cat.Keying.Count == 2);
         Assert.Equal(new[] { "TX1;", "TX0;" }, _cat.Keying);
         Assert.Null(_keyer.PlayingId);
+        Assert.False(_state.PcVoiceKeyerSending);
     }
 
     [Fact]

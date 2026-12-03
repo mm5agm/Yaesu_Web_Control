@@ -297,6 +297,7 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
                 _logger.LogInformation("PC voice message \"{Name}\" ({Seconds} s): key TX1;, play to {Device} (VFO {Vfo}, {Mode})",
                     message.Name, message.Seconds, device, vfo, mode);
                 _keyed = true;
+                _state.PcVoiceKeyerSending = true;   // the meter poller borrows POW + SWR, not COMP
                 await _cat.SendWithoutReplyAsync("TX1;", ClientId, ct);
                 await Task.Delay(KeyToAudioMs, ct);
 
@@ -347,6 +348,7 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
         {
             _generation++;
             _playingId = null;
+            _state.PcVoiceKeyerSending = false;
             try { _audio.StopPlaying(); } catch (Exception ex) { _logger.LogDebug(ex, "PC voice stop playing"); }
             if (_keyed)
             {
