@@ -118,8 +118,8 @@ namespace Yaesu_Web_Control.Controllers
             {
                 inputs = _keyer.Microphones(),
                 outputs = _keyer.Audio.OutputDevices(),
-                input = s.PcVoiceKeyerInputDeviceName,
-                output = s.PcVoiceKeyerOutputDeviceName,
+                input = string.IsNullOrWhiteSpace(s.PcVoiceKeyerInputDeviceName) ? s.PcVoiceKeyerInputDeviceName : Services.Voice.MicrophoneCapture.Normalize(s.PcVoiceKeyerInputDeviceName),
+                output = string.IsNullOrWhiteSpace(s.PcVoiceKeyerOutputDeviceName) ? s.PcVoiceKeyerOutputDeviceName : Services.Voice.AudioOutput.Normalize(s.PcVoiceKeyerOutputDeviceName),
                 inputInUse = await _keyer.MicrophoneAsync(),
                 outputInUse = await _keyer.OutputDeviceAsync(),
             });
