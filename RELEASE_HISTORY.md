@@ -12,6 +12,27 @@ a different and much older format.
 
 ---
 
+## 2026-12-03 - v2.5.7-pre4 (pre-release)
+
+*On the Radio page the mode now opens and closes the CW and RTTY windows, and the front panel reminder spells settings out in words. Everything in v2.5.7-pre3 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page: the mode opens the CW and RTTY windows** [§5.23](USER_MANUAL.md#523-radio-panel)
+
+- Changing to CW or CW-R opens the CW window; changing to RTTY or RTTY-R opens the RTTY window.
+- Changing to any other mode closes that window again, so pressing **USB** while the RTTY window is open closes it and changes the mode.
+- It follows the radio's own mode, so the radio's mode keys and voice control do the same. Torn-off pieces are left as they are.
+
+**Front panel reminder in plain words** [Radio Menu](USER_MANUAL.md#radio-menu)
+
+- The reminder now says *Mic gain changed from 50 to 0 in USB* rather than *MIC GAIN*, and the same for every setting: *Squelch*, *Automatic gain control*, *Preamp* (IPO), *Digital notch filter*, *Speech processor* and so on. Only RF and VOX stay as letters.
+- Saved files are unchanged, so older files still load.
+
+**Radio page: the SDR light says it's a light**
+
+- Its hover text now says it shows whether the SDR is running, not a switch to turn it on.
+
+---
+
 ## 2026-12-02 - v2.5.7-pre3 (pre-release)
 
 *Voice control now works on the Experimental UI and the Radio page, not just Classic. Everything in v2.5.7-pre2 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
