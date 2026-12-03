@@ -289,6 +289,21 @@ export function startYaesuRadioPanel(root, cfg) {
         if (!want.is.test(r.mode[v])) post(`/api/cat/mode/${v.toLowerCase()}`, { mode: MODE_CAT[want.mode] });
     }
 
+    // And the other way: the selected receiver changing into CW or RTTY
+    // (CW-L and RTTY-U too), from a mode key, the radio or a voice command,
+    // opens that window, and changing out of it closes the window. Torn-off
+    // pieces and windows of their own are left as they are. The first mode
+    // read as the page loads, and a change of selected receiver, open and
+    // close nothing.
+    function modeWindows(vfo, was, now) {
+        if (vfo !== r.sel || !was || was === now || !win) return;
+        for (const [g, want] of Object.entries(WINDOW_MODE)) {
+            const before = want.is.test(was), after = want.is.test(now);
+            if (after && !before) panel.windows.open(g);
+            else if (before && !after && panel.windows.isOpen(g)) panel.windows.close(g);
+        }
+    }
+
     // ---- TX timeout: the banner and a beep every few seconds while tripped --
     let beepTimer = null;
     function txWarning(s) {
@@ -950,8 +965,8 @@ export function startYaesuRadioPanel(root, cfg) {
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); },
         BandB: v => { if (v !== r.band.B) { r.band.B = v; panel.clearSpectrum('B'); } panel.setBand(r.band[r.sel]); refreshSeg('B'); },
-        ModeA: v => { r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); askRttyTones(r.mode.A); },
-        ModeB: v => { r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); askRttyTones(r.mode.B); },
+        ModeA: v => { const was = r.mode.A; r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); askRttyTones(r.mode.A); modeWindows('A', was, r.mode.A); },
+        ModeB: v => { const was = r.mode.B; r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); askRttyTones(r.mode.B); modeWindows('B', was, r.mode.B); },
         IfWidthA: v => { r.widthCode.A = v; refreshWidth('A'); },
         IfWidthB: v => { r.widthCode.B = v; refreshWidth('B'); },
         IfShiftA: v => { r.shift.A = num(v); refreshRxKnobs('A'); },
