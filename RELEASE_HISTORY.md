@@ -12,6 +12,46 @@ a different and much older format.
 
 ---
 
+## 2026-12-03 - v2.5.7-pre5 (pre-release)
+
+*Rotator control for GS-232 rotator controllers, plus four new pages: Propagation, Callsign Lookup, QSO Recorder and a setup wizard. Everything in v2.5.7-pre4 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Rotator control (testers wanted)** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#910-rotator)
+
+- A new **Rotator** page shows where the beam points and turns it, through a Yaesu GS-232A/B controller on a COM port, or a box that copies one (ERC and others).
+- Choose the controller's COM port under **Setup**. Saving only reads the heading: **the rotator turns only when you press a Turn button**. STOP, or Esc, stops it at once.
+- Type a bearing or a callsign; short path and long path buttons for a callsign.
+- Once it is set up, the Callsign Lookup page gets **Turn rotator** buttons, each DX spot gets a compass button, and on the **Spot Map** a click on a station, or on any empty part of the map, gives **Turn rotator** and **Long path** buttons for that heading.
+- The Spot Map's hover text now shows the beam heading to each station, short and long path, with or without a rotator, and a click no longer has to be exactly on the dot.
+- It has been tested with a simulated controller, not yet with a real rotator. Please report how it goes on your rotator.
+
+**Propagation page** [§9.7](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#97-propagation)
+
+- Solar and band-condition figures from N0NBH's free feed at hamqsl.com, each with a few words on what it means. Made for a second monitor.
+
+**Callsign Lookup page** [§9.8](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#98-callsign-lookup)
+
+- Type a callsign for its country, distance and beam heading, with no account needed. With a QRZ or HamQTH login it adds the name, grid and QTH.
+
+**QSO Recorder** [§9.9](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#99-qso-recorder)
+
+- Records what the radio receives to .wav files on this PC. Type their call if you like, press **Record**, and **Stop** when the QSO is over.
+
+**Setup wizard** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#31-setup-wizard)
+
+- The first time YWC starts on a computer it opens a wizard that asks one question at a time: radio, port, baud rate, a connection test (nothing is transmitted) and band plan. Run it again from the link at the top of **Settings → Radio Connection**.
+
+**N1MM Logger+: a clicked call stays on top** [§9.5](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#95-n1mm-logger)
+
+- When you click a call in the CW Reader, other spots close by no longer push it off N1MM's band map while the radio stays on that frequency. They go to N1MM as soon as you tune away.
+- The Settings help now says **Edit Favorites**, N1MM's own name for the button.
+
+**Voice Setup link** [§17.8](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#178-voice-setup-test-your-words)
+
+- The voice command list starts with a link to the Voice Setup page.
+
+---
+
 ## 2026-12-03 - v2.5.7-pre4 (pre-release)
 
 *On the Radio page the mode now opens and closes the CW and RTTY windows, and the front panel reminder spells settings out in words. Everything in v2.5.7-pre3 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
