@@ -5223,6 +5223,8 @@ Voice messages kept on this computer and sent at a click: CQ calls, your call si
 
 The radio's own voice memories hold 5 messages and are recorded with the radio's microphone. These are recorded with a microphone on a computer, and YWC holds up to 50 of them, up to 60 seconds each. The microphone can be on the computer or tablet you're operating from, so you can record messages when operating remotely.
 
+To keep messages in the radio, record them on the radio with its microphone. The messages here stay on the PC and can't be copied into the radio.
+
 Open it with **PC Voice Keyer** in the Classic page's menu bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
 
 > **New, and still being tested.** Try it into a dummy load first.
