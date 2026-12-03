@@ -22,6 +22,8 @@ const state = {
     testing: false,    // a tile or a page is being tested
     stopAsked: false,
     showGrid: false,
+    hearMode: false,   // Hear tries: a tap plays the last try instead of testing
+    clips: new Set(),  // "group|word" keys with a clip to play (held in memory on the server)
 };
 
 // ── server ──────────────────────────────────────────────────────────────────
@@ -43,6 +45,7 @@ const group = () => state.groups.find(g => g.id === state.groupId) ?? state.grou
 const perPage = () => state.cols * state.rows;
 const triesFor = (g, word) => state.progress[wordKey(g, word)]?.tries ?? [];
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const hasClip = (g, word) => state.clips.has(wordKey(g, word));
 
 let messageTimer = null;
 function showMessage(text, error = false) {
@@ -111,6 +114,13 @@ function tileButton(g, tile) {
     const st = document.createElement('span');
     st.className = 'vs-state';
     st.textContent = view.symbol ? `${view.symbol} ${view.text}` : view.text;
+    if (state.hearMode) {
+        const can = hasClip(g.id, tile.word);
+        st.textContent = can ? '▶ Tap to hear' : 'Nothing to play';
+        b.classList.add('vs-hear');
+        if (!can) b.classList.add('vs-noclip');
+        b.setAttribute('aria-label', `${tile.word}, ${can ? 'tap to hear its last try' : 'nothing to play'}`);
+    }
 
     const dots = document.createElement('span');
     dots.className = 'vs-dots';
@@ -135,7 +145,11 @@ function tileButton(g, tile) {
         uses.textContent = usesLine(tile.uses);
         b.append(uses);
     }
-    b.addEventListener('click', () => { if (!state.testing) testWords([tile.word]); });
+    b.addEventListener('click', () => {
+        if (state.testing) return;
+        if (state.hearMode) playClip(g, tile.word);
+        else testWords([tile.word]);
+    });
     return b;
 }
 
@@ -172,7 +186,10 @@ function render() {
     $('vsPage').textContent = `Page ${state.page + 1} of ${pages}`;
     $('vsBack').disabled = state.testing || state.page === 0;
     $('vsNext').disabled = state.testing || state.page >= pages - 1;
-    $('vsTestPage').disabled = state.testing;
+    $('vsTestPage').disabled = state.testing || state.hearMode;
+    $('vsHear').disabled = state.testing;
+    $('vsHear').setAttribute('aria-pressed', String(state.hearMode));
+    $('vsHear').textContent = state.hearMode ? 'Back to testing' : 'Hear tries';
     $('vsTestPage').textContent = wordsToTest(items.map(t => t.word), w => triesFor(g.id, w)).length
         ? 'Test this page' : 'Test this page again';
     $('vsStop').hidden = !state.testing;
@@ -247,11 +264,15 @@ async function testWords(words) {
             sayPanel(word, i, i === 1 ? 'Listening… say it now' : 'Again… say it now');
             beep();
             await sleep(250);   // let the beep finish so the mic doesn't hear it as the word
+            if (state.stopAsked) break;
             const r = await api('/api/voice/setup/try', { group: g.id, word });
             if (!r.ok) { error = r.data?.error || `Voice Setup failed (${r.status}).`; break; }
+            if (r.data?.stopped) break;   // Stop ended this try: it isn't saved
+            const { clip, ...tryResult } = r.data;
+            if (clip) state.clips.add(wordKey(g.id, word)); else state.clips.delete(wordKey(g.id, word));
             // Save this try straight away; the server keeps the last three.
             const saved = await api('/api/voice/setup/result',
-                { group: g.id, word, tries: [...triesFor(g.id, word), r.data] });
+                { group: g.id, word, tries: [...triesFor(g.id, word), tryResult] });
             if (!saved.ok) { error = saved.data?.error || 'Could not save the result.'; break; }
             state.progress[wordKey(g.id, word)] = saved.data;
             triedThis = true;
@@ -278,10 +299,42 @@ async function testWords(words) {
     (focus ?? $('vsTestPage')).focus();
 }
 
+// ── hear tries ──────────────────────────────────────────────────────────────
+
+let player = null;
+/** Plays what the speech engine heard on this word's last try. */
+async function playClip(g, word) {
+    if (!hasClip(g.id, word)) {
+        showMessage(`Nothing to play for "${word}": the last try heard nothing, or the program has restarted since.`);
+        return;
+    }
+    player?.pause();
+    player = new Audio(`/api/voice/setup/clip?group=${encodeURIComponent(g.id)}&word=${encodeURIComponent(word)}&t=${Date.now()}`);
+    showMessage(`Playing what it heard for "${word}"…`);
+    try { await player.play(); }
+    catch {
+        state.clips.delete(wordKey(g.id, word));
+        render();
+        showMessage(`Couldn't play "${word}". Test it again to record a new try.`, true);
+    }
+}
+
+function toggleHear() {
+    if (state.testing) return;
+    state.hearMode = !state.hearMode;
+    if (!state.hearMode) player?.pause();
+    render();
+    showMessage(state.hearMode
+        ? 'Tap a tile to hear what the program heard on its last try. Tap Back to testing when done.'
+        : '');
+}
+
+/** Stop ends the try that's listening now, straight away. That try isn't saved. */
 function stopTesting() {
-    if (!state.testing) return;
+    if (!state.testing || state.stopAsked) return;
     state.stopAsked = true;
-    $('vsSayNote').textContent = 'Stopping after this try…';
+    $('vsSayNote').textContent = 'Stopping…';
+    api('/api/voice/setup/stop', {});
 }
 
 // ── bar ─────────────────────────────────────────────────────────────────────
@@ -313,6 +366,7 @@ async function clearResults() {
     const r = await api('/api/voice/setup/clear', {});
     if (!r.ok) { showMessage(r.data?.error || 'Could not clear the results.', true); return; }
     state.progress = {};
+    state.clips.clear();
     render();
     showMessage('Results cleared for this language and microphone. Your voice words are unchanged.');
 }
@@ -327,6 +381,7 @@ function wire() {
         testWords(todo.length ? todo : words);
     });
     $('vsStop').addEventListener('click', stopTesting);
+    $('vsHear').addEventListener('click', toggleHear);
     $('vsSayStop').addEventListener('click', stopTesting);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') stopTesting(); });
     $('vsGridSize').addEventListener('click', () => {
@@ -366,6 +421,7 @@ async function start() {
     state.cols = clampGrid(c.columns);
     state.rows = clampGrid(c.rows);
     state.progress = c.progress ?? {};
+    state.clips = new Set(c.clips ?? []);
     $('vsRun').textContent = `${c.culture} · ${c.microphone}${c.radioModel ? ' · ' + c.radioModel : ''}`;
     if (!state.groups.length) {
         showOff('No words to test.', 'The active voice pack has no words. Check Settings → Voice.');
