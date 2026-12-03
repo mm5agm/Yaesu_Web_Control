@@ -46,8 +46,25 @@ export function tileState(tries) {
     return list.length < TRIES ? 'partial' : 'works';
 }
 
-const STATE_TEXT = { untested: 'Not tested', partial: 'Keep going', works: 'Works', failed: 'Not heard' };
-const STATE_SYMBOL = { untested: '', partial: '…', works: '✓', failed: '✗' };
+const STATE_TEXT = { untested: 'Not tested', partial: 'Keep going', works: 'Works', failed: 'Not heard', nearly: 'Nearly' };
+const STATE_SYMBOL = { untested: '', partial: '…', works: '✓', failed: '✗', nearly: '~' };
+
+/** A confidence (0 to 1) as a whole percentage, or '' when there is none. */
+export function percent(confidence) {
+    return typeof confidence === 'number' && Number.isFinite(confidence)
+        ? `${Math.round(confidence * 100)}%` : '';
+}
+
+/**
+ * The word on a try that missed: a different word heard clearly is a near
+ * miss, the tile's own word heard too unsure is Nearly (say it more clearly).
+ */
+export function missNote(t) {
+    if (!t || t.heard) return '';
+    if (t.wrongWord) return `heard: ${t.wrongWord}`;
+    if (t.nearly) return `nearly${percent(t.confidence) ? ` (${percent(t.confidence)})` : ''}`;
+    return '';
+}
 
 /** What a tile shows and what a screen reader says for it. */
 export function tileView(word, tries) {
@@ -55,17 +72,24 @@ export function tileView(word, tries) {
     const state = tileState(list);
     const heard = list.filter(t => t && t.heard).length;
     const wrong = [...list].reverse().find(t => t && t.wrongWord)?.wrongWord ?? null;
+    // Failed with no other word heard, but the last miss was its own word
+    // guessed too unsure: show Nearly, so the user knows to say it more clearly.
+    const lastMiss = [...list].reverse().find(t => t && !t.heard);
+    const nearly = state === 'failed' && !wrong && !!lastMiss?.nearly;
+    const shown = nearly ? 'nearly' : state;
     const dots = Array.from({ length: TRIES }, (_, i) =>
-        i < list.length ? (list[i].heard ? 'heard' : 'missed') : 'none');
-    let aria = `${word}, ${STATE_TEXT[state].toLowerCase()}`;
+        i < list.length ? (list[i].heard ? 'heard' : list[i].nearly ? 'nearly' : 'missed') : 'none');
+    let aria = `${word}, ${STATE_TEXT[shown].toLowerCase()}`;
     if (state !== 'untested') aria += `, ${heard} of ${TRIES} heard`;
     if (wrong) aria += `, heard ${wrong} instead`;
+    else if (nearly) aria += ', heard but too unsure: say it more clearly';
     return {
         state,
-        text: STATE_TEXT[state],
-        symbol: STATE_SYMBOL[state],
+        text: STATE_TEXT[shown],
+        symbol: STATE_SYMBOL[shown],
         dots,
-        heardInstead: wrong ? `heard: ${wrong}` : '',
+        heardInstead: wrong ? `heard: ${wrong}` : nearly ? missNote(lastMiss) : '',
+        nearly,
         aria,
     };
 }

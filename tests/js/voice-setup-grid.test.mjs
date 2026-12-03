@@ -6,12 +6,40 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     clampGrid, pageCount, clampPage, pageItems, tileState, tileView, usesLine, MAX_USES_SHOWN,
-    summarise, wordsToTest, wordSize, wordKey, MIN_TEXT_PX,
+    summarise, wordsToTest, wordSize, wordKey, MIN_TEXT_PX, percent, missNote,
 } from '../../js/voice-setup/voice-setup-grid.js';
 
 const H = { heard: true };
 const M = { heard: false };
 const W = (w) => ({ heard: false, wrongWord: w });
+const N = (c) => ({ heard: false, nearly: true, confidence: c });
+
+test('nearly: its own word heard too unsure says so, still not passed', () => {
+    assert.equal(tileState([H, N(0.35)]), 'failed');
+    const v = tileView('six', [H, N(0.23), N(0.35)]);
+    assert.equal(v.nearly, true);
+    assert.equal(v.text, 'Nearly');
+    assert.equal(v.heardInstead, 'nearly (35%)');
+    assert.deepEqual(v.dots, ['heard', 'nearly', 'nearly']);
+    assert.match(v.aria, /too unsure/);
+    // A wrong word wins over nearly: that is the bigger problem.
+    const w = tileView('six', [N(0.3), W('sixteen')]);
+    assert.equal(w.nearly, false);
+    assert.equal(w.heardInstead, 'heard: sixteen');
+    // A plain miss after a nearly shows Not heard.
+    assert.equal(tileView('six', [N(0.3), M]).text, 'Not heard');
+    assert.equal(tileView('six', [H, H, H]).nearly, false);
+});
+
+test('percent and missNote', () => {
+    assert.equal(percent(0.354), '35%');
+    assert.equal(percent(undefined), '');
+    assert.equal(missNote(N(0.5)), 'nearly (50%)');
+    assert.equal(missNote({ heard: false, nearly: true }), 'nearly');
+    assert.equal(missNote(W('ten')), 'heard: ten');
+    assert.equal(missNote(H), '');
+    assert.equal(missNote(M), '');
+});
 
 test('grid size is 1 to 6, default 3', () => {
     assert.equal(clampGrid(0), 1);
