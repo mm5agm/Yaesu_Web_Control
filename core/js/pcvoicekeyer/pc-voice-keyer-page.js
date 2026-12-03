@@ -35,7 +35,7 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .pvk .state:empty { display: none; }
 .pvk .state.tx { background: #5a1414; border-color: #c03030; color: #ffd0d0; }
 .pvk .state.rec { background: #4a3a10; border-color: #d0a020; color: #ffe090; }
-.pvk .editsw { margin-left: auto; color: #aaa; font-size: .9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pvk .editsw { color: #aaa; font-size: .9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .pvk .list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
 .pvk .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pvk button.play { width: 100%; min-height: 60px; text-align: left; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
@@ -67,7 +67,7 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .pvk .foot { color: #888; font-size: .85rem; }
 .pvk .empty { color: #888; font-style: italic; grid-column: 1 / -1; }
 @media (max-width: 1000px) { .pvk .list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
-@media (max-width: 600px) { .pvk #pvkRecName { width: 100%; } .pvk .ctl { position: static; } .pvk .editsw { margin-left: 0; } }
+@media (max-width: 600px) { .pvk #pvkRecName { width: 100%; } .pvk .ctl { position: static; } }
 `;
 
 function el(tag, attrs = {}, ...kids) {
@@ -156,8 +156,9 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     root.append(el('div', { class: 'pvk' },
         el('h1', { text: 'PC Voice Keyer' }),
         el('div', { class: 'ctl' },
-            recName, recBtn, stop, bar, clock, state,
-            el('label', { class: 'editsw', title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' }))),
+            recName, recBtn, stop, bar, clock,
+            el('label', { class: 'editsw', title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' })),
+            state),
         err,
         el('section', { 'aria-label': 'Messages' }, list),
         setup));
