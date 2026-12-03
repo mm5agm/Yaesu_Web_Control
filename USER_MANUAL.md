@@ -171,6 +171,7 @@
     - 24.2 [Using the tiles](#242-using-the-tiles)
     - 24.3 [Voice Access and switches](#243-voice-access-and-switches)
     - 24.4 [Troubleshooting](#244-troubleshooting)
+25. [Voice Keyer](#25-voice-keyer)
 
 ---
 
@@ -5194,5 +5195,27 @@ Switch-scanning and eye-gaze software see the tiles as ordinary buttons. A tile 
 
 ---
 
+## 25. Voice Keyer
+
+*New in v2.5.7-pre5.*
+
+The Voice Keyer plays the voice messages recorded in your radio, so you can call CQ or send your call on SSB, AM or FM with one click. Open it from **Voice Keyer** in the Radio page menu (under **PHONE**), or **Voice Keyer** in the Classic page's menu bar; it opens in a new window.
+
+**Pressing a message button transmits.** Try it into a dummy load first.
+
+- There is a button for each of the radio's five voice messages. Type a name in the box under a button (for example "CQ contest") and the button shows it. The names are kept in this browser.
+- **STOP**, or the **Esc** key, stops a message that is playing.
+- The line at the top says which VFO will transmit and its mode, or why the buttons are greyed out.
+- Messages play only when the transmit VFO is in **LSB**, **USB**, **AM** or **FM**. In CW, RTTY or a DATA mode the buttons are greyed out, so a click can't put a voice message on a data frequency.
+
+**Recording the messages.** Record them on the radio itself, with its voice message (DVS) recording steps in the radio's operating manual. YWC only plays them. The FTDX1200 needs the optional DVS-6 unit for voice messages.
+
+**Notes:**
+
+- YWC plays a message with the CAT command PB01; to PB05; and stops it with PB00;.
+- On the FTDX3000 and FTDX1200 the radio treats a second press of the same message as stop.
+- The FT-817, FT-818, FT-847, FT-857 and FT-897 have no CAT command for voice messages, so the page says so and the buttons stay greyed out.
+
+---
 
 *Yaesu Web Control is written and maintained by mm5agm@outlook.com. For bug reports and feedback, please use the [Groups.io discussion group](https://groups.io/g/Yaesu-Web-Control/topics) or the [GitHub issues page](https://github.com/mm5agm/Yaesu_Web_Control/issues).*

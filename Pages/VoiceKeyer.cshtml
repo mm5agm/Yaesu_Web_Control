@@ -1,0 +1,31 @@
+@page "/voice-keyer"
+@model Yaesu_Web_Control.Pages.VoiceKeyerModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Voice keyer";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Voice keyer - Yaesu Web Control</title>
+</head>
+<body>
+    <main id="voiceKeyer"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    @* This page has no _Layout, so it keeps the host running itself. *@
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module">
+        import { startVoiceKeyerPage } from "/js/voicekeyer/voice-keyer-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startVoiceKeyerPage(document.getElementById('voiceKeyer'), { api: '/api/voicekeyer', storeKey: 'ywc.voiceKeyerLabels', howTo: 'Record the messages on the radio first: see the Voice Keyer section of the User Manual.' });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
