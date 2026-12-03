@@ -5256,15 +5256,15 @@ A browser can only use a microphone over HTTPS, or on the shack PC itself (`http
 
 Then:
 
-1. Type a name for the message, such as *CQ contest*.
+1. Type a name for the message, up to 15 characters, such as *CQ contest*.
 2. Press **● RECORD (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
 3. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
 
-You don't need to key the microphone or touch the radio. Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so under its button: record it again.
+You don't need to key the microphone or touch the radio. Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so on its button: record it again.
 
 To use a recording you already have, choose it with **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
 
-Change a message's name in the box under its button. **Delete** asks *Sure?* first: press it again within four seconds.
+The messages are buttons, 5 to a row, each with its number, name and length. STOP and the status line stay at the top while you scroll; recording and the sound devices are on the right. To rename or delete, tick **Edit names / delete** above the messages: a name box and **Delete** appear under each button. **Delete** asks *Sure?* first: press it again within four seconds. Untick it to put them away.
 
 ### 25.3 Sending a message
 

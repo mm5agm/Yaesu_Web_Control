@@ -11,38 +11,60 @@
 
 import { statusWords, secondsText, levelNote, meter, recordClock, peakOf, encodeWav, defaultSource } from './pc-voice-keyer-data.js';
 
+// Message names: room for this many characters on a tile (the server keeps the same limit).
+const NAME_MAX = 15;
+
 const CSS = `
 :root { color-scheme: dark; }
 body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
-.pvk { max-width: 760px; margin: 0 auto; padding: 16px; }
+.pvk { max-width: 1280px; margin: 0 auto; padding: 16px; }
 .pvk h1 { font-size: 1.3rem; margin: 0 0 12px; }
-.pvk h2 { font-size: 1rem; color: #aaa; margin: 18px 0 8px; font-weight: 600; }
-.pvk .state { padding: 8px 12px; border-radius: 6px; background: #1d1d1d; border: 1px solid #333; margin-bottom: 12px; }
+.pvk h2 { font-size: 1rem; color: #aaa; margin: 16px 0 8px; font-weight: 600; }
+.pvk .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.pvk .side h2:first-child { margin-top: 0; }
+.pvk .top { position: sticky; top: 0; z-index: 2; background: #111; padding-bottom: 10px; }
+.pvk .state { padding: 8px 12px; border-radius: 6px; background: #1d1d1d; border: 1px solid #333; margin-bottom: 8px; }
 .pvk .state.tx { background: #5a1414; border-color: #c03030; }
 .pvk .state.rec { background: #4a3a10; border-color: #d0a020; }
 .pvk button { background: #1f4f8a; color: #eee; border: 1px solid #2d6bb5; border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; }
 .pvk button:disabled { opacity: .45; cursor: default; }
-.pvk button.play { width: 100%; text-align: left; font-size: 1.1rem; padding: 14px 12px; }
-.pvk button.play.on { background: #a02020; border-color: #e04040; }
 .pvk button.small { padding: 6px 10px; font-size: .9rem; background: #2a2a2a; border-color: #555; }
 .pvk button.small.sure { background: #8a1f1f; border-color: #c03030; }
 .pvk button.rec { background: #2a2a2a; border-color: #d0a020; color: #ffd060; }
 .pvk button.rec.on { background: #d0a020; color: #111; }
-.pvk button.stop { background: #8a1f1f; border-color: #c03030; width: 100%; margin-top: 14px; font-size: 1.4rem; padding: 18px; }
-.pvk .list { display: flex; flex-direction: column; gap: 10px; }
-.pvk .row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; background: #181818; border: 1px solid #2a2a2a; border-radius: 8px; padding: 8px; }
-.pvk .row .info { grid-column: 1 / -1; color: #aaa; font-size: .85rem; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.pvk .row .info .warn { color: #ff9a60; }
-.pvk input, .pvk select { background: #1d1d1d; color: #ddd; border: 1px solid #444; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: .9rem; }
+.pvk button.stop { background: #8a1f1f; border-color: #c03030; width: 100%; font-size: 1.3rem; padding: 14px; }
+.pvk .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 8px; }
+.pvk .head h2 { margin: 0; }
+.pvk .head label { color: #aaa; font-size: .9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pvk .list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pvk .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pvk button.play { width: 100%; min-height: 64px; text-align: left; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.pvk button.play.on { background: #a02020; border-color: #e04040; }
+.pvk button.play .t { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvk button.play .t b { color: #9cc4f0; margin-right: 6px; font-weight: 600; }
+.pvk button.play.on .t b { color: #fff; }
+.pvk button.play .sub { font-size: .8rem; color: #b8c8dc; }
+.pvk button.play .sub .warn { color: #ffb080; }
+.pvk .tile .edit { display: flex; gap: 4px; }
+.pvk .tile .edit input { flex: 1; min-width: 0; }
+.pvk input, .pvk select { background: #1d1d1d; color: #ddd; border: 1px solid #444; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: .9rem; max-width: 100%; }
+.pvk select { min-width: 0; flex: 1; }
 .pvk .recbox { display: flex; flex-direction: column; gap: 8px; background: #181818; border: 1px solid #2a2a2a; border-radius: 8px; padding: 10px; }
 .pvk .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.pvk .bar { position: relative; flex: 1; min-width: 160px; height: 16px; background: #222; border: 1px solid #444; border-radius: 5px; overflow: hidden; }
+.pvk .recbox > label.line { flex-wrap: nowrap; }
+.pvk #pvkRecName { width: 100%; box-sizing: border-box; }
+.pvk #pvkRec { width: 100%; }
+.pvk #pvkImportFile { flex: 1; min-width: 0; font-size: .8rem; }
+.pvk .bar { position: relative; flex: 1; min-width: 120px; height: 16px; background: #222; border: 1px solid #444; border-radius: 5px; overflow: hidden; }
 .pvk .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #3a9a3a; transition: width 80ms linear; }
 .pvk .bar.hot > i { background: #c03030; }
 .pvk .bar.quiet > i { background: #777; }
-.pvk .err { color: #ffcc33; margin-top: 10px; min-height: 1.4em; }
-.pvk .foot { color: #888; font-size: .9rem; }
-.pvk .empty { color: #888; font-style: italic; }
+.pvk .err { color: #ffcc33; margin-top: 8px; min-height: 1.4em; }
+.pvk .err:empty { min-height: 0; margin: 0; }
+.pvk .foot { color: #888; font-size: .85rem; }
+.pvk .empty { color: #888; font-style: italic; grid-column: 1 / -1; }
+@media (max-width: 1100px) { .pvk .list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+@media (max-width: 860px) { .pvk .cols { grid-template-columns: minmax(0, 1fr); } .pvk .top { position: static; } }
 `;
 
 function el(tag, attrs = {}, ...kids) {
@@ -81,7 +103,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const srcNote = el('div', { class: 'foot', id: 'pvkSrcNote' });
     const browserMic = el('select', { id: 'pvkBrowserMic', 'aria-label': 'Microphone on this computer' },
         el('option', { value: '', text: 'Default microphone' }));
-    const recName = el('input', { id: 'pvkRecName', maxlength: '32', placeholder: 'name for the new message', 'aria-label': 'Name for the new message' });
+    const recName = el('input', { id: 'pvkRecName', maxlength: String(NAME_MAX), placeholder: 'Name (up to 15 characters)', 'aria-label': 'Name for the new message' });
     const recBtn = el('button', { type: 'button', class: 'rec', id: 'pvkRec', text: '\u25cf RECORD' });
     const fill = el('i');
     const bar = el('div', { class: 'bar quiet', id: 'pvkLevel', 'aria-hidden': 'true' }, fill);
@@ -95,13 +117,21 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const devNote = el('span', { class: 'foot', id: 'pvkDevNote' });
     const browserMicLine = el('label', { class: 'line' }, el('span', { text: 'Microphone here' }), browserMic);
 
+    // Off: the tiles are just the send buttons. On: a name box and Delete under each.
+    const editBox = el('input', { type: 'checkbox', id: 'pvkEdit' });
+    let editing = false;
+    editBox.addEventListener('change', () => { editing = editBox.checked; rows = ''; show(last); });
+
     root.append(el('div', { class: 'pvk' },
         el('h1', { text: 'Voice keyer' }),
-        state,
-        el('h2', { text: 'Messages' }),
-        list,
-        stop,
-        err,
+        el('div', { class: 'cols' },
+        el('section', { class: 'msgs', 'aria-label': 'Messages' },
+            el('div', { class: 'top' }, state, stop, err),
+            el('div', { class: 'head' },
+                el('h2', { text: 'Messages' }),
+                el('label', { title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' }))),
+            list),
+        el('aside', { class: 'side' },
         el('h2', { text: 'Record a new message' }),
         el('div', { class: 'recbox' },
             el('div', { class: 'line' },
@@ -109,8 +139,9 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
                 el('label', { class: 'line' }, srcPc, el('span', { text: 'With the shack PC\u2019s microphone' }))),
             srcNote,
             browserMicLine,
-            el('div', { class: 'line' }, recName, recBtn),
-            el('div', { class: 'line' }, el('span', { text: 'Mic' }), bar, clock),
+            recName,
+            recBtn,
+            el('div', { class: 'line' }, el('span', { text: 'Level' }), bar, clock),
             el('div', { class: 'line' }, importFile, importBtn)),
         el('h2', { text: 'Shack PC sound devices' }),
         el('div', { class: 'recbox' },
@@ -120,7 +151,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         el('p', { class: 'foot', text:
             `Each message button TRANSMITS: ${app} keys the radio and plays the message to the radio\u2019s USB sound device on the shack PC. ` +
             'Messages play only in LSB, USB, AM or FM. Recording does not transmit. ' +
-            'Every message is levelled to the same peak when it is saved. ' + modHelp })));
+            'Every message is levelled to the same peak when it is saved. ' + modHelp })))));
 
     let last = null;
     let timer = 0;
@@ -276,35 +307,40 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     function buildRows(s) {
         list.replaceChildren();
         if (!s.messages.length) {
-            list.append(el('p', { class: 'empty', text: 'No messages yet. Record one below, or add a .wav file.' }));
+            list.append(el('p', { class: 'empty', text: 'No messages yet. Record one, or add a .wav file.' }));
             return;
         }
         s.messages.forEach((m, i) => {
-            const play = el('button', { type: 'button', class: 'play', id: `pvkPlay${i + 1}`, 'data-id': m.id, text: `${i + 1}  ${m.name}` });
-            play.addEventListener('click', () => playMsg(m.id));
-            const name = el('input', { maxlength: '32', value: m.name, 'aria-label': `Name for message ${i + 1}` });
-            name.addEventListener('change', async () => {
-                try { await post('rename', { id: m.id, name: name.value }); } catch (e) { err.textContent = e.message; }
-                rows = ''; poll();
-            });
-            const del = el('button', { type: 'button', class: 'small', id: `pvkDel${i + 1}`, text: 'Delete' });
-            del.addEventListener('click', async () => {
-                if (!sure.has(m.id)) {
-                    sure.add(m.id);
-                    del.textContent = 'Sure? Delete';
-                    del.classList.add('sure');
-                    setTimeout(() => { sure.delete(m.id); del.textContent = 'Delete'; del.classList.remove('sure'); }, 4000);
-                    return;
-                }
-                sure.delete(m.id);
-                try { await post('delete', { id: m.id }); } catch (e) { err.textContent = e.message; }
-                rows = ''; poll();
-            });
             const note = levelNote(m.peakDb);
-            list.append(el('div', { class: 'row' }, play, del,
-                el('div', { class: 'info' }, name,
-                    el('span', { text: secondsText(m.seconds) }),
-                    el('span', { class: note.warn ? 'warn' : '', text: note.text }))));
+            const play = el('button', { type: 'button', class: 'play', id: `pvkPlay${i + 1}`, 'data-id': m.id,
+                    title: `${m.name} - transmits`, 'aria-label': `${i + 1} ${m.name}, ${secondsText(m.seconds)}. Transmits.` },
+                el('span', { class: 't' }, el('b', { text: String(i + 1) }), m.name),
+                el('span', { class: 'sub' }, secondsText(m.seconds),
+                    note.warn ? el('span', { class: 'warn', text: ` \u00b7 ${note.text}` }) : null));
+            play.addEventListener('click', () => playMsg(m.id));
+            const tile = el('div', { class: 'tile' }, play);
+            if (editing) {
+                const name = el('input', { maxlength: String(NAME_MAX), value: m.name, 'aria-label': `Name for message ${i + 1}` });
+                name.addEventListener('change', async () => {
+                    try { await post('rename', { id: m.id, name: name.value }); } catch (e) { err.textContent = e.message; }
+                    rows = ''; poll();
+                });
+                const del = el('button', { type: 'button', class: 'small', id: `pvkDel${i + 1}`, text: 'Delete', 'aria-label': `Delete message ${i + 1}` });
+                del.addEventListener('click', async () => {
+                    if (!sure.has(m.id)) {
+                        sure.add(m.id);
+                        del.textContent = 'Sure?';
+                        del.classList.add('sure');
+                        setTimeout(() => { sure.delete(m.id); del.textContent = 'Delete'; del.classList.remove('sure'); }, 4000);
+                        return;
+                    }
+                    sure.delete(m.id);
+                    try { await post('delete', { id: m.id }); } catch (e) { err.textContent = e.message; }
+                    rows = ''; poll();
+                });
+                tile.append(el('div', { class: 'edit' }, name, del));
+            }
+            list.append(tile);
         });
     }
 

@@ -10,7 +10,7 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
     public sealed class PcVoiceMessageStore
     {
         public const int MaxMessages = 50;
-        public const int MaxNameLength = 32;
+        public const int MaxNameLength = 15;   // fits a message tile
 
         public sealed record Message(string Id, string Name, double Seconds, double PeakDb);
 
