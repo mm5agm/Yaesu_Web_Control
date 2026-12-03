@@ -70,6 +70,18 @@ export class DxSpotsPanel {
         this._allBandsChk    = null;
         this._tickTimer      = null;
         this._rowClickWired  = false;
+        this._beam           = null;
+    }
+
+    /**
+     * Adds a compass button beside each callsign that calls beam(call): the
+     * app opens its Rotator page there. Null takes the buttons away. The app
+     * sets it only once a rotator controller is set up.
+     * @param {((call: string) => void)|null} beam
+     */
+    setBeam(beam) {
+        this._beam = typeof beam === 'function' ? beam : null;
+        if (this._tbody) this._render();
     }
 
     // ── Lifecycle ────────────────────────────────────────────────────────────
@@ -312,7 +324,8 @@ export class DxSpotsPanel {
             const spotter  = this._esc(s.spotter || '');
             const callsign = this._esc(s.callsign || '');
             html += `<tr data-hz="${s.frequencyHz}">`
-                  + `<td class="${callCls}">${callsign}</td>`
+                  + `<td class="${callCls}">${callsign}${this._beam && callsign
+                        ? ` <button type="button" class="dxs-beam" data-call="${callsign}" title="Point the rotator at ${callsign}" aria-label="Point the rotator at ${callsign}">&#129517;</button>` : ''}</td>`
                   + `<td class="dxs-num">${freqStr}</td>`
                   + `<td class="dxs-mode">${mode}</td>`
                   + `<td class="dxs-num">${timeStr}</td>`
@@ -326,6 +339,11 @@ export class DxSpotsPanel {
 
         if (!this._rowClickWired) {
             this._tbody.addEventListener('click', (e) => {
+                const beam = e.target.closest('.dxs-beam');
+                if (beam) {
+                    if (this._beam) this._beam(beam.dataset.call);
+                    return;
+                }
                 const tr = e.target.closest('tr');
                 if (!tr) return;
                 const hz = parseInt(tr.dataset.hz, 10);

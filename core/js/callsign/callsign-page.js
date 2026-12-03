@@ -76,8 +76,10 @@ function whereWords(w) {
  * options.api         base of the app's lookup API ('/api/callsign')
  * options.stationUrl  GET returning { call, grid } from WSJT-X, or '' - the
  *                     operator's grid for distance and beam heading
+ * options.rotatorApi  the app's rotator API ('/api/rotator'), or '' - adds
+ *                     Turn rotator buttons once a rotator port is set up
  */
-export function startCallsignPage(root, { api = '/api/callsign', stationUrl = '' } = {}) {
+export function startCallsignPage(root, { api = '/api/callsign', stationUrl = '', rotatorApi = '' } = {}) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
@@ -152,10 +154,33 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
         card.append(dl);
         if (w.km === null && !gridToLatLon(home)) card.append(el('div', { class: 'note', text: 'Add your grid under Callbook login for distance and beam heading.' }));
         if (message) card.append(el('div', { class: 'note', text: message }));
+        if (rotatorReady && w.beam !== null) card.append(rotatorButtons(w.beam));
         const out = [card];
         if (error) out.unshift(el('div', { class: 'err', text: errorWords(error, message) }));
         result.replaceChildren(...out);
         document.title = `${info?.call || call} - Callsign lookup`;
+    }
+
+    // Turn rotator: only shown once a rotator port is set up, and only ever
+    // turns when pressed.
+    let rotatorReady = false;
+    function rotatorButtons(beam) {
+        const msg = el('span', { class: 'note', 'aria-live': 'polite' });
+        const turn = async deg => {
+            msg.className = 'note';
+            msg.textContent = 'Turning…';
+            try {
+                const r = await fetch(`${rotatorApi}/turn`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bearing: deg }) });
+                const j = await r.json().catch(() => ({}));
+                if (r.ok) { msg.className = 'ok'; msg.textContent = `Rotator turning to ${deg}°.`; } else { msg.className = 'err'; msg.textContent = j.error || 'The rotator could not be turned.'; }
+            } catch { msg.className = 'err'; msg.textContent = 'Could not reach the app.'; }
+        };
+        const longBeam = (beam + 180) % 360;
+        const shortB = el('button', { type: 'button', id: 'clTurnShort', text: `Turn rotator to ${beam}°` });
+        const longB = el('button', { type: 'button', id: 'clTurnLong', text: `Long path ${longBeam}°` });
+        shortB.addEventListener('click', () => turn(beam));
+        longB.addEventListener('click', () => turn(longBeam));
+        return el('div', { class: 'row' }, shortB, longB, msg);
     }
 
     let seq = 0;
@@ -247,6 +272,8 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
     }
 
     const first = normaliseCall(new URLSearchParams(location.search).get('call'));
-    if (first) { callInput.value = first; lookup(first); }
+    const rotatorChecked = !rotatorApi ? Promise.resolve() : fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null)).then(s => { rotatorReady = !!s?.port; }).catch(() => {});
+    if (first) { callInput.value = first; rotatorChecked.then(() => lookup(first)); }
     callInput.focus();
 }

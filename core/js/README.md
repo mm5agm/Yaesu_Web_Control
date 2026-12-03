@@ -51,6 +51,11 @@ two repositories.
   never gives up. A plain script, loaded straight after `signalr.min.js`, so
   classic scripts and modules can both use it. Its server half is each app's
   `Program.cs` hub timeouts; the header comment says how they must relate.
+- `rotator/rotator-page.js`, `rotator/rotator-data.js` and `rotator/rotator-link.js` — the
+  Rotator page (heading compass, Turn, Stop, short and long path to a callsign),
+  its pure helpers (tested in `tests/js/rotator-data.test.mjs`), and the compass
+  buttons it gives a DX spots panel through `setBeam`. All talk only to the app's
+  `/api/rotator`, whose server half is core `Services/Rotator` (GS-232: C, M, S).
 - `dx/dx-spots-panel.js` — `DxSpotsPanel`, the DX cluster spot list, for the
   main page's dialog and a pop-out window alike. It is fed `DxSpot` messages
   from the hub and tunes through `window.radioControl` / `window.setMode` on

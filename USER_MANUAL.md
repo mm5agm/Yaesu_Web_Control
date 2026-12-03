@@ -72,6 +72,7 @@
    - 9.7 [Propagation](#97-propagation)
    - 9.8 [Callsign Lookup](#98-callsign-lookup)
    - 9.9 [QSO Recorder](#99-qso-recorder)
+   - 9.10 [Rotator](#910-rotator)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -3045,6 +3046,34 @@ Your recordings are listed under the Record button, newest first. Play one in th
 - When the folder passes 5 GB, YWC deletes the oldest recordings when you start a new one. Move any you want to keep somewhere else.
 - The files are mono, 48 kHz, 16-bit: about 5.5 MB a minute.
 - Another page can fill in the call with `/recorder?call=G4ABC`.
+
+### 9.10 Rotator
+
+*New in v2.5.7-pre5. Testers wanted: it has been tested with a simulated controller, not yet with a real rotator.*
+
+The Rotator page shows where your beam points and turns it, through a **Yaesu GS-232A or GS-232B** rotator controller on a COM port, or a box that copies one (ERC and many other rotator interfaces). Open it from **Rotator** in the Radio page menu (under **RECEIVE**), or **Rotator** in the Classic page's menu bar; it opens in a new window.
+
+**Setting it up:** open **Setup** on the page. Choose the controller's **COM port** and **baud rate** (GS-232 is usually 9600) and press **Save**. Close PSTRotator, HRD Rotator or any other program using that port first. The radio's own CAT port is greyed out and can't be chosen. Type **Your grid** too, for headings to a callsign; it is shared with the Callsign Lookup page.
+
+Saving only reads the heading. **The rotator turns only when you press a Turn button.**
+
+- The compass shows the beam heading as a white needle, and where it is turning to as a dashed orange line. The heading is read once a second.
+- **Turn to**: type a bearing (0-359, or a compass point such as NE) and press **Turn**, or press one of the eight compass point buttons.
+- **STOP** (or the Esc key anywhere on the page) stops the rotator at once.
+- **Point at a station**: type a callsign and press **Find heading**. The page shows the country and distance, and two buttons: **short path** and **long path**. Press one to turn. With a callbook set up ([§9.8](#98-callsign-lookup)) the heading uses the station's own grid; without one, the middle of its country.
+
+Once a rotator is set up:
+
+- The Callsign Lookup page has **Turn rotator** and **Long path** buttons on each result.
+- Each DX spot in the DX Spots list has a small compass button beside the callsign. It opens the Rotator page with that station's headings; press short or long path there to turn.
+
+**Notes:**
+
+- YWC sends only three GS-232 commands: **C** (read the heading), **M** (turn to a heading) and **S** (stop).
+- The port and baud rate are kept in rotator.json in YWC's settings folder. Choose **None** to turn rotator control off and free the port.
+- If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
+- On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.
+- Another page can open the Rotator page for a station with `/rotator?call=G4ABC`. It shows the headings; it never turns by itself.
 
 ---
 

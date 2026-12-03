@@ -24,7 +24,7 @@
     </script>
     <script type="module">
         import { startCallsignPage } from "/js/callsign/callsign-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        startCallsignPage(document.getElementById('callsignLookup'), { stationUrl: '/api/wsjtx/station' });
+        startCallsignPage(document.getElementById('callsignLookup'), { stationUrl: '/api/wsjtx/station', rotatorApi: '/api/rotator' });
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
