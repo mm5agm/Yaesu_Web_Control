@@ -5227,6 +5227,8 @@ To keep messages in the radio, record them on the radio with its microphone. The
 
 Open it with **PC Voice Keyer** in the Classic page's menu bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
 
+![The PC Voice Keyer page: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
+
 > **New, and still being tested.** Try it into a dummy load first.
 
 ### 25.1 Setting up the radio
