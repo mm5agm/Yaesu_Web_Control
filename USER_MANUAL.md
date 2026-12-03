@@ -67,6 +67,7 @@
    - 9.4 [GridTracker](#94-gridtracker)
    - 9.5 [N1MM Logger+](#95-n1mm-logger)
    - 9.6 [Spot Map (PSK Reporter)](#96-spot-map-psk-reporter)
+   - 9.7 [Propagation](#97-propagation)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -2946,6 +2947,30 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 - **History:** when the page opens it loads the last 24 hours. PSK Reporter allows one query about every 5 minutes, so "heard me" loads at once and "I heard" about 5½ minutes later.
 - The page needs the internet for the map and the spots. It never touches the radio itself. The **Call** button asks WSJT-X to answer a station, and WSJT-X may then transmit.
 - Data from PSK Reporter by Philip Gladstone. Live spots come from mqtt.pskreporter.info, run by Tom Fanning M0LTE.
+
+### 9.7 Propagation
+
+*New in v2.5.7-pre5.*
+
+The Propagation page shows the solar and band-condition figures from N0NBH's free feed at [hamqsl.com](https://www.hamqsl.com/solar.html), the numbers behind the familiar solar banner. It is made for a second monitor or a quick look. Open it from **Propagation** in the Radio page menu (under **RECEIVE**), or in the Classic page's menu bar; it opens in a new window.
+
+**The tiles** show each figure with a few words on what it means:
+
+- **Solar flux (SFI)**: higher is better for the high bands. Under 80, 10 m and 12 m are mostly closed; over 170, 10 m and even 6 m F2 are possible.
+- **K index** and **A index**: how disturbed the Earth's magnetic field is. Low is quiet; a K of 5 or more is a storm (G1 to G5), which hurts HF, especially on polar paths.
+- **X-ray**: the sun's X-ray class. An M or X flare can black out HF on the daylit side for minutes to hours.
+- **Sunspots**, **Solar wind** (km/s), **Bz** (nT; strongly southward, below −5, makes storms likelier) and **Noise** (N0NBH's estimate of the band noise, in S units).
+- **MUF**, when the feed has a figure.
+
+**HF band conditions** gives N0NBH's Good, Fair or Poor for each group of bands, by day and by night. **VHF** says whether aurora or sporadic E is open. These are N0NBH's estimate for the whole world, not for your path, so treat them as a guide. The words are always written out as well as coloured.
+
+**How fresh it is:** the line under the title gives the time N0NBH updated the figures and when YWC fetched them. N0NBH updates the feed every few hours. YWC fetches it at most once an hour, however many windows are open, and the page checks for new figures every 15 minutes. **Refresh** at the bottom asks again straight away, but you still get the hour-old copy until the hour is up.
+
+**Notes:**
+
+- The PC running YWC needs the internet. If it can't reach hamqsl.com, the page says so, keeps showing the last figures it had, and tries again.
+- The page never touches the radio.
+- Figures by Paul Herrman N0NBH, hamqsl.com.
 
 ---
 
