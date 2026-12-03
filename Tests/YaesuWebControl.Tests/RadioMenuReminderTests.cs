@@ -66,8 +66,8 @@ namespace YaesuWebControl.Tests
                 new Dictionary<string, int?> { ["MG"] = 0, ["AO"] = 50, ["PC"] = 100 });
             Assert.Equal("changed", r.Kind);
             var change = Assert.Single(r.Changes);
-            Assert.Equal(("MIC GAIN", "0", "50"), (change.Name, change.Now, change.Saved));
-            Assert.Equal("Since your last save (2 days ago), MIC GAIN changed from 50 to 0 in USB.", RadioMenuReminder.Message(r));
+            Assert.Equal(("Mic gain", "0", "50"), (change.Name, change.Now, change.Saved));
+            Assert.Equal("Since your last save (2 days ago), Mic gain changed from 50 to 0 in USB.", RadioMenuReminder.Message(r));
         }
 
         [Fact]
@@ -119,15 +119,15 @@ namespace YaesuWebControl.Tests
 
             var on20 = RadioMenuReminder.Check(Save(text, 2), Now, "FTdx101MP", "2", "20m", live);
             Assert.Equal("changed", on20.Kind);
-            Assert.Contains(on20.Changes, c => c.Name == Knob("RG0").Name && c.Where == "");
-            Assert.Contains(on20.Changes, c => c.Name == Knob("PA0").Name && c.Where == "on 20m");
+            Assert.Contains(on20.Changes, c => c.Name == RadioKnobs.PlainName(Knob("RG0").Name) && c.Where == "");
+            Assert.Contains(on20.Changes, c => c.Name == RadioKnobs.PlainName(Knob("PA0").Name) && c.Where == "on 20m");
             Assert.Contains("on 20m", RadioMenuReminder.Message(on20));
 
             // On 40m the 20m IPO line does not apply; with no band it is skipped too.
             foreach (var band in new[] { "40m", null })
             {
                 var r = RadioMenuReminder.Check(Save(text, 2), Now, "FTdx101MP", "2", band, live);
-                Assert.Equal(Knob("RG0").Name, Assert.Single(r.Changes).Name);
+                Assert.Equal("RF gain", Assert.Single(r.Changes).Name);
             }
         }
 
@@ -147,6 +147,21 @@ namespace YaesuWebControl.Tests
             var item = Assert.Single(file.Items);
             Assert.Equal("010101", item.Address);
             Assert.DoesNotContain(file.Items, i => RadioKnobs.IsKnobAddress(i.Address));
+        }
+
+        [Fact]
+        public void Every_knob_has_a_plain_name()
+        {
+            foreach (var model in new[] { "FTdx101MP", "FTdx101D", "FTdx10", "FT-710", "FT-991A" })
+                foreach (var k in RadioKnobs.TableFor(model)!)
+                {
+                    var plain = RadioKnobs.PlainName(k.Name);
+                    Assert.NotEqual(k.Name, plain);
+                    var rest = System.Text.RegularExpressions.Regex.Replace(plain, @"\b(RF|VOX)\b", "");
+                    Assert.DoesNotMatch(@"[A-Z]{2,}", rest);
+                }
+            Assert.Equal("Squelch", RadioKnobs.PlainName("SQUELCH"));
+            Assert.Equal("Automatic gain control", RadioKnobs.PlainName("AGC"));
         }
     }
 }
