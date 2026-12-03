@@ -5225,7 +5225,7 @@ The radio's own voice memories hold 5 messages and are recorded with the radio's
 
 To keep messages in the radio, record them on the radio with its microphone. The messages here stay on the PC and can't be copied into the radio.
 
-Open it with **PC Voice Keyer** in the Classic page's menu bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
+Open it with **PC Voice Keyer** in the Classic page's menu bar, or **MENU → VOICE → PC Voice Keyer** on the Radio page. It opens in a window of its own. The address is `/pc-voice-keyer`.
 
 ![The PC Voice Keyer page: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
 

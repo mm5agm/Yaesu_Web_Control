@@ -154,7 +154,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     setup.addEventListener('toggle', () => localStorage.setItem(SETUP_KEY, setup.open ? '1' : '0'));
 
     root.append(el('div', { class: 'pvk' },
-        el('h1', { text: 'Voice keyer' }),
+        el('h1', { text: 'PC Voice Keyer' }),
         el('div', { class: 'ctl' },
             recName, recBtn, stop, bar, clock, state,
             el('label', { class: 'editsw', title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' }))),
