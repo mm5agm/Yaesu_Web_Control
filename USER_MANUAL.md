@@ -173,6 +173,13 @@
     - 24.2 [Using the tiles](#242-using-the-tiles)
     - 24.3 [Voice Access and switches](#243-voice-access-and-switches)
     - 24.4 [Troubleshooting](#244-troubleshooting)
+25. [PC Voice Keyer](#25-pc-voice-keyer)
+    - 25.1 [Setting up the radio](#251-setting-up-the-radio)
+    - 25.2 [Recording a message](#252-recording-a-message)
+    - 25.3 [Sending a message](#253-sending-a-message)
+    - 25.4 [The sound device](#254-the-sound-device)
+    - 25.5 [Checking the level](#255-checking-the-level)
+    - 25.6 [Where the messages are kept](#256-where-the-messages-are-kept)
 
 ---
 
@@ -5209,6 +5216,85 @@ Switch-scanning and eye-gaze software see the tiles as ordinary buttons. A tile 
 | *no longer in the list* | The station dropped off between seeing it and clicking. Pick another. |
 | The QSO ends but no **Logged** banner appears | WSJT-Z is waiting in its **Log QSO** window. Click OK there, or untick **Prompt me to log QSO** on WSJT-Z's Reporting tab so it logs by itself. |
 | **Change band** moves the radio, then it goes back | WSJT-Z isn't controlling the radio through YWC. Set its Rig to Hamlib NET rigctl, `localhost:4532` ([§9.1](#91-wsjt-x)). |
+
+## 25. PC Voice Keyer
+
+Voice messages kept on this computer and sent at a click: CQ calls, your call sign, a contest exchange. Each message is a .wav file. YWC keys the radio over CAT and plays the message into the radio's USB sound device, and lets go of the key when the message ends.
+
+The radio's own voice memories hold 5 messages and are recorded with the radio's microphone. These are recorded with a microphone on a computer, and YWC holds up to 50 of them, up to 60 seconds each. The microphone can be on the computer or tablet you're operating from, so you can record messages when operating remotely.
+
+Open it with **PC Voice Keyer** in the Classic page's menu bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
+
+> **New, and still being tested.** Try it into a dummy load first.
+
+### 25.1 Setting up the radio
+
+A Yaesu takes its transmit audio from the microphone or from the rear/USB input, not both. So on an **FTdx101MP, FTdx101D, FTDX10, FT-710** and **FT-991A** there is nothing to set: just before a message, YWC reads the menu items for the mode you're in and sets them to the USB input, and straight after the message it puts them back as they were, so your microphone works as before.
+
+| Radio | Set for the message |
+|---|---|
+| FTdx101MP, FTdx101D, FTDX10 | **[SSB/AM/FM] MOD SOURCE** to REAR, and that mode's **REAR SELECT** to USB |
+| FT-710 | **MOD SOURCE** to USB |
+| FT-991A | **[SSB/AM/FM] MIC SELECT** to REAR |
+
+If YWC can't read one of them, or the radio doesn't take the new value, it doesn't transmit and puts back anything it had already changed. If YWC closes in the middle of a message, it keeps the old values in `mod-restore.json` and puts them back the next time you press STOP or send a message.
+
+On other radios, set the mode's transmit audio source to USB (REAR) on the radio yourself.
+
+### 25.2 Recording a message
+
+First choose which microphone:
+
+- **With this computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
+- **With the shack PC's microphone** uses a microphone plugged into the PC YWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, YWC uses the first one it finds.
+
+The radio's **USB AUDIO CODEC** is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice.
+
+A browser can only use a microphone over HTTPS, or on the shack PC itself (`http://localhost`). From another computer, open YWC by its `https://` address: setting that up is in [18.3](#183-https-for-remote-browsers). Until then the page records with the shack PC's microphone.
+
+Then:
+
+1. Type a name for the message, such as *CQ contest*.
+2. Press **● RECORD (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
+3. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
+
+You don't need to key the microphone or touch the radio. Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so under its button: record it again.
+
+To use a recording you already have, choose it with **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
+
+Change a message's name in the box under its button. **Delete** asks *Sure?* first: press it again within four seconds.
+
+### 25.3 Sending a message
+
+Press the message's button. YWC sets the USB input (25.1), keys the radio with `TX1;`, waits 150 ms, and plays the message. The button and the status line turn red while it transmits. Setting the menu items takes up to about a second before the radio is keyed.
+
+- **STOP** (or Esc) stops it and unkeys at once.
+- The radio is unkeyed when the message ends, if the sound fails, after the message's length plus 3 seconds whatever happens, and when YWC closes. Each time, the MOD source is put back afterwards.
+- Only one message plays at a time.
+
+YWC won't transmit a message when:
+
+- the transmit VFO is not in LSB, USB, AM or FM (in split on a single-receiver radio, the transmit VFO is the other one);
+- the radio is not connected, or is already transmitting;
+- the radio uses the older five-byte CAT (FT-817, FT-818, FT-857, FT-897, FT-847);
+- no radio sound device is found: YWC never plays a message to the PC's speakers;
+- the MOD source can't be read or set (25.1).
+
+The status line says which one.
+
+### 25.4 The sound device
+
+YWC plays messages to the radio's **USB AUDIO CODEC**. Left on *Find the USB Audio CODEC*, it uses the one Windows says is inside the Yaesu, then the radio TX device chosen for Remote Audio, then the first USB Audio CODEC. With more than one radio plugged in, choose the right one and press **Save**. If the one you saved is unplugged, YWC refuses rather than playing to another.
+
+### 25.5 Checking the level
+
+Into a dummy load, send a message and watch the radio's ALC meter. If the ALC goes past the top of its zone, turn down the mode's **RPORT GAIN** (FTdx101, FTDX10) or **USB MOD GAIN** (FT-710) in the radio's menu. The messages are all saved at the same level, so once one is right, they all are.
+
+### 25.6 Where the messages are kept
+
+In `%AppData%\MM5AGM\Yaesu Web Control\voice-messages`: one .wav per message, and `messages.json` for the names and order. Copy the folder to keep them, or to move them to another computer.
+
+The PC Voice Keyer works on Windows only for now.
 
 ---
 

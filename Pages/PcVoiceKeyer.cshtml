@@ -1,0 +1,35 @@
+@page "/pc-voice-keyer"
+@model Yaesu_Web_Control.Pages.PcVoiceKeyerModel
+@{
+    Layout = null;
+    ViewData["Title"] = "PC voice keyer";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>PC voice keyer - Yaesu Web Control</title>
+</head>
+<body>
+    <main id="pcVoiceKeyer"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    @* This page has no _Layout, so it keeps the host running itself. *@
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module">
+        import { startPcVoiceKeyerPage } from "/js/pcvoicekeyer/pc-voice-keyer-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startPcVoiceKeyerPage(document.getElementById('pcVoiceKeyer'), {
+            api: '/api/pc-voice-keyer',
+            app: 'YWC',
+            modHelp: 'Nothing to set on the radio for an FTdx101, FTDX10, FT-710 or FT-991A: just before a message YWC sets the mode’s MOD SOURCE to the USB input, and puts it back straight after, so the mic works as before. On other radios, set the mode’s transmit audio source to USB (REAR) yourself.',
+        });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>

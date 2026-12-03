@@ -526,6 +526,12 @@
         /// </summary>
         public string? AudioRadioTxDevice { get; set; } = "";
 
+        /// <summary>PC voice keyer: the PC microphone it records from (WinMM name). Blank = the Windows default that isn't the radio.</summary>
+        public string? PcVoiceKeyerInputDeviceName { get; set; } = "";
+
+        /// <summary>PC voice keyer: the radio's USB sound device it plays messages to (WinMM name). Blank = found automatically.</summary>
+        public string? PcVoiceKeyerOutputDeviceName { get; set; } = "";
+
         /// <summary>
         /// Let the Filter Function Display on the main page show the spectrum
         /// of the radio's RX audio, analysed on the host. Needs only
