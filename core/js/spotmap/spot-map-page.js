@@ -30,9 +30,9 @@
 
 import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
-    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm,
+    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm,
 } from './spot-data.js';
-import { decodeRegions, gridFor } from './map-overlays.js';
+import { decodeRegions, gridFor, locatorAt } from './map-overlays.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 
 // Spot colours, changeable on the page (Colours). The standard set stays apart
@@ -221,8 +221,9 @@ async function fetchStation(url) {
  *                     "I heard" appears straight away instead of waiting for
  *                     PSK Reporter, which gets WSJT-X's reports in batches.
  * options.rotatorApi  the app's rotator API ('/api/rotator'), or ''. Once a
- *                     rotator port is set up, a click on a station gives
- *                     Turn rotator buttons; it only turns when one is pressed.
+ *                     rotator port is set up, a click on a station, or on
+ *                     any empty part of the map, gives Turn rotator buttons;
+ *                     it only turns when one is pressed.
  */
 export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '' } = {}) {
     const L = window.L, mqtt = window.mqtt;
@@ -681,7 +682,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     let rotatorOn = false;   // a rotator port is set up: Turn buttons in the popups
     const HIT_RADIUS = 16;   // pixels round a dot that hover and click it
     map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.key ?? ''; });
-    map.on('popupclose', () => { if (!redrawing) openCall = ''; });
+    let lastPopupClose = 0;
+    map.on('popupclose', () => { lastPopupClose = performance.now(); if (!redrawing) openCall = ''; });
 
     // ---- "No spots yet" notice ----
     // Shown once the history has been asked for and nothing at all is on the
@@ -771,6 +773,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     // needn't be exactly on a small dot to hover or click it.
                     const m = L.circleMarker(at, {
                         radius: HIT_RADIUS, stroke: false, fill: true, fillColor: '#000', fillOpacity: 0,
+                        bubblingMouseEvents: false,   // a click on a station isn't also a click on the map
                     }).bindTooltip(tip).addTo(layers[kind]);
                     if (useCall && s.ws) {
                         m.bindPopup(() => callPopup(s, key, beam), { maxWidth: 280 });
@@ -1033,6 +1036,18 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const where = approx ? `<p class="sm-popnote">Approximate heading: ${esc(s.approx)} (from the callsign).</p>` : '';
         return `<div class="sm-pop" data-key="${esc(key)}"><p><b>${esc(s.call)}</b> · ${esc(s.band)} ${esc(s.mode)}</p>${where}${turnButtons(beam)}</div>`;
     }
+    // A click on empty map: Turn buttons for the heading to that point. A
+    // click that only closes an open popup does just that.
+    map.on('click', e => {
+        if (!rotatorOn || !home || performance.now() - lastPopupClose < 300) return;
+        const p = e.latlng.wrap(), ll = [p.lat, p.lng];
+        const beam = bearingDeg(home, ll);
+        const lat = `${Math.abs(p.lat).toFixed(1)}°${p.lat >= 0 ? 'N' : 'S'}`, lon = `${Math.abs(p.lng).toFixed(1)}°${p.lng >= 0 ? 'E' : 'W'}`;
+        const km = formatDistance(distanceKm(home, ll), unitsSel.value === 'mi');
+        L.popup({ maxWidth: 280 }).setLatLng(e.latlng).setContent(
+            `<div class="sm-pop" data-key="point"><p><b>${locatorAt(p.lat, p.lng, 4)}</b> · ${lat} ${lon} · ${km}</p>`
+            + `<p class="sm-popnote">Beam ${beam}° ${compassPoint(beam)} from you.</p>${turnButtons(beam)}</div>`).openOn(map);
+    });
     async function turnRotator(btn) {
         const deg = Number(btn.dataset.turn);
         const pop = btn.closest('.sm-pop');
