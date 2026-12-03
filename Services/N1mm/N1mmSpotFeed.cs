@@ -7,12 +7,14 @@ namespace Yaesu_Web_Control.Services.N1mm
     /// <summary>
     /// The spot feed for N1MM Logger+'s telnet window (#394, Rick W2JAZ in
     /// CQ WW CW). N1MM takes no callsign from other programs, but it takes
-    /// spots: in N1MM, Telnet window, Clusters tab, Edit List, add 127.0.0.1:this
+    /// spots: in N1MM, Telnet window, Clusters tab, Edit Favorites, add 127.0.0.1:this
     /// port, as for CW Skimmer. A call clicked in the CW Reader is spotted on
     /// the radio's frequency, so N1MM shows it above the entry field (space
     /// pulls it into the callsign box) and in the band map. With
     /// RelayCluster on, the DX cluster's spots come through too, because
-    /// N1MM's telnet window holds one connection.
+    /// N1MM's telnet window holds one connection. While the radio stays on a
+    /// clicked call, relayed spots of other calls near it wait
+    /// (<see cref="ClickedSpotHold"/>), so they can't take its place in N1MM.
     ///
     /// Read-only: it sends text to N1MM and never touches the radio.
     /// Settings are read every two seconds, like <see cref="N1mmCatServer"/>.
@@ -27,6 +29,7 @@ namespace Yaesu_Web_Control.Services.N1mm
         private readonly WsjtxUdpService? _wsjtx;
         private readonly ILogger<N1mmSpotFeed> _logger;
         private readonly SpotFeedServer _server;
+        private readonly ClickedSpotHold _hold = new();
         private (int Port, bool Network)? _running;
         private bool _relayCluster;
         private bool _warned;
@@ -61,7 +64,10 @@ namespace Yaesu_Web_Control.Services.N1mm
             var hz = _radio.FrequencyA;
             if (hz <= 0) return (false, "The radio's frequency isn't known yet", null);
             var mode = ModeWord(_radio.ModeA);
-            var line = ClusterSpotLine.Format(Spotter(), hz, clean, $"{mode} clicked in YWC".Trim(), DateTime.UtcNow);
+            var now = DateTime.UtcNow;
+            var line = ClusterSpotLine.Format(Spotter(), hz, clean, $"{mode} clicked in YWC".Trim(), now);
+            // What an earlier click held back goes first, so this spot is the newest.
+            PublishAll(_hold.Clicked(clean, hz, now));
             _server.Publish(line);
             _logger.LogInformation("[N1MM spots] Sent {Line}", line);
             return _server.Clients > 0
@@ -98,7 +104,14 @@ namespace Yaesu_Web_Control.Services.N1mm
             var parts = comment.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (parts.Count > 0 && parts[^1].Length == 5 && parts[^1].EndsWith('Z') && parts[^1][..4].All(char.IsAsciiDigit))
                 parts.RemoveAt(parts.Count - 1);
-            _server.Publish(ClusterSpotLine.Format(spot.Spotter, spot.FrequencyHz, spot.Callsign, string.Join(' ', parts), spot.ReceivedUtc));
+            var line = ClusterSpotLine.Format(spot.Spotter, spot.FrequencyHz, spot.Callsign, string.Join(' ', parts), spot.ReceivedUtc);
+            PublishAll(_hold.Release(_radio.FrequencyA, DateTime.UtcNow));
+            if (!_hold.TryHold(spot.Callsign, spot.FrequencyHz, line)) _server.Publish(line);
+        }
+
+        private void PublishAll(IReadOnlyList<string> lines)
+        {
+            foreach (var l in lines) _server.Publish(l);
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -108,6 +121,7 @@ namespace Yaesu_Web_Control.Services.N1mm
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     Reconcile();
+                    if (_server.Listening) PublishAll(_hold.Release(_radio.FrequencyA, DateTime.UtcNow));
                     await Task.Delay(SettingsPoll, stoppingToken);
                 }
             }
