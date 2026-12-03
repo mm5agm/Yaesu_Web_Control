@@ -1,0 +1,31 @@
+@page "/lookup"
+@model Yaesu_Web_Control.Pages.CallsignLookupModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Callsign lookup";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Callsign lookup - Yaesu Web Control</title>
+</head>
+<body>
+    <main id="callsignLookup"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    @* This page has no _Layout, so it keeps the host running itself. *@
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module">
+        import { startCallsignPage } from "/js/callsign/callsign-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startCallsignPage(document.getElementById('callsignLookup'), { stationUrl: '/api/wsjtx/station' });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
