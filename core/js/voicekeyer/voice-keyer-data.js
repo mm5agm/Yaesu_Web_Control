@@ -17,7 +17,15 @@ export function statusWords(status) {
 /** The line above the buttons while message n is recording. */
 export function recordingWords(n, secondsLeft) {
     const left = Math.max(0, Math.ceil(secondsLeft));
-    return `Recording message ${n} · speak into the mic · press STOP when done (${left} s left)`;
+    return `Recording message ${n} · press the mic PTT once to start, then speak · press STOP when done (${left} s left)`;
+}
+
+/** The level line under message n after it played: its ALC peak, and a warning over the limit. */
+export function levelWords(peak, limit) {
+    if (peak === null || peak === undefined || !Number.isFinite(peak)) return '';
+    const p = Math.round(Math.max(0, Math.min(100, peak)));
+    if (p === 0) return 'Last play: ALC stayed at 0 (very quiet recording)';
+    return p > limit ? `Last play: ALC peak ${p}% · too high, record it softer` : `Last play: ALC peak ${p}%`;
 }
 
 /** A button's own name: trimmed, one line, at most 24 characters; '' means "Message n". */

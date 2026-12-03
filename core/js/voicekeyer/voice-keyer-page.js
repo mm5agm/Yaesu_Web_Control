@@ -10,9 +10,12 @@
 //
 // On radios that can (status.canRecord, Yaesu only), a REC button under each
 // message records it from the mic. Recording doesn't transmit. STOP or Esc
-// ends it, and the radio stops by itself after status.recordSeconds.
+// ends it, and the radio stops by itself after status.recordSeconds. A bar
+// counts the time down. The radio reports no mic level on receive, so the
+// level check is the ALC meter while a message plays: a live bar, and the
+// peak of each message's last play under its button.
 
-import { statusWords, buttonText, readLabels, cleanLabel, recordingWords } from './voice-keyer-data.js';
+import { statusWords, buttonText, readLabels, cleanLabel, recordingWords, levelWords } from './voice-keyer-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -32,6 +35,16 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .vk input { background: #1d1d1d; color: #ccc; border: 1px solid #444; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: .85rem; }
 .vk .err { color: #ffcc33; margin-top: 10px; min-height: 1.4em; }
 .vk .foot { color: #888; font-size: .9rem; }
+.vk .bar { position: relative; height: 10px; background: #222; border: 1px solid #444; border-radius: 5px; overflow: hidden; margin: -4px 0 12px; }
+.vk .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #d0a020; }
+.vk .alc { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; font-size: .9rem; }
+.vk .alc .bar { flex: 1; margin: 0; height: 14px; }
+.vk .alc .bar > i { background: #3a9a3a; }
+.vk .alc .bar.over > i { background: #c03030; }
+.vk .alc .bar > b { position: absolute; top: 0; bottom: 0; width: 2px; background: #eee; }
+.vk .alc span { min-width: 3.5em; text-align: right; }
+.vk .level { color: #aaa; font-size: .8rem; min-height: 1.2em; }
+.vk .level.over { color: #ff7060; }
 `;
 
 function el(tag, attrs = {}, ...kids) {
@@ -59,14 +72,24 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
     const grid = el('div', { class: 'grid' });
     const stop = el('button', { class: 'stop', type: 'button', id: 'voiceStop', text: 'STOP  (Esc)' });
     const err = el('div', { class: 'err', role: 'alert' });
+    const recFill = el('i');
+    const recBar = el('div', { class: 'bar', id: 'voiceRecBar', 'aria-hidden': 'true' }, recFill);
+    recBar.hidden = true;
+    const alcFill = el('i');
+    const alcMark = el('b');
+    const alcTrack = el('div', { class: 'bar' }, alcFill, alcMark);
+    const alcValue = el('span', { text: '0%' });
+    const alcRow = el('div', { class: 'alc', id: 'voiceAlc' }, el('span', { text: 'ALC' }), alcTrack, alcValue);
+    alcRow.hidden = true;
 
     root.append(el('div', { class: 'vk' },
         el('h1', { text: 'Voice keyer' }),
-        state, grid, stop, err,
+        state, recBar, alcRow, grid, stop, err,
         el('p', { class: 'foot', text:
             'Each button transmits a message recorded in the radio. Messages play only in LSB, USB, AM or FM. ' +
             'Name a button in the box under it. ' +
-            'Where a REC button shows, press it and speak into the mic to record that message (up to 20 seconds; recording does not transmit), then press STOP. ' + howTo })));
+            'Where a REC button shows, press it, press the mic PTT once to start, speak (up to 20 seconds; recording does not transmit), then press STOP. ' +
+            'Play a message into a dummy load to check its level on the ALC bar. ' + howTo })));
 
     let channels = 0;
     let labels = [];
@@ -80,6 +103,11 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
     let recTick = 0;
     let recButtons = [];
     let lastStatus = null;
+    let levelLines = [];
+    let playing = 0;            // channel last played, until its transmission ends
+    let playPeak = 0;
+    let sawTx = false;
+    let playStarted = 0;
 
     const json = async (url, init) => {
         const r = await fetch(url, init);
@@ -94,6 +122,7 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         grid.replaceChildren();
         buttons = [];
         recButtons = [];
+        levelLines = [];
         for (let i = 1; i <= n; i++) {
             const b = el('button', { type: 'button', id: `voiceMsg${i}`, text: buttonText(i, labels[i - 1]), disabled: true });
             b.addEventListener('click', () => play(i));
@@ -108,9 +137,11 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
                 'aria-label': `Record message ${i} from the mic` });
             rec.hidden = !canRecord;
             rec.addEventListener('click', () => record(i));
+            const level = el('div', { class: 'level', id: `voiceLevel${i}` });
             buttons.push(b);
             recButtons.push(rec);
-            grid.append(el('div', { class: 'msg' }, b, name, rec));
+            levelLines.push(level);
+            grid.append(el('div', { class: 'msg' }, b, name, level, rec));
         }
     }
 
@@ -124,6 +155,9 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         state.textContent = recording ? recordingWords(recording, (recordEnds - performance.now()) / 1000) : statusWords(s);
         state.classList.toggle('tx', !recording && !!(s && s.transmitting));
         state.classList.toggle('rec', !!recording);
+        recBar.hidden = !recording;
+        if (recording) recFill.style.width = `${Math.max(0, Math.min(100, (recordEnds - performance.now()) / (recordSeconds * 10)))}%`;
+        showAlc(s);
         for (const b of buttons) b.disabled = !ready || !!recording;
         recButtons.forEach((b, i) => {
             b.hidden = !canRecord;
@@ -131,6 +165,28 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
             b.classList.toggle('on', recording === i + 1);
             b.textContent = recording === i + 1 ? `● REC ${i + 1}` : `REC ${i + 1}`;
         });
+    }
+
+    // The ALC bar while transmitting, and each message's peak once it ends.
+    function showAlc(s) {
+        const tx = !!(s && s.transmitting);
+        const alc = tx ? Math.max(0, Math.min(100, Number(s.alc) || 0)) : 0;
+        const limit = s && Number.isFinite(s.alcLimit) ? s.alcLimit : 50;
+        alcRow.hidden = !tx;
+        alcFill.style.width = `${alc}%`;
+        alcMark.style.left = `${limit}%`;
+        alcTrack.classList.toggle('over', alc > limit);
+        alcValue.textContent = `${Math.round(alc)}%`;
+        if (!playing) return;
+        if (tx) { sawTx = true; playPeak = Math.max(playPeak, alc); return; }
+        if (sawTx || performance.now() - playStarted > 5000) {
+            const line = levelLines[playing - 1];
+            if (line && sawTx) {
+                line.textContent = levelWords(playPeak, limit);
+                line.classList.toggle('over', playPeak > limit);
+            }
+            playing = 0;
+        }
     }
 
     function endRecording() {
@@ -141,13 +197,17 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
     async function poll() {
         clearTimeout(timer);
         try { show(await json(`${api}/status`)); } catch { show(null); }
-        timer = setTimeout(poll, 1000);
+        // Faster while a message plays, so the ALC bar keeps up with the voice.
+        timer = setTimeout(poll, playing || (lastStatus && lastStatus.transmitting) ? 200 : 1000);
     }
 
     async function play(n) {
         if (!ready) return;
         err.textContent = '';
-        try { await json(`${api}/play`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: n }) }); }
+        try {
+            await json(`${api}/play`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: n }) });
+            playing = n; playPeak = 0; sawTx = false; playStarted = performance.now();
+        }
         catch (e) { err.textContent = e.message; }
         poll();
     }

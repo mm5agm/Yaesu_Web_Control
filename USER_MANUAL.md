@@ -5211,16 +5211,19 @@ The Voice Keyer plays the voice messages recorded in your radio, so you can call
 **Recording the messages.** On the FTdx101MP, FTdx101D, FTDX10, FT-991A, FTDX3000, FTDX5000 and FTDX1200 there is a **REC** button under each message:
 
 1. Put the transmit VFO in LSB, USB, AM or FM.
-2. Press **REC** under the message. The line at the top turns amber and counts down.
-3. Speak into the mic. A message can be up to 20 seconds; the radio stops by itself at the end.
-4. Press **STOP** (or **Esc**) when you've finished.
+2. Press **REC** under the message. The line at the top turns amber, and a bar under it counts the time down.
+3. Press the mic's PTT once and let go. This starts the recording. Without this press the radio records nothing.
+4. Speak into the mic. A message can be up to 20 seconds; the radio stops by itself at the end.
+5. Press **STOP** (or **Esc**) when you've finished.
 
-Recording doesn't transmit. On the FT-710, record the messages on the radio itself, with the voice message (DVS) steps in its operating manual. The FTDX1200 needs the optional DVS-6 unit for voice messages.
+Recording doesn't transmit, and the short PTT press while recording doesn't transmit either.
+
+**Checking the level.** The radio doesn't report the mic level while it records, so check each message by playing it into a dummy load. While a message plays, an **ALC** bar shows under the status line, with a white mark at your TX alert ALC limit (Settings). When the message ends, the line under its button shows its ALC peak, in red if it went over the limit. Re-record a message that peaks much higher or lower than the others. On the FT-710, record the messages on the radio itself, with the voice message (DVS) steps in its operating manual. The FTDX1200 needs the optional DVS-6 unit for voice messages.
 
 **Notes:**
 
 - YWC plays a message with the CAT command PB01; to PB05; and stops it with PB00;.
-- YWC records a message with LM01; to LM05; and stops recording with LM00;.
+- YWC records a message with LM01; to LM05; and stops recording with LM00;. LM0n; only gets the radio ready to record; the PTT press starts it.
 - On the FTDX3000 and FTDX1200 the radio treats a second press of the same message as stop.
 - The FT-817, FT-818, FT-847, FT-857 and FT-897 have no CAT command for voice messages, so the page says so and the buttons stay greyed out.
 

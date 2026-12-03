@@ -11,7 +11,9 @@ namespace Yaesu_Web_Control.Controllers
     /// the operator's button press, only in a phone mode, and never on the
     /// five-byte CAT radios, which have no PB command.
     ///
-    /// It also records the messages (LM0n; starts, LM00; stops) on the radios
+    /// It also records the messages (LM0n; arms the recorder, a short press of
+    /// the mic PTT starts it, LM00; stops: bench-checked on the FTdx101MP
+    /// 2026-12-03) on the radios
     /// whose LM command takes that form. Recording doesn't transmit, but it's
     /// held to the same phone-mode check, as the radio records only there.
     ///
@@ -52,6 +54,11 @@ namespace Yaesu_Web_Control.Controllers
                 canRecord = RadioCapabilities.HasCatVoiceRecording(_state.RadioModel),
                 recordSeconds = 20,
                 transmitting = _state.IsTransmitting,
+                // ALC while a message plays, 0-100 of the meter's scale, so the
+                // page can show how loud each recording is. The radio gives no
+                // mic level on receive, so there's none while recording.
+                alc = _state.IsTransmitting ? Math.Round((_state.ALCMeter ?? 0) / 255.0 * 100.0) : 0,
+                alcLimit = _settingsService?.GetCachedSettings().TxAlertAlcPercent ?? 50,
             });
         }
 

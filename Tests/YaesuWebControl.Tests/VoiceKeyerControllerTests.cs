@@ -152,6 +152,18 @@ public class VoiceKeyerControllerTests
         Assert.Equal(expected, json.GetProperty("canRecord").GetBoolean());
     }
 
+    [Fact]
+    public void Status_gives_ALC_only_while_transmitting()
+    {
+        var (c, _, state) = New(mode: "USB");
+        state.ALCMeter = 128;
+        double Alc() => System.Text.Json.JsonSerializer.SerializeToElement(
+            Assert.IsType<OkObjectResult>(c.Status()).Value).GetProperty("alc").GetDouble();
+        Assert.Equal(0, Alc());
+        state.IsTransmitting = true;
+        Assert.Equal(50, Alc());
+    }
+
     private static (VoiceKeyerController, FakeCat, RadioStateService) New(string mode, string model = "FTdx10")
     {
         var (state, _) = ModeVfoRoutingTests.NewDispatcher(singleReceiver: true, activeVfo: 0);
