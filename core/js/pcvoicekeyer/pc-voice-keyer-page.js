@@ -131,7 +131,11 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     // True from the RECORD press until the beep has finished and recording starts.
     let arming = false;
 
-    /** A short beep in this browser; resolves just after it ends, so the beep isn't recorded. */
+    /**
+     * A short beep in this browser. Resolves once the beep has left the
+     * speakers, so it isn't recorded: sound comes out 100-300 ms after it's
+     * played, so the wait is the device's own latency plus 350 ms.
+     */
     function beep(ctx) {
         return new Promise(resolve => {
             let c = ctx;
@@ -146,14 +150,15 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
             const done = () => {
                 if (finished) return;
                 finished = true;
+                const lag = ((c.outputLatency || 0) + (c.baseLatency || 0)) * 1000;
                 if (!ctx) c.close().catch(() => { });
-                setTimeout(resolve, 120);
+                setTimeout(resolve, 350 + Math.min(lag, 500));
             };
             o.onended = done;
             const t = c.currentTime;
             o.start(t);
             o.stop(t + 0.18);
-            setTimeout(done, 1500);   // a suspended context never ends it
+            setTimeout(done, 1500);   // a suspended context never ends it (done waits again)
         });
     }
 
@@ -218,10 +223,13 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         const ctx = new AudioContext();
         const input = ctx.createMediaStreamSource(stream);
         const proc = ctx.createScriptProcessor(4096, 1, 1);
-        const rec = { stream, ctx, input, proc, blocks: [], level: 0, started: performance.now(), samples: 0, max: 0, rate: ctx.sampleRate, armed: false };
+        const rec = { stream, ctx, input, proc, blocks: [], level: 0, started: performance.now(), samples: 0, max: 0, rate: ctx.sampleRate, armed: false, skipped: false };
         rec.max = Math.round(((last && last.maxSeconds) || 60) * ctx.sampleRate);
         proc.onaudioprocess = e => {
             if (!rec.armed) return;
+            // The first block after the beep was partly captured before it
+            // ended (the buffer is ~85 ms), so it's dropped.
+            if (!rec.skipped) { rec.skipped = true; return; }
             const d = e.inputBuffer.getChannelData(0);
             const room = rec.max - rec.samples;
             if (room <= 0) return;
