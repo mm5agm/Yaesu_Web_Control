@@ -29,7 +29,7 @@ a different and much older format.
 
 **Radio page: the SDR light says it's a light**
 
-- Its hover text now says it shows whether the SDR is running, not a switch to turn it on.
+- Its hover text now says it's a light, not a switch: green while the spectrum source is sending, amber while it starts, red for a fault.
 
 ---
 
