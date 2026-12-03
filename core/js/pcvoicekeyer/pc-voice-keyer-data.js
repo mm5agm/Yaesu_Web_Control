@@ -4,7 +4,7 @@
 /** The status line: where it will transmit, what it's doing, or why it can't. */
 export function statusWords(s) {
     if (!s) return 'Can’t reach the app';
-    if (s.recording) return 'Recording · speak into the PC mic · press STOP to keep it (does not transmit)';
+    if (s.recording) return 'Recording · speak into the PC mic · press Stop to keep it (does not transmit)';
     if (s.playing) return `Transmitting a message · VFO ${s.vfo} · ${s.mode}`;
     if (s.transmitting) return `Transmitting · VFO ${s.vfo} · ${s.mode}`;
     if (!s.ready) return s.reason || 'Not ready';

@@ -20,26 +20,26 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .pvk { max-width: 1280px; margin: 0 auto; padding: 16px; }
 .pvk h1 { font-size: 1.3rem; margin: 0 0 12px; }
 .pvk h2 { font-size: 1rem; color: #aaa; margin: 16px 0 8px; font-weight: 600; }
-.pvk .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.pvk .side h2:first-child { margin-top: 0; }
-.pvk .top { position: sticky; top: 0; z-index: 2; background: #111; padding-bottom: 10px; }
-.pvk .state { padding: 8px 12px; border-radius: 6px; background: #1d1d1d; border: 1px solid #333; margin-bottom: 8px; }
-.pvk .state.tx { background: #5a1414; border-color: #c03030; }
-.pvk .state.rec { background: #4a3a10; border-color: #d0a020; }
+.pvk .ctl { position: sticky; top: 0; z-index: 2; background: #111; padding: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pvk button { background: #1f4f8a; color: #eee; border: 1px solid #2d6bb5; border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; }
 .pvk button:disabled { opacity: .45; cursor: default; }
 .pvk button.small { padding: 6px 10px; font-size: .9rem; background: #2a2a2a; border-color: #555; }
 .pvk button.small.sure { background: #8a1f1f; border-color: #c03030; }
+.pvk .ctl button { padding: 8px 14px; font-size: .95rem; white-space: nowrap; }
 .pvk button.rec { background: #2a2a2a; border-color: #d0a020; color: #ffd060; }
 .pvk button.rec.on { background: #d0a020; color: #111; }
-.pvk button.stop { background: #8a1f1f; border-color: #c03030; width: 100%; font-size: 1.3rem; padding: 14px; }
-.pvk .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 8px; }
-.pvk .head h2 { margin: 0; }
-.pvk .head label { color: #aaa; font-size: .9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.pvk .list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pvk button.stop { background: #2a2a2a; border-color: #7a3030; color: #e8a0a0; }
+.pvk button.stop.live { background: #c02828; border-color: #ff5050; color: #fff; box-shadow: 0 0 0 3px #c0282855; }
+.pvk #pvkRecName { width: 23ch; padding: 7px 9px; font-size: .95rem; }
+.pvk .state { font-size: .85rem; padding: 3px 10px; border-radius: 999px; background: #2a2410; border: 1px solid #806a20; color: #ffe090; }
+.pvk .state:empty { display: none; }
+.pvk .state.tx { background: #5a1414; border-color: #c03030; color: #ffd0d0; }
+.pvk .state.rec { background: #4a3a10; border-color: #d0a020; color: #ffe090; }
+.pvk .editsw { margin-left: auto; color: #aaa; font-size: .9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.pvk .list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
 .pvk .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pvk button.play { width: 100%; min-height: 64px; text-align: left; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
-.pvk button.play.on { background: #a02020; border-color: #e04040; }
+.pvk button.play { width: 100%; min-height: 60px; text-align: left; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.pvk button.play.on { background: #a02020; border-color: #e04040; opacity: 1; }
 .pvk button.play .t { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pvk button.play .t b { color: #9cc4f0; margin-right: 6px; font-weight: 600; }
 .pvk button.play.on .t b { color: #fff; }
@@ -49,22 +49,25 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .pvk .tile .edit input { flex: 1; min-width: 0; }
 .pvk input, .pvk select { background: #1d1d1d; color: #ddd; border: 1px solid #444; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: .9rem; max-width: 100%; }
 .pvk select { min-width: 0; flex: 1; }
+.pvk details.setup { margin-top: 16px; border-top: 1px solid #2a2a2a; padding-top: 10px; }
+.pvk details.setup > summary { cursor: pointer; color: #aaa; }
+.pvk .setgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; align-items: start; }
 .pvk .recbox { display: flex; flex-direction: column; gap: 8px; background: #181818; border: 1px solid #2a2a2a; border-radius: 8px; padding: 10px; }
+.pvk .recbox h2 { margin: 0; }
 .pvk .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pvk .recbox > label.line { flex-wrap: nowrap; }
-.pvk #pvkRecName { width: 100%; box-sizing: border-box; }
-.pvk #pvkRec { width: 100%; }
 .pvk #pvkImportFile { flex: 1; min-width: 0; font-size: .8rem; }
-.pvk .bar { position: relative; flex: 1; min-width: 120px; height: 16px; background: #222; border: 1px solid #444; border-radius: 5px; overflow: hidden; }
+.pvk .bar { position: relative; width: 140px; flex: none; height: 14px; background: #222; border: 1px solid #444; border-radius: 5px; overflow: hidden; }
 .pvk .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #3a9a3a; transition: width 80ms linear; }
 .pvk .bar.hot > i { background: #c03030; }
 .pvk .bar.quiet > i { background: #777; }
-.pvk .err { color: #ffcc33; margin-top: 8px; min-height: 1.4em; }
-.pvk .err:empty { min-height: 0; margin: 0; }
+.pvk #pvkClock { font-size: .9rem; color: #ccc; font-variant-numeric: tabular-nums; }
+.pvk .err { color: #ffcc33; margin: 0 0 8px; }
+.pvk .err:empty { display: none; }
 .pvk .foot { color: #888; font-size: .85rem; }
 .pvk .empty { color: #888; font-style: italic; grid-column: 1 / -1; }
-@media (max-width: 1100px) { .pvk .list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
-@media (max-width: 860px) { .pvk .cols { grid-template-columns: minmax(0, 1fr); } .pvk .top { position: static; } }
+@media (max-width: 1000px) { .pvk .list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+@media (max-width: 600px) { .pvk #pvkRecName { width: 100%; } .pvk .ctl { position: static; } .pvk .editsw { margin-left: 0; } }
 `;
 
 function el(tag, attrs = {}, ...kids) {
@@ -93,9 +96,11 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const BROWSER_MIC_KEY = 'pcvk.browserMic';
     let source = defaultSource(localStorage.getItem(SOURCE_KEY), browserCanRecord);
 
-    const state = el('div', { class: 'state', role: 'status', 'aria-live': 'polite', text: 'Connecting\u2026' });
+    // Says nothing while all is well: it appears only while sending or
+    // recording, or when a message can't be sent (wrong mode, no radio).
+    const state = el('span', { class: 'state', id: 'pvkState', role: 'status', 'aria-live': 'polite', text: 'Connecting\u2026' });
     const list = el('div', { class: 'list', id: 'pvkList' });
-    const stop = el('button', { class: 'stop', type: 'button', id: 'pvkStop', text: 'STOP  (Esc)' });
+    const stop = el('button', { class: 'stop', type: 'button', id: 'pvkStop', text: '\u25a0 Stop (Esc)' });
     const err = el('div', { class: 'err', role: 'alert' });
 
     const srcBrowser = el('input', { type: 'radio', name: 'pvkSource', id: 'pvkSrcBrowser', value: 'browser', disabled: !browserCanRecord });
@@ -103,8 +108,8 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const srcNote = el('div', { class: 'foot', id: 'pvkSrcNote' });
     const browserMic = el('select', { id: 'pvkBrowserMic', 'aria-label': 'Microphone on this computer' },
         el('option', { value: '', text: 'Default microphone' }));
-    const recName = el('input', { id: 'pvkRecName', maxlength: String(NAME_MAX), placeholder: 'Name (up to 15 characters)', 'aria-label': 'Name for the new message' });
-    const recBtn = el('button', { type: 'button', class: 'rec', id: 'pvkRec', text: '\u25cf RECORD' });
+    const recName = el('input', { id: 'pvkRecName', maxlength: String(NAME_MAX), placeholder: 'Name (up to 15 characters)', title: 'Name for the next message you record or add', 'aria-label': 'Name for the new message' });
+    const recBtn = el('button', { type: 'button', class: 'rec', id: 'pvkRec', text: '\u25cf Record (after the beep)' });
     const fill = el('i');
     const bar = el('div', { class: 'bar quiet', id: 'pvkLevel', 'aria-hidden': 'true' }, fill);
     const clock = el('span', { id: 'pvkClock', text: '' });
@@ -122,36 +127,40 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     let editing = false;
     editBox.addEventListener('change', () => { editing = editBox.checked; rows = ''; show(last); });
 
-    root.append(el('div', { class: 'pvk' },
-        el('h1', { text: 'Voice keyer' }),
-        el('div', { class: 'cols' },
-        el('section', { class: 'msgs', 'aria-label': 'Messages' },
-            el('div', { class: 'top' }, state, stop, err),
-            el('div', { class: 'head' },
-                el('h2', { text: 'Messages' }),
-                el('label', { title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' }))),
-            list),
-        el('aside', { class: 'side' },
-        el('h2', { text: 'Record a new message' }),
-        el('div', { class: 'recbox' },
-            el('div', { class: 'line' },
-                el('label', { class: 'line' }, srcBrowser, el('span', { text: 'With this computer\u2019s microphone' })),
-                el('label', { class: 'line' }, srcPc, el('span', { text: 'With the shack PC\u2019s microphone' }))),
-            srcNote,
-            browserMicLine,
-            recName,
-            recBtn,
-            el('div', { class: 'line' }, el('span', { text: 'Level' }), bar, clock),
-            el('div', { class: 'line' }, importFile, importBtn)),
-        el('h2', { text: 'Shack PC sound devices' }),
-        el('div', { class: 'recbox' },
-            el('label', { class: 'line' }, el('span', { text: 'Shack PC microphone' }), micSel),
-            el('label', { class: 'line' }, el('span', { text: 'Play to (the radio)' }), outSel),
-            el('div', { class: 'line' }, devSave, devNote)),
+    // Setup is opened once and then left shut; the page remembers which.
+    const SETUP_KEY = 'pcvk.setupOpen';
+    const setup = el('details', { class: 'setup', id: 'pvkSetup', open: localStorage.getItem(SETUP_KEY) === '1' },
+        el('summary', { text: 'Setup: microphone, sound devices, import a file' }),
+        el('div', { class: 'setgrid' },
+            el('div', { class: 'recbox' },
+                el('h2', { text: 'Record with' }),
+                el('label', { class: 'line' }, srcBrowser, el('span', { text: 'This computer\u2019s microphone' })),
+                el('label', { class: 'line' }, srcPc, el('span', { text: 'The shack PC\u2019s microphone' })),
+                srcNote,
+                browserMicLine),
+            el('div', { class: 'recbox' },
+                el('h2', { text: 'Shack PC sound devices' }),
+                el('label', { class: 'line' }, el('span', { text: 'Shack PC microphone' }), micSel),
+                el('label', { class: 'line' }, el('span', { text: 'Play to (the radio)' }), outSel),
+                el('div', { class: 'line' }, devSave, devNote)),
+            el('div', { class: 'recbox' },
+                el('h2', { text: 'Add a .wav file' }),
+                el('div', { class: 'foot', text: 'It takes the name typed in the Name box.' }),
+                el('div', { class: 'line' }, importFile, importBtn))),
         el('p', { class: 'foot', text:
             `Each message button TRANSMITS: ${app} keys the radio and plays the message to the radio\u2019s USB sound device on the shack PC. ` +
             'Messages play only in LSB, USB, AM or FM. Recording does not transmit. ' +
-            'Every message is levelled to the same peak when it is saved. ' + modHelp })))));
+            'Every message is levelled to the same peak when it is saved. ' + modHelp }));
+    setup.addEventListener('toggle', () => localStorage.setItem(SETUP_KEY, setup.open ? '1' : '0'));
+
+    root.append(el('div', { class: 'pvk' },
+        el('h1', { text: 'Voice keyer' }),
+        el('div', { class: 'ctl' },
+            recName, recBtn, stop, bar, clock, state,
+            el('label', { class: 'editsw', title: 'Rename or delete messages' }, editBox, el('span', { text: 'Edit names / delete' }))),
+        err,
+        el('section', { 'aria-label': 'Messages' }, list),
+        setup));
 
     let last = null;
     let timer = 0;
@@ -159,7 +168,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const sure = new Set();
     // A recording made in this browser: the server knows nothing of it until it is sent.
     let brec = null;
-    // True from the RECORD press until the beep has finished and recording starts.
+    // True from the Record press until the beep has finished and recording starts.
     let arming = false;
 
     /**
@@ -247,7 +256,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         try { stream = await navigator.mediaDevices.getUserMedia({ audio }); }
         catch (e) {
             err.textContent = e && e.name === 'NotAllowedError'
-                ? 'The browser was not allowed to use the microphone. Allow it in the address bar and press RECORD again.'
+                ? 'The browser was not allowed to use the microphone. Allow it in the address bar and press Record again.'
                 : 'No microphone found on this computer.';
             return;
         }
@@ -347,13 +356,19 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     function show(s) {
         last = s;
         const recording = !!brec || !!(s && s.recording);
+        const sending = !!(s && (s.playing || s.transmitting));
         state.textContent = arming || (brec && !brec.armed)
-            ? 'Recording starts after the beep…'
+            ? 'Recording starts after the beep\u2026'
             : brec
-            ? 'Recording in this browser \u00b7 speak into the microphone \u00b7 press STOP to keep it (does not transmit)'
+            ? 'Recording in this browser \u00b7 press Stop to keep it'
+            : s && s.recording
+            ? 'Recording \u00b7 press Stop to keep it'
+            : s && s.ready && !sending
+            ? ''
             : statusWords(s);
-        state.classList.toggle('tx', !!(s && (s.playing || s.transmitting)));
-        state.classList.toggle('rec', recording);
+        state.classList.toggle('tx', sending);
+        state.classList.toggle('rec', recording || arming);
+        stop.classList.toggle('live', sending || recording);
         if (!s) return;
         const key = JSON.stringify(s.messages);
         if (key !== rows) { rows = key; buildRows(s); }
@@ -365,7 +380,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         recBtn.disabled = !!s.playing || s.transmitting || (!recording && s.messages.length >= s.maxMessages)
             || (!recording && source === 'browser' && !browserCanRecord);
         recBtn.classList.toggle('on', recording);
-        recBtn.textContent = recording ? '\u25a0 STOP AND KEEP' : '\u25cf RECORD (after the beep)';
+        recBtn.textContent = recording ? '\u25a0 Stop and keep' : '\u25cf Record (after the beep)';
         if (arming) recBtn.disabled = true;
         importBtn.disabled = busy;
         srcBrowser.disabled = !browserCanRecord || recording;
