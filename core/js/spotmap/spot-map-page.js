@@ -679,6 +679,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // which closes it, so draw() opens it again on the new marker.
     let openCall = '', redrawing = false;
     let rotatorOn = false;   // a rotator port is set up: Turn buttons in the popups
+    const HIT_RADIUS = 16;   // pixels round a dot that hover and click it
     map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.key ?? ''; });
     map.on('popupclose', () => { if (!redrawing) openCall = ''; });
 
@@ -755,15 +756,21 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                         L.polyline(path.map(([la, lo]) => [la, lo + shift]), {
                             color: col, weight: fresh ? 2 : 1, opacity: fresh ? 0.8 : 0.3,
                             dashArray: approx ? '4 6' : null,
+                            interactive: false,   // a click near a dot reaches the dot, not its line
                         }).addTo(layers[kind]);
                     }
                     // An approximate position (country centre) is a hollow, dashed ring.
-                    const m = L.circleMarker(at, approx ? {
+                    L.circleMarker(at, approx ? {
                         radius: fresh ? 11 : 7, color: col, weight: 2, dashArray: '3 3',
-                        fillColor: col, fillOpacity: 0.12,
+                        fillColor: col, fillOpacity: 0.12, interactive: false,
                     } : {
                         radius: fresh ? 11 : 7, color: fresh ? '#fff' : '#111', weight: fresh ? 2 : 1,
-                        fillColor: col, fillOpacity: 0.9,
+                        fillColor: col, fillOpacity: 0.9, interactive: false,
+                    }).addTo(layers[kind]);
+                    // The mouse works on an invisible ring round the dot, so it
+                    // needn't be exactly on a small dot to hover or click it.
+                    const m = L.circleMarker(at, {
+                        radius: HIT_RADIUS, stroke: false, fill: true, fillColor: '#000', fillOpacity: 0,
                     }).bindTooltip(tip).addTo(layers[kind]);
                     if (useCall && s.ws) {
                         m.bindPopup(() => callPopup(s, key, beam), { maxWidth: 280 });
