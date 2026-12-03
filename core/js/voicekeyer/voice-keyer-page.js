@@ -7,8 +7,12 @@
 // Pressing a message button TRANSMITS that message. Nothing plays by itself:
 // the page only sends a message from a click or a key press on its button.
 // Esc always stops.
+//
+// On radios that can (status.canRecord, Yaesu only), a REC button under each
+// message records it from the mic. Recording doesn't transmit. STOP or Esc
+// ends it, and the radio stops by itself after status.recordSeconds.
 
-import { statusWords, buttonText, readLabels, cleanLabel } from './voice-keyer-data.js';
+import { statusWords, buttonText, readLabels, cleanLabel, recordingWords } from './voice-keyer-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -17,6 +21,9 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .vk h1 { font-size: 1.3rem; margin: 0 0 12px; }
 .vk .state { padding: 8px 12px; border-radius: 6px; background: #1d1d1d; border: 1px solid #333; margin-bottom: 12px; }
 .vk .state.tx { background: #5a1414; border-color: #c03030; }
+.vk .state.rec { background: #4a3a10; border-color: #d0a020; }
+.vk button.rec { background: #2a2a2a; border-color: #d0a020; color: #ffd060; padding: 10px; font-size: 1rem; }
+.vk button.rec.on { background: #d0a020; color: #111; }
 .vk .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .vk .msg { display: flex; flex-direction: column; gap: 4px; }
 .vk button { background: #1f4f8a; color: #eee; border: 1px solid #2d6bb5; border-radius: 8px; padding: 16px 10px; cursor: pointer; font: inherit; font-size: 1.1rem; }
@@ -58,13 +65,21 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         state, grid, stop, err,
         el('p', { class: 'foot', text:
             'Each button transmits a message recorded in the radio. Messages play only in LSB, USB, AM or FM. ' +
-            'Name a button in the box under it. ' + howTo })));
+            'Name a button in the box under it. ' +
+            'Where a REC button shows, press it and speak into the mic to record that message (up to 20 seconds; recording doesn't transmit), then press STOP. ' + howTo })));
 
     let channels = 0;
     let labels = [];
     let buttons = [];
     let ready = false;
     let timer = 0;
+    let canRecord = false;
+    let recordSeconds = 20;
+    let recording = 0;          // channel being recorded, 0 for none
+    let recordEnds = 0;
+    let recTick = 0;
+    let recButtons = [];
+    let lastStatus = null;
 
     const json = async (url, init) => {
         const r = await fetch(url, init);
@@ -78,6 +93,7 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         labels = readLabels(localStorage.getItem(storeKey), n);
         grid.replaceChildren();
         buttons = [];
+        recButtons = [];
         for (let i = 1; i <= n; i++) {
             const b = el('button', { type: 'button', id: `voiceMsg${i}`, text: buttonText(i, labels[i - 1]), disabled: true });
             b.addEventListener('click', () => play(i));
@@ -88,17 +104,38 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
                 localStorage.setItem(storeKey, JSON.stringify(labels));
                 b.textContent = buttonText(i, labels[i - 1]);
             });
+            const rec = el('button', { type: 'button', class: 'rec', id: `voiceRec${i}`, text: `REC ${i}`, disabled: true,
+                'aria-label': `Record message ${i} from the mic` });
+            rec.hidden = !canRecord;
+            rec.addEventListener('click', () => record(i));
             buttons.push(b);
-            grid.append(el('div', { class: 'msg' }, b, name));
+            recButtons.push(rec);
+            grid.append(el('div', { class: 'msg' }, b, name, rec));
         }
     }
 
     function show(s) {
-        if (s && s.channels && s.channels !== channels) build(s.channels);
+        lastStatus = s;
+        const rec = !!(s && s.canRecord);
+        if (s && s.recordSeconds) recordSeconds = s.recordSeconds;
+        if (s && s.channels && (s.channels !== channels || rec !== canRecord)) { canRecord = rec; build(s.channels); }
         ready = !!(s && s.ready);
-        state.textContent = statusWords(s);
-        state.classList.toggle('tx', !!(s && s.transmitting));
-        for (const b of buttons) b.disabled = !ready;
+        if (recording && performance.now() > recordEnds) endRecording();
+        state.textContent = recording ? recordingWords(recording, (recordEnds - performance.now()) / 1000) : statusWords(s);
+        state.classList.toggle('tx', !recording && !!(s && s.transmitting));
+        state.classList.toggle('rec', !!recording);
+        for (const b of buttons) b.disabled = !ready || !!recording;
+        recButtons.forEach((b, i) => {
+            b.hidden = !canRecord;
+            b.disabled = !ready || (!!recording && recording !== i + 1) || !!(s && s.transmitting);
+            b.classList.toggle('on', recording === i + 1);
+            b.textContent = recording === i + 1 ? `● REC ${i + 1}` : `REC ${i + 1}`;
+        });
+    }
+
+    function endRecording() {
+        recording = 0;
+        clearInterval(recTick);
     }
 
     async function poll() {
@@ -115,8 +152,30 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         poll();
     }
 
+    async function record(n) {
+        if (!ready || !canRecord) return;
+        if (recording === n) return halt();
+        if (recording) return;
+        err.textContent = '';
+        try {
+            await json(`${api}/record`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: n }) });
+            recording = n;
+            recordEnds = performance.now() + recordSeconds * 1000;
+            clearInterval(recTick);
+            recTick = setInterval(() => show(lastStatus), 250);
+        }
+        catch (e) { err.textContent = e.message; }
+        poll();
+    }
+
     async function halt() {
         err.textContent = '';
+        if (recording) {
+            endRecording();
+            try { await json(`${api}/record/stop`, { method: 'POST' }); }
+            catch (e) { err.textContent = e.message; }
+            return poll();
+        }
         try { await json(`${api}/stop`, { method: 'POST' }); }
         catch (e) { err.textContent = e.message; }
         poll();

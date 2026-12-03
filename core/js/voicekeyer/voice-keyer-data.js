@@ -14,6 +14,12 @@ export function statusWords(status) {
     return `Ready · ${where}`;
 }
 
+/** The line above the buttons while message n is recording. */
+export function recordingWords(n, secondsLeft) {
+    const left = Math.max(0, Math.ceil(secondsLeft));
+    return `Recording message ${n} · speak into the mic · press STOP when done (${left} s left)`;
+}
+
 /** A button's own name: trimmed, one line, at most 24 characters; '' means "Message n". */
 export function cleanLabel(text) {
     return String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);

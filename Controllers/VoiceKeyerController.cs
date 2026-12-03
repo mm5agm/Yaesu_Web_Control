@@ -11,6 +11,10 @@ namespace Yaesu_Web_Control.Controllers
     /// the operator's button press, only in a phone mode, and never on the
     /// five-byte CAT radios, which have no PB command.
     ///
+    /// It also records the messages (LM0n; starts, LM00; stops) on the radios
+    /// whose LM command takes that form. Recording doesn't transmit, but it's
+    /// held to the same phone-mode check, as the radio records only there.
+    ///
     /// Not yet bench-checked: the manuals agree on PB0n;, but KY's parameter
     /// once turned out not to match its manual.
     /// </summary>
@@ -45,6 +49,8 @@ namespace Yaesu_Web_Control.Controllers
                 mode,
                 ready = refusal is null,
                 reason = refusal,
+                canRecord = RadioCapabilities.HasCatVoiceRecording(_state.RadioModel),
+                recordSeconds = 20,
                 transmitting = _state.IsTransmitting,
             });
         }
@@ -74,6 +80,59 @@ namespace Yaesu_Web_Control.Controllers
             {
                 _logger.LogError(ex, "Voice message {Channel} failed", request.Channel);
                 return StatusCode(500, new { error = "Couldn't send the message to the radio." });
+            }
+        }
+
+        /// <summary>Starts recording message n from the mic (LM0n;). Doesn't transmit.</summary>
+        [HttpPost("record")]
+        public async Task<IActionResult> Record([FromBody] PlayRequest request)
+        {
+            if (request.Channel < 1 || request.Channel > VoiceKeyerCommands.YaesuChannels)
+                return BadRequest(new { error = $"Message must be 1 to {VoiceKeyerCommands.YaesuChannels}." });
+            if (!RadioCapabilities.HasCatVoiceRecording(_state.RadioModel))
+                return StatusCode(409, new { error = $"Record messages on the {_state.RadioModel} itself: it has no CAT command for it that YWC uses." });
+
+            var (vfo, mode, refusal) = Check();
+            if (refusal is not null)
+            {
+                _logger.LogInformation("Voice record {Channel} refused: {Reason}", request.Channel, refusal);
+                return StatusCode(409, new { error = refusal, vfo, mode });
+            }
+            if (_state.IsTransmitting)
+                return StatusCode(409, new { error = "The radio is transmitting. Stop first, then record.", vfo, mode });
+
+            try
+            {
+                await EnsureConnectedAsync();
+                var cmd = VoiceKeyerCommands.YaesuRecord(request.Channel);
+                _logger.LogInformation("Voice record {Channel}: {Cmd} (VFO {Vfo}, {Mode})", request.Channel, cmd, vfo, mode);
+                await _catClient.SendWithoutReplyAsync(cmd, "WebUI", CancellationToken.None);
+                return Ok(new { recording = request.Channel });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Voice record {Channel} failed", request.Channel);
+                return StatusCode(500, new { error = "Couldn't send record to the radio." });
+            }
+        }
+
+        /// <summary>Stops a recording (LM00;). Always allowed, in any mode.</summary>
+        [HttpPost("record/stop")]
+        public async Task<IActionResult> RecordStop()
+        {
+            if (!RadioCapabilities.HasCatVoiceRecording(_state.RadioModel))
+                return Ok(new { stopped = false });
+            try
+            {
+                await EnsureConnectedAsync();
+                _logger.LogInformation("Voice record stop: {Cmd}", VoiceKeyerCommands.YaesuRecordStop);
+                await _catClient.SendWithoutReplyAsync(VoiceKeyerCommands.YaesuRecordStop, "WebUI", CancellationToken.None);
+                return Ok(new { stopped = true });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Voice record stop failed");
+                return StatusCode(500, new { error = "Couldn't send stop to the radio." });
             }
         }
 
@@ -115,7 +174,7 @@ namespace Yaesu_Web_Control.Controllers
             if (string.IsNullOrEmpty(mode))
                 return (vfo, mode, "The radio's mode isn't known yet.");
             if (!VoiceKeyerCommands.IsVoiceMode(mode))
-                return (vfo, mode, $"VFO {vfo} is in {mode}. Voice messages play only in LSB, USB, AM or FM.");
+                return (vfo, mode, $"VFO {vfo} is in {mode}. Voice messages play and record only in LSB, USB, AM or FM.");
             return (vfo, mode, null);
         }
 

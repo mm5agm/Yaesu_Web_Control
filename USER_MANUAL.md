@@ -5208,11 +5208,19 @@ The Voice Keyer plays the voice messages recorded in your radio, so you can call
 - The line at the top says which VFO will transmit and its mode, or why the buttons are greyed out.
 - Messages play only when the transmit VFO is in **LSB**, **USB**, **AM** or **FM**. In CW, RTTY or a DATA mode the buttons are greyed out, so a click can't put a voice message on a data frequency.
 
-**Recording the messages.** Record them on the radio itself, with its voice message (DVS) recording steps in the radio's operating manual. YWC only plays them. The FTDX1200 needs the optional DVS-6 unit for voice messages.
+**Recording the messages.** On the FTdx101MP, FTdx101D, FTDX10, FT-991A, FTDX3000, FTDX5000 and FTDX1200 there is a **REC** button under each message:
+
+1. Put the transmit VFO in LSB, USB, AM or FM.
+2. Press **REC** under the message. The line at the top turns amber and counts down.
+3. Speak into the mic. A message can be up to 20 seconds; the radio stops by itself at the end.
+4. Press **STOP** (or **Esc**) when you've finished.
+
+Recording doesn't transmit. On the FT-710, record the messages on the radio itself, with the voice message (DVS) steps in its operating manual. The FTDX1200 needs the optional DVS-6 unit for voice messages.
 
 **Notes:**
 
 - YWC plays a message with the CAT command PB01; to PB05; and stops it with PB00;.
+- YWC records a message with LM01; to LM05; and stops recording with LM00;.
 - On the FTDX3000 and FTDX1200 the radio treats a second press of the same message as stop.
 - The FT-817, FT-818, FT-847, FT-857 and FT-897 have no CAT command for voice messages, so the page says so and the buttons stay greyed out.
 

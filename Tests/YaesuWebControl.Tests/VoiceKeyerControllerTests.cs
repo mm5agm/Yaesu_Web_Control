@@ -88,6 +88,70 @@ public class VoiceKeyerControllerTests
         Assert.Empty(cat.Sent);
     }
 
+    [Theory]
+    [InlineData(1, "LM01;")]
+    [InlineData(5, "LM05;")]
+    public async Task Record_in_USB_sends_LM0n_and_never_PB(int channel, string expected)
+    {
+        var (c, cat, _) = New(mode: "USB");
+        Assert.IsType<OkObjectResult>(await c.Record(new VoiceKeyerController.PlayRequest(channel)));
+        Assert.Equal([expected], cat.Sent);
+    }
+
+    [Fact]
+    public async Task Record_stop_sends_LM00_in_any_mode()
+    {
+        var (c, cat, _) = New(mode: "CW-U");
+        Assert.IsType<OkObjectResult>(await c.RecordStop());
+        Assert.Equal(["LM00;"], cat.Sent);
+    }
+
+    [Theory]
+    [InlineData("CW-U")]
+    [InlineData("DATA-U")]
+    public async Task Record_outside_a_phone_mode_sends_nothing(string mode)
+    {
+        var (c, cat, _) = New(mode: mode);
+        Assert.Equal(409, Assert.IsType<ObjectResult>(await c.Record(new VoiceKeyerController.PlayRequest(1))).StatusCode);
+        Assert.Empty(cat.Sent);
+    }
+
+    [Theory]
+    [InlineData("FT-710")]
+    [InlineData("FT-817")]
+    [InlineData("FT-897")]
+    public async Task Radios_without_LM0n_recording_send_nothing(string model)
+    {
+        var (c, cat, _) = New(mode: "USB", model: model);
+        Assert.Equal(409, Assert.IsType<ObjectResult>(await c.Record(new VoiceKeyerController.PlayRequest(1))).StatusCode);
+        await c.RecordStop();
+        Assert.Empty(cat.Sent);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task Record_refuses_a_channel_outside_1_to_5(int channel)
+    {
+        var (c, cat, _) = New(mode: "USB");
+        Assert.IsType<BadRequestObjectResult>(await c.Record(new VoiceKeyerController.PlayRequest(channel)));
+        Assert.Empty(cat.Sent);
+    }
+
+    [Theory]
+    [InlineData("FTdx101MP", true)]
+    [InlineData("FTdx10", true)]
+    [InlineData("FT-991A", true)]
+    [InlineData("FT-710", false)]
+    [InlineData("FT-857", false)]
+    public void Status_says_whether_REC_is_offered(string model, bool expected)
+    {
+        var (c, _, _) = New(mode: "USB", model: model);
+        var ok = Assert.IsType<OkObjectResult>(c.Status());
+        var json = System.Text.Json.JsonSerializer.SerializeToElement(ok.Value);
+        Assert.Equal(expected, json.GetProperty("canRecord").GetBoolean());
+    }
+
     private static (VoiceKeyerController, FakeCat, RadioStateService) New(string mode, string model = "FTdx10")
     {
         var (state, _) = ModeVfoRoutingTests.NewDispatcher(singleReceiver: true, activeVfo: 0);
