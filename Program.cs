@@ -527,6 +527,18 @@ builder.Services.AddSingleton(_ =>
     return new RadioWebControl.Core.Services.Propagation.SolarDataCache(http);
 });
 
+// Callsign lookup (core): HamQTH or QRZ.com, login kept in its own file
+// beside the app's other files. A plain HttpClient, so no request logging
+// can write the login URL to the log.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "callsign-lookup.json"));
+    return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
+});
+
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
 
