@@ -11,6 +11,8 @@
    - 2.3 [Linux Docker (including Raspberry Pi)](#23-linux-docker-including-raspberry-pi)
    - 2.4 [USB serial driver (Windows / macOS / Linux)](#24-usb-serial-driver-windows--macos--linux)
 3. [First-Time Setup](#3-first-time-setup)
+   - 3.1 [Setup wizard](#31-setup-wizard)
+   - 3.2 [Setting up by hand](#32-setting-up-by-hand)
 4. [Starting the Application](#4-starting-the-application)
 5. [Main Control Panel](#5-main-control-panel)
    - 5.1 [Top Bar](#51-top-bar)
@@ -441,6 +443,22 @@ On Windows, Device Manager labels them clearly. On macOS they show as two `/dev/
 
 Before the app can communicate with your radio you need to tell it which serial port the radio is connected to and what baud rate to use.
 
+### 3.1 Setup wizard
+
+The first time YWC starts on a computer, the browser opens on the **setup wizard** (`/setup`). It asks one question at a time:
+
+1. **Which radio?** Pick your model from the list.
+2. **Which port?** The radio's CAT (Enhanced) port is listed first and marked **★**. The radio's other port is labelled *not for CAT*. If you have used YWC before, the port you saved is chosen; otherwise a single ★ port is chosen for you. Press **Refresh** after plugging the radio in.
+3. **Which baud rate?** The wizard suggests the rate for your radio: 38400 on most, 4800 on the FT-847, FT-817, FT-818, FT-857 and FT-897. It must match the radio's **CAT RATE** menu.
+4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try the other port or rate, or press **Next (skip the test)** to carry on and fix it later.
+5. **Which band plan?** Region 1, 2, 3 or Japan.
+
+The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where YWC was already set up, the wizard asks you to restart YWC from its tray icon so every page uses the new radio. *New in v2.5.7-pre5.*
+
+The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
+
+### 3.2 Setting up by hand
+
 **Required — radio connection:**
 
 1. Open a browser and go to **http://localhost:8080**. If port 8080 was already in use (e.g. Plex, Jenkins, MiniTool ShadowMaker), YWC will have automatically picked the next free port from 8081–8089.
@@ -479,7 +497,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ### Windows
 
-Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on **Settings**, so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
+Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
 
 A small **YWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -1704,7 +1722,7 @@ Clicking **Restart Now** stops YWC and (when running as the installed exe) autom
 | Band Plan | **IARU Region 1** (Europe, Africa, Middle East — includes 4m), **IARU Region 2** (Americas), **IARU Region 3** (Asia-Pacific), or **Japan** (JARL). Affects which bands and segment frequencies are shown. UK is Region 1; USA, Canada, and South America are Region 2; Australia, New Zealand, and most of Asia (except Japan) are Region 3. |
 | Change mode automatically when tuning from the band plan | On by default. Clicking the spectrum or a DX spot also sets the mode the band plan gives for that frequency. Turn it **off** for contest or off-band-plan work — RTTY above 14.100 and 40m SSB around 7.050 both fight the automatic change, and an unwanted change can move transmit audio from your data software to the microphone. Picking a named segment from a VFO band dropdown still sets that segment's mode either way. See §5.4. |
 
-After changing the serial port or baud rate, click **Test Connection** to verify the radio responds. A green tick confirms success.
+The [setup wizard](#31-setup-wizard) sets the radio model, serial port, baud rate and band plan one step at a time. After changing the serial port or baud rate here, click **Test Connection** to verify the radio responds. A green tick confirms success.
 
 > **Running WSJT-X / FT8 via USB audio?** Your radio needs **REAR SELECT = USB** in its menu before it'll transmit digital audio from a PC. This is a one-time radio setup — see FAQ §15 for the menu numbers per radio.
 
