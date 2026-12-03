@@ -3066,6 +3066,7 @@ Once a rotator is set up:
 
 - The Callsign Lookup page has **Turn rotator** and **Long path** buttons on each result.
 - Each DX spot in the DX Spots list has a small compass button beside the callsign. It opens the Rotator page with that station's headings; press short or long path there to turn.
+- On the **Spot Map**, click a station's dot for **Turn rotator** and **Long path** buttons. Its hover text shows the beam heading, short and long path, with or without a rotator.
 
 **Notes:**
 
