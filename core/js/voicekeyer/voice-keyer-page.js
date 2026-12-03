@@ -66,7 +66,7 @@ export function startVoiceKeyerPage(root, { api = '/api/voicekeyer', storeKey = 
         el('p', { class: 'foot', text:
             'Each button transmits a message recorded in the radio. Messages play only in LSB, USB, AM or FM. ' +
             'Name a button in the box under it. ' +
-            'Where a REC button shows, press it and speak into the mic to record that message (up to 20 seconds; recording doesn't transmit), then press STOP. ' + howTo })));
+            'Where a REC button shows, press it and speak into the mic to record that message (up to 20 seconds; recording does not transmit), then press STOP. ' + howTo })));
 
     let channels = 0;
     let labels = [];

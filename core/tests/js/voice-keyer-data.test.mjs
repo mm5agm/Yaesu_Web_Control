@@ -30,3 +30,8 @@ test('recording line counts down and never goes below zero', () => {
     assert.equal(recordingWords(2, 19.2), 'Recording message 2 · speak into the mic · press STOP when done (20 s left)');
     assert.equal(recordingWords(1, -3), 'Recording message 1 · speak into the mic · press STOP when done (0 s left)');
 });
+
+test('the page script loads (a syntax error there leaves the page blank)', async () => {
+    const page = await import('../../js/voicekeyer/voice-keyer-page.js');
+    assert.equal(typeof page.startVoiceKeyerPage, 'function');
+});
