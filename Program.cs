@@ -539,6 +539,14 @@ builder.Services.AddSingleton(_ =>
     return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
 });
 
+// QSO recorder: the radio's RX audio to .wav files in Music\Yaesu Web
+// Control Recordings. Holds the audio capture only while recording.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.QsoRecorderService>(sp =>
+    new Yaesu_Web_Control.Services.Audio.QsoRecorderService(
+        sp.GetRequiredService<Yaesu_Web_Control.Services.Audio.RadioAudioBridgeService>(),
+        sp.GetRequiredService<Yaesu_Web_Control.Services.RadioStateService>(),
+        sp.GetRequiredService<ILogger<Yaesu_Web_Control.Services.Audio.QsoRecorderService>>()));
+
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
 
