@@ -122,6 +122,7 @@ Yaesu Web Control runs on your own PC and does not send your data anywhere. It m
 - Between your browser and the PC it runs on, on your own network, for the web interface.
 - From your browser to GitHub (api.github.com), to see whether a newer release exists. It reads the release list; nothing about you or your station is sent. See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 - To a DX cluster, only if you turn DX spots on and enter a cluster yourself. It logs in with the callsign you enter, as every DX cluster requires.
+- To hamqsl.com, only while a Propagation page is open, for N0NBH's solar and band-condition figures. YWC fetches them at most once an hour and sends nothing about you or your station.
 
 ## Feedback and updates
 

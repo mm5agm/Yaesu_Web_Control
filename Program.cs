@@ -519,6 +519,13 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.
 // Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    return new RadioWebControl.Core.Services.Propagation.SolarDataCache(http);
+});
 
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
