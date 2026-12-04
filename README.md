@@ -7,7 +7,7 @@
 
 Yaesu Web Control (YWC) runs a Yaesu HF transceiver from a browser on your PC, tablet or phone: frequency, mode, meters, a live spectrum and waterfall, CW, RTTY, DX spots and voice control. It is free and open source, and it runs on your own PC or Raspberry Pi with no account and no cloud service.
 
-**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk)
+**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
 
 ![The Radio panel on an FTdx101MP, with an SDR spectrum and waterfall for Main and Sub](pictures/Radio_Panel.png)
 
@@ -131,7 +131,7 @@ The QSO Recorder's recordings stay on your PC, in the Yaesu Web Control Recordin
 
 I operate FT8 on an FTdx101MP with an SDRplay, so that's the combination that actually gets tested, and new features depend on what other operators ask for. If you use another mode, radio or SDR, or a tablet, even a one-line "works fine" or "this is annoying because..." on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions) tells me something I can't find out on my own.
 
-YWC shows a banner the first time you run it after a new release ([§5.1](USER_MANUAL.md#51-top-bar)). To hear about one outside the app, choose **Watch**, **Custom**, **Releases** on [the repository page](https://github.com/mm5agm/Yaesu_Web_Control), or subscribe to [the releases feed](https://github.com/mm5agm/Yaesu_Web_Control/releases.atom).
+YWC shows a banner the first time you run it after a new release ([§5.1](USER_MANUAL.md#51-top-bar)). To hear about one outside the app, choose **Watch**, **Custom**, **Releases** on [the repository page](https://github.com/mm5agm/Yaesu_Web_Control), or subscribe to [the releases feed](https://github.com/mm5agm/Yaesu_Web_Control/releases.atom). There's also a [Yaesu & Icom Web Control group on Facebook](https://www.facebook.com/groups/yaesuicomwebcontrol) for release news and tips. Problems are still best reported here on GitHub, where the details and logs stay together.
 
 ## Contributors
 
