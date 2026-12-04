@@ -152,8 +152,9 @@ export function addSpotMapPanels({ bar, after, area, pages }) {
         });
         panel.addEventListener('pointerdown', () => { panel.style.zIndex = String(++top); });
         // The panel sits inside the Leaflet map's element: without this a
-        // drag, wheel or double click on it would move or zoom the map.
-        for (const t of ['pointerdown', 'mousedown', 'touchstart', 'wheel', 'click', 'dblclick', 'contextmenu']) {
+        // drag, wheel, double click or key press on it would move or zoom the map
+        // (Enter would count as a map click and open a beam heading popup).
+        for (const t of ['keydown', 'keypress', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel', 'click', 'dblclick', 'contextmenu']) {
             panel.addEventListener(t, ev => ev.stopPropagation());
         }
 

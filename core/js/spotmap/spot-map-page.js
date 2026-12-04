@@ -276,6 +276,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             <label><input type="color" data-colour="iHeard"> I heard</label>
             <div data-sm="stateColours">
               ${STATES.map(st => `<label><input type="color" data-colour="${st}"> ${esc(STATE_LABEL[st])}</label>`).join('')}
+              <p data-sm="stateColoursNote" hidden>These four come from WSJT-X's decodes. They show on the map when the callsign is from WSJT-X: start it, then reload this page.</p>
             </div>
             <button type="button" data-sm="coloursReset">Standard colours</button>
             <button type="button" data-sm="coloursClose">Close</button>
@@ -338,6 +339,12 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     let redraw = () => {};   // draw() once the map is up
     const showColours = on => { $('colours').hidden = !on; $('coloursBtn').setAttribute('aria-pressed', String(on)); };
     $('coloursBtn').addEventListener('click', () => showColours($('colours').hidden));
+    // The Colours box sits inside the map's element, so without this its key
+    // presses reach Leaflet: Enter counts as a click on the map (beam heading
+    // popup), arrows pan and +/- zoom. Its clicks and drags would too.
+    for (const t of ['keydown', 'keypress', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel', 'click', 'dblclick', 'contextmenu']) {
+        $('colours').addEventListener(t, ev => ev.stopPropagation());
+    }
     // Propagation and Callsign Lookup: panels over the map, each of which
     // can pop out to a window of its own (spot-map-panels.js, 2026-12-04).
     const panels = addSpotMapPanels({
@@ -480,7 +487,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // The Call button: asks WSJT-X to answer a station it decoded.
     const useCall = useHeard && !!callUrl;
     $('states').hidden = !useHeard;
-    $('stateColours').hidden = !useHeard;
+    // All six colours can always be set (Colin, 2026-12-04); the four WSJT-X
+    // ones get a note when they can't show yet.
+    $('stateColoursNote').hidden = useHeard;
     $('title').textContent = `${CALL} spots`;
     document.title = `${CALL} Spot Map`;
     $('source').textContent = `Callsign ${source}.`;
