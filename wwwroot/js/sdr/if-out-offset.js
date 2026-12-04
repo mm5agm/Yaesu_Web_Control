@@ -23,6 +23,9 @@
 const IF_OUT_HZ = {
     'FTdx101MP': { A: 9_005_000, B: 8_900_000 },   // operating manual p.17
     'FTdx101D':  { A: 9_005_000, B: 8_900_000 },
+    // FT-991A: no IF OUT in stock form; this is the 1st-IF tap of an aftermarket
+    // board (FT991A-PAT / PAT-70M), owner-confirmed. Single receiver.
+    'FT-991A':   { A: 69_450_000 },
 };
 
 // Measured again on 2026-09-24 (discussion #172), with the receiver's own
@@ -49,6 +52,12 @@ const IF_OUT_HZ = {
 const SSB_CARRIER_POINT_HZ_101 = 1500;
 const RTTY_CENTRE_HZ_101       = -85;
 const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
+
+// FT-991A, owner-confirmed on the 69.450 MHz tap: the dial sits at IF OUT
+// +1500 Hz in LSB and -1500 Hz in USB (the opposite sign to the FTdx101 rows
+// above). Only SSB is known; other modes get no slide. Must match
+// YaesuIfOutOffset.SsbCarrierPointHz991.
+const SSB_CARRIER_POINT_HZ_991 = 1500;
 
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
 
@@ -78,6 +87,10 @@ export function ifOutHz(model, vfo) {
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
+    if (model === 'FT-991A') {
+        const m = (f.mode || '').toUpperCase();
+        return m === 'LSB' ? SSB_CARRIER_POINT_HZ_991 : m === 'USB' ? -SSB_CARRIER_POINT_HZ_991 : 0;
+    }
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;

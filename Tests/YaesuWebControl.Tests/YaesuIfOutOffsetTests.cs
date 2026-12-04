@@ -19,6 +19,7 @@ namespace YaesuWebControl.Tests
         [InlineData("SSB_CARRIER_POINT_HZ_101", YaesuIfOutOffset.SsbCarrierPointHz101)]
         [InlineData("RTTY_CENTRE_HZ_101", YaesuIfOutOffset.RttyCentreHz101)]
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
+        [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
             Assert.Equal(expected, ParseConstant(File.ReadAllText(LocateJavaScript()), name));
@@ -92,6 +93,30 @@ namespace YaesuWebControl.Tests
             Assert.Equal(9_005_000 - 250, YaesuIfOutOffset.DialIfHz("FTdx101MP", "A", "CW-L", "13", 0, 40));
             // Code 0 is the radio's default width and resolves to no known width — no width term.
             Assert.Equal(9_005_000, YaesuIfOutOffset.DialIfHz("FTdx101MP", "A", "CW-U", "0", 0, 40));
+        }
+
+        // ---- FT-991A on the 69.450 MHz tap (owner-confirmed, SSB only) ------
+
+        [Fact]
+        public void The_991A_IF_OUT_is_69_450_MHz_in_both_copies()
+        {
+            Assert.Equal(69_450_000, RadioCapabilities.SdrIfOutHz("FT-991A", "A"));
+            Assert.Equal(69_445_000, RadioCapabilities.DefaultSdrCentreHz("FT-991A", "A"));
+            Assert.Matches(@"'FT-991A'\s*:\s*\{\s*A:\s*69_450_000\s*\}", File.ReadAllText(LocateJavaScript()));
+        }
+
+        [Theory]
+        [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
+        [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
+        [InlineData("DATA-U",     0)]   // unmeasured: no slide
+        [InlineData("DATA-L",     0)]
+        [InlineData("CW-U",       0)]
+        [InlineData("AM",         0)]
+        [InlineData("FM",         0)]
+        public void The_991A_slide_is_SSB_only_and_ignores_IF_shift_and_width(string mode, int expected)
+        {
+            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 300, 700));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 300, 40));
         }
 
         // ---- reading the JavaScript ----------------------------------------

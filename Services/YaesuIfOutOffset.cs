@@ -71,6 +71,8 @@ namespace Yaesu_Web_Control.Services
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
 
+            if (model == "FT-991A") return LoSlideHz991A(mode);
+
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
             int    side  = m is "LSB" or "DATA-L" or "CW-L" or "RTTY-L" ? -1 : 1;
@@ -93,6 +95,28 @@ namespace Yaesu_Web_Control.Services
             // FM / DATA-FM / PSK: shift only — unmeasured there.
             return ifShiftHz;
         }
+
+        /// <summary>
+        /// Audio frequency the FT-991A's SSB dial sits from the 69.450 MHz tap,
+        /// owner-confirmed: the dial appears at IF OUT + 1500 Hz in LSB and
+        /// IF OUT - 1500 Hz in USB (the tap is spectrally inverted). Must match
+        /// SSB_CARRIER_POINT_HZ_991 in if-out-offset.js.
+        /// </summary>
+        public const int SsbCarrierPointHz991 = 1500;
+
+        /// <summary>
+        /// FT-991A: SSB only. IF shift, CW, DATA, RTTY, AM and FM have not been
+        /// measured on this radio, so they get no slide (the dial at IF OUT)
+        /// rather than the FTdx101's numbers, which are a different radio.
+        /// Note the sign: it is the opposite of the FTdx101 rows above.
+        /// </summary>
+        private static int LoSlideHz991A(string? mode) =>
+            (mode ?? "").ToUpperInvariant() switch
+            {
+                "LSB" => SsbCarrierPointHz991,
+                "USB" => -SsbCarrierPointHz991,
+                _     => 0,
+            };
 
         /// <summary>
         /// The IF frequency the dial sits at in this receiver's IF OUT, for

@@ -531,6 +531,7 @@ public static class RadioCapabilities
     public static long DefaultSdrCentreHz(string radioModel, string vfo) => (radioModel, vfo.ToUpperInvariant()) switch
     {
         ("FTdx101MP" or "FTdx101D", "B") => 8_895_000,   // IF OUT (SUB) 8.900 MHz
+        ("FT-991A", _)                   => 69_445_000,  // 69.450 MHz tap (FT991A-PAT / PAT-70M), 5 kHz below as above
         _                                => 9_000_000,   // IF OUT (MAIN) 9.005 MHz, and the pre-split default
     };
 
@@ -549,6 +550,9 @@ public static class RadioCapabilities
     {
         ("FTdx101MP" or "FTdx101D", "B") => 8_900_000,   // IF OUT (SUB), measured 2026-09-11
         ("FTdx101MP" or "FTdx101D", _)   => 9_005_000,   // IF OUT (MAIN), measured 2026-09-11
+        // The stock FT-991A has no IF OUT. This is the 1st-IF tap added by an
+        // aftermarket board (FT991A-PAT / PAT-70M); the owner confirmed 69.450 MHz.
+        ("FT-991A", _)                   => 69_450_000,
         _                                => null,
     };
 }
