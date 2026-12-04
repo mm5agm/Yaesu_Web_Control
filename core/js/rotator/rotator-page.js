@@ -91,7 +91,7 @@ function drawRose() {
  *                     station's grid; the country's middle is used without it
  * options.stationUrl  GET returning { call, grid } from WSJT-X, or ''
  */
-export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/api/callsign', stationUrl = '' } = {}) {
+export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/api/callsign', stationUrl = '', settingsUrl = '/Settings#tab-rotator' } = {}) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
@@ -122,17 +122,15 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
     const callOut = el('div', { 'aria-live': 'polite' });
     const callCard = el('div', { class: 'card' }, el('strong', { text: 'Point at a station' }), callForm, callOut);
 
-    // Setup.
-    const port = el('select', { id: 'rtPort' });
-    const baud = el('select', { id: 'rtBaud' });
+    // Setup: the operator's grid. The COM port is on the Settings page's
+    // Rotator tab (options.settingsUrl), since 2026-12-04.
     const home = el('input', { id: 'rtHome', type: 'text', maxlength: '6', size: '7', autocomplete: 'off', style: 'text-transform: uppercase' });
     const setupMsg = el('div', { 'aria-live': 'polite' });
-    const setupForm = el('form', {},
-        el('div', { class: 'row' }, el('label', { for: 'rtPort', text: 'COM port' }), port),
-        el('div', { class: 'row' }, el('label', { for: 'rtBaud', text: 'Baud rate' }), baud),
-        el('div', { class: 'row' }, el('button', { type: 'submit', id: 'rtSave', text: 'Save' }), setupMsg),
+    const setupForm = el('div', {},
         el('div', { class: 'row' }, el('label', { for: 'rtHome', text: 'Your grid' }), home),
-        el('div', { class: 'note', text: 'For a Yaesu GS-232A or GS-232B controller, or a box that copies one (ERC, many rotator interfaces). GS-232 is usually 9600 baud. Close PSTRotator, HRD Rotator or any other program using the port first. Saving only reads the heading: the rotator turns only when you press a Turn button.' }));
+        setupMsg,
+        el('div', { class: 'note' }, "The rotator's COM port and baud rate are in ",
+            el('a', { href: settingsUrl, id: 'rtSettingsLink', target: '_blank', rel: 'opener', text: 'Settings, Rotator' }), '.'));
     const setup = el('details', { id: 'rtSetup' }, el('summary', { text: 'Setup' }), setupForm);
 
     root.replaceChildren(el('div', { class: 'rt' }, el('h1', { text: 'Rotator' }), top, turnForm, points, turnMsg, callCard, setup));
@@ -221,38 +219,13 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
     }
     callForm.addEventListener('submit', e => { e.preventDefault(); findHeading(call.value); });
 
-    async function loadPorts() {
+    async function loadStatus() {
         try {
-            const [p, s] = await Promise.all([
-                fetch(`${api}/ports`, { cache: 'no-store' }).then(r => r.json()),
-                fetch(`${api}/status`, { cache: 'no-store' }).then(r => r.json()),
-            ]);
-            port.replaceChildren(el('option', { value: '', text: 'None (rotator control off)' }));
-            const names = new Set();
-            for (const x of p.ports ?? []) {
-                names.add(x.name);
-                const cat = p.catPort && x.name.toLowerCase() === String(p.catPort).toLowerCase();
-                port.append(el('option', { value: x.name, disabled: cat, text: `${x.name}${x.description ? ` - ${x.description}` : ''}${cat ? ' (the radio\'s CAT port)' : ''}` }));
-            }
-            if (s.port && !names.has(s.port)) port.append(el('option', { value: s.port, text: `${s.port} (not on this PC now)` }));
-            port.value = s.port || '';
-            baud.replaceChildren(...(p.bauds ?? [9600]).map(b => el('option', { value: String(b), text: String(b) })));
-            baud.value = String(s.baud || 9600);
+            const s = await fetch(`${api}/status`, { cache: 'no-store' }).then(r => r.json());
             if (!s.port) setup.open = true;
             show(s);
         } catch { show(null); }
     }
-
-    setupForm.addEventListener('submit', async e => {
-        e.preventDefault();
-        setupMsg.className = 'note';
-        setupMsg.textContent = 'Saving…';
-        const r = await post('setup', { port: port.value, baud: Number(baud.value) });
-        if (r.error) { setupMsg.className = 'err'; setupMsg.textContent = r.error; return; }
-        setupMsg.className = 'ok';
-        setupMsg.textContent = port.value ? `Saved. Reading the heading from ${port.value}…` : 'Saved. Rotator control is off.';
-        show(r.status);
-    });
 
     async function poll() {
         try {
@@ -261,7 +234,7 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
         } catch { show(null); }
     }
 
-    loadPorts();
+    loadStatus();
     setInterval(poll, 1000);
 
     const first = normaliseCall(new URLSearchParams(location.search).get('call'));

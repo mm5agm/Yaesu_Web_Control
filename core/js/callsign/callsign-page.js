@@ -27,6 +27,8 @@ const CSS = `
 body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
 .cl { max-width: 720px; margin: 0 auto; padding: 16px; }
 .cl h1 { font-size: 1.3rem; margin: 0 0 12px; }
+/* In a Spot Map panel the panel's title bar names it (popout.js sets rwc-embedded). */
+.rwc-embedded .cl h1 { display: none; }
 .cl form.q { display: flex; gap: 8px; margin-bottom: 10px; }
 .cl input, .cl select { background: #1d1d1d; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 10px; font: inherit; }
 .cl input.call { flex: 1; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .05em; }
@@ -276,4 +278,15 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
         .then(r => (r.ok ? r.json() : null)).then(s => { rotatorReady = !!s?.port; }).catch(() => {});
     if (first) { callInput.value = first; rotatorChecked.then(() => lookup(first)); }
     callInput.focus();
+
+    // The Spot Map sends a callsign here on a right-click on a station, to
+    // this page in its panel or in its own window (spot-map-panels.js).
+    try {
+        new BroadcastChannel('rwc-lookup-call').addEventListener('message', ev => {
+            const c = normaliseCall(ev.data?.call);
+            if (!c) return;
+            callInput.value = c;
+            rotatorChecked.then(() => lookup(c));
+        });
+    } catch { /* no BroadcastChannel: the Spot Map opens the page with ?call= instead */ }
 }

@@ -34,6 +34,7 @@ import {
 } from './spot-data.js';
 import { decodeRegions, gridFor, locatorAt } from './map-overlays.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
+import { addSpotMapPanels } from './spot-map-panels.js';
 
 // Spot colours, changeable on the page (Colours). The standard set stays apart
 // for normal sight and for red-green and blue-yellow colour blindness: the
@@ -225,7 +226,7 @@ async function fetchStation(url) {
  *                     any empty part of the map, gives Turn rotator buttons;
  *                     it only turns when one is pressed.
  */
-export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '' } = {}) {
+export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '', propagationUrl = '', lookupUrl = '', rotatorSetupUrl = '' } = {}) {
     const L = window.L, mqtt = window.mqtt;
     for (const [k, v] of Object.entries(load('colours', {}) || {})) {
         if (k in DEFAULT_COLOURS && /^#[0-9a-f]{6}$/i.test(String(v))) COLOURS[k] = v;
@@ -337,6 +338,30 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     let redraw = () => {};   // draw() once the map is up
     const showColours = on => { $('colours').hidden = !on; $('coloursBtn').setAttribute('aria-pressed', String(on)); };
     $('coloursBtn').addEventListener('click', () => showColours($('colours').hidden));
+    // Propagation and Callsign Lookup: panels over the map, each of which
+    // can pop out to a window of its own (spot-map-panels.js, 2026-12-04).
+    const panels = addSpotMapPanels({
+        bar: root.querySelector('.sm-bar'),
+        after: $('coloursBtn'),
+        area: $('map'),
+        pages: [
+            { key: 'prop', label: 'Propagation', name: 'spotmap-propagation', url: propagationUrl,
+              title: 'Solar flux, K index and band conditions from N0NBH (hamqsl.com)', size: { width: 460, height: 560 } },
+            { key: 'lookup', label: 'Lookup', name: 'spotmap-lookup', url: lookupUrl,
+              title: 'Callsign Lookup: name, QTH, grid, distance and beam heading for a callsign', size: { width: 460, height: 600 } },
+        ],
+    });
+    // Rotator setup: the COM port is on the Settings page's Rotator tab.
+    if (rotatorSetupUrl) {
+        // A button like its neighbours, which opens Settings in a window of its own.
+        const a = document.createElement('button');
+        a.type = 'button';
+        a.dataset.sm = 'rotatorSetup';
+        a.textContent = 'Rotator setup';
+        a.addEventListener('click', () => window.open(rotatorSetupUrl, 'rwc-settings-rotator'));
+        a.title = 'Set up the rotator: COM port and baud rate, in Settings. Once it is set up, click a station or the map for Turn rotator buttons';
+        ($('lookupBtn') || $('propBtn') || $('coloursBtn')).after(a);
+    }
     $('coloursClose').addEventListener('click', () => showColours(false));
     $('colours').addEventListener('input', e => {
         const k = e.target.dataset?.colour;
@@ -692,7 +717,17 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const empty = { asked: 0, heardAt: {} };
     function showEmpty(now) {
         const el = $('nospots');
-        if (!empty.asked || store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
+        if (store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
+        // Why an empty map can stay empty for a few minutes (Colin, 2026-12-04).
+        const why = 'Spots can take several minutes to show. Programs such as WSJT-X send their reports to PSK Reporter '
+            + 'in batches, about every 5 minutes, so a new spot can be that late. And PSK Reporter lets this page ask '
+            + 'for the last 24 hours only about once every 5 minutes, so the <b>Heard me</b> history loads first '
+            + 'and <b>I heard</b> about 5 minutes later.';
+        if (!empty.asked) {
+            el.innerHTML = `<b>Waiting for spots for ${esc(CALL)}.</b> ${why}`;
+            el.hidden = false;
+            return;
+        }
         const hhmm = s => new Date(s * 1000).toISOString().slice(11, 16);
         const known = KINDS.map(k => empty.heardAt[k]).filter(t => t && now - t < 86400);
         let html = `<b>No spots yet for ${esc(CALL)}.</b> `;
@@ -704,6 +739,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 ? `and <b>I heard</b> as soon as ${esc(programName)} decodes a station whose grid is known.`
                 : `and <b>I heard</b> when ${esc(programName)} reports what you decode to PSK Reporter `
                   + `(${esc(programName)} Settings, Reporting tab: tick Enable PSK Reporter Spotting).`);
+        html += `<br>${why}`;
         el.innerHTML = html;
         el.hidden = false;
     }
@@ -749,7 +785,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 const key = kind + ':' + s.call;
                 const tip = `<b>${esc(line)}</b><br>${esc(s.band)} ${esc(s.mode)}${snr}<br>${where} · ${ago(s.t)}${lp}${beamLine}${doing}`
                     + (useCall && s.ws ? '<br><i>Double-click to call</i>' : '')
-                    + (rotatorOn && beam !== null && !(useCall && s.ws) ? '<br><i>Click to turn the rotator</i>' : '');
+                    + (rotatorOn && beam !== null && !(useCall && s.ws) ? '<br><i>Click to turn the rotator</i>' : '')
+                    + (panels.has('lookup') ? '<br><i>Right-click for station details</i>' : '');
                 // A great circle from home, the short or the long way, one copy per world.
                 const path = home ? greatCirclePath(home, ll, longPath) : null;
                 for (const shift of COPIES) {
@@ -782,6 +819,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     } else if (rotatorOn && beam !== null) {
                         m.bindPopup(() => turnPopup(s, key, beam, approx), { maxWidth: 280 });
                     }
+                    // Right-click: the station's details in the Lookup panel.
+                    m.on('contextmenu', e => { L.DomEvent.stop(e); lookupCall(s.call); });
                     if (shift === 0) markers.set(kind + ':' + s.call, m);
                 }
             }
@@ -902,6 +941,17 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         sendCall(key.slice(key.indexOf(':') + 1));
     });
     $('bestRows').addEventListener('click', e => findOnMap(e.target.closest('button')?.dataset.key));
+    // Right-click on a spot in the list or the best DX: the station's details
+    // in the Lookup panel (Colin, 2026-12-04).
+    const lookupCall = call => { if (call && panels.has('lookup')) panels.lookup(call); };
+    for (const [box, sel] of [[$('rows'), 'tr'], [$('bestRows'), 'button']]) {
+        box.addEventListener('contextmenu', e => {
+            const key = e.target.closest(sel)?.dataset.key;
+            if (!key || !panels.has('lookup')) return;
+            e.preventDefault();
+            lookupCall(key.slice(key.indexOf(':') + 1));
+        });
+    }
     const pickBand = band => { bandFilter = band === bandFilter ? '' : band; draw(); };
     $('bandRows').addEventListener('click', e => {
         const tr = e.target.closest('tr');
@@ -1016,13 +1066,17 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         return `<div class="sm-pop" data-pop="${call}" data-key="${esc(key)}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
             + `<p class="sm-popnote" data-callmsg>${esc(note)}</p>${rotatorOn && beam !== null ? turnButtons(beam) : ''}</div>`;
     }
-    // Turn rotator: shown only once a rotator port is set up (Rotator page,
-    // Setup), and it only turns when a button is pressed.
+    // Turn rotator: shown only once a rotator port is set up (Settings,
+    // Rotator tab), and it only turns when a button is pressed. Asked again
+    // when this window comes back to the front, so a port just set up in
+    // Settings (the Rotator link in the bar) is picked up.
     if (rotatorApi) {
-        fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+        const checkRotator = () => fetch(`${rotatorApi}/status`, { cache: 'no-store' })
             .then(r => r.ok ? r.json() : null)
-            .then(st => { if (st?.port) { rotatorOn = true; scheduleDraw(); } })
+            .then(st => { const on = !!st?.port; if (on !== rotatorOn) { rotatorOn = on; scheduleDraw(); } })
             .catch(() => {});
+        checkRotator();
+        window.addEventListener('focus', checkRotator);
     }
     const turnMsgs = new Map();   // beam -> its last result, kept through redraws
     function turnButtons(beam) {
