@@ -798,10 +798,10 @@
             // RTTY click-to-tune needs the mark and shift frequencies the
             // decoder is listening for, exactly as CW needs the pitch. They
             // live in the radio's extended menu rather than in any polled
-            // state, so read them once, the first time a VFO actually lands in
-            // RTTY — they are menu settings that change about never, and there
-            // is no point spending a CAT read on an operator who never leaves
-            // SSB.
+            // state, so read them each time a VFO lands in RTTY: one CAT read
+            // per mode change, which picks up an operator who has changed
+            // menu 100 in between, and none for one who never leaves SSB. A
+            // read still in flight is not repeated.
             let rttyTonesRequested = false;
             function ensureRttyTones(mode) {
                 if (rttyTonesRequested) return;
@@ -825,8 +825,8 @@
                     .catch(() => {
                         // Leaving the Yaesu defaults in place is a better
                         // outcome than disabling the offset, so swallow this.
-                        rttyTonesRequested = false;
-                    });
+                    })
+                    .finally(() => { rttyTonesRequested = false; });
             }
             ensureRttyTones('@Model.RadioState.ModeA');
             ensureRttyTones('@Model.RadioState.ModeB');
