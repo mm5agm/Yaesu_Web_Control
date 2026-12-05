@@ -50,7 +50,7 @@ export function startYaesuSpectrumFeed(cfg) {
 
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500,
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null,
     };
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
@@ -64,6 +64,7 @@ export function startYaesuSpectrumFeed(cfg) {
         ifShiftHz: num(r.shift[vfo]),
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
+        ifModeOffsets: r.ifModeOffsets,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -94,6 +95,16 @@ export function startYaesuSpectrumFeed(cfg) {
             .then(x => (x.ok ? x.json() : null))
             .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) r.dataShiftHz = hz; vfos.forEach(refreshPassband); })
             .catch(() => { /* 1500 stays */ });
+    }
+
+    // FT-991A: the operator's per-mode IF OUT offsets from Settings. The
+    // worker's crop uses the same numbers; the built-in defaults stand in
+    // until this arrives or when nothing is set.
+    if (model === 'FT-991A') {
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') r.ifModeOffsets = d; })
+            .catch(() => { /* defaults stay */ });
     }
 
     const spots = new Map();       // callsign -> { call, hz, at }

@@ -53,43 +53,33 @@ const SSB_CARRIER_POINT_HZ_101 = 1500;
 const RTTY_CENTRE_HZ_101       = -85;
 const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 
-// FT-991A, owner-confirmed on the 69.450 MHz tap: the dial sits at IF OUT
-// +1500 Hz in LSB and -1500 Hz in USB (the opposite sign to the FTdx101 rows
-// above). DATA and RTTY default to the same, CW to the pitch on the same sides
-// (LSB side +, USB side -); those are not measured and the radio's menus can
-// move them, so each mode can be overridden in Settings. Must match
-// YaesuIfOutOffset.SsbCarrierPointHz991 / Default991A.
+// FT-991A, measured by the owner on the 69.450 MHz tap (the opposite sign to
+// the FTdx101 rows above, because the tap is spectrally inverted): the dial sits
+// at IF OUT +1500 Hz in LSB and DATA-L, -1500 Hz in USB and DATA-U (menu 064
+// OTHER DISP = 0; 064 moves it 1:1), 0 in CW whatever menu 059 says, and about
+// -105 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2 + 20) on the
+// bench). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
+// RttyOffsetHz991 and Default991A.
 const SSB_CARRIER_POINT_HZ_991 = 1500;
+const RTTY_OFFSET_HZ_991       = -105;
 
-// Settings > FT-991A IF OUT offset by mode, from /api/sdr/if-mode-offsets.
-// Keys: lsb usb dataL dataU rttyL rttyU cwL cwU am fm; null/absent = default.
-let modeOffsets991 = {};
+// Settings > FT-991A IF OUT offset by mode, as GET /api/sdr/if-mode-offsets
+// returns it. Keys: lsb usb dataL dataU rttyL rttyU cwL cwU am fm; null = default.
 const OFFSET_KEY_991 = {
     'LSB': 'lsb', 'USB': 'usb', 'DATA-L': 'dataL', 'DATA-U': 'dataU',
     'RTTY-L': 'rttyL', 'RTTY-U': 'rttyU', 'CW-L': 'cwL', 'CW-U': 'cwU',
 };
 
-/** Replace the per-mode overrides (also what the fetch below calls). */
-export function setIfModeOffsets(o) { modeOffsets991 = o && typeof o === 'object' ? o : {}; }
-
-/** The FT-991A dial offset from IF OUT for a mode: Settings override, else the default. */
-export function slide991A(mode, cwPitchHz, overrides = modeOffsets991) {
+/** The FT-991A dial offset from IF OUT for a mode: the operator's override, else the default. */
+export function slide991A(mode, overrides = null) {
     const m = (mode || '').toUpperCase();
     const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
     const ov = key ? overrides?.[key] : null;
     if (Number.isFinite(ov)) return ov;
-    const pitch = cwPitchHz > 0 ? cwPitchHz : 700;
-    switch (m) {
-        case 'LSB': case 'DATA-L': case 'RTTY-L': return SSB_CARRIER_POINT_HZ_991;
-        case 'USB': case 'DATA-U': case 'RTTY-U': return -SSB_CARRIER_POINT_HZ_991;
-        case 'CW-L': return pitch;
-        case 'CW-U': return -pitch;
-        default: return 0;
-    }
-}
-
-if (typeof fetch === 'function' && typeof window !== 'undefined') {
-    fetch('/api/sdr/if-mode-offsets').then(r => r.ok ? r.json() : null).then(setIfModeOffsets).catch(() => {});
+    if (m === 'LSB' || m === 'DATA-L') return SSB_CARRIER_POINT_HZ_991;
+    if (m === 'USB' || m === 'DATA-U') return -SSB_CARRIER_POINT_HZ_991;
+    if (m === 'RTTY-L' || m === 'RTTY-U') return RTTY_OFFSET_HZ_991;
+    return 0;
 }
 
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
@@ -115,12 +105,12 @@ export function ifOutHz(model, vfo) {
  * FM / DATA-FM / PSK: shift only - unmeasured in those modes.
  *
  * @param {string} model
- * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number}} f
+ * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object}} f
  * @returns {number}
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') return slide991A(f.mode, Number(f.cwPitchHz));
+    if (model === 'FT-991A') return slide991A(f.mode, f.ifModeOffsets);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;

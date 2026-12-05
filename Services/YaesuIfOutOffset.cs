@@ -73,8 +73,7 @@ namespace Yaesu_Web_Control.Services
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
 
-            if (model == "FT-991A")
-                return LoSlideHz991A(mode, cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz, offsets);
+            if (model == "FT-991A") return LoSlideHz991A(mode, offsets);
 
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
@@ -108,28 +107,32 @@ namespace Yaesu_Web_Control.Services
         public const int SsbCarrierPointHz991 = 1500;
 
         /// <summary>
-        /// FT-991A built-in default for the dial's position from IF OUT, by mode.
-        /// Only LSB and USB are confirmed by the owner (+1500 / -1500; the tap is
-        /// inverted, so the sign is the opposite of the FTdx101 rows above). DATA
-        /// and RTTY default to the same values as SSB on the owner's expectation,
-        /// and CW to the CW pitch on the same sides. None of those three is
-        /// measured, and the radio has menus that can move them (059 CW FREQ
-        /// DISPLAY, 063 PSK TONE, 064 OTHER DISP, 065 OTHER SHIFT), so every mode
-        /// can be overridden in Settings (<see cref="IfModeOffsets"/>). IF shift
-        /// is not applied. AM and FM have no offset.
+        /// RTTY-L/U dial offset from IF OUT at the radio's default 170 Hz shift,
+        /// the same in both sidebands: about -(shift / 2 + 20 Hz) on the owner's
+        /// bench (-105 Hz at 170, -445 Hz at 850). Other shifts are set in
+        /// Settings. Must match RTTY_OFFSET_HZ_991 in if-out-offset.js.
         /// </summary>
-        public static int Default991A(string? mode, int cwPitchHz) =>
+        public const int RttyOffsetHz991 = -105;
+
+        /// <summary>
+        /// FT-991A built-in default for the dial's position from IF OUT, by mode,
+        /// measured by the owner on the 69.450 MHz tap (the tap is inverted, so
+        /// the signs are the opposite of the FTdx101 rows above). DATA follows
+        /// SSB while menu 064 OTHER DISP is 0; 064 moves it 1:1, so the operator
+        /// adds it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
+        /// whatever menu 059 says. IF shift is not applied.
+        /// </summary>
+        public static int Default991A(string? mode) =>
             (mode ?? "").ToUpperInvariant() switch
             {
-                "LSB" or "DATA-L" or "RTTY-L" =>  SsbCarrierPointHz991,
-                "USB" or "DATA-U" or "RTTY-U" => -SsbCarrierPointHz991,
-                "CW-L"                        =>  cwPitchHz,
-                "CW-U"                        => -cwPitchHz,
-                _                             => 0,
+                "LSB" or "DATA-L" =>  SsbCarrierPointHz991,
+                "USB" or "DATA-U" => -SsbCarrierPointHz991,
+                "RTTY-L" or "RTTY-U" => RttyOffsetHz991,
+                _ => 0,   // CW, AM, FM
             };
 
-        private static int LoSlideHz991A(string? mode, int cwPitchHz, IfModeOffsets? offsets) =>
-            offsets?.For(mode) ?? Default991A(mode, cwPitchHz);
+        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets) =>
+            offsets?.For(mode) ?? Default991A(mode);
 
         /// <summary>
         /// The IF frequency the dial sits at in this receiver's IF OUT, for

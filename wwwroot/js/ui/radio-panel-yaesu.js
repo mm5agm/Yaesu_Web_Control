@@ -246,7 +246,7 @@ export function startYaesuRadioPanel(root, cfg) {
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
         ant: { A: '', B: '' }, roof: { A: '', B: '' },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, band: { A: '', B: '' },
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, band: { A: '', B: '' },
         att: { A: '00', B: '00' }, ipo: { A: '0', B: '0' }, nb: { A: '0', B: '0' }, nr: { A: '0', B: '0' },
         dnf: { A: '0', B: '0' }, notch: { A: '0', B: '0' }, contour: { A: false, B: false }, apf: { A: false, B: false },
         agc: { A: '', B: '' }, agcCode: { A: '', B: '' }, rxClar: false, txClar: false, clarHz: { A: 0, B: 0 },
@@ -899,6 +899,7 @@ export function startYaesuRadioPanel(root, cfg) {
         ifShiftHz: num(r.shift[vfo]),
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
+        ifModeOffsets: r.ifModeOffsets,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -925,6 +926,15 @@ export function startYaesuRadioPanel(root, cfg) {
             .then(x => (x.ok ? x.json() : null))
             .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } })
             .catch(() => { /* 1500 stays */ });
+    }
+
+    // FT-991A: the operator's per-mode IF OUT offsets from Settings; the
+    // built-in defaults stand in until this arrives or when nothing is set.
+    if (model === 'FT-991A') {
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') r.ifModeOffsets = d; })
+            .catch(() => { /* defaults stay */ });
     }
 
     function addSpot(sp) {

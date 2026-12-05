@@ -20,6 +20,7 @@ namespace YaesuWebControl.Tests
         [InlineData("RTTY_CENTRE_HZ_101", YaesuIfOutOffset.RttyCentreHz101)]
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
         [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
+        [InlineData("RTTY_OFFSET_HZ_991", YaesuIfOutOffset.RttyOffsetHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
             Assert.Equal(expected, ParseConstant(File.ReadAllText(LocateJavaScript()), name));
@@ -95,7 +96,7 @@ namespace YaesuWebControl.Tests
             Assert.Equal(9_005_000, YaesuIfOutOffset.DialIfHz("FTdx101MP", "A", "CW-U", "0", 0, 40));
         }
 
-        // ---- FT-991A on the 69.450 MHz tap (owner-confirmed, SSB only) ------
+        // ---- FT-991A on the 69.450 MHz tap (owner-measured) ----------------
 
         [Fact]
         public void The_991A_IF_OUT_is_69_450_MHz_in_both_copies()
@@ -109,26 +110,18 @@ namespace YaesuWebControl.Tests
         [Theory]
         [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
         [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
-        [InlineData("DATA-L",  1500)]   // DATA and RTTY default to SSB's numbers
+        [InlineData("DATA-L",  1500)]   // menu 064 = 0: as SSB
         [InlineData("DATA-U", -1500)]
-        [InlineData("RTTY-L",  1500)]
-        [InlineData("RTTY-U", -1500)]
-        [InlineData("CW-L",     700)]   // CW follows the pitch, on the same sides
-        [InlineData("CW-U",    -700)]
+        [InlineData("RTTY-L",  -105)]   // 170 Hz shift, both sidebands
+        [InlineData("RTTY-U",  -105)]
+        [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
+        [InlineData("CW-U",       0)]
         [InlineData("AM",         0)]
         [InlineData("FM",         0)]
-        public void The_991A_defaults_ignore_IF_shift_and_width(string mode, int expected)
+        public void The_991A_defaults_ignore_IF_shift_width_and_pitch(string mode, int expected)
         {
             Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 300, 700));
             Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 300, 40));
-        }
-
-        [Fact]
-        public void The_991A_CW_default_follows_the_pitch_code()
-        {
-            // KP code 20 = 500 Hz.
-            Assert.Equal(69_450_000 - 500, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "CW-U", "0", 0, 20));
-            Assert.Equal(69_450_000 + 500, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "CW-L", "0", 0, 20));
         }
 
         [Fact]
@@ -147,8 +140,10 @@ namespace YaesuWebControl.Tests
         [Fact]
         public void The_991A_views_the_dial_in_DATA_modes_not_a_held_filter_centre()
         {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = -1000, DataL = 1000 };
+            Assert.Equal(69_450_000 - 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40, offsets: o));
+            Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
             Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
-            Assert.Equal(69_450_000 + 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40));
         }
 
         // ---- reading the JavaScript ----------------------------------------

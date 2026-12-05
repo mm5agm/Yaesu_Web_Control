@@ -2567,12 +2567,11 @@
                         </div>
                         <div class="form-text">
                             FT-991A with an IF tap only. Where the dial sits in the SDR stream, relative to
-                            the IF OUT frequency; blank uses the default. Defaults on the 69.450 MHz tap:
-                            LSB, DATA-L and RTTY-L +1500; USB, DATA-U and RTTY-U −1500 (the tap is inverted);
-                            CW-L +pitch and CW-U −pitch (CW pitch read from the radio); AM and FM 0.
-                            Only LSB and USB are confirmed. The radio's own menus can move the others:
-                            059 CW FREQ DISPLAY, 063 PSK TONE, 064 OTHER DISP (SSB), 065 OTHER SHIFT (SSB).
-                            Nudge until a carrier sits under the dial line.
+                            the IF OUT frequency; blank uses the default. Defaults on the 69.450 MHz tap
+                            (inverted): LSB and DATA-L +1500, USB and DATA-U −1500, RTTY −105,
+                            CW, AM and FM 0. Menu 064 OTHER DISP (SSB) moves the DATA position 1:1, so add it
+                            to the DATA value. RTTY is −(shift / 2 + 20) Hz: change it with menu 100
+                            RTTY SHIFT FREQ (−445 at 850 Hz).
                         </div>
                     </div>
                     <div class="mb-3">
