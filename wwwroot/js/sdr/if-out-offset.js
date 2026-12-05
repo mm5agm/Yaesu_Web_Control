@@ -62,6 +62,10 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 // RttyOffsetHz991 and Default991A.
 const SSB_CARRIER_POINT_HZ_991 = 1500;
 const RTTY_OFFSET_HZ_991       = -105;
+// An FT-991A SDR more than this far from the 69.450 MHz tap is not on it (the
+// stock radio has no IF OUT): no IF correction then. Must match
+// YaesuIfOutOffset.IfTapWindowHz991.
+const IF_TAP_WINDOW_HZ_991     = 1000000;
 
 // Settings > FT-991A IF OUT offset by mode, as GET /api/sdr/if-mode-offsets
 // returns it. Keys: lsb usb dataL dataU rttyL rttyU cwL cwU am fm; null = default.
@@ -169,5 +173,6 @@ export function axisOffsetHz(model, vfo, sdrCentreHz, filter) {
     if (ifOut == null) return null;
     const centre = Number(sdrCentreHz);
     if (!(centre > 0)) return null;
+    if (model === 'FT-991A' && Math.abs(centre - ifOut) > IF_TAP_WINDOW_HZ_991) return null;
     return (ifOut - centre) + loSlideHz(model, filter);
 }

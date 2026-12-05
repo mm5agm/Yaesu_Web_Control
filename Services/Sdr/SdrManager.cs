@@ -186,7 +186,8 @@ public sealed class SdrManager : BackgroundService
     private long DialCentreHz(string vfo, ApplicationSettings config)
     {
         bool b = vfo == "B";
-        long? dial = YaesuIfOutOffset.ViewIfHz(
+        long set = b ? config.SdrIfFrequencyHzB : config.SdrIfFrequencyHzA;
+        long? dial = !YaesuIfOutOffset.IfOutTapInUse(config.RadioModel, vfo, set) ? null : YaesuIfOutOffset.ViewIfHz(
             config.RadioModel, vfo,
             mode:        b ? _state.ModeB    : _state.ModeA,
             ifWidthCode: b ? _state.IfWidthB : _state.IfWidthA,
@@ -197,7 +198,7 @@ public sealed class SdrManager : BackgroundService
         // The IF OUT is inverted (higher RF is lower IF), so a hold above
         // the usual centre moves the crop down the stream.
         long hold = b ? Interlocked.Read(ref _holdRfB) : Interlocked.Read(ref _holdRfA);
-        return (dial ?? (b ? config.SdrIfFrequencyHzB : config.SdrIfFrequencyHzA)) - hold;
+        return (dial ?? set) - hold;
     }
 
     // FIXED on RTTY Contest: the RF offset of the held picture from the usual

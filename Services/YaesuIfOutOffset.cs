@@ -115,6 +115,26 @@ namespace Yaesu_Web_Control.Services
         public const int RttyOffsetHz991 = -105;
 
         /// <summary>
+        /// How close the SDR's set centre must be to the FT-991A's 69.450 MHz
+        /// tap for YWC to treat the SDR as sitting on it. The stock 991A has
+        /// no IF OUT, so an SDR set anywhere else (an RF splitter, another
+        /// board) keeps the old behaviour: centred on its own set frequency.
+        /// Must match IF_TAP_WINDOW_HZ_991 in if-out-offset.js.
+        /// </summary>
+        public const int IfTapWindowHz991 = 1000000;
+
+        /// <summary>
+        /// False only for an FT-991A whose SDR is set away from the tap; every
+        /// other measured model always uses its IF OUT.
+        /// </summary>
+        public static bool IfOutTapInUse(string? model, string vfo, long sdrCentreHz)
+        {
+            if (model != "FT-991A") return true;
+            if (RadioCapabilities.SdrIfOutHz(model, vfo) is not long ifOut) return false;
+            return Math.Abs(sdrCentreHz - ifOut) <= IfTapWindowHz991;
+        }
+
+        /// <summary>
         /// FT-991A built-in default for the dial's position from IF OUT, by mode,
         /// measured by the owner on the 69.450 MHz tap (the tap is inverted, so
         /// the signs are the opposite of the FTdx101 rows above). DATA follows

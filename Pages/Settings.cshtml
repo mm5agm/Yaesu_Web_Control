@@ -2548,7 +2548,7 @@
                             ELAD FDM-DUO via USB: set to match the device's IQ centre frequency.
                         </div>
                     </div>
-                    <div class="mb-3" id="ifModeOffsetsSection">
+                    <div class="mb-3" id="ifModeOffsetsSection" style="display:@(Model.Settings.RadioModel == "FT-991A" ? "block" : "none")">
                         <label class="form-label fw-bold">FT-991A IF OUT offset by mode (Hz)</label>
                         <div class="row g-2">
                             @foreach (var (label, prop) in new[] {
@@ -4859,6 +4859,8 @@
                 show(ft710Section,    v === 'FT-710');
                 show(ftdx3000Section, v === 'FTDX3000');
                 show(ft991aSection,   v === 'FT-991A');
+                const ifOffsets = document.getElementById('ifModeOffsetsSection');
+                if (ifOffsets) ifOffsets.style.display = v === 'FT-991A' ? 'block' : 'none';
             });
         })();
     </script>

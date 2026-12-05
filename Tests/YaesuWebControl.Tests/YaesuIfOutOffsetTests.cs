@@ -21,6 +21,7 @@ namespace YaesuWebControl.Tests
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
         [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
         [InlineData("RTTY_OFFSET_HZ_991", YaesuIfOutOffset.RttyOffsetHz991)]
+        [InlineData("IF_TAP_WINDOW_HZ_991", YaesuIfOutOffset.IfTapWindowHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
             Assert.Equal(expected, ParseConstant(File.ReadAllText(LocateJavaScript()), name));
@@ -145,6 +146,15 @@ namespace YaesuWebControl.Tests
             Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
             Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
         }
+
+        [Theory]
+        [InlineData("FT-991A",   69_445_000, true)]    // the default centre, on the tap
+        [InlineData("FT-991A",   69_950_000, true)]    // within 1 MHz
+        [InlineData("FT-991A",    9_000_000, false)]   // the old default: no tap, keep the set centre
+        [InlineData("FT-991A",   14_074_000, false)]   // an RF-fed SDR
+        [InlineData("FTdx101MP",  9_000_000, true)]    // other models are unchanged
+        public void Only_a_991A_SDR_near_69_450_MHz_uses_the_tap(string model, long centre, bool expected)
+            => Assert.Equal(expected, YaesuIfOutOffset.IfOutTapInUse(model, "A", centre));
 
         // ---- reading the JavaScript ----------------------------------------
 
