@@ -19,6 +19,9 @@ namespace YaesuWebControl.Tests
         [InlineData("SSB_CARRIER_POINT_HZ_101", YaesuIfOutOffset.SsbCarrierPointHz101)]
         [InlineData("RTTY_CENTRE_HZ_101", YaesuIfOutOffset.RttyCentreHz101)]
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
+        [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
+        [InlineData("RTTY_OFFSET_HZ_991", YaesuIfOutOffset.RttyOffsetHz991)]
+        [InlineData("IF_TAP_WINDOW_HZ_991", YaesuIfOutOffset.IfTapWindowHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
             Assert.Equal(expected, ParseConstant(File.ReadAllText(LocateJavaScript()), name));
@@ -93,6 +96,65 @@ namespace YaesuWebControl.Tests
             // Code 0 is the radio's default width and resolves to no known width — no width term.
             Assert.Equal(9_005_000, YaesuIfOutOffset.DialIfHz("FTdx101MP", "A", "CW-U", "0", 0, 40));
         }
+
+        // ---- FT-991A on the 69.450 MHz tap (owner-measured) ----------------
+
+        [Fact]
+        public void The_991A_IF_OUT_is_69_450_MHz_in_both_copies()
+        {
+            Assert.Equal(69_450_000, RadioCapabilities.SdrIfOutHz("FT-991A", "A"));
+            Assert.Equal(69_445_000, RadioCapabilities.DefaultSdrCentreHz("FT-991A", "A"));
+            Assert.Matches(@"'FT-991A'\s*:\s*\{\s*A:\s*69_450_000\s*\}", File.ReadAllText(LocateJavaScript()));
+        }
+
+        // Pitch code 40 = 700 Hz (300 + 40 * 10).
+        [Theory]
+        [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
+        [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
+        [InlineData("DATA-L",  1500)]   // menu 064 = 0: as SSB
+        [InlineData("DATA-U", -1500)]
+        [InlineData("RTTY-L",  -105)]   // 170 Hz shift, both sidebands
+        [InlineData("RTTY-U",  -105)]
+        [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
+        [InlineData("CW-U",       0)]
+        [InlineData("AM",         0)]
+        [InlineData("FM",         0)]
+        public void The_991A_defaults_ignore_IF_shift_width_and_pitch(string mode, int expected)
+        {
+            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 300, 700));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 300, 40));
+        }
+
+        [Fact]
+        public void The_991A_settings_override_only_the_modes_they_name()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { Usb = -1400, DataU = 0, CwU = -650 };
+            Assert.Equal(-1400, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, offsets: o));
+            Assert.Equal(0,     YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o));
+            Assert.Equal(-650,  YaesuIfOutOffset.LoSlideHz("FT-991A", "CW-U", 2400, 0, 700, offsets: o));
+            Assert.Equal(1500,  YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
+            Assert.Equal(69_450_000 - 1400, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "USB", "0", 0, 40, offsets: o));
+            // The overrides belong to the 991A; another model ignores them.
+            Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FTdx101MP", "USB", 2400, 0, 700, offsets: o));
+        }
+
+        [Fact]
+        public void The_991A_views_the_dial_in_DATA_modes_not_a_held_filter_centre()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = -1000, DataL = 1000 };
+            Assert.Equal(69_450_000 - 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40, offsets: o));
+            Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
+            Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
+        }
+
+        [Theory]
+        [InlineData("FT-991A",   69_445_000, true)]    // the default centre, on the tap
+        [InlineData("FT-991A",   69_950_000, true)]    // within 1 MHz
+        [InlineData("FT-991A",    9_000_000, false)]   // the old default: no tap, keep the set centre
+        [InlineData("FT-991A",   14_074_000, false)]   // an RF-fed SDR
+        [InlineData("FTdx101MP",  9_000_000, true)]    // other models are unchanged
+        public void Only_a_991A_SDR_near_69_450_MHz_uses_the_tap(string model, long centre, bool expected)
+            => Assert.Equal(expected, YaesuIfOutOffset.IfOutTapInUse(model, "A", centre));
 
         // ---- reading the JavaScript ----------------------------------------
 

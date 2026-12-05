@@ -1,3 +1,5 @@
+using Yaesu_Web_Control.Models;
+
 namespace Yaesu_Web_Control.Services
 {
     /// <summary>
@@ -67,9 +69,11 @@ namespace Yaesu_Web_Control.Services
         /// <param name="cwPitchHz">CW pitch in Hz; anything not positive falls back to 700.</param>
         /// <param name="dataShiftHz">The DATA SHIFT (SSB) menu (EX010405) in Hz; DATA-L/U only.</param>
         public static int LoSlideHz(string? model, string? mode, int? ifWidthHz, int ifShiftHz, int cwPitchHz,
-                                    int dataShiftHz = SsbCarrierPointHz101)
+                                    int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
+
+            if (model == "FT-991A") return LoSlideHz991A(mode, offsets);
 
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
@@ -95,6 +99,62 @@ namespace Yaesu_Web_Control.Services
         }
 
         /// <summary>
+        /// Audio frequency the FT-991A's SSB dial sits from the 69.450 MHz tap,
+        /// owner-confirmed: the dial appears at IF OUT + 1500 Hz in LSB and
+        /// IF OUT - 1500 Hz in USB (the tap is spectrally inverted). Must match
+        /// SSB_CARRIER_POINT_HZ_991 in if-out-offset.js.
+        /// </summary>
+        public const int SsbCarrierPointHz991 = 1500;
+
+        /// <summary>
+        /// RTTY-L/U dial offset from IF OUT at the radio's default 170 Hz shift,
+        /// the same in both sidebands: about -(shift / 2 + 20 Hz) on the owner's
+        /// bench (-105 Hz at 170, -445 Hz at 850). Other shifts are set in
+        /// Settings. Must match RTTY_OFFSET_HZ_991 in if-out-offset.js.
+        /// </summary>
+        public const int RttyOffsetHz991 = -105;
+
+        /// <summary>
+        /// How close the SDR's set centre must be to the FT-991A's 69.450 MHz
+        /// tap for YWC to treat the SDR as sitting on it. The stock 991A has
+        /// no IF OUT, so an SDR set anywhere else (an RF splitter, another
+        /// board) keeps the old behaviour: centred on its own set frequency.
+        /// Must match IF_TAP_WINDOW_HZ_991 in if-out-offset.js.
+        /// </summary>
+        public const int IfTapWindowHz991 = 1000000;
+
+        /// <summary>
+        /// False only for an FT-991A whose SDR is set away from the tap; every
+        /// other measured model always uses its IF OUT.
+        /// </summary>
+        public static bool IfOutTapInUse(string? model, string vfo, long sdrCentreHz)
+        {
+            if (model != "FT-991A") return true;
+            if (RadioCapabilities.SdrIfOutHz(model, vfo) is not long ifOut) return false;
+            return Math.Abs(sdrCentreHz - ifOut) <= IfTapWindowHz991;
+        }
+
+        /// <summary>
+        /// FT-991A built-in default for the dial's position from IF OUT, by mode,
+        /// measured by the owner on the 69.450 MHz tap (the tap is inverted, so
+        /// the signs are the opposite of the FTdx101 rows above). DATA follows
+        /// SSB while menu 064 OTHER DISP is 0; 064 moves it 1:1, so the operator
+        /// adds it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
+        /// whatever menu 059 says. IF shift is not applied.
+        /// </summary>
+        public static int Default991A(string? mode) =>
+            (mode ?? "").ToUpperInvariant() switch
+            {
+                "LSB" or "DATA-L" =>  SsbCarrierPointHz991,
+                "USB" or "DATA-U" => -SsbCarrierPointHz991,
+                "RTTY-L" or "RTTY-U" => RttyOffsetHz991,
+                _ => 0,   // CW, AM, FM
+            };
+
+        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets) =>
+            offsets?.For(mode) ?? Default991A(mode);
+
+        /// <summary>
         /// The IF frequency the dial sits at in this receiver's IF OUT, for
         /// the radio's current filter state: <see cref="RadioCapabilities.SdrIfOutHz"/>
         /// plus <see cref="LoSlideHz"/>. Null when the model's IF OUT has not
@@ -104,12 +164,12 @@ namespace Yaesu_Web_Control.Services
         /// the same way.
         /// </summary>
         public static long? DialIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
-                                     int dataShiftHz = SsbCarrierPointHz101)
+                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
         {
             if (RadioCapabilities.SdrIfOutHz(model, vfo) is not long ifOut) return null;
             int? widthHz = YaesuIfWidth.HzForCode(model, mode, ifWidthCode);
             int  pitchHz = 300 + Math.Clamp(cwPitchCode, 0, 75) * 10;
-            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz);
+            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz, offsets);
         }
 
         /// <summary>
@@ -123,11 +183,13 @@ namespace Yaesu_Web_Control.Services
         /// same point. Null when the model's IF OUT has not been measured.
         /// </summary>
         public static long? ViewIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
-                                     int dataShiftHz = SsbCarrierPointHz101)
+                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
         {
-            if ((mode ?? "").ToUpperInvariant() is "DATA-L" or "DATA-U")
+            // The FTdx101 holds its DATA filter centre still at the IF OUT. The
+            // FT-991A has no such measurement, so it views the dial in every mode.
+            if (model != "FT-991A" && (mode ?? "").ToUpperInvariant() is "DATA-L" or "DATA-U")
                 return RadioCapabilities.SdrIfOutHz(model, vfo);
-            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz);
+            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz, offsets);
         }
     }
 }

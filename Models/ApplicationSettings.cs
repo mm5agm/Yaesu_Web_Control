@@ -250,6 +250,10 @@
         public int SdrFrequencyTrimHzA { get; set; } = 0;
         public int SdrFrequencyTrimHzB { get; set; } = 0;
 
+        // Per-mode IF OUT offsets, operator-set (FT-991A on a 69.450 MHz tap).
+        // Null fields use the built-in default; see IfModeOffsets.
+        public IfModeOffsets IfModeOffsets { get; set; } = new();
+
         // Legacy single IF frequency. KEPT as a hidden migration anchor:
         // SettingsService reads this and fills A/B from it, then writes 0
         // on next save. Do not reference outside SettingsService.
