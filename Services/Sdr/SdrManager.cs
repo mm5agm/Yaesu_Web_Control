@@ -192,7 +192,8 @@ public sealed class SdrManager : BackgroundService
             ifWidthCode: b ? _state.IfWidthB : _state.IfWidthA,
             ifShiftHz:   b ? _state.IfShiftB : _state.IfShiftA,
             cwPitchCode: _state.CwPitch,
-            dataShiftHz: _state.DataShiftHz);
+            dataShiftHz: _state.DataShiftHz,
+            offsets:     config.IfModeOffsets);
         // The IF OUT is inverted (higher RF is lower IF), so a hold above
         // the usual centre moves the crop down the stream.
         long hold = b ? Interlocked.Read(ref _holdRfB) : Interlocked.Read(ref _holdRfA);

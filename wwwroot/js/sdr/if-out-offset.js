@@ -55,9 +55,42 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 
 // FT-991A, owner-confirmed on the 69.450 MHz tap: the dial sits at IF OUT
 // +1500 Hz in LSB and -1500 Hz in USB (the opposite sign to the FTdx101 rows
-// above). Only SSB is known; other modes get no slide. Must match
-// YaesuIfOutOffset.SsbCarrierPointHz991.
+// above). DATA and RTTY default to the same, CW to the pitch on the same sides
+// (LSB side +, USB side -); those are not measured and the radio's menus can
+// move them, so each mode can be overridden in Settings. Must match
+// YaesuIfOutOffset.SsbCarrierPointHz991 / Default991A.
 const SSB_CARRIER_POINT_HZ_991 = 1500;
+
+// Settings > FT-991A IF OUT offset by mode, from /api/sdr/if-mode-offsets.
+// Keys: lsb usb dataL dataU rttyL rttyU cwL cwU am fm; null/absent = default.
+let modeOffsets991 = {};
+const OFFSET_KEY_991 = {
+    'LSB': 'lsb', 'USB': 'usb', 'DATA-L': 'dataL', 'DATA-U': 'dataU',
+    'RTTY-L': 'rttyL', 'RTTY-U': 'rttyU', 'CW-L': 'cwL', 'CW-U': 'cwU',
+};
+
+/** Replace the per-mode overrides (also what the fetch below calls). */
+export function setIfModeOffsets(o) { modeOffsets991 = o && typeof o === 'object' ? o : {}; }
+
+/** The FT-991A dial offset from IF OUT for a mode: Settings override, else the default. */
+export function slide991A(mode, cwPitchHz, overrides = modeOffsets991) {
+    const m = (mode || '').toUpperCase();
+    const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
+    const ov = key ? overrides?.[key] : null;
+    if (Number.isFinite(ov)) return ov;
+    const pitch = cwPitchHz > 0 ? cwPitchHz : 700;
+    switch (m) {
+        case 'LSB': case 'DATA-L': case 'RTTY-L': return SSB_CARRIER_POINT_HZ_991;
+        case 'USB': case 'DATA-U': case 'RTTY-U': return -SSB_CARRIER_POINT_HZ_991;
+        case 'CW-L': return pitch;
+        case 'CW-U': return -pitch;
+        default: return 0;
+    }
+}
+
+if (typeof fetch === 'function' && typeof window !== 'undefined') {
+    fetch('/api/sdr/if-mode-offsets').then(r => r.ok ? r.json() : null).then(setIfModeOffsets).catch(() => {});
+}
 
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
 
@@ -87,10 +120,7 @@ export function ifOutHz(model, vfo) {
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') {
-        const m = (f.mode || '').toUpperCase();
-        return m === 'LSB' ? SSB_CARRIER_POINT_HZ_991 : m === 'USB' ? -SSB_CARRIER_POINT_HZ_991 : 0;
-    }
+    if (model === 'FT-991A') return slide991A(f.mode, Number(f.cwPitchHz));
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;
@@ -128,6 +158,7 @@ export function loSlideHz(model, f) {
  */
 export function viewOffsetHz(model, filter) {
     const mode = (filter?.mode || '').toUpperCase();
+    if (model === 'FT-991A') return 0;   // no held filter centre measured: view the dial
     return mode === 'DATA-L' || mode === 'DATA-U' ? loSlideHz(model, filter) : 0;
 }
 

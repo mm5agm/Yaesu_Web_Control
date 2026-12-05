@@ -273,6 +273,7 @@ namespace Yaesu_Web_Control.Pages
                 var oldSdrSrHzA   = current.SdrSampleRateHzA;
                 var oldSdrSrHzB   = current.SdrSampleRateHzB;
                 var oldSdrFft     = current.SdrFftSize;
+                var oldIfOffsets  = current.IfModeOffsets?.Copy() ?? new IfModeOffsets();
 
                 current.RadioModel        = Settings.RadioModel;
                 // HttpPort is bound from a number input; clamp to a sane range.
@@ -307,6 +308,8 @@ namespace Yaesu_Web_Control.Pages
                 current.SdrIfFrequencyHzA = Settings.SdrIfFrequencyHzA;
                 current.SdrIfFrequencyHzB = Settings.SdrIfFrequencyHzB;
                 current.SdrIfFrequencyHz  = 0;             // legacy field — kept zero once the per-VFO fields exist
+                current.IfModeOffsets     = (Settings.IfModeOffsets ?? new IfModeOffsets()).Copy();
+                current.IfModeOffsets.Clamp();
                 current.SdrFrequencyTrimHzA = Math.Clamp(Settings.SdrFrequencyTrimHzA, -10_000, 10_000);
                 current.SdrFrequencyTrimHzB = Math.Clamp(Settings.SdrFrequencyTrimHzB, -10_000, 10_000);
                 (current.SdrSampleRateHzA, current.SdrSampleRateHzB) = SampleRatesAfterSave(
@@ -467,7 +470,8 @@ namespace Yaesu_Web_Control.Pages
                     || oldSdrTrimB  != current.SdrFrequencyTrimHzB
                     || oldSdrSrHzA  != current.SdrSampleRateHzA
                     || oldSdrSrHzB  != current.SdrSampleRateHzB
-                    || oldSdrFft    != current.SdrFftSize;
+                    || oldSdrFft    != current.SdrFftSize
+                    || !oldIfOffsets.SameAs(current.IfModeOffsets);
                 if (sdrChanged)
                 {
 #if WINDOWS

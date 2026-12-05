@@ -2548,6 +2548,33 @@
                             ELAD FDM-DUO via USB: set to match the device's IQ centre frequency.
                         </div>
                     </div>
+                    <div class="mb-3" id="ifModeOffsetsSection">
+                        <label class="form-label fw-bold">FT-991A IF OUT offset by mode (Hz)</label>
+                        <div class="row g-2">
+                            @foreach (var (label, prop) in new[] {
+                                ("LSB", "Lsb"), ("USB", "Usb"), ("DATA-L", "DataL"), ("DATA-U", "DataU"),
+                                ("RTTY-L", "RttyL"), ("RTTY-U", "RttyU"), ("CW-L", "CwL"), ("CW-U", "CwU"),
+                                ("AM", "Am"), ("FM", "Fm") })
+                            {
+                                var value = Model.Settings.IfModeOffsets?.GetType().GetProperty(prop)?.GetValue(Model.Settings.IfModeOffsets);
+                                <div class="col-6 col-sm-3">
+                                    <label for="Settings_IfModeOffsets_@prop" class="form-label small fw-semibold mb-1">@label</label>
+                                    <input id="Settings_IfModeOffsets_@prop" name="Settings.IfModeOffsets.@prop"
+                                           value="@value" class="form-control" type="number"
+                                           min="-10000" max="10000" step="1" placeholder="default" />
+                                </div>
+                            }
+                        </div>
+                        <div class="form-text">
+                            FT-991A with an IF tap only. Where the dial sits in the SDR stream, relative to
+                            the IF OUT frequency; blank uses the default. Defaults on the 69.450 MHz tap:
+                            LSB, DATA-L and RTTY-L +1500; USB, DATA-U and RTTY-U −1500 (the tap is inverted);
+                            CW-L +pitch and CW-U −pitch (CW pitch read from the radio); AM and FM 0.
+                            Only LSB and USB are confirmed. The radio's own menus can move the others:
+                            059 CW FREQ DISPLAY, 063 PSK TONE, 064 OTHER DISP (SSB), 065 OTHER SHIFT (SSB).
+                            Nudge until a carrier sits under the dial line.
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">SDR frequency trim (Hz)</label>
                         <div class="row g-2">

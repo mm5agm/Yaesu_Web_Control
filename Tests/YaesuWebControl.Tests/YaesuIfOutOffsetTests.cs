@@ -105,18 +105,50 @@ namespace YaesuWebControl.Tests
             Assert.Matches(@"'FT-991A'\s*:\s*\{\s*A:\s*69_450_000\s*\}", File.ReadAllText(LocateJavaScript()));
         }
 
+        // Pitch code 40 = 700 Hz (300 + 40 * 10).
         [Theory]
         [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
         [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
-        [InlineData("DATA-U",     0)]   // unmeasured: no slide
-        [InlineData("DATA-L",     0)]
-        [InlineData("CW-U",       0)]
+        [InlineData("DATA-L",  1500)]   // DATA and RTTY default to SSB's numbers
+        [InlineData("DATA-U", -1500)]
+        [InlineData("RTTY-L",  1500)]
+        [InlineData("RTTY-U", -1500)]
+        [InlineData("CW-L",     700)]   // CW follows the pitch, on the same sides
+        [InlineData("CW-U",    -700)]
         [InlineData("AM",         0)]
         [InlineData("FM",         0)]
-        public void The_991A_slide_is_SSB_only_and_ignores_IF_shift_and_width(string mode, int expected)
+        public void The_991A_defaults_ignore_IF_shift_and_width(string mode, int expected)
         {
             Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 300, 700));
             Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 300, 40));
+        }
+
+        [Fact]
+        public void The_991A_CW_default_follows_the_pitch_code()
+        {
+            // KP code 20 = 500 Hz.
+            Assert.Equal(69_450_000 - 500, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "CW-U", "0", 0, 20));
+            Assert.Equal(69_450_000 + 500, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "CW-L", "0", 0, 20));
+        }
+
+        [Fact]
+        public void The_991A_settings_override_only_the_modes_they_name()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { Usb = -1400, DataU = 0, CwU = -650 };
+            Assert.Equal(-1400, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, offsets: o));
+            Assert.Equal(0,     YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o));
+            Assert.Equal(-650,  YaesuIfOutOffset.LoSlideHz("FT-991A", "CW-U", 2400, 0, 700, offsets: o));
+            Assert.Equal(1500,  YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
+            Assert.Equal(69_450_000 - 1400, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "USB", "0", 0, 40, offsets: o));
+            // The overrides belong to the 991A; another model ignores them.
+            Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FTdx101MP", "USB", 2400, 0, 700, offsets: o));
+        }
+
+        [Fact]
+        public void The_991A_views_the_dial_in_DATA_modes_not_a_held_filter_centre()
+        {
+            Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
+            Assert.Equal(69_450_000 + 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40));
         }
 
         // ---- reading the JavaScript ----------------------------------------

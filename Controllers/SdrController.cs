@@ -40,6 +40,15 @@ namespace Yaesu_Web_Control.Controllers
         /// </summary>
         private const string Ft710ScopeLabel = "FT-710 internal scope (USB, menu SCU-LAN10 = ON)";
 
+        /// <summary>
+        /// The operator's per-mode IF OUT offsets (Settings, FT-991A). The
+        /// browser's if-out-offset.js reads this so its axis uses the same
+        /// numbers as the worker's crop window. Null fields mean "default".
+        /// </summary>
+        [HttpGet("if-mode-offsets")]
+        public IActionResult GetIfModeOffsets()
+            => Ok(_settings.GetCachedSettings().IfModeOffsets ?? new Models.IfModeOffsets());
+
         [HttpGet("devices")]
         public IActionResult GetDevices([FromQuery] bool retry = false)
         {
