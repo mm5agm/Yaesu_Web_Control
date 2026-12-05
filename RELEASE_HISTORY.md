@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-05 - v2.5.7-pre7 (pre-release)
+
+*One Voice Keyer page for both kinds of message: those kept on this computer and those in the radio's own memories. Everything in v2.5.7-pre6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice Keyer: one page, two places to keep messages** [§25](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre7/USER_MANUAL.md#25-voice-keyer)
+
+- The PC Voice Keyer and the radio's Voice Keyer are now one **Voice Keyer** page. A switch at the top, **Messages kept in**, chooses **This computer** or **The radio (PB1–PB5)**. It opens on This computer and remembers your choice.
+- **This computer:** messages recorded in YWC and kept as .wav files on the shack PC. YWC keys the radio and plays them over its USB audio.
+- **The radio:** the messages recorded into the radio's own voice memories, played from the radio.
+- Open it with **Voice Keyer** in the Classic page's menu bar, or **MENU → PHONE → Voice Keyer** on the Radio page. The old PC Voice Keyer address opens the new page.
+- **Play to (the radio)** now finds the sound device inside the Yaesu. It no longer picks the first USB AUDIO CODEC it sees, which on a desk with two radios could be the wrong radio's sound card. If it can't find the Yaesu's sound device it says so, and you can choose the device under Setup.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre7/RELEASE_HISTORY.md).
+
+---
+
 ## 2026-12-05 - v2.5.7-pre6 (pre-release)
 
 *FT-991A spectrum from the 69.450 MHz IF OUT tap, and the rotator moves to its own Settings tab with Propagation and Lookup as Spot Map panels. Everything in v2.5.7-pre5 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
