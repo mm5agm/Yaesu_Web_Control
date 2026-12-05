@@ -1004,13 +1004,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                string displayMode = (request.Mode?.Length == 1
-                    ? CatCommands.ModeFromCode(request.Mode[0], _radioStateService.RadioModel)
-                    : null) ?? request.Mode ?? "";
-
                 var recv = receiver.ToUpperInvariant();
                 if (recv != "A" && recv != "B")
                     return BadRequest(new { error = "Invalid receiver specified" });
+
+                // The body carries the MD P2 code ("8"), not a mode name. A
+                // name used to be sent as it stood, the radio ignored the
+                // invalid command, and the state and the reply said it worked.
+                if (CatCommands.ModeCodeFor(request.Mode, _radioStateService.RadioModel) is not char modeCode)
+                    return BadRequest(new { error = "Mode must be a single CAT mode code (MD P2), e.g. \"2\" for USB" });
+                string displayMode = CatCommands.ModeFromCode(modeCode, _radioStateService.RadioModel)!;
 
                 // MD is per-VFO even on single-receiver radios (FTdx10 CAT
                 // manual: P1 0=MAIN/VFO-A, 1=SUB/VFO-B). VfoP1Outgoing would
@@ -1018,9 +1021,22 @@ namespace Yaesu_Web_Control.Controllers
                 // when the operator edited the inactive one.
                 bool requestedB = recv == "B";
                 string mdP1 = RadioCapabilities.ModeP1(recv);
-                await _catClient.SendCommandAsync($"MD{mdP1}{request.Mode};", "User");
-                if (requestedB) _radioStateService.ModeB = displayMode;
-                else            _radioStateService.ModeA = displayMode;
+                await _catClient.SendCommandAsync($"MD{mdP1}{modeCode};", "User");
+
+                // The radio is the source of truth: read the mode back and
+                // report what it says, not what was asked for.
+                var mdReadback = await _catClient.SendCommandAsync($"MD{mdP1};", "User");
+                var outcome = CatCommands.CheckModeReadback(modeCode, mdReadback, _radioStateService.RadioModel, out var actualMode);
+                if (actualMode is not null)
+                {
+                    if (requestedB) _radioStateService.ModeB = actualMode;
+                    else            _radioStateService.ModeA = actualMode;
+                }
+                if (outcome != CatCommands.ModeWriteOutcome.Applied)
+                {
+                    _logger.LogWarning("Mode {Requested} for Receiver {Receiver} not applied: the radio reports {Actual}", displayMode, recv, actualMode ?? "no answer");
+                    return StatusCode(502, new { error = $"The radio did not switch to {displayMode}", requested = displayMode, actual = actualMode });
+                }
 
                 // Re-apply Contour and APF state — a mode change on the live
                 // receiver causes the radio to restore its per-mode Contour/APF
@@ -1095,7 +1111,7 @@ namespace Yaesu_Web_Control.Controllers
                 await _catClient.SendCommandAndDispatchAsync($"SH{mdP1};", "User");
                 await _catClient.SendCommandAndDispatchAsync($"IS{mdP1};", "User");
 
-                _logger.LogInformation("Sending CAT command: MD{Vfo}{Mode}; for Receiver {Receiver}", mdP1, request.Mode, recv);
+                _logger.LogInformation("Sending CAT command: MD{Vfo}{Mode}; for Receiver {Receiver}", mdP1, modeCode, recv);
                 return Ok(new { message = $"Mode {displayMode} selected for Receiver {receiver}" });
             }
             catch (Exception ex)

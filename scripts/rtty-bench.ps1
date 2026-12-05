@@ -506,7 +506,7 @@ try {
         # block polled it for up to six seconds and returned on the first
         # sample every time, which is a sleep wearing a check's clothes.
         Start-Sleep -Milliseconds 1800
-        [void](Invoke-Api -Route 'api/cat/mode/a' -Method POST -Body @{ mode = 'RTTY-L' })
+        [void](Invoke-Api -Route 'api/cat/mode/a' -Method POST -Body @{ mode = '6' })   # MD P2 code: RTTY-L
         Start-Sleep -Milliseconds 600
         [void](Invoke-Api -Route 'api/cat/ifwidth/a' -Method POST -Body @{ code = $NarrowCode })
         Start-Sleep -Milliseconds 600

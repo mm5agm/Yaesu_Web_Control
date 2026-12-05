@@ -222,6 +222,33 @@
             _ => null
         };
 
+        public enum ModeWriteOutcome { Applied, NotApplied, NoAnswer }
+
+        /// <summary>
+        /// The MD P2 code a client asked for, upper-cased, or null when it is
+        /// not a single code this model uses. A mode name ("DATA-L") is not a
+        /// code: sent as one it makes an invalid MD command that the radio
+        /// ignores, and the caller would still be told it worked.
+        /// </summary>
+        public static char? ModeCodeFor(string? mode, string? radioModel) =>
+            mode is { Length: 1 } && ModeFromCode(char.ToUpperInvariant(mode[0]), radioModel) is not null
+                ? char.ToUpperInvariant(mode[0])
+                : null;
+
+        /// <summary>
+        /// Whether the radio's answer to the MD read that follows a mode write
+        /// is the mode that was written. <paramref name="actual"/> is the mode
+        /// the radio reports, or null when it gave no usable answer.
+        /// </summary>
+        public static ModeWriteOutcome CheckModeReadback(char code, string? readback, string? radioModel, out string? actual)
+        {
+            actual = readback is { Length: >= 4 } && readback.StartsWith("MD")
+                ? ModeFromCode(readback[3], radioModel)
+                : null;
+            if (actual is null) return ModeWriteOutcome.NoAnswer;
+            return actual == ModeFromCode(code, radioModel) ? ModeWriteOutcome.Applied : ModeWriteOutcome.NotApplied;
+        }
+
         public static int ParseSMeter(string response)
         {
             if (string.IsNullOrEmpty(response) || !response.StartsWith("SM"))
