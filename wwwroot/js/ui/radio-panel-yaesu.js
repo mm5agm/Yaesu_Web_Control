@@ -247,7 +247,7 @@ export function startYaesuRadioPanel(root, cfg) {
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
         ant: { A: '', B: '' }, roof: { A: '', B: '' },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, band: { A: '', B: '' },
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, band: { A: '', B: '' },
         att: { A: '00', B: '00' }, ipo: { A: '0', B: '0' }, nb: { A: '0', B: '0' }, nr: { A: '0', B: '0' },
         dnf: { A: '0', B: '0' }, notch: { A: '0', B: '0' }, contour: { A: false, B: false }, apf: { A: false, B: false },
         agc: { A: '', B: '' }, agcCode: { A: '', B: '' }, rxClar: false, txClar: false, clarHz: { A: 0, B: 0 },
@@ -916,6 +916,7 @@ export function startYaesuRadioPanel(root, cfg) {
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
         ifModeOffsets: r.ifModeOffsets,
+        rttyShiftHz: r.rttyShiftHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -942,6 +943,16 @@ export function startYaesuRadioPanel(root, cfg) {
             .then(x => (x.ok ? x.json() : null))
             .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } })
             .catch(() => { /* 1500 stays */ });
+    }
+
+    // FT-991A: the RTTY signal sits -(shift / 2) from the dial, so ask the radio for
+    // its RTTY SHIFT FREQ each time RTTY is entered. 170 stays until it answers.
+    function readRttyShift(mode) {
+        if (model !== 'FT-991A' || !String(mode).startsWith('RTTY')) return;
+        fetch('/api/cat/rtty')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { const hz = Number(d?.shiftHz); if (d?.fromRadio && hz > 0) r.rttyShiftHz = hz; })
+            .catch(() => { /* 170 stays */ });
     }
 
     // FT-991A: the operator's per-mode IF OUT offsets from Settings; the
@@ -975,8 +986,8 @@ export function startYaesuRadioPanel(root, cfg) {
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); },
         BandB: v => { if (v !== r.band.B) { r.band.B = v; panel.clearSpectrum('B'); } panel.setBand(r.band[r.sel]); refreshSeg('B'); },
-        ModeA: v => { const was = r.mode.A; r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); askRttyTones(r.mode.A); modeWindows('A', was, r.mode.A); },
-        ModeB: v => { const was = r.mode.B; r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); askRttyTones(r.mode.B); modeWindows('B', was, r.mode.B); },
+        ModeA: v => { const was = r.mode.A; r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); readRttyShift(r.mode.A); askRttyTones(r.mode.A); modeWindows('A', was, r.mode.A); },
+        ModeB: v => { const was = r.mode.B; r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); readRttyShift(r.mode.B); askRttyTones(r.mode.B); modeWindows('B', was, r.mode.B); },
         IfWidthA: v => { r.widthCode.A = v; refreshWidth('A'); },
         IfWidthB: v => { r.widthCode.B = v; refreshWidth('B'); },
         IfShiftA: v => { r.shift.A = num(v); refreshRxKnobs('A'); },

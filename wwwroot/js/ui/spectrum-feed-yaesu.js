@@ -50,7 +50,7 @@ export function startYaesuSpectrumFeed(cfg) {
 
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null,
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170,
     };
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
@@ -65,6 +65,7 @@ export function startYaesuSpectrumFeed(cfg) {
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
         ifModeOffsets: r.ifModeOffsets,
+        rttyShiftHz: r.rttyShiftHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -97,6 +98,16 @@ export function startYaesuSpectrumFeed(cfg) {
             .catch(() => { /* 1500 stays */ });
     }
 
+    // FT-991A: the RTTY signal sits -(shift / 2) from the dial, so ask the radio for
+    // its RTTY SHIFT FREQ each time RTTY is entered. 170 stays until it answers.
+    function readRttyShift(mode) {
+        if (model !== 'FT-991A' || !String(mode).startsWith('RTTY')) return;
+        fetch('/api/cat/rtty')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { const hz = Number(d?.shiftHz); if (d?.fromRadio && hz > 0) r.rttyShiftHz = hz; })
+            .catch(() => { /* 170 stays */ });
+    }
+
     // FT-991A: the operator's per-mode IF OUT offsets from Settings. The
     // worker's crop uses the same numbers; the built-in defaults stand in
     // until this arrives or when nothing is set.
@@ -126,7 +137,7 @@ export function startYaesuSpectrumFeed(cfg) {
 
     const perVfo = vfo => ({
         ['Frequency' + vfo]: v => { if (cfg.holds?.(vfo)) return; r.freq[vfo] = num(v); pane(vfo)?.setFrequency(r.freq[vfo]); },
-        ['Mode' + vfo]: v => { r.mode[vfo] = String(v ?? ''); refreshPassband(vfo); readDataShift(r.mode[vfo]); tuner.askTones(r.mode[vfo]); },
+        ['Mode' + vfo]: v => { r.mode[vfo] = String(v ?? ''); refreshPassband(vfo); readDataShift(r.mode[vfo]); readRttyShift(r.mode[vfo]); tuner.askTones(r.mode[vfo]); },
         ['IfWidth' + vfo]: v => { r.widthCode[vfo] = v; refreshPassband(vfo); },
         ['IfShift' + vfo]: v => { r.shift[vfo] = num(v); },
         ['Band' + vfo]: () => pane(vfo)?.clear(),

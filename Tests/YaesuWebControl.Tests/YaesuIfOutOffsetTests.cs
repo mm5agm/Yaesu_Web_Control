@@ -20,7 +20,7 @@ namespace YaesuWebControl.Tests
         [InlineData("RTTY_CENTRE_HZ_101", YaesuIfOutOffset.RttyCentreHz101)]
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
         [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
-        [InlineData("RTTY_OFFSET_HZ_991", YaesuIfOutOffset.RttyOffsetHz991)]
+        [InlineData("RTTY_SHIFT_DEFAULT_HZ_991", YaesuIfOutOffset.RttyShiftDefaultHz991)]
         [InlineData("IF_TAP_WINDOW_HZ_991", YaesuIfOutOffset.IfTapWindowHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
@@ -158,6 +158,29 @@ namespace YaesuWebControl.Tests
             var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = 1500, DataL = -1500 };
             Assert.Equal(2000,  YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 500, 700, offsets: o));
             Assert.Equal(-2000, YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-L", 2400, 500, 700, offsets: o));
+        }
+
+        // The RTTY filter sits -(shift / 2) from IF OUT, so the default follows the
+        // radio's RTTY SHIFT FREQ (170 / 200 / 425 / 850 Hz); an unknown or zero shift
+        // falls back to the radio's default 170 Hz.
+        [Theory]
+        [InlineData(170,  -85)]
+        [InlineData(200, -100)]
+        [InlineData(425, -212)]
+        [InlineData(850, -425)]
+        [InlineData(0,    -85)]
+        public void The_991A_RTTY_default_follows_the_radios_shift(int shiftHz, int expected)
+        {
+            foreach (var mode in new[] { "RTTY-L", "RTTY-U" })
+            {
+                Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 0, 700, rttyShiftHz: shiftHz));
+                Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 0, 40, rttyShiftHz: shiftHz));
+                Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", mode, "0", 0, 40, rttyShiftHz: shiftHz));
+            }
+            // Only RTTY follows it; a Settings value still wins.
+            Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, rttyShiftHz: shiftHz));
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { RttyL = -90 };
+            Assert.Equal(-90, YaesuIfOutOffset.LoSlideHz("FT-991A", "RTTY-L", 2400, 0, 700, offsets: o, rttyShiftHz: shiftHz));
         }
 
         [Fact]

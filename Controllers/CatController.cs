@@ -3829,7 +3829,11 @@ namespace Yaesu_Web_Control.Controllers
 
                 var shift = await ReadExValueAsync(addr.ShiftFreq);
                 var shiftHz = RttyToneMap.ShiftHzFromCode(shift);
-                if (shiftHz.HasValue) { resp.ShiftHz = shiftHz.Value; resp.FromRadio = true; }
+                if (shiftHz.HasValue)
+                {
+                    resp.ShiftHz = shiftHz.Value; resp.FromRadio = true;
+                    _radioStateService.RttyShiftHz = shiftHz.Value;
+                }
 
                 if (addr.PolarityRx != null)
                 {

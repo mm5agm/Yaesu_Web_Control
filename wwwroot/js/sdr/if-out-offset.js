@@ -59,12 +59,17 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 // PSK and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK TONE and 065
 // OTHER SHIFT say; in OTHERS 064 moves them 1:1, + in DATA-U and - in DATA-L.
 // CW is 0 whatever menu 059 says, and about
-// -85 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2), checked on the
-// spectrum against SSB). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
-// RttyOffsetHz991 and Default991A. These are the values at IF SHIFT 0: the radio's
+// -(shift / 2) in RTTY-L/U, -85 Hz at the default 170 Hz shift (read on the
+// spectrum; the shift is the radio's RTTY SHIFT FREQ, menu 100).
+// AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
+// RttyOffset991 and Default991A. These are the values at IF SHIFT 0: the radio's
 // IF SHIFT moves SSB, CW, DATA and RTTY 1:1 in the sideband's direction (slide991A adds it).
 const SSB_CARRIER_POINT_HZ_991 = 1500;
-const RTTY_OFFSET_HZ_991       = -85;
+// The radio's default RTTY SHIFT FREQ, used until the page has asked the radio.
+// Must match YaesuIfOutOffset.RttyShiftDefaultHz991.
+const RTTY_SHIFT_DEFAULT_HZ_991 = 170;
+// RTTY-L/U dial offset: -(shift / 2). Must match YaesuIfOutOffset.RttyOffset991.
+export const rttyOffset991 = shiftHz => -Math.trunc((Number(shiftHz) > 0 ? Number(shiftHz) : RTTY_SHIFT_DEFAULT_HZ_991) / 2);
 // An FT-991A SDR more than this far from the 69.450 MHz tap is not on it (the
 // stock radio has no IF OUT): no IF correction then. Must match
 // YaesuIfOutOffset.IfTapWindowHz991.
@@ -78,7 +83,7 @@ const OFFSET_KEY_991 = {
 };
 
 /** The FT-991A dial offset from IF OUT for a mode: the operator's override, else the default. */
-export function slide991A(mode, overrides = null, ifShiftHz = 0) {
+export function slide991A(mode, overrides = null, ifShiftHz = 0, rttyShiftHz = RTTY_SHIFT_DEFAULT_HZ_991) {
     const m = (mode || '').toUpperCase();
     const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
     const ov = key ? overrides?.[key] : null;
@@ -86,7 +91,7 @@ export function slide991A(mode, overrides = null, ifShiftHz = 0) {
     if (Number.isFinite(ov)) base = ov;
     else if (m === 'LSB') base = -SSB_CARRIER_POINT_HZ_991;
     else if (m === 'USB') base = SSB_CARRIER_POINT_HZ_991;
-    else if (m === 'RTTY-L' || m === 'RTTY-U') base = RTTY_OFFSET_HZ_991;
+    else if (m === 'RTTY-L' || m === 'RTTY-U') base = rttyOffset991(rttyShiftHz);
     // IF SHIFT moves the dial 1:1 in the sideband's direction in SSB, CW, DATA and RTTY; AM and FM ignore it.
     const shift = Number.isFinite(Number(ifShiftHz)) ? Number(ifShiftHz) : 0;
     return IF_SHIFT_MODES_991.has(m) ? base + (LOWER_SIDEBAND.has(m) ? -1 : 1) * shift : base;
@@ -134,12 +139,12 @@ export function ifOutHz(model, vfo) {
  * FM / DATA-FM / PSK: shift only - unmeasured in those modes.
  *
  * @param {string} model
- * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object}} f
+ * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object, rttyShiftHz?: number}} f
  * @returns {number}
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz);
+    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz, f.rttyShiftHz);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;
