@@ -76,6 +76,7 @@
         <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
         <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
         <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+        <button type="button" class="settings-tab" data-show-tab="rotator"><i class="bi bi-compass" aria-hidden="true"></i><span>Rotator</span></button>
         <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
         <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
         <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
@@ -241,6 +242,21 @@
             </div>
         </div>
     </div>
+
+    @* Rotator: saved at once through /api/rotator, not by Save Settings, so it
+       sits outside the settings form. core/js/rotator/rotator-settings.js. *@
+    <div class="card mb-4" data-tab="rotator" id="rotatorSettings">
+        <div class="card-header"><h4 class="mb-0"><i class="bi bi-compass" aria-hidden="true"></i> Rotator</h4></div>
+        <div class="card-body">
+            <p class="text-muted small">A GS-232 rotator controller on a COM port. Turn it from the
+                <a href="/rotator" target="ywc-rotator">Rotator page</a> (Setup menu on the Radio page).</p>
+            <div id="rotatorSetup"></div>
+        </div>
+    </div>
+    <script type="module">
+        import { startRotatorSettings } from "/js/rotator/rotator-settings.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startRotatorSettings(document.getElementById('rotatorSetup'), { api: '/api/rotator' });
+    </script>
 
     <form method="post" id="settingsForm">
 

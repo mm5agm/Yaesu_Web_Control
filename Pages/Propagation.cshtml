@@ -13,19 +13,29 @@
     <title>Propagation - Yaesu Web Control</title>
 </head>
 <body>
+    <button type="button" id="popBack" hidden style="position: fixed; top: 10px; right: 10px; z-index: 10; background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: 14px system-ui, sans-serif;" title="Put Propagation back in the Spot Map and close this window">Back to Spot Map</button>
     <main id="propagation"></main>
 
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     @* This page has no _Layout, so it keeps the host running itself. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Also shown in a panel on the Spot Map (an iframe), which keeps the host
+       running and has its own TX alert; then this page leaves both to it. *@
     <script type="module">
-        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        keepHostAlive();
+        import { PopoutChild, isEmbedded } from "/js/popout/popout.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        const popout = new PopoutChild({ name: 'spotmap-propagation', fallbackUrl: '/spot-map' }).start();
+        if (!isEmbedded(window)) {
+            const back = document.getElementById('popBack');
+            back.hidden = false;
+            back.addEventListener('click', () => popout.reattach());
+            const { keepHostAlive } = await import("/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current");
+            keepHostAlive();
+            import("/js/txalert/tx-alert.js?v=@Yaesu_Web_Control.AppVersion.Current");
+        }
     </script>
     <script type="module">
         import { startPropagationPage } from "/js/propagation/propagation-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
         startPropagationPage(document.getElementById('propagation'));
     </script>
-    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

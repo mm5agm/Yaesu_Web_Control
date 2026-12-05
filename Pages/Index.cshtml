@@ -3222,6 +3222,8 @@
             window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz });
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Yaesu_Web_Control.AppVersion.Current').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'ywc-rotator' })).catch(() => {});
             // The list can live in a window of its own too (/DxSpots), which
             // keeps its own SignalR feed. While it is out, DX Spots brings
             // that window to the front instead of opening the dialog.

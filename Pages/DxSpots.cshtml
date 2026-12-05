@@ -104,6 +104,8 @@
         const panel = new DxSpotsPanel({ floating: false, tune });
         panel.init();
         panel.setVfoFrequency(@Model.FrequencyA);
+        // A compass button per spot once a rotator is set up (opens the Rotator page).
+        import('/js/rotator/rotator-link.js?v=@Yaesu_Web_Control.AppVersion.Current').then(m => m.offerRotator(panel, { target: 'ywc-rotator' })).catch(() => {});
         window.addEventListener('storage', e => {
             if (e.key === 'dxOnlyWatched') { readWatched(); panel.redraw(); }
         });

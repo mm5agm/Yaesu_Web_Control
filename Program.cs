@@ -539,6 +539,18 @@ builder.Services.AddSingleton(_ =>
     return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
 });
 
+// Rotator (core, GS-232): its COM port and baud rate in a file of their own.
+// Made on the first /api/rotator request, so no port is opened until the
+// Rotator page or a Turn rotator button asks. Disposed (port closed) at exit.
+builder.Services.AddSingleton(_ =>
+{
+    var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "rotator.json"));
+    var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Yaesu_Web_Control.Services.Rotator.SerialRotatorPort.Open);
+    rotator.Start();
+    return rotator;
+});
+
 // QSO recorder: the radio's RX audio to .wav files in Music\Yaesu Web
 // Control Recordings. Holds the audio capture only while recording.
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.QsoRecorderService>(sp =>
