@@ -287,7 +287,7 @@ export class FilterScopePanel {
      * how far the radio has slid its LO (see sdr/if-out-offset.js). The width
      * is the DSP width alone, NOT clamped to the roofing filter: it is the SH
      * setting that moves the LO, whatever the roofing filter is doing.
-     * @returns {{mode: string, ifWidthCode: number, ifWidthHz: number|null, ifShiftHz: number, cwPitchHz: number, dataShiftHz: number}}
+     * @returns {{mode: string, ifWidthCode: number, ifWidthHz: number|null, ifShiftHz: number, cwPitchHz: number, dataShiftHz: number, rttyShiftHz: number}}
      */
     getFilterState() {
         return {
@@ -297,6 +297,7 @@ export class FilterScopePanel {
             ifShiftHz:   this._state.ifShiftHz || 0,
             cwPitchHz:   this._cwPitchHz(),
             dataShiftHz: this._dataCentreHz(),
+            rttyShiftHz: Number(this._state.rttyShiftHz) || 170,
         };
     }
 
