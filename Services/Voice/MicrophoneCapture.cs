@@ -101,7 +101,14 @@ namespace Yaesu_Web_Control.Services.Voice
         // space survives enumeration but is stripped somewhere in the
         // browser → JSON → settings round-trip, breaking a later exact match.
         // Trimming trailing whitespace on both sides keeps the key stable.
-        private static string Normalize(string name) => name.TrimEnd();
+        // A name cut at 31 chars can also lose its closing bracket, e.g.
+        // "Microphone (UGREEN Camera Audio": put it back so the name reads
+        // properly. A saved name gets the same treatment, so it still matches.
+        public static string Normalize(string? name)
+        {
+            var n = (name ?? "").TrimEnd();
+            return n.Count(c => c == '(') > n.Count(c => c == ')') ? n + ")" : n;
+        }
     }
 
     /// <summary>

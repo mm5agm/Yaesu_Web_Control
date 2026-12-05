@@ -11,6 +11,8 @@
    - 2.3 [Linux Docker (including Raspberry Pi)](#23-linux-docker-including-raspberry-pi)
    - 2.4 [USB serial driver (Windows / macOS / Linux)](#24-usb-serial-driver-windows--macos--linux)
 3. [First-Time Setup](#3-first-time-setup)
+   - 3.1 [Setup wizard](#31-setup-wizard)
+   - 3.2 [Setting up by hand](#32-setting-up-by-hand)
 4. [Starting the Application](#4-starting-the-application)
 5. [Main Control Panel](#5-main-control-panel)
    - 5.1 [Top Bar](#51-top-bar)
@@ -172,6 +174,14 @@
     - 24.3 [Voice Access and switches](#243-voice-access-and-switches)
     - 24.4 [Troubleshooting](#244-troubleshooting)
 25. [Voice Keyer](#25-voice-keyer)
+    - 25.1 [Where the messages are kept](#251-where-the-messages-are-kept)
+    - 25.2 [This computer: setting up the radio](#252-this-computer-setting-up-the-radio)
+    - 25.3 [This computer: recording a message](#253-this-computer-recording-a-message)
+    - 25.4 [This computer: sending a message](#254-this-computer-sending-a-message)
+    - 25.5 [This computer: the sound device](#255-this-computer-the-sound-device)
+    - 25.6 [This computer: checking the level](#256-this-computer-checking-the-level)
+    - 25.7 [This computer: where the messages are kept](#257-this-computer-where-the-messages-are-kept)
+    - 25.8 [The radio: its voice message memories](#258-the-radio-its-voice-message-memories)
 
 ---
 
@@ -442,6 +452,22 @@ On Windows, Device Manager labels them clearly. On macOS they show as two `/dev/
 
 Before the app can communicate with your radio you need to tell it which serial port the radio is connected to and what baud rate to use.
 
+### 3.1 Setup wizard
+
+The first time YWC starts on a computer, the browser opens on the **setup wizard** (`/setup`). It asks one question at a time:
+
+1. **Which radio?** Pick your model from the list.
+2. **Which port?** The radio's CAT (Enhanced) port is listed first and marked **★**. The radio's other port is labelled *not for CAT*. If you have used YWC before, the port you saved is chosen; otherwise a single ★ port is chosen for you. Press **Refresh** after plugging the radio in.
+3. **Which baud rate?** The wizard suggests the rate for your radio: 38400 on most, 4800 on the FT-847, FT-817, FT-818, FT-857 and FT-897. It must match the radio's **CAT RATE** menu.
+4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try the other port or rate, or press **Next (skip the test)** to carry on and fix it later.
+5. **Which band plan?** Region 1, 2, 3 or Japan.
+
+The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where YWC was already set up, the wizard asks you to restart YWC from its tray icon so every page uses the new radio. *New in v2.5.7-pre5.*
+
+The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
+
+### 3.2 Setting up by hand
+
 **Required — radio connection:**
 
 1. Open a browser and go to **http://localhost:8080**. If port 8080 was already in use (e.g. Plex, Jenkins, MiniTool ShadowMaker), YWC will have automatically picked the next free port from 8081–8089.
@@ -480,7 +506,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ### Windows
 
-Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on **Settings**, so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
+Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
 
 A small **YWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -1705,7 +1731,7 @@ Clicking **Restart Now** stops YWC and (when running as the installed exe) autom
 | Band Plan | **IARU Region 1** (Europe, Africa, Middle East — includes 4m), **IARU Region 2** (Americas), **IARU Region 3** (Asia-Pacific), or **Japan** (JARL). Affects which bands and segment frequencies are shown. UK is Region 1; USA, Canada, and South America are Region 2; Australia, New Zealand, and most of Asia (except Japan) are Region 3. |
 | Change mode automatically when tuning from the band plan | On by default. Clicking the spectrum or a DX spot also sets the mode the band plan gives for that frequency. Turn it **off** for contest or off-band-plan work — RTTY above 14.100 and 40m SSB around 7.050 both fight the automatic change, and an unwanted change can move transmit audio from your data software to the microphone. Picking a named segment from a VFO band dropdown still sets that segment's mode either way. See §5.4. |
 
-After changing the serial port or baud rate, click **Test Connection** to verify the radio responds. A green tick confirms success.
+The [setup wizard](#31-setup-wizard) sets the radio model, serial port, baud rate and band plan one step at a time. After changing the serial port or baud rate here, click **Test Connection** to verify the radio responds. A green tick confirms success.
 
 > **Running WSJT-X / FT8 via USB audio?** Your radio needs **REAR SELECT = USB** in its menu before it'll transmit digital audio from a PC. This is a one-time radio setup — see FAQ §15 for the menu numbers per radio.
 
@@ -5193,17 +5219,111 @@ Switch-scanning and eye-gaze software see the tiles as ordinary buttons. A tile 
 | The QSO ends but no **Logged** banner appears | WSJT-Z is waiting in its **Log QSO** window. Click OK there, or untick **Prompt me to log QSO** on WSJT-Z's Reporting tab so it logs by itself. |
 | **Change band** moves the radio, then it goes back | WSJT-Z isn't controlling the radio through YWC. Set its Rig to Hamlib NET rigctl, `localhost:4532` ([§9.1](#91-wsjt-x)). |
 
----
-
 ## 25. Voice Keyer
 
-*New in v2.5.7-pre5.*
+*New in v2.5.7-pre7.*
 
-The Voice Keyer plays the voice messages recorded in your radio, so you can call CQ or send your call on SSB, AM or FM with one click. Open it from **Voice Keyer** in the Radio page menu (under **PHONE**), or **Voice Keyer** in the Classic page's menu bar; it opens in a new window.
+Voice messages sent at a click: CQ calls, your call sign, a contest exchange. Open it with **Voice Keyer** in the Classic page's menu bar, or **MENU → PHONE → Voice Keyer** on the Radio page. It opens in a window of its own. The address is `/voice-keyer`; the old `/pc-voice-keyer` address opens it too.
 
 **Pressing a message button transmits.** Try it into a dummy load first.
 
-- There is a button for each of the radio's five voice messages. Type a name in the box under a button (for example "CQ contest") and the button shows it. The names are kept in this browser.
+### 25.1 Where the messages are kept
+
+The switch at the top of the page, **Messages kept in**, chooses where the recordings are. The page remembers your choice. On Windows it starts on **This computer**.
+
+| | **This computer** | **The radio (PB1–PB5)** |
+|---|---|---|
+| The recordings are | .wav files on the PC YWC runs on | the radio's own voice message memories |
+| You record them | in YWC, with a microphone on the computer or tablet you're using | with the radio's microphone, started from YWC or the radio |
+| How many | up to 50, up to 60 seconds each | 5, up to 20 seconds each |
+| When you press a button | YWC keys the radio and plays the file into its USB sound device | YWC tells the radio "play message 1", and the radio plays it |
+| Without YWC | not available | play them from the radio's front panel |
+| Works on | Windows | every computer YWC runs on |
+
+The two sets are separate. A message recorded on the computer can't be copied into the radio, and the radio's memories don't appear on the computer side.
+
+Messages on the computer can be recorded with the microphone of the computer or tablet you're operating from, so you can record them when operating remotely.
+
+![The Voice Keyer page with This computer chosen: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
+
+> **New, and still being tested.** Try it into a dummy load first.
+
+### 25.2 This computer: setting up the radio
+
+A Yaesu takes its transmit audio from the microphone or from the rear/USB input, not both. So on an **FTdx101MP, FTdx101D, FTDX10, FT-710** and **FT-991A** there is nothing to set: just before a message, YWC reads the menu items for the mode you're in and sets them to the USB input, and straight after the message it puts them back as they were, so your microphone works as before.
+
+| Radio | Set for the message |
+|---|---|
+| FTdx101MP, FTdx101D, FTDX10 | **[SSB/AM/FM] MOD SOURCE** to REAR, and that mode's **REAR SELECT** to USB |
+| FT-710 | **MOD SOURCE** to USB |
+| FT-991A | **[SSB/AM/FM] MIC SELECT** to REAR |
+
+If YWC can't read one of them, or the radio doesn't take the new value, it doesn't transmit and puts back anything it had already changed. If YWC closes in the middle of a message, it keeps the old values in `mod-restore.json` and puts them back the next time you press Stop or send a message.
+
+On other radios, set the mode's transmit audio source to USB (REAR) on the radio yourself.
+
+### 25.3 This computer: recording a message
+
+First choose which microphone, under **Setup** at the bottom of the page. Setup stays open or shut as you left it.
+
+![The PC Voice Keyer page with Setup open: under the messages, three boxes. Record with: This computer's microphone or The shack PC's microphone, and Microphone here. Shack PC sound devices: Shack PC microphone, Play to (the radio) and Save. Add a .wav file: Choose File and Add .wav file. The help text is underneath](pictures/pc-voice-keyer2.png)
+
+- **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
+- **The shack PC's microphone** uses a microphone plugged into the PC YWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, YWC uses the first one it finds.
+
+The radio's own sound device, and any *USB Audio CODEC* (which may be another radio's), is never offered as a microphone, on either side: it is a radio's receiver, so it would record the band rather than your voice.
+
+A browser can only use a microphone over HTTPS, or on the shack PC itself (`http://localhost`). From another computer, open YWC by its `https://` address: setting that up is in [18.3](#183-https-for-remote-browsers). Until then the page records with the shack PC's microphone.
+
+Then:
+
+1. Type a name for the message, up to 15 characters, such as *CQ contest*.
+2. Press **● Record (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message. The level bar beside **■ Stop** shows the level: it should reach about the middle on your loudest words and never turn red.
+3. Press **■ Stop and keep**, or **■ Stop**, or Esc. Recording stops by itself after 60 seconds.
+
+You don't need to key the microphone or touch the radio. Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so on its button: record it again.
+
+To use a recording you already have, type a name, then choose the file under **Setup**, **Add a .wav file**, and press **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
+
+The messages are buttons, 5 to a row, each with its number, name and length. The Name box, **● Record** and **■ Stop** sit in one row above them and stay at the top while you scroll. A small label beside them appears only while a message is sending or recording, or when a message can't be sent, for example when the radio is in CW. To rename or delete, tick **Edit names / delete** above the messages: a name box and **Delete** appear under each button. **Delete** asks *Sure?* first: press it again within four seconds. Untick it to put them away.
+
+### 25.4 This computer: sending a message
+
+Press the message's button. YWC sets the USB input ([25.2](#252-this-computer-setting-up-the-radio)), keys the radio with `TX1;`, waits 150 ms, and plays the message. The button turns red and **■ Stop** lights up while it transmits. Setting the menu items takes up to about a second before the radio is keyed.
+
+- **■ Stop** (or Esc) stops it and unkeys at once.
+- The radio is unkeyed when the message ends, if the sound fails, after the message's length plus 3 seconds whatever happens, and when YWC closes. Each time, the MOD source is put back afterwards.
+- Only one message plays at a time.
+
+YWC won't transmit a message when:
+
+- the transmit VFO is not in LSB, USB, AM or FM (in split on a single-receiver radio, the transmit VFO is the other one);
+- the radio is not connected, or is already transmitting;
+- the radio uses the older five-byte CAT (FT-817, FT-818, FT-857, FT-897, FT-847);
+- no radio sound device is found: YWC never plays a message to the PC's speakers;
+- the MOD source can't be read or set ([25.2](#252-this-computer-setting-up-the-radio)).
+
+A yellow label at the end of the top row says which one.
+
+### 25.5 This computer: the sound device
+
+YWC plays messages to the sound device inside the Yaesu. Windows tells YWC which one that is: it sits on the same USB hub, inside the radio, as the radio's COM ports. Left on *Find the radio's sound device*, YWC uses that one, or else the radio TX device chosen for Remote Audio. It never picks a device by its name alone, because another radio's sound card plugged in beside it can have the same kind of name (an Icom's can be a *USB Audio CODEC* too). If it finds none, it refuses rather than guessing: choose the device under **Play to (the radio)** and press **Save**. If the one you saved is unplugged, YWC refuses rather than playing to another.
+
+### 25.6 This computer: checking the level
+
+Into a dummy load, send a message and watch the radio's ALC meter. If the ALC goes past the top of its zone, turn down the mode's **RPORT GAIN** (FTdx101, FTDX10) or **USB MOD GAIN** (FT-710) in the radio's menu. The messages are all saved at the same level, so once one is right, they all are.
+
+### 25.7 This computer: where the messages are kept
+
+In `%AppData%\MM5AGM\Yaesu Web Control\voice-messages`: one .wav per message, and `messages.json` for the names and order. Copy the folder to keep them, or to move them to another computer.
+
+The **This computer** side works on Windows only for now.
+
+### 25.8 The radio: its voice message memories
+
+**The recordings are in the radio, not in YWC.** They are kept in the radio's own memory. YWC holds only the button names, in this browser.
+
+- Choose **The radio (PB1–PB5)** at the top of the page. There is a button for each of the radio's five voice messages. Type a name in the box under a button (for example "CQ contest") and the button shows it. The names are kept in this browser.
 - **STOP**, or the **Esc** key, stops a message that is playing.
 - The line at the top says which VFO will transmit and its mode, or why the buttons are greyed out.
 - Messages play only when the transmit VFO is in **LSB**, **USB**, **AM** or **FM**. In CW, RTTY or a DATA mode the buttons are greyed out, so a click can't put a voice message on a data frequency.

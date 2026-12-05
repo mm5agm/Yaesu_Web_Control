@@ -317,7 +317,7 @@ namespace Yaesu_Web_Control.Services
                             bool pinned = _stateService.MetersPinnedByOperator;
                             var pinnedSel = _stateService.RadioMeterSelection;
                             var txMode = _stateService.TxVfo == 1 ? _stateService.ModeB : _stateService.ModeA;
-                            var wanted = TxMeterBorrow.SelectionFor(txMode);
+                            var wanted = TxMeterBorrow.SelectionFor(txMode, _stateService.PcVoiceKeyerSending);
                             if (pinned)
                             {
                                 // The operator chose these meters to watch them

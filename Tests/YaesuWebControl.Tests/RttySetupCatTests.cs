@@ -102,16 +102,16 @@ namespace YaesuWebControl.Tests
         }
 
         [Fact]
-        public void A_new_installation_opens_on_Settings()
+        public void A_new_installation_opens_the_setup_wizard()
         {
-            Assert.Equal("http://localhost:8080/Settings",
+            Assert.Equal("http://localhost:8080/setup",
                          Yaesu_Web_Control.Services.LaunchPage.FirstRunAt("http://localhost:8080/"));
-            Assert.Equal("http://localhost:8080/Settings",
+            Assert.Equal("http://localhost:8080/setup",
                          Yaesu_Web_Control.Services.LaunchPage.FirstRunAt("http://localhost:8080"));
         }
 
         [Fact]
-        public void The_launcher_sends_a_new_installation_to_Settings_unless_a_page_was_named()
+        public void The_launcher_sends_a_new_installation_to_the_wizard_unless_a_page_was_named()
         {
             var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
             while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Yaesu_Web_Control.csproj")))

@@ -315,42 +315,11 @@ namespace Yaesu_Web_Control.Pages
                 current.SdrFftSize        = Settings.SdrFftSize;
                 current.BandPlan          = Settings.BandPlan;
                 current.AutoModeChangeOnTune = Settings.AutoModeChangeOnTune;
-                // MP comes fully loaded; D has 600Hz standard plus 1.2kHz/300Hz optional.
-                if (Settings.RadioModel == "FTdx101MP")
-                {
-                    current.InstalledRoofingFilters = new List<string> { "6", "7", "8", "9", "A" };
-                }
-                else if (Settings.RadioModel == "FTdx101D")
-                {
-                    var optionalSelected = Settings.InstalledRoofingFilters ?? new List<string>();
-                    current.InstalledRoofingFilters = new List<string> { "6", "7", "9" }
-                        .Concat(optionalSelected.Where(f => f is "8" or "A"))
-                        .Distinct().ToList();
-                }
-                else if (Settings.RadioModel == "FTdx10")
-                {
-                    // Keyed on the RF *read* codes, the same as Index.cshtml and
-                    // CatController: 6=12kHz, 7=3kHz, 9=500Hz standard; A=300Hz
-                    // (YF-130CW) optional. This used to keep only "4"/"5" — the
-                    // FTDX3000's codes — so the checkbox posted "A" and lost it.
-                    var optionalSelected = Settings.InstalledRoofingFilters ?? new List<string>();
-                    current.InstalledRoofingFilters = new List<string> { "6", "7", "9" }
-                        .Concat(optionalSelected.Where(f => f is "A"))
-                        .Distinct().ToList();
-                }
-                else if (Settings.RadioModel is "FT-710" or "FT-991A" || RadioCapabilities.UsesFiveByteCat(Settings.RadioModel ?? ""))
-                {
-                    current.InstalledRoofingFilters = new List<string>();
-                }
-                else if (Settings.RadioModel == "FTDX3000")
-                {
-                    // Standard: 0=Auto, 1=15kHz, 2=6kHz, 3=3kHz always present.
-                    // Optional: 4=600Hz (YH-77SDE), 5=300Hz (YH-77SDE narrow).
-                    var optionalSelected = Settings.InstalledRoofingFilters ?? new List<string>();
-                    current.InstalledRoofingFilters = new List<string> { "0", "1", "2", "3" }
-                        .Concat(optionalSelected.Where(f => f is "4" or "5"))
-                        .Distinct().ToList();
-                }
+                // MP comes fully loaded; the others have standard filters plus
+                // whichever optional ones are ticked (RoofingFilters.For).
+                var roofing = RoofingFilters.For(Settings.RadioModel, Settings.InstalledRoofingFilters);
+                if (roofing != null)
+                    current.InstalledRoofingFilters = roofing;
                 if (Settings.CwMessages != null && Settings.CwMessages.Count == 5)
                     current.CwMessages = Settings.CwMessages;
 

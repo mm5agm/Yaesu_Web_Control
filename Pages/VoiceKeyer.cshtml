@@ -10,10 +10,37 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
-    <title>Voice keyer - Yaesu Web Control</title>
+    <title>Voice Keyer - Yaesu Web Control</title>
+    <style>
+        body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
+        .vks { margin: 0 auto; padding: 16px 16px 0; }
+        .vks.radio { max-width: 640px; }
+        .vks.pc { max-width: 1280px; }
+        .vks h1 { font-size: 1.3rem; margin: 0 0 10px; }
+        .vks .src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .vks .src span { color: #aaa; }
+        .vks .src button { background: #1d1d1d; color: #ccc; border: 1px solid #444; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+        .vks .src button[aria-pressed="true"] { background: #1f4f8a; color: #fff; border-color: #2d6bb5; font-weight: 600; cursor: default; }
+        .vks .src button:disabled:not([aria-pressed="true"]) { opacity: .45; cursor: default; }
+        .vks .what { color: #9fb8d8; font-size: .9rem; margin: 6px 0 0; }
+        /* The keyer pages draw their own heading; this page has one above the switch. */
+        #vkMount h1 { display: none; }
+        #vkMount .vk, #vkMount .pvk { padding-top: 8px; }
+        .vk .where { background: #10294a; border: 1px solid #3d7fd0; border-radius: 6px; padding: 10px 12px; margin: 16px 0 10px; color: #dbe9ff; }
+        .vk .where b { color: #fff; }
+    </style>
 </head>
 <body>
-    <main id="voiceKeyer"></main>
+    <div class="vks" id="vkSwitch">
+        <h1>Voice Keyer</h1>
+        <div class="src" role="group" aria-label="Where the messages are kept">
+            <span>Messages kept in:</span>
+            <button type="button" id="vkSourcePc" aria-pressed="false">This computer</button>
+            <button type="button" id="vkSourceRadio" aria-pressed="false">The radio (PB1&ndash;PB5)</button>
+        </div>
+        <p class="what" id="vkWhat"></p>
+    </div>
+    <main id="vkMount"></main>
 
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     @* This page has no _Layout, so it keeps the host running itself. *@
@@ -24,7 +51,60 @@
     </script>
     <script type="module">
         import { startVoiceKeyerPage } from "/js/voicekeyer/voice-keyer-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        startVoiceKeyerPage(document.getElementById('voiceKeyer'), { api: '/api/voicekeyer', storeKey: 'ywc.voiceKeyerLabels', howTo: 'See the Voice Keyer section of the User Manual.' });
+        import { startPcVoiceKeyerPage } from "/js/pcvoicekeyer/pc-voice-keyer-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+
+        // One Voice Keyer, two places the messages can live: .wav files on
+        // this computer (the PC keyer, Windows only for now) or the radio's
+        // own voice message memories. The choice is remembered.
+        // Switching reloads the page: each keyer runs its own polling and Esc
+        // handler, and a reload is the clean way to swap them.
+        const pcAvailable = @(OperatingSystem.IsWindows() ? "true" : "false");
+        const key = 'ywc.voiceKeyerSource';
+        const asked = new URLSearchParams(location.search).get('source');
+        let source = asked === 'pc' || asked === 'radio' ? asked : localStorage.getItem(key);
+        if (source !== 'pc' && source !== 'radio') source = pcAvailable ? 'pc' : 'radio';
+        if (source === 'pc' && !pcAvailable) source = 'radio';
+        localStorage.setItem(key, source);
+
+        const pcBtn = document.getElementById('vkSourcePc');
+        const radioBtn = document.getElementById('vkSourceRadio');
+        pcBtn.setAttribute('aria-pressed', String(source === 'pc'));
+        radioBtn.setAttribute('aria-pressed', String(source === 'radio'));
+        if (!pcAvailable) {
+            pcBtn.disabled = true;
+            pcBtn.title = 'Messages kept on this computer work on Windows only for now.';
+        }
+        const choose = s => {
+            if (s === source) return;
+            localStorage.setItem(key, s);
+            location.replace('/voice-keyer?source=' + s);
+        };
+        pcBtn.addEventListener('click', () => choose('pc'));
+        radioBtn.addEventListener('click', () => choose('radio'));
+
+        document.getElementById('vkSwitch').classList.add(source);
+        document.getElementById('vkWhat').textContent = source === 'pc'
+            ? 'Recorded here and kept as .wav files on the shack PC. YWC keys the radio and plays them over its USB audio.'
+            : 'Recorded with the radio’s microphone and kept in the radio’s memory. YWC tells the radio which one to play.';
+
+        const mount = document.getElementById('vkMount');
+        if (source === 'pc') {
+            startPcVoiceKeyerPage(mount, {
+                api: '/api/pc-voice-keyer',
+                app: 'YWC',
+                modHelp: 'Nothing to set on the radio for an FTdx101, FTDX10, FT-710 or FT-991A: just before a message YWC sets the mode’s MOD SOURCE to the USB input, and puts it back straight after, so the mic works as before. On other radios, set the mode’s transmit audio source to USB (REAR) yourself.',
+            });
+        } else {
+            startVoiceKeyerPage(mount, { api: '/api/voicekeyer', storeKey: 'ywc.voiceKeyerLabels', howTo: 'See the Voice Keyer section of the User Manual.' });
+
+            // Where the recordings live, made hard to miss: YWC holds only the names.
+            const where = document.createElement('div');
+            where.className = 'where';
+            where.innerHTML = '<b>The recordings are in the radio, not in YWC.</b> The radio keeps them in its own memory. '
+                + 'Record them with the radio’s microphone, using REC under a message (where the radio allows it) or the radio’s own voice message steps. '
+                + 'The button names are kept only in this browser.';
+            mount.querySelector('.vk .foot').before(where);
+        }
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>

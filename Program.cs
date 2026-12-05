@@ -547,6 +547,17 @@ builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.QsoRecorderServic
         sp.GetRequiredService<Yaesu_Web_Control.Services.RadioStateService>(),
         sp.GetRequiredService<ILogger<Yaesu_Web_Control.Services.Audio.QsoRecorderService>>()));
 
+// PC voice keyer: voice messages as .wav files on this computer, played to
+// the radio's USB sound device while YWC keys it with CAT.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceMessageStore>();
+#if WINDOWS
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Yaesu_Web_Control.Services.Voice.NAudioPcVoiceAudio>();
+#else
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Yaesu_Web_Control.Services.VoiceKeyer.UnavailablePcVoiceAudio>();
+#endif
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>());
+
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
 
