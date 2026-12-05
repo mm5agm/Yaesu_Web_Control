@@ -247,7 +247,7 @@ export function startYaesuRadioPanel(root, cfg) {
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
         ant: { A: '', B: '' }, roof: { A: '', B: '' },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, band: { A: '', B: '' },
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, dataOffsetHz: 0, band: { A: '', B: '' },
         att: { A: '00', B: '00' }, ipo: { A: '0', B: '0' }, nb: { A: '0', B: '0' }, nr: { A: '0', B: '0' },
         dnf: { A: '0', B: '0' }, notch: { A: '0', B: '0' }, contour: { A: false, B: false }, apf: { A: false, B: false },
         agc: { A: '', B: '' }, agcCode: { A: '', B: '' }, rxClar: false, txClar: false, clarHz: { A: 0, B: 0 },
@@ -917,6 +917,7 @@ export function startYaesuRadioPanel(root, cfg) {
         dataShiftHz: r.dataShiftHz,
         ifModeOffsets: r.ifModeOffsets,
         rttyShiftHz: r.rttyShiftHz,
+        dataOffsetHz: r.dataOffsetHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -941,7 +942,7 @@ export function startYaesuRadioPanel(root, cfg) {
         if (mode !== 'DATA-L' && mode !== 'DATA-U') return;
         fetch('/api/cat/datashift')
             .then(x => (x.ok ? x.json() : null))
-            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } })
+            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } r.dataOffsetHz = Number(d?.dataOffsetHz) || 0; })
             .catch(() => { /* 1500 stays */ });
     }
 

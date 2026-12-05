@@ -50,7 +50,7 @@ export function startYaesuSpectrumFeed(cfg) {
 
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170,
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, dataOffsetHz: 0,
     };
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
@@ -66,6 +66,7 @@ export function startYaesuSpectrumFeed(cfg) {
         dataShiftHz: r.dataShiftHz,
         ifModeOffsets: r.ifModeOffsets,
         rttyShiftHz: r.rttyShiftHz,
+        dataOffsetHz: r.dataOffsetHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -94,7 +95,7 @@ export function startYaesuSpectrumFeed(cfg) {
         if (mode !== 'DATA-L' && mode !== 'DATA-U') return;
         fetch('/api/cat/datashift')
             .then(x => (x.ok ? x.json() : null))
-            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) r.dataShiftHz = hz; vfos.forEach(refreshPassband); })
+            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) r.dataShiftHz = hz; r.dataOffsetHz = Number(d?.dataOffsetHz) || 0; vfos.forEach(refreshPassband); })
             .catch(() => { /* 1500 stays */ });
     }
 

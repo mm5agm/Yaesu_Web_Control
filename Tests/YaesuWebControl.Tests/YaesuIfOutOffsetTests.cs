@@ -160,6 +160,35 @@ namespace YaesuWebControl.Tests
             Assert.Equal(-2000, YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-L", 2400, 500, 700, offsets: o));
         }
 
+        // The DATA default follows menu 064 OTHER DISP when menu 062 is OTHERS (the page
+        // passes 0 in PSK): + in DATA-U, - in DATA-L, IF SHIFT on top; a Settings value
+        // still wins, and no other mode looks at it.
+        [Theory]
+        [InlineData("DATA-U",  1500,    0,  1500)]
+        [InlineData("DATA-L",  1500,    0, -1500)]
+        [InlineData("DATA-U", -3000,    0, -3000)]
+        [InlineData("DATA-L", -3000,    0,  3000)]
+        [InlineData("DATA-U",  1500,  500,  2000)]
+        [InlineData("DATA-L",  1500,  500, -2000)]
+        [InlineData("DATA-U",     0,    0,     0)]
+        [InlineData("USB",     1500,    0,  1500)]   // SSB keeps its 1500
+        [InlineData("CW-U",    1500,    0,     0)]
+        [InlineData("DATA-FM", 1500,    0,     0)]
+        public void The_991A_DATA_default_follows_menu_064(string mode, int dataOffsetHz, int shift, int expected)
+        {
+            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, shift, 700, dataOffsetHz: dataOffsetHz));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", shift, 40, dataOffsetHz: dataOffsetHz));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", mode, "0", shift, 40, dataOffsetHz: dataOffsetHz));
+        }
+
+        [Fact]
+        public void A_Settings_DATA_value_beats_menu_064()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = 300, DataL = -300 };
+            Assert.Equal(300,  YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o, dataOffsetHz: 1500));
+            Assert.Equal(-300, YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-L", 2400, 0, 700, offsets: o, dataOffsetHz: 1500));
+        }
+
         // The RTTY filter sits -(shift / 2) from IF OUT, so the default follows the
         // radio's RTTY SHIFT FREQ (170 / 200 / 425 / 850 Hz); an unknown or zero shift
         // falls back to the radio's default 170 Hz.

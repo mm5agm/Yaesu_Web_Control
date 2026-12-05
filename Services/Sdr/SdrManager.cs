@@ -172,7 +172,7 @@ public sealed class SdrManager : BackgroundService
         {
             case "ModeA" or "IfWidthA" or "IfShiftA": _ = RecentreViewAsync("A"); break;
             case "ModeB" or "IfWidthB" or "IfShiftB": _ = RecentreViewAsync("B"); break;
-            case "CwPitch" or "DataShiftHz" or "RttyShiftHz": _ = RecentreViewAsync("A"); _ = RecentreViewAsync("B"); break;
+            case "CwPitch" or "DataShiftHz" or "RttyShiftHz" or "DataOffsetHz": _ = RecentreViewAsync("A"); _ = RecentreViewAsync("B"); break;
         }
     }
 
@@ -195,7 +195,8 @@ public sealed class SdrManager : BackgroundService
             cwPitchCode: _state.CwPitch,
             dataShiftHz: _state.DataShiftHz,
             offsets:     config.IfModeOffsets,
-            rttyShiftHz: _state.RttyShiftHz);
+            rttyShiftHz: _state.RttyShiftHz,
+            dataOffsetHz: _state.DataOffsetHz);
         // The IF OUT is inverted (higher RF is lower IF), so a hold above
         // the usual centre moves the crop down the stream.
         long hold = b ? Interlocked.Read(ref _holdRfB) : Interlocked.Read(ref _holdRfA);

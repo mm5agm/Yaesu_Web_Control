@@ -57,7 +57,8 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 // (not flipped): a signal at the dial frequency appears at IF OUT +1500 Hz in USB
 // and -1500 Hz in LSB, the same signs as the FTdx101 rows above. DATA-U/L are 0 in
 // PSK and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK TONE and 065
-// OTHER SHIFT say; in OTHERS 064 moves them 1:1, + in DATA-U and - in DATA-L.
+// OTHER SHIFT say; in OTHERS 064 moves them 1:1, + in DATA-U and - in DATA-L; the
+// page reads that value (0 in PSK) from GET /api/cat/datashift as dataOffsetHz.
 // CW is 0 whatever menu 059 says, and about
 // -(shift / 2) in RTTY-L/U, -85 Hz at the default 170 Hz shift (read on the
 // spectrum; the shift is the radio's RTTY SHIFT FREQ, menu 100).
@@ -83,7 +84,7 @@ const OFFSET_KEY_991 = {
 };
 
 /** The FT-991A dial offset from IF OUT for a mode: the operator's override, else the default. */
-export function slide991A(mode, overrides = null, ifShiftHz = 0, rttyShiftHz = RTTY_SHIFT_DEFAULT_HZ_991) {
+export function slide991A(mode, overrides = null, ifShiftHz = 0, rttyShiftHz = RTTY_SHIFT_DEFAULT_HZ_991, dataOffsetHz = 0) {
     const m = (mode || '').toUpperCase();
     const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
     const ov = key ? overrides?.[key] : null;
@@ -92,6 +93,10 @@ export function slide991A(mode, overrides = null, ifShiftHz = 0, rttyShiftHz = R
     else if (m === 'LSB') base = -SSB_CARRIER_POINT_HZ_991;
     else if (m === 'USB') base = SSB_CARRIER_POINT_HZ_991;
     else if (m === 'RTTY-L' || m === 'RTTY-U') base = rttyOffset991(rttyShiftHz);
+    else if (m === 'DATA-U' || m === 'DATA-L') {
+        const d = Number(dataOffsetHz);
+        base = Number.isFinite(d) ? (m === 'DATA-U' ? d : -d) : 0;
+    }
     // IF SHIFT moves the dial 1:1 in the sideband's direction in SSB, CW, DATA and RTTY; AM and FM ignore it.
     const shift = Number.isFinite(Number(ifShiftHz)) ? Number(ifShiftHz) : 0;
     return IF_SHIFT_MODES_991.has(m) ? base + (LOWER_SIDEBAND.has(m) ? -1 : 1) * shift : base;
@@ -139,12 +144,12 @@ export function ifOutHz(model, vfo) {
  * FM / DATA-FM / PSK: shift only - unmeasured in those modes.
  *
  * @param {string} model
- * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object, rttyShiftHz?: number}} f
+ * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object, rttyShiftHz?: number, dataOffsetHz?: number}} f
  * @returns {number}
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz, f.rttyShiftHz);
+    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz, f.rttyShiftHz, f.dataOffsetHz);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;

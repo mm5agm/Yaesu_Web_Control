@@ -69,13 +69,14 @@ namespace Yaesu_Web_Control.Services
         /// <param name="cwPitchHz">CW pitch in Hz; anything not positive falls back to 700.</param>
         /// <param name="dataShiftHz">The DATA SHIFT (SSB) menu (EX010405) in Hz; DATA-L/U only.</param>
         /// <param name="rttyShiftHz">The radio's RTTY SHIFT FREQ in Hz; FT-991A RTTY only.</param>
+        /// <param name="dataOffsetHz">The radio's menu 064 OTHER DISP in OTHERS, 0 in PSK; FT-991A DATA only.</param>
         public static int LoSlideHz(string? model, string? mode, int? ifWidthHz, int ifShiftHz, int cwPitchHz,
                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
-                                    int rttyShiftHz = RttyShiftDefaultHz991)
+                                    int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
 
-            if (model == "FT-991A") return LoSlideHz991A(mode, offsets, ifShiftHz, rttyShiftHz);
+            if (model == "FT-991A") return LoSlideHz991A(mode, offsets, ifShiftHz, rttyShiftHz, dataOffsetHz);
 
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
@@ -154,18 +155,21 @@ namespace Yaesu_Web_Control.Services
         /// above). DATA-L/U sit on the dial (0) in PSK (menu 062, the factory
         /// setting) and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK
         /// TONE and 065 OTHER SHIFT say (recorded on the IF OUT 2026-12-05). In
-        /// OTHERS, 064 moves them 1:1, + in DATA-U and - in DATA-L, so the operator
-        /// enters it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
-        /// whatever menu 059 or the pitch says. These are the offsets at IF SHIFT 0;
-        /// <see cref="LoSlideHz"/> adds the shift.
+        /// OTHERS, 064 moves them 1:1, + in DATA-U and - in DATA-L; <paramref name="dataOffsetHz"/>
+        /// is that value (menu 064 in OTHERS, 0 in PSK), which the page reads from
+        /// the radio. A box in Settings (<see cref="IfModeOffsets"/>) still wins. CW
+        /// sits on the dial whatever menu 059 or the pitch says. These are the
+        /// offsets at IF SHIFT 0; <see cref="LoSlideHz"/> adds the shift.
         /// </summary>
-        public static int Default991A(string? mode, int rttyShiftHz = RttyShiftDefaultHz991) =>
+        public static int Default991A(string? mode, int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0) =>
             (mode ?? "").ToUpperInvariant() switch
             {
                 "LSB" => -SsbCarrierPointHz991,
                 "USB" =>  SsbCarrierPointHz991,
                 "RTTY-L" or "RTTY-U" => RttyOffset991(rttyShiftHz),
-                _ => 0,   // DATA, CW, AM, FM
+                "DATA-U" =>  dataOffsetHz,
+                "DATA-L" => -dataOffsetHz,
+                _ => 0,   // CW, AM, FM
             };
 
         /// <summary>
@@ -176,10 +180,10 @@ namespace Yaesu_Web_Control.Services
         /// 2026-12-06, at +-500 and +-600 Hz; the IF width and CW pitch do not
         /// matter).
         /// </summary>
-        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets, int ifShiftHz, int rttyShiftHz)
+        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets, int ifShiftHz, int rttyShiftHz, int dataOffsetHz)
         {
             string m    = (mode ?? "").ToUpperInvariant();
-            int    dial = offsets?.For(mode) ?? Default991A(mode, rttyShiftHz);
+            int    dial = offsets?.For(mode) ?? Default991A(mode, rttyShiftHz, dataOffsetHz);
             int    side = m is "LSB" or "DATA-L" or "CW-L" or "RTTY-L" ? -1 : 1;
             bool   moves = m is "LSB" or "USB" or "DATA-L" or "DATA-U" or "CW-L" or "CW-U" or "RTTY-L" or "RTTY-U";
             return moves ? dial + side * ifShiftHz : dial;
@@ -196,12 +200,12 @@ namespace Yaesu_Web_Control.Services
         /// </summary>
         public static long? DialIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
                                      int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
-                                     int rttyShiftHz = RttyShiftDefaultHz991)
+                                     int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             if (RadioCapabilities.SdrIfOutHz(model, vfo) is not long ifOut) return null;
             int? widthHz = YaesuIfWidth.HzForCode(model, mode, ifWidthCode);
             int  pitchHz = 300 + Math.Clamp(cwPitchCode, 0, 75) * 10;
-            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz, offsets, rttyShiftHz);
+            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz, offsets, rttyShiftHz, dataOffsetHz);
         }
 
         /// <summary>
@@ -216,13 +220,13 @@ namespace Yaesu_Web_Control.Services
         /// </summary>
         public static long? ViewIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
                                      int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
-                                     int rttyShiftHz = RttyShiftDefaultHz991)
+                                     int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             // The FTdx101 holds its DATA filter centre still at the IF OUT. The
             // FT-991A has no such measurement, so it views the dial in every mode.
             if (model != "FT-991A" && (mode ?? "").ToUpperInvariant() is "DATA-L" or "DATA-U")
                 return RadioCapabilities.SdrIfOutHz(model, vfo);
-            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz, offsets, rttyShiftHz);
+            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz, offsets, rttyShiftHz, dataOffsetHz);
         }
     }
 }

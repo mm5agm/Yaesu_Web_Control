@@ -844,8 +844,8 @@
                     .then(d => {
                         const hz = Number(d?.dataShiftHz);
                         if (!Number.isFinite(hz)) return;
-                        window.filterScopePanelA?.setState({ dataShiftHz: hz });
-                        window.filterScopePanelB?.setState({ dataShiftHz: hz });
+                        window.filterScopePanelA?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
+                        window.filterScopePanelB?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
                     })
                     .catch(() => { /* 1500 stays in place */ });
             }
