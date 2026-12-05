@@ -109,10 +109,10 @@ namespace YaesuWebControl.Tests
 
         // Pitch code 40 = 700 Hz (300 + 40 * 10).
         [Theory]
-        [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
-        [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
-        [InlineData("DATA-L",  1500)]   // menu 064 = 0: as SSB
-        [InlineData("DATA-U", -1500)]
+        [InlineData("LSB",    -1500)]   // a signal at the dial appears below IF OUT in LSB...
+        [InlineData("USB",     1500)]   // ...and above it in USB, as on the FTdx101.
+        [InlineData("DATA-L", -1500)]   // menu 064 = 0: as SSB
+        [InlineData("DATA-U",  1500)]
         [InlineData("RTTY-L",  -105)]   // 170 Hz shift, both sidebands
         [InlineData("RTTY-U",  -105)]
         [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
@@ -132,7 +132,7 @@ namespace YaesuWebControl.Tests
             Assert.Equal(-1400, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, offsets: o));
             Assert.Equal(0,     YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o));
             Assert.Equal(-650,  YaesuIfOutOffset.LoSlideHz("FT-991A", "CW-U", 2400, 0, 700, offsets: o));
-            Assert.Equal(1500,  YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
+            Assert.Equal(-1500, YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
             Assert.Equal(69_450_000 - 1400, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "USB", "0", 0, 40, offsets: o));
             // The overrides belong to the 991A; another model ignores them.
             Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FTdx101MP", "USB", 2400, 0, 700, offsets: o));
@@ -144,7 +144,7 @@ namespace YaesuWebControl.Tests
             var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = -1000, DataL = 1000 };
             Assert.Equal(69_450_000 - 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40, offsets: o));
             Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
-            Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
+            Assert.Equal(69_450_000 + 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
         }
 
         [Theory]

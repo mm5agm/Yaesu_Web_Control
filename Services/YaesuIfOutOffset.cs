@@ -99,9 +99,11 @@ namespace Yaesu_Web_Control.Services
         }
 
         /// <summary>
-        /// Audio frequency the FT-991A's SSB dial sits from the 69.450 MHz tap,
-        /// owner-confirmed: the dial appears at IF OUT + 1500 Hz in LSB and
-        /// IF OUT - 1500 Hz in USB (the tap is spectrally inverted). Must match
+        /// Where the FT-991A's SSB dial sits from the 69.450 MHz tap, in the raw
+        /// (unflipped) IF: a signal at the dial frequency appears at IF OUT + 1500 Hz
+        /// in USB and IF OUT - 1500 Hz in LSB, the same signs as the FTdx101 (the tap
+        /// is spectrally inverted, so the passband runs down from the dial in USB).
+        /// Must match
         /// SSB_CARRIER_POINT_HZ_991 in if-out-offset.js.
         /// </summary>
         public const int SsbCarrierPointHz991 = 1500;
@@ -136,8 +138,9 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>
         /// FT-991A built-in default for the dial's position from IF OUT, by mode,
-        /// measured by the owner on the 69.450 MHz tap (the tap is inverted, so
-        /// the signs are the opposite of the FTdx101 rows above). DATA follows
+        /// measured by the owner on the 69.450 MHz tap as raw IF frequencies (not
+        /// flipped; above IF OUT is positive, the same signs as the FTdx101 rows
+        /// above). DATA follows
         /// SSB while menu 064 OTHER DISP is 0; 064 moves it 1:1, so the operator
         /// adds it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
         /// whatever menu 059 says. IF shift is not applied.
@@ -145,8 +148,8 @@ namespace Yaesu_Web_Control.Services
         public static int Default991A(string? mode) =>
             (mode ?? "").ToUpperInvariant() switch
             {
-                "LSB" or "DATA-L" =>  SsbCarrierPointHz991,
-                "USB" or "DATA-U" => -SsbCarrierPointHz991,
+                "LSB" or "DATA-L" => -SsbCarrierPointHz991,
+                "USB" or "DATA-U" =>  SsbCarrierPointHz991,
                 "RTTY-L" or "RTTY-U" => RttyOffsetHz991,
                 _ => 0,   // CW, AM, FM
             };
