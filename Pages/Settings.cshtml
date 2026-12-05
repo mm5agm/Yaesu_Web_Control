@@ -2582,6 +2582,32 @@
                             ELAD FDM-DUO via USB: set to match the device's IQ centre frequency.
                         </div>
                     </div>
+                    <div class="mb-3" id="ifModeOffsetsSection" style="display:@(Model.Settings.RadioModel == "FT-991A" ? "block" : "none")">
+                        <label class="form-label fw-bold">FT-991A IF OUT offset by mode (Hz)</label>
+                        <div class="row g-2">
+                            @foreach (var (label, prop) in new[] {
+                                ("LSB", "Lsb"), ("USB", "Usb"), ("DATA-L", "DataL"), ("DATA-U", "DataU"),
+                                ("RTTY-L", "RttyL"), ("RTTY-U", "RttyU"), ("CW-L", "CwL"), ("CW-U", "CwU"),
+                                ("AM", "Am"), ("FM", "Fm") })
+                            {
+                                var value = Model.Settings.IfModeOffsets?.GetType().GetProperty(prop)?.GetValue(Model.Settings.IfModeOffsets);
+                                <div class="col-6 col-sm-3">
+                                    <label for="Settings_IfModeOffsets_@prop" class="form-label small fw-semibold mb-1">@label</label>
+                                    <input id="Settings_IfModeOffsets_@prop" name="Settings.IfModeOffsets.@prop"
+                                           value="@value" class="form-control" type="number"
+                                           min="-10000" max="10000" step="1" placeholder="default" />
+                                </div>
+                            }
+                        </div>
+                        <div class="form-text">
+                            FT-991A with an IF tap only. Where the dial sits in the SDR stream, relative to
+                            the IF OUT frequency; blank uses the default. Defaults on the 69.450 MHz tap
+                            (inverted): LSB and DATA-L +1500, USB and DATA-U −1500, RTTY −105,
+                            CW, AM and FM 0. Menu 064 OTHER DISP (SSB) moves the DATA position 1:1, so add it
+                            to the DATA value. RTTY is −(shift / 2 + 20) Hz: change it with menu 100
+                            RTTY SHIFT FREQ (−445 at 850 Hz).
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">SDR frequency trim (Hz)</label>
                         <div class="row g-2">
@@ -4867,6 +4893,8 @@
                 show(ft710Section,    v === 'FT-710');
                 show(ftdx3000Section, v === 'FTDX3000');
                 show(ft991aSection,   v === 'FT-991A');
+                const ifOffsets = document.getElementById('ifModeOffsetsSection');
+                if (ifOffsets) ifOffsets.style.display = v === 'FT-991A' ? 'block' : 'none';
             });
         })();
     </script>
