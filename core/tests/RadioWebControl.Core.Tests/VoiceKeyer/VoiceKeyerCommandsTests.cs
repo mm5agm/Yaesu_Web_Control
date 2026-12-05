@@ -22,6 +22,21 @@ public sealed class VoiceKeyerCommandsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => VoiceKeyerCommands.YaesuPlay(channel));
 
     [Theory]
+    [InlineData(1, "LM01;")]
+    [InlineData(5, "LM05;")]
+    public void Yaesu_record_is_LM0_and_the_channel(int channel, string expected) =>
+        Assert.Equal(expected, VoiceKeyerCommands.YaesuRecord(channel));
+
+    [Fact]
+    public void Yaesu_record_stop_is_LM00() => Assert.Equal("LM00;", VoiceKeyerCommands.YaesuRecordStop);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void Yaesu_record_refuses_a_channel_outside_1_to_5(int channel) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => VoiceKeyerCommands.YaesuRecord(channel));
+
+    [Theory]
     [InlineData(1)]
     [InlineData(4)]
     [InlineData(8)]

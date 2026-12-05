@@ -80,6 +80,15 @@ public static class RadioCapabilities
         radioModel is "FT-847" or "FT-817" or "FT-818" or "FT-857" or "FT-897";
 
     /// <summary>
+    /// True when the radio records its voice messages from CAT with LM0n; /
+    /// LM00; (FTdx101, FTdx10, FT-991A, FTDX3000, FTDX1200 with DVS-6,
+    /// FTDX5000). Not the FT-710, whose LM command is laid out differently,
+    /// and not the five-byte CAT radios, which have no LM.
+    /// </summary>
+    public static bool HasCatVoiceRecording(string radioModel) =>
+        radioModel is not "FT-710" && !UsesFiveByteCat(radioModel);
+
+    /// <summary>
     /// True when the radio has the 2 m and 70 cm bands, so the band keys swap
     /// 4 m for 2 m and 70 cm. The FT-991A (CAT manual, BS table) and the
     /// FT-847 (100 W on 160 - 6 m, 50 W on 2 m and 70 cm, no 4 m), and the
