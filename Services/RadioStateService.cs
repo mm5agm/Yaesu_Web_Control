@@ -476,6 +476,11 @@ namespace Yaesu_Web_Control.Services
         // MS13 as the operator's preference and "restoring" to it forever.
         public bool MetersBorrowed { get; set; }
 
+        // True while the PC voice keyer has the radio keyed. Its audio comes in
+        // on the USB input, where the COMP meter pins and means nothing, so the
+        // FTdx101 meter borrow uses POW + SWR instead (TxMeterBorrow).
+        public bool PcVoiceKeyerSending { get; set; }
+
         public void ReportMeterSelection(string digits)
         {
             if (MetersBorrowed || string.IsNullOrEmpty(digits)) return;
