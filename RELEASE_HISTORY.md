@@ -12,6 +12,31 @@ a different and much older format.
 
 ---
 
+## 2026-12-05 - v2.5.7-pre6 (pre-release)
+
+*FT-991A spectrum from the 69.450 MHz IF OUT tap, and the rotator moves to its own Settings tab with Propagation and Lookup as Spot Map panels. Everything in v2.5.7-pre5 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**FT-991A: SDR spectrum from a 69.450 MHz IF tap (testers wanted)** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- With an IF OUT board fitted to the FT-991A (for example a PAT-70M) and the SDR set to 69.450 MHz, the SDR spectrum now lines up with the dial in every mode: LSB, USB, DATA, RTTY, CW, AM and FM.
+- The offset for each mode can be fine-tuned under **Settings → SDR**. That box shows only when the radio is an FT-991A.
+- The tap is used only when the SDR is set within 1 MHz of 69.450 MHz, so other set-ups are unchanged.
+- Contributed by krisfail. Please report how it goes on your FT-991A.
+
+**Rotator in Settings** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#910-rotator)
+
+- The rotator's COM port and baud rate move to a new **Rotator** tab in Settings. The Rotator page's Setup keeps only your grid.
+- On the Radio page Menu, Rotator moves to SETUP.
+
+**Spot Map: Propagation and Lookup panels** [§9.6](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#96-spot-map-psk-reporter)
+
+- Propagation and Callsign Lookup open in panels over the Spot Map that you can drag, resize or pop out to their own window. They leave the Radio page Menu and the Classic nav bar.
+- Right-click a station on the map, in the list or in Best DX to look it up.
+- The waiting notice says why spots can take a few minutes, and Propagation shows its figures in a table.
+- Keys and clicks in the Colours box and the panels no longer reach the map, and Colours always lists all six colours.
+
+---
+
 ## 2026-12-03 - v2.5.7-pre5 (pre-release)
 
 *Rotator control for GS-232 rotator controllers, plus four new pages: Propagation, Callsign Lookup, QSO Recorder and a setup wizard. Everything in v2.5.7-pre4 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
