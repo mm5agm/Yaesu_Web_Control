@@ -92,6 +92,24 @@ export function slide991A(mode, overrides = null, ifShiftHz = 0) {
     return IF_SHIFT_MODES_991.has(m) ? base + (LOWER_SIDEBAND.has(m) ? -1 : 1) * shift : base;
 }
 
+// Settings > FT-991A IF OUT offsets for the pages whose filter state does not carry
+// them (the home page and the Experimental UI read it from the filter scope panel):
+// fetched once, the first time an FT-991A slide is asked for. A caller that passes
+// its own offsets (the Radio-style page, the spectrum feed) wins.
+let pageIfModeOffsets = null;
+let pageIfModeOffsetsAsked = false;
+function ifModeOffsets991A(given) {
+    if (given) return given;
+    if (!pageIfModeOffsetsAsked && typeof fetch === 'function') {
+        pageIfModeOffsetsAsked = true;
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') pageIfModeOffsets = d; })
+            .catch(() => { /* the built-in defaults stand */ });
+    }
+    return pageIfModeOffsets;
+}
+
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
 const IF_SHIFT_MODES_991 = new Set(['LSB', 'USB', 'DATA-L', 'DATA-U', 'CW-L', 'CW-U', 'RTTY-L', 'RTTY-U']);
 
@@ -121,7 +139,7 @@ export function ifOutHz(model, vfo) {
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') return slide991A(f.mode, f.ifModeOffsets, f.ifShiftHz);
+    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;
