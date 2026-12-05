@@ -113,8 +113,8 @@ namespace YaesuWebControl.Tests
         [InlineData("USB",     1500)]   // ...and above it in USB, as on the FTdx101.
         [InlineData("DATA-L", -1500)]   // menu 064 = 0: as SSB
         [InlineData("DATA-U",  1500)]
-        [InlineData("RTTY-L",  -105)]   // 170 Hz shift, both sidebands
-        [InlineData("RTTY-U",  -105)]
+        [InlineData("RTTY-L",   -85)]   // 170 Hz shift, both sidebands
+        [InlineData("RTTY-U",   -85)]
         [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
         [InlineData("CW-U",       0)]
         [InlineData("AM",         0)]

@@ -110,11 +110,13 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>
         /// RTTY-L/U dial offset from IF OUT at the radio's default 170 Hz shift,
-        /// the same in both sidebands: about -(shift / 2 + 20 Hz) on the owner's
-        /// bench (-105 Hz at 170, -445 Hz at 850). Other shifts are set in
-        /// Settings. Must match RTTY_OFFSET_HZ_991 in if-out-offset.js.
+        /// the same in both sidebands: -(shift / 2), -85 Hz at the default
+        /// 170 Hz shift (the FTdx101's RTTY centre is the same). Checked on the
+        /// spectrum against SSB at 170 Hz; the IF peak read -(shift / 2 + 20) Hz
+        /// because the 69.450 MHz reading carries a common 20 Hz reference error.
+        /// Other shifts are set in Settings. Must match RTTY_OFFSET_HZ_991 in if-out-offset.js.
         /// </summary>
-        public const int RttyOffsetHz991 = -105;
+        public const int RttyOffsetHz991 = -85;
 
         /// <summary>
         /// How close the SDR's set centre must be to the FT-991A's 69.450 MHz

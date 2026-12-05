@@ -57,11 +57,11 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 // (not flipped): a signal at the dial frequency appears at IF OUT +1500 Hz in USB
 // and DATA-U, -1500 Hz in LSB and DATA-L, the same signs as the FTdx101 rows above
 // (menu 064 OTHER DISP = 0; 064 moves it 1:1, upward when positive), 0 in CW whatever menu 059 says, and about
-// -105 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2 + 20) on the
-// bench). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
+// -85 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2), checked on the
+// spectrum against SSB). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
 // RttyOffsetHz991 and Default991A.
 const SSB_CARRIER_POINT_HZ_991 = 1500;
-const RTTY_OFFSET_HZ_991       = -105;
+const RTTY_OFFSET_HZ_991       = -85;
 // An FT-991A SDR more than this far from the 69.450 MHz tap is not on it (the
 // stock radio has no IF OUT): no IF correction then. Must match
 // YaesuIfOutOffset.IfTapWindowHz991.
