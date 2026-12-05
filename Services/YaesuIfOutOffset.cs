@@ -142,18 +142,20 @@ namespace Yaesu_Web_Control.Services
         /// FT-991A built-in default for the dial's position from IF OUT, by mode,
         /// measured by the owner on the 69.450 MHz tap as raw IF frequencies (not
         /// flipped; above IF OUT is positive, the same signs as the FTdx101 rows
-        /// above). DATA follows
-        /// SSB while menu 064 OTHER DISP is 0; 064 moves it 1:1, so the operator
-        /// adds it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
+        /// above). DATA-L/U sit on the dial (0) in PSK (menu 062, the factory
+        /// setting) and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK
+        /// TONE and 065 OTHER SHIFT say (recorded on the IF OUT 2026-12-05). In
+        /// OTHERS, 064 moves them 1:1, + in DATA-U and - in DATA-L, so the operator
+        /// enters it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
         /// whatever menu 059 says. IF shift is not applied.
         /// </summary>
         public static int Default991A(string? mode) =>
             (mode ?? "").ToUpperInvariant() switch
             {
-                "LSB" or "DATA-L" => -SsbCarrierPointHz991,
-                "USB" or "DATA-U" =>  SsbCarrierPointHz991,
+                "LSB" => -SsbCarrierPointHz991,
+                "USB" =>  SsbCarrierPointHz991,
                 "RTTY-L" or "RTTY-U" => RttyOffsetHz991,
-                _ => 0,   // CW, AM, FM
+                _ => 0,   // DATA, CW, AM, FM
             };
 
         private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets) =>

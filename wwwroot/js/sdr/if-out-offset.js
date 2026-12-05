@@ -55,8 +55,10 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 
 // FT-991A, measured by the owner on the 69.450 MHz tap as raw IF frequencies
 // (not flipped): a signal at the dial frequency appears at IF OUT +1500 Hz in USB
-// and DATA-U, -1500 Hz in LSB and DATA-L, the same signs as the FTdx101 rows above
-// (menu 064 OTHER DISP = 0; 064 moves it 1:1, upward when positive), 0 in CW whatever menu 059 says, and about
+// and -1500 Hz in LSB, the same signs as the FTdx101 rows above. DATA-U/L are 0 in
+// PSK and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK TONE and 065
+// OTHER SHIFT say; in OTHERS 064 moves them 1:1, + in DATA-U and - in DATA-L.
+// CW is 0 whatever menu 059 says, and about
 // -85 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2), checked on the
 // spectrum against SSB). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
 // RttyOffsetHz991 and Default991A.
@@ -80,8 +82,8 @@ export function slide991A(mode, overrides = null) {
     const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
     const ov = key ? overrides?.[key] : null;
     if (Number.isFinite(ov)) return ov;
-    if (m === 'LSB' || m === 'DATA-L') return -SSB_CARRIER_POINT_HZ_991;
-    if (m === 'USB' || m === 'DATA-U') return SSB_CARRIER_POINT_HZ_991;
+    if (m === 'LSB') return -SSB_CARRIER_POINT_HZ_991;
+    if (m === 'USB') return SSB_CARRIER_POINT_HZ_991;
     if (m === 'RTTY-L' || m === 'RTTY-U') return RTTY_OFFSET_HZ_991;
     return 0;
 }

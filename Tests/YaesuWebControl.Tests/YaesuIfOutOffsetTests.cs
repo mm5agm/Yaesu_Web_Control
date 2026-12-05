@@ -111,8 +111,8 @@ namespace YaesuWebControl.Tests
         [Theory]
         [InlineData("LSB",    -1500)]   // a signal at the dial appears below IF OUT in LSB...
         [InlineData("USB",     1500)]   // ...and above it in USB, as on the FTdx101.
-        [InlineData("DATA-L", -1500)]   // menu 064 = 0: as SSB
-        [InlineData("DATA-U",  1500)]
+        [InlineData("DATA-L",     0)]   // on the dial with menu 064 = 0, whatever 063 and 065 say
+        [InlineData("DATA-U",     0)]
         [InlineData("RTTY-L",   -85)]   // 170 Hz shift, both sidebands
         [InlineData("RTTY-U",   -85)]
         [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
@@ -144,7 +144,7 @@ namespace YaesuWebControl.Tests
             var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = -1000, DataL = 1000 };
             Assert.Equal(69_450_000 - 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40, offsets: o));
             Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
-            Assert.Equal(69_450_000 + 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
+            Assert.Equal(69_450_000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
         }
 
         [Theory]
