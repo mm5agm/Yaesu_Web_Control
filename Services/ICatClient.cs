@@ -26,6 +26,16 @@ namespace Yaesu_Web_Control.Services
         /// </summary>
         Task SendWithoutReplyAsync(string command, string clientId, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Send a set command and report a refusal: throws
+        /// <see cref="CatRejectedException"/> if the radio answers "?;".
+        /// Prefer this to SendCommandAsync for sets: it does not wait out a
+        /// read timeout, and a refused set no longer looks like a success.
+        /// The default (for stand-ins) sends it as a plain command.
+        /// </summary>
+        async Task SendSetAsync(string command, string clientId, CancellationToken cancellationToken = default)
+            => await SendCommandAsync(command, clientId, cancellationToken);
+
         // VFO-A (Main) Methods
         Task<long> ReadFrequencyAsync();
         Task<long> ReadFrequencyAAsync();
