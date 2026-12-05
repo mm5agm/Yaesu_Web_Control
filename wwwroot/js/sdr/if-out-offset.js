@@ -61,7 +61,8 @@ const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 // CW is 0 whatever menu 059 says, and about
 // -85 Hz in RTTY-L/U at the default 170 Hz shift (-(shift / 2), checked on the
 // spectrum against SSB). AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
-// RttyOffsetHz991 and Default991A.
+// RttyOffsetHz991 and Default991A. These are the values at IF SHIFT 0: the radio's
+// IF SHIFT moves SSB, CW, DATA and RTTY 1:1 in the sideband's direction (slide991A adds it).
 const SSB_CARRIER_POINT_HZ_991 = 1500;
 const RTTY_OFFSET_HZ_991       = -85;
 // An FT-991A SDR more than this far from the 69.450 MHz tap is not on it (the
@@ -77,18 +78,22 @@ const OFFSET_KEY_991 = {
 };
 
 /** The FT-991A dial offset from IF OUT for a mode: the operator's override, else the default. */
-export function slide991A(mode, overrides = null) {
+export function slide991A(mode, overrides = null, ifShiftHz = 0) {
     const m = (mode || '').toUpperCase();
     const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
     const ov = key ? overrides?.[key] : null;
-    if (Number.isFinite(ov)) return ov;
-    if (m === 'LSB') return -SSB_CARRIER_POINT_HZ_991;
-    if (m === 'USB') return SSB_CARRIER_POINT_HZ_991;
-    if (m === 'RTTY-L' || m === 'RTTY-U') return RTTY_OFFSET_HZ_991;
-    return 0;
+    let base = 0;
+    if (Number.isFinite(ov)) base = ov;
+    else if (m === 'LSB') base = -SSB_CARRIER_POINT_HZ_991;
+    else if (m === 'USB') base = SSB_CARRIER_POINT_HZ_991;
+    else if (m === 'RTTY-L' || m === 'RTTY-U') base = RTTY_OFFSET_HZ_991;
+    // IF SHIFT moves the dial 1:1 in the sideband's direction in SSB, CW, DATA and RTTY; AM and FM ignore it.
+    const shift = Number.isFinite(Number(ifShiftHz)) ? Number(ifShiftHz) : 0;
+    return IF_SHIFT_MODES_991.has(m) ? base + (LOWER_SIDEBAND.has(m) ? -1 : 1) * shift : base;
 }
 
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
+const IF_SHIFT_MODES_991 = new Set(['LSB', 'USB', 'DATA-L', 'DATA-U', 'CW-L', 'CW-U', 'RTTY-L', 'RTTY-U']);
 
 /**
  * The radio's IF OUT frequency feeding this VFO's SDR, or null when the
@@ -116,7 +121,7 @@ export function ifOutHz(model, vfo) {
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
-    if (model === 'FT-991A') return slide991A(f.mode, f.ifModeOffsets);
+    if (model === 'FT-991A') return slide991A(f.mode, f.ifModeOffsets, f.ifShiftHz);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;

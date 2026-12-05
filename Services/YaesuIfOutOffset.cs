@@ -73,7 +73,7 @@ namespace Yaesu_Web_Control.Services
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
 
-            if (model == "FT-991A") return LoSlideHz991A(mode, offsets);
+            if (model == "FT-991A") return LoSlideHz991A(mode, offsets, ifShiftHz);
 
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
@@ -147,7 +147,8 @@ namespace Yaesu_Web_Control.Services
         /// TONE and 065 OTHER SHIFT say (recorded on the IF OUT 2026-12-05). In
         /// OTHERS, 064 moves them 1:1, + in DATA-U and - in DATA-L, so the operator
         /// enters it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
-        /// whatever menu 059 says. IF shift is not applied.
+        /// whatever menu 059 or the pitch says. These are the offsets at IF SHIFT 0;
+        /// <see cref="LoSlideHz"/> adds the shift.
         /// </summary>
         public static int Default991A(string? mode) =>
             (mode ?? "").ToUpperInvariant() switch
@@ -158,8 +159,22 @@ namespace Yaesu_Web_Control.Services
                 _ => 0,   // DATA, CW, AM, FM
             };
 
-        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets) =>
-            offsets?.For(mode) ?? Default991A(mode);
+        /// <summary>
+        /// The dial's position from IF OUT: the mode's offset at IF SHIFT 0
+        /// (Settings, else <see cref="Default991A"/>) plus the radio's IF SHIFT,
+        /// which moves it 1:1 in the sideband's direction in SSB, CW, DATA and
+        /// RTTY and not at all in AM and FM (recorded on the 5 MHz BPM carrier,
+        /// 2026-12-06, at +-500 and +-600 Hz; the IF width and CW pitch do not
+        /// matter).
+        /// </summary>
+        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets, int ifShiftHz)
+        {
+            string m    = (mode ?? "").ToUpperInvariant();
+            int    dial = offsets?.For(mode) ?? Default991A(mode);
+            int    side = m is "LSB" or "DATA-L" or "CW-L" or "RTTY-L" ? -1 : 1;
+            bool   moves = m is "LSB" or "USB" or "DATA-L" or "DATA-U" or "CW-L" or "CW-U" or "RTTY-L" or "RTTY-U";
+            return moves ? dial + side * ifShiftHz : dial;
+        }
 
         /// <summary>
         /// The IF frequency the dial sits at in this receiver's IF OUT, for
