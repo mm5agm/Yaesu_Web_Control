@@ -187,6 +187,44 @@ public sealed class RotatorServiceTests : IDisposable
         Assert.Equal(new RotatorSettings("COM5", 9600), new RotatorSettingsStore(path).Load());
     }
 
+    [Fact]
+    public void Turn_on_call_is_off_by_default_even_in_an_old_settings_file()
+    {
+        var path = Path.Combine(_dir, "rotator.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(path, "{\"Port\":\"COM1\",\"Baud\":9600}");
+        Assert.False(new RotatorSettingsStore(path).Load().TurnOnCall);
+        Assert.False(new RotatorSettingsStore(Path.Combine(_dir, "none.json")).Load().TurnOnCall);
+    }
+
+    [Fact]
+    public void Turn_on_call_survives_a_restart_and_a_port_change_keeps_it()
+    {
+        var path = Path.Combine(_dir, "rotator.json");
+        new RotatorSettingsStore(path).Save("COM5", 9600, turnOnCall: true);
+        var store = new RotatorSettingsStore(path);
+        Assert.Equal(new RotatorSettings("COM5", 9600, true), store.Load());
+        store.Save("COM6", 4800);   // no choice given: keep it
+        Assert.True(new RotatorSettingsStore(path).Load().TurnOnCall);
+        store.Save("COM6", 4800, turnOnCall: false);
+        Assert.False(new RotatorSettingsStore(path).Load().TurnOnCall);
+    }
+
+    [Fact]
+    public void Status_shows_turn_on_call_and_setting_it_never_turns_the_rotator()
+    {
+        using var r = Make();
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        Assert.False(r.Status.TurnOnCall);
+        r.Configure("COM3", 9600, turnOnCall: true);
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        Assert.True(r.Status.TurnOnCall);
+        Assert.Null(r.Status.Target);
+        Assert.DoesNotContain(_fake.Written, w => w.StartsWith("M") || w.StartsWith("W"));
+    }
+
     private sealed class FakePort : IRotatorPort
     {
         public string Port = "";

@@ -39,7 +39,7 @@ namespace Yaesu_Web_Control.Controllers
             });
         }
 
-        public sealed record SetupBody(string? Port, int Baud);
+        public sealed record SetupBody(string? Port, int Baud, bool? TurnOnCall = null);
 
         [HttpPost("setup")]
         public IActionResult Setup([FromBody] SetupBody body)
@@ -53,7 +53,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (!SerialPortPaths.IsPresent(port, System.IO.Ports.SerialPort.GetPortNames()))
                     return BadRequest(new { error = $"{port} is not on this PC." });
             }
-            _rotator.Configure(port, body.Baud);
+            _rotator.Configure(port, body.Baud, body.TurnOnCall);
             return Ok(_rotator.Status);
         }
 

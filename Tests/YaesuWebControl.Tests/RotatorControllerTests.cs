@@ -61,6 +61,19 @@ public sealed class RotatorControllerTests : IDisposable
     }
 
     [Fact]
+    public void Setup_saves_turn_on_call_and_a_save_without_it_keeps_it()
+    {
+        Assert.IsType<OkObjectResult>(_controller.Setup(new RotatorController.SetupBody("", 9600, true)));
+        Assert.True(_rotator.Status.TurnOnCall);
+        Assert.IsType<OkObjectResult>(_controller.Setup(new RotatorController.SetupBody("", 4800)));
+        Assert.True(_rotator.Status.TurnOnCall);
+        Assert.IsType<OkObjectResult>(_controller.Setup(new RotatorController.SetupBody("", 4800, false)));
+        Assert.False(_rotator.Status.TurnOnCall);
+        _rotator.PollOnce();
+        Assert.Equal(0, _opens);
+    }
+
+    [Fact]
     public void A_wild_bearing_is_refused() =>
         Assert.Contains("0 to 359", Error(_controller.Turn(new RotatorController.TurnBody(5000))));
 

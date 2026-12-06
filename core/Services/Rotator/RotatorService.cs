@@ -19,7 +19,8 @@ public sealed record RotatorStatus(
     bool Connected,
     int? Heading,
     int? Target,
-    string? Error);
+    string? Error,
+    bool TurnOnCall = false);
 
 /// <summary>
 /// Talks GS-232 to the rotator controller. Once a second it asks for the
@@ -82,14 +83,17 @@ public sealed class RotatorService : IDisposable
         {
             var s = _store.Load();
             lock (_lock)
-                return new RotatorStatus(s.Port, s.Baud, _port is not null && _silentPolls == 0 && _heading is not null, _heading, _target, _error);
+                return new RotatorStatus(s.Port, s.Baud, _port is not null && _silentPolls == 0 && _heading is not null, _heading, _target, _error, s.TurnOnCall);
         }
     }
 
-    /// <summary>Saves a new port and baud rate; the loop closes the old port and opens the new one.</summary>
-    public RotatorSettings Configure(string? port, int baud)
+    /// <summary>
+    /// Saves a new port and baud rate; the loop closes the old port and opens
+    /// the new one. A null turnOnCall keeps the saved choice.
+    /// </summary>
+    public RotatorSettings Configure(string? port, int baud, bool? turnOnCall = null)
     {
-        var s = _store.Save(port, baud);
+        var s = _store.Save(port, baud, turnOnCall);
         lock (_lock)
         {
             _pending = null;
