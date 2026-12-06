@@ -2254,10 +2254,10 @@
                     so after a click it shows the station, the frequency and the mode.
                 </p>
                 <p class="form-text">
-                    In Log4OM, open <strong>Settings, Program Configuration, Software Configuration, Connections</strong>.
-                    Add a <strong>UDP inbound</strong> connection of the <strong>Remote Control</strong> type on port
-                    <code>2241</code> (or the port below), tick it to switch it on, and save. Then click
-                    <strong>Check connection</strong> here.
+                    In Log4OM's Configuration, open <strong>Software integration, Connections</strong> and the
+                    <strong>Remote Control</strong> tab. Set <strong>Remote control port</strong> to <code>2241</code>
+                    (or the port below), tick <strong>Enable remote control</strong>, and click
+                    <strong>Save and apply</strong>. Then click <strong>Check connection</strong> here.
                 </p>
                 <p class="form-text">
                     If you typed a callsign into Log4OM by hand, Log4OM keeps it and ignores the click: clear the box first.
@@ -2280,7 +2280,9 @@
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="log4omCheck">Check connection</button>
                     <span class="form-text ms-2" id="log4omCheckResult" role="status"></span>
                 </div>
-                <div class="form-text">Check connection asks Log4OM if it's there. It doesn't change Log4OM or the radio.</div>
+                <div class="form-text">Check connection asks Log4OM if it's there. It doesn't change Log4OM or the radio.
+                    Log4OM only answers when <strong>Enable data output through UDP</strong> is ticked on the same tab, so
+                    "listening, no answer" is normal: click a spot and look at Log4OM's callsign box.</div>
         </div>
     </details>
     <script>

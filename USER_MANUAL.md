@@ -2805,6 +2805,8 @@ This allows JTAlert to exchange control messages with Log4OM bidirectionally.
 
 ![Log4OM Remote Control settings](pictures/Log4OM_Remote_Control.png)
 
+**Click a spot, and its call goes into Log4OM** *(new in v2.5.7-pre8)*. With Remote control enabled as above, YWC can fill Log4OM's callsign box for you. In YWC's **Settings, Programs, Log4OM**, switch on **Send a clicked spot's call to Log4OM** (address `127.0.0.1` and port `2241` unless Log4OM is on another PC), then Save. Now clicking a spot in the DX Spots list, on any spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM. Log4OM already follows the frequency and mode through rigctld (Step 3), so it shows the station, frequency and mode together. The mode changes to suit the spot as long as **Change mode automatically when tuning from the band plan** is on in YWC's Settings (it is by default). Not the Spot Map: for FT8, WSJT-X gives Log4OM the call. If you typed a callsign into Log4OM by hand, Log4OM keeps it and ignores the click, so clear the box first. **Check connection** says "listening, no answer" unless **Enable data output through UDP** is ticked in Log4OM; that's normal. Asked for by Rick W2JAZ.
+
 #### Step 3 — CAT interface (Hamlib)
 
 Configure Log4OM's CAT interface to point at YWC's rigctld bridge. This shows the live radio frequency and mode in Log4OM (v2.5.6-pre19 or later).

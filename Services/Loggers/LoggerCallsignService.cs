@@ -51,8 +51,12 @@ namespace Yaesu_Web_Control.Services.Loggers
             return outcome switch
             {
                 Log4omOutcome.Done => new Result(true, $"Log4OM answered on {h}:{p}."),
-                Log4omOutcome.NoAnswer => new Result(false, $"No answer from Log4OM on {h}:{p}. Check its Remote Control connection and the port."),
-                Log4omOutcome.NotListening => new Result(false, $"Nothing is listening on {h}:{p}. Is Log4OM running, with a Remote Control UDP inbound connection on that port?"),
+                // Log4OM sends its answers to its output port, and only when "Enable data
+                // output through UDP" is ticked, so silence is normal. On this PC a closed
+                // port is refused straight away (NotListening), so silence means something
+                // has the port open, most likely Log4OM.
+                Log4omOutcome.NoAnswer => new Result(true, $"Something is listening on {h}:{p}, most likely Log4OM, but it didn't answer. That's normal: click a spot and look at Log4OM's callsign box."),
+                Log4omOutcome.NotListening => new Result(false, $"Nothing is listening on {h}:{p}. Is Log4OM running, with Enable remote control ticked on that port (Connections, Remote Control tab)?"),
                 _ => new Result(false, $"Couldn't reach {h}:{p}. Check the address.")
             };
         }
