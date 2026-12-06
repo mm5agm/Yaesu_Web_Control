@@ -519,6 +519,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.
 // Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// A clicked spot's call for Log4OM's callsign box (Rick W2JAZ, 2026-12-06).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Loggers.LoggerCallsignService>();
 // Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
 builder.Services.AddSingleton(_ =>
 {

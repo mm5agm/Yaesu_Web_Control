@@ -66,6 +66,16 @@
         public bool N1mmSpotFeedRelayCluster { get; set; } = true;
 
         /// <summary>
+        /// A clicked DX spot's call goes to Log4OM's callsign box through its
+        /// UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
+        /// Rick W2JAZ, 2026-12-06). Off by default. Log4OM follows frequency
+        /// and mode through rigctld already.
+        /// </summary>
+        public bool Log4omCallsignEnabled { get; set; } = false;
+        public string Log4omHost { get; set; } = "127.0.0.1";
+        public int Log4omPort { get; set; } = 2241;
+
+        /// <summary>
         /// When true, the SDR workers stop about 3 s after the last browser
         /// disconnects, so another program can open the SDR straight away,
         /// and start again when a browser reconnects. Default false: the SDRs

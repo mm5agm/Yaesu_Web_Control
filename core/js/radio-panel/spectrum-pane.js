@@ -16,6 +16,7 @@
 
 import { SpectrumView } from './spectrum-view.js';
 import { axisLabels, dialPercent, formatFrequency, holdView, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt } from './panel-math.js';
+import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
 
 function h(tag, cls, text) {
     const el = document.createElement(tag);
@@ -130,7 +131,10 @@ export class SpectrumPane {
             el.addEventListener('pointerleave', () => { lastX = null; over = null; hide(); });
             el.addEventListener('click', e => {
                 const a = at(el, lastX != null && Math.abs(lastX - e.clientX) < 1 ? lastX : e.clientX);
-                if (a) onTune(a.hz);
+                if (!a) return;
+                onTune(a.hz);
+                // On a DX spot: its call goes to the logger too (Log4OM, when switched on).
+                if (a.spot?.call) sendCallToLogger(a.spot.call);
             });
         }
     }

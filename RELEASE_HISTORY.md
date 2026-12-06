@@ -12,6 +12,35 @@ a different and much older format.
 
 ---
 
+## 2026-12-06 - v2.5.7-pre8 (pre-release)
+
+*Click a spot and its call goes into Log4OM; the rotator can turn when you call a station; FT-991A IF tap corrected. Everything in v2.5.7-pre7 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Log4OM: click a spot, and its call goes into Log4OM** [§9.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#93-log4om)
+
+- Switch on **Send a clicked spot's call to Log4OM** in **Settings, Programs, Log4OM** (off by default; `127.0.0.1`, port `2241`), and tick **Enable remote control** in Log4OM (Connections, Remote Control tab).
+- Clicking a spot in the DX Spots list, on any spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM's callsign box. Log4OM already follows the frequency and mode through rigctld.
+- **Check connection** tests it. Asked for by Rick W2JAZ.
+
+**Rotator: turn the beam when I call a station** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#910-rotator)
+
+- A new tick box in **Settings, Rotator**, off by default. When it's ticked, calling a station from the Spot Map turns the beam to its short-path heading. A single click never turns it.
+- The rotator has now been tested on a real one: Rick W2JAZ's Yaesu G-800DXA.
+
+**FT-991A IF tap corrected** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- The USB and LSB offsets from v2.5.7-pre6 were the wrong way round, so signals were drawn 3 kHz from the dial. Fixed and checked on the radio, mode by mode, by krisfail.
+- RTTY follows the radio's RTTY SHIFT FREQ, DATA follows menu 064 OTHER DISP, and the axis now moves with IF SHIFT.
+
+**Fixes**
+
+- A CAT set the radio refuses is now reported as an error instead of looking like it worked (krisfail). After a mode change, APF is set again only in CW, so the log no longer fills with refusals.
+- Spot Map: the Bands panel and the band column were empty with WS, because WS reports its dial as 0 when it controls the radio through YWC. YWC now uses the radio's frequency.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/RELEASE_HISTORY.md).
+
+---
+
 ## 2026-12-05 - v2.5.7-pre7 (pre-release)
 
 *One Voice Keyer page for both kinds of message: those kept on this computer and those in the radio's own memories. Everything in v2.5.7-pre6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*

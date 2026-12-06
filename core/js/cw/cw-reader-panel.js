@@ -31,6 +31,7 @@ const MAX_RENDERED = 20000;   // characters kept in the pane
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
 import { renderInto } from './cw-tokens.js';
+import { sendCallToLogger, loggerCallsignEnabled } from '/js/loggers/logger-callsign.js';
 
 export class CwReaderPanel {
     constructor() {
@@ -50,7 +51,9 @@ export class CwReaderPanel {
         this._standalone = false;
         this._paused   = false;
         this._pausedEl = null;
-        this._spotFeedOn = false;   // the host app's N1MM spot feed is on: callsigns are clickable
+        this._spotFeedOn = false;   // N1MM spot feed or Log4OM callsign is on: callsigns are clickable
+        this._n1mmOn = false;       // the host app's N1MM spot feed is on
+        this._log4omOn = false;     // the host app sends clicked calls to Log4OM
     }
 
     // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -355,19 +358,25 @@ export class CwReaderPanel {
 
     // ── Polling ─────────────────────────────────────────────────────────────
 
-    // Asks the host app whether its N1MM spot feed is on, and marks the
-    // copy so callsigns show as clickable. Checked when the reader opens,
-    // not every poll: it is a setting, and a click asks the server anyway.
+    // Asks the host app whether its N1MM spot feed, or sending calls to
+    // Log4OM, is on, and marks the copy so callsigns show as clickable.
+    // Checked when the reader opens, not every poll: they are settings, and
+    // a click asks the server anyway.
     async _refreshSpotFeed() {
-        let on = false;
+        let n1mm = false;
         try {
             const r = await fetch('/api/n1mm/spotfeed', { cache: 'no-store' });
-            if (r.ok) on = !!(await r.json()).enabled;
+            if (r.ok) n1mm = !!(await r.json()).enabled;
         } catch { /* no feed in this app */ }
+        const log4om = await loggerCallsignEnabled();
+        this._n1mmOn = n1mm;
+        this._log4omOn = log4om;
+        const on = n1mm || log4om;
         this._spotFeedOn = on;
         this._out?.classList.toggle('cwr-spotfeed', on);
         if (this._out) {
-            this._out.title = on ? 'Click a callsign to send it to N1MM Logger+' : '';
+            const to = [n1mm ? 'N1MM Logger+' : null, log4om ? 'Log4OM' : null].filter(Boolean).join(' and ');
+            this._out.title = on ? `Click a callsign to send it to ${to}` : '';
         }
     }
 
@@ -379,20 +388,29 @@ export class CwReaderPanel {
         const sel = window.getSelection?.();
         if (sel && !sel.isCollapsed && String(sel).trim().length > 0) return;
         const call = tok.textContent.trim();
-        let text, problem;
-        try {
-            const r = await fetch('/api/n1mm/spot', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ call })
-            });
-            const body = await r.json().catch(() => ({}));
-            text = r.ok ? (body.message || `Sent ${call} to N1MM`) : (body.error || `Couldn't send ${call} to N1MM`);
-            problem = !r.ok || body.sent === false;
-        } catch {
-            text = `Couldn't send ${call} to N1MM`;
-            problem = true;
+        const notes = [];
+        let problem = false;
+        if (this._log4omOn) {
+            const body = await sendCallToLogger(call);
+            if (body?.message) notes.push(body.message);
+            if (body && body.sent === false) problem = true;
         }
+        if (this._n1mmOn) {
+            try {
+                const r = await fetch('/api/n1mm/spot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ call })
+                });
+                const body = await r.json().catch(() => ({}));
+                notes.push(r.ok ? (body.message || `Sent ${call} to N1MM`) : (body.error || `Couldn't send ${call} to N1MM`));
+                if (!r.ok || body.sent === false) problem = true;
+            } catch {
+                notes.push(`Couldn't send ${call} to N1MM`);
+                problem = true;
+            }
+        }
+        const text = notes.join('. ') || `Sent ${call}`;
         this._autoNote = { text, problem, until: Date.now() + 6000 };
         this._setStatus(text, null, problem ? 'problem' : null);
     }

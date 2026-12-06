@@ -298,6 +298,9 @@ namespace Yaesu_Web_Control.Pages
                 current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
                 current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
                 current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;
+                current.Log4omCallsignEnabled     = Settings.Log4omCallsignEnabled;
+                current.Log4omHost                = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.CleanHost(Settings.Log4omHost);
+                current.Log4omPort                = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.ClampPort(Settings.Log4omPort);
                 // The same range MeterPollingService holds it to.
                 current.MeterPollIntervalMs = Math.Clamp(Settings.MeterPollIntervalMs, 50, 1000);
                 current.WebAddress        = Settings.WebAddress;

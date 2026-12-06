@@ -2805,6 +2805,8 @@ This allows JTAlert to exchange control messages with Log4OM bidirectionally.
 
 ![Log4OM Remote Control settings](pictures/Log4OM_Remote_Control.png)
 
+**Click a spot, and its call goes into Log4OM** *(new in v2.5.7-pre8)*. With Remote control enabled as above, YWC can fill Log4OM's callsign box for you. In YWC's **Settings, Programs, Log4OM**, switch on **Send a clicked spot's call to Log4OM** (address `127.0.0.1` and port `2241` unless Log4OM is on another PC), then Save. Now clicking a spot in the DX Spots list, on any spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM. Log4OM already follows the frequency and mode through rigctld (Step 3), so it shows the station, frequency and mode together. The mode changes to suit the spot as long as **Change mode automatically when tuning from the band plan** is on in YWC's Settings (it is by default). Not the Spot Map: for FT8, WSJT-X gives Log4OM the call. If you typed a callsign into Log4OM by hand, Log4OM keeps it and ignores the click, so clear the box first. **Check connection** says "listening, no answer" unless **Enable data output through UDP** is ticked in Log4OM; that's normal. Asked for by Rick W2JAZ.
+
 #### Step 3 — CAT interface (Hamlib)
 
 Configure Log4OM's CAT interface to point at YWC's rigctld bridge. This shows the live radio frequency and mode in Log4OM (v2.5.6-pre19 or later).
@@ -3064,13 +3066,13 @@ Your recordings are listed under the Record button, newest first. Play one in th
 
 ### 9.10 Rotator
 
-*New in v2.5.7-pre5. Testers wanted: it has been tested with a simulated controller, not yet with a real rotator.*
+*New in v2.5.7-pre5. Tested by Rick W2JAZ on a Yaesu G-800DXA (2026-12-06).*
 
 The Rotator page shows where your beam points and turns it, through a **Yaesu GS-232A or GS-232B** rotator controller on a COM port, or a box that copies one (ERC and many other rotator interfaces). Open it from **Rotator** in the Radio page menu (under **SETUP**, *moved in v2.5.7-pre6*), or **Rotator** in the Classic page's menu bar; it opens in a new window.
 
 **Setting it up:** open **Settings** and its **Rotator** tab (*new in v2.5.7-pre6*), or press **Rotator setup** on the Spot Map, or the **Settings, Rotator** link under **Setup** on the Rotator page. Choose the controller's **COM port** and **baud rate** (GS-232 is usually 9600) and press **Save rotator port**. It saves at once; you don't need **Save Settings**. Close PSTRotator, HRD Rotator or any other program using that port first. The radio's own CAT port is greyed out and can't be chosen. Then type **Your grid** under **Setup** on the Rotator page, for headings to a callsign; it is shared with the Callsign Lookup page.
 
-Saving only reads the heading. **The rotator turns only when you press a Turn button.**
+Saving only reads the heading. **The rotator turns only when you press a Turn button**, or when you call a station with **Turn the beam when I call a station** ticked (below).
 
 - The compass shows the beam heading as a white needle, and where it is turning to as a dashed orange line. The heading is read once a second.
 - **Turn to**: type a bearing (0-359, or a compass point such as NE) and press **Turn**, or press one of the eight compass point buttons.
@@ -3083,6 +3085,7 @@ Once a rotator is set up:
 - Each DX spot in the DX Spots list has a small compass button beside the callsign. It opens the Rotator page with that station's headings; press short or long path there to turn.
 - On the **Spot Map**, click a station's dot for **Turn rotator** and **Long path** buttons. Its hover text shows the beam heading, short and long path, with or without a rotator.
 - Click any empty part of the Spot Map for the same buttons, with the heading to that spot on the map. Use it for a station that isn't on the map, or to aim at the right part of a big country when a station only has an approximate position (a dashed ring).
+- **Turn the beam when I call a station** *(new in v2.5.7-pre8)*: a tick box in **Settings, Rotator**, off by default. When it's ticked, calling a station from the Spot Map (a double-click on the map or in the list, or the popup's **Call** button) turns the beam to the short-path heading once the call has gone to WSJT-X. The status line says "Turning the beam to N° X." A single click never turns it.
 
 **Notes:**
 
