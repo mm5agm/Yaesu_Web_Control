@@ -714,6 +714,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // which closes it, so draw() opens it again on the new marker.
     let openCall = '', redrawing = false;
     let rotatorOn = false;   // a rotator port is set up: Turn buttons in the popups
+    // Settings, Rotator tab: "Turn the beam when I call a station" (off by
+    // default). Calling a station (double-click, or its Call button) then
+    // turns the rotator to the short-path heading too. A single click never does.
+    let turnOnCall = false;
+    const callBeams = new Map();   // call -> short-path heading, for stations that can be called
     const HIT_RADIUS = 16;   // pixels round a dot that hover and click it
     map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.key ?? ''; });
     let lastPopupClose = 0;
@@ -770,6 +775,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const reopen = openCall;
         redrawing = true;
         markers.clear();
+        callBeams.clear();
         for (const kind of KINDS) {
             layers[kind].clearLayers();
             const spots = store.within(now, windowSecs, [kind], bandFilter);
@@ -822,6 +828,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                         bubblingMouseEvents: false,   // a click on a station isn't also a click on the map
                     }).bindTooltip(tip).addTo(layers[kind]);
                     if (useCall && s.ws) {
+                        if (beam !== null) callBeams.set(s.call, beam);
                         m.bindPopup(() => callPopup(s, key, beam), { maxWidth: 280 });
                         // Double-click calls straight away, without zooming the map.
                         m.on('dblclick', e => { L.DomEvent.stop(e); m.openPopup(); sendCall(s.call); });
@@ -1071,7 +1078,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const note = last && Date.now() - last.t < 60000 ? last.text
             : `Like double-clicking its last decode in ${programName}: `
             + `${programName} then transmits if Enable Tx is on, or if its settings turn it on. `
-            + `Double-clicking a station calls it straight away.`;
+            + `Double-clicking a station calls it straight away.`
+            + (rotatorOn && turnOnCall && beam !== null ? ` Calling it turns the beam to ${beam}° too.` : '');
         return `<div class="sm-pop" data-pop="${call}" data-key="${esc(key)}"><p><b>${call}</b> · ${esc(s.band)} ${esc(s.mode)}${s.snr !== null ? ` · ${esc(s.snr)} dB` : ''}</p>${body}`
             + `<p class="sm-popnote" data-callmsg>${esc(note)}</p>${rotatorOn && beam !== null ? turnButtons(beam) : ''}</div>`;
     }
@@ -1082,7 +1090,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     if (rotatorApi) {
         const checkRotator = () => fetch(`${rotatorApi}/status`, { cache: 'no-store' })
             .then(r => r.ok ? r.json() : null)
-            .then(st => { const on = !!st?.port; if (on !== rotatorOn) { rotatorOn = on; scheduleDraw(); } })
+            .then(st => { turnOnCall = !!st?.turnOnCall; const on = !!st?.port; if (on !== rotatorOn) { rotatorOn = on; scheduleDraw(); } })
             .catch(() => {});
         checkRotator();
         window.addEventListener('focus', checkRotator);
@@ -1151,9 +1159,12 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 body: JSON.stringify({ call }),
             });
             const d = await r.json().catch(() => ({}));
-            say(r.ok
-                ? `Sent to ${programName}. If it doesn't start calling ${call}, its Band Activity may no longer have that decode: double-click it there instead.`
-                : `Not sent: ${d.error || r.status}`);
+            const sent = `Sent to ${programName}. If it doesn't start calling ${call}, its Band Activity may no longer have that decode: double-click it there instead.`;
+            say(r.ok ? sent : `Not sent: ${d.error || r.status}`);
+            if (r.ok) {
+                const turned = await turnForCall(call);
+                if (turned) say(`${turned} ${sent}`);
+            }
         } catch {
             say('Not sent: no answer.');
         }
@@ -1162,6 +1173,21 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             const b = pop()?.querySelector('button[data-call]');
             if (b) b.disabled = false;
         }, 3000);
+    }
+    // With "Turn the beam when I call a station" ticked: the rotator goes to
+    // the station's short-path heading. Returns what to tell the operator, or
+    // '' when the box isn't ticked, there's no rotator or no heading.
+    async function turnForCall(call) {
+        if (!rotatorApi || !rotatorOn || !turnOnCall) return '';
+        const beam = callBeams.get(call);
+        if (beam === undefined) return '';
+        try {
+            const r = await fetch(`${rotatorApi}/turn`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bearing: beam }) });
+            const d = await r.json().catch(() => ({}));
+            return r.ok ? `Turning the beam to ${beam}° ${compassPoint(beam)}.` : `Beam not turned: ${d.error || r.status}.`;
+        } catch {
+            return 'Beam not turned: no answer from the app.';
+        }
     }
     // Popups stop clicks bubbling, so this listens on the way down.
     root.addEventListener('click', e => {

@@ -2,8 +2,12 @@ using System.Text.Json;
 
 namespace RadioWebControl.Core.Services.Rotator;
 
-/// <summary>The rotator controller's COM port ("" for none) and baud rate.</summary>
-public sealed record RotatorSettings(string Port, int Baud)
+/// <summary>
+/// The rotator controller's COM port ("" for none) and baud rate, and whether
+/// calling a station from the Spot Map also turns the beam to it (off unless
+/// the operator ticks it on the Settings page's Rotator tab).
+/// </summary>
+public sealed record RotatorSettings(string Port, int Baud, bool TurnOnCall = false)
 {
     public const int DefaultBaud = 9600;
     public static readonly int[] Bauds = { 1200, 4800, 9600, 19200, 38400, 57600, 115200 };
@@ -38,7 +42,7 @@ public sealed class RotatorSettingsStore
                 {
                     var f = JsonSerializer.Deserialize<FileShape>(File.ReadAllText(_path));
                     if (f is not null)
-                        return _cached = new((f.Port ?? "").Trim(), RotatorSettings.NormaliseBaud(f.Baud));
+                        return _cached = new((f.Port ?? "").Trim(), RotatorSettings.NormaliseBaud(f.Baud), f.TurnOnCall);
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -48,14 +52,16 @@ public sealed class RotatorSettingsStore
         }
     }
 
-    public RotatorSettings Save(string? port, int baud)
+    /// <summary>Saves the port and baud rate. A null turnOnCall keeps the saved choice.</summary>
+    public RotatorSettings Save(string? port, int baud, bool? turnOnCall = null)
     {
         lock (_lock)
         {
-            var next = new RotatorSettings((port ?? "").Trim(), RotatorSettings.NormaliseBaud(baud));
+            var keep = turnOnCall ?? Load().TurnOnCall;
+            var next = new RotatorSettings((port ?? "").Trim(), RotatorSettings.NormaliseBaud(baud), keep);
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new FileShape { Port = next.Port, Baud = next.Baud }));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new FileShape { Port = next.Port, Baud = next.Baud, TurnOnCall = next.TurnOnCall }));
             File.Move(tmp, _path, overwrite: true);
             return _cached = next;
         }
@@ -65,5 +71,6 @@ public sealed class RotatorSettingsStore
     {
         public string? Port { get; set; }
         public int Baud { get; set; }
+        public bool TurnOnCall { get; set; }
     }
 }
