@@ -43,6 +43,16 @@ namespace Yaesu_Web_Control.Services.Wsjtx
         private long _seq;
 
         /// <summary>
+        /// The dial frequency to put decodes on: WSJT-X's own, or the radio's
+        /// VFO A when WSJT-X reports 0. WS (WSJT-X Improved) sends 0 in every
+        /// Status while its rig control goes through YWC's rigctld (seen
+        /// 2026-12-06), which left every decode without a band, so the Spot
+        /// Map's Bands panel said "No spots yet". rigctld only sets VFO A.
+        /// </summary>
+        public static long DialFor(long wsjtxDialHz, long radioVfoAHz) =>
+            wsjtxDialHz > 0 ? wsjtxDialHz : Math.Max(0, radioVfoAHz);
+
+        /// <summary>
         /// Adds one decode. dialHz is WSJT-X's dial frequency; the decode's audio
         /// offset is added to it. Own messages, replays and decodes from a file
         /// are left out.
