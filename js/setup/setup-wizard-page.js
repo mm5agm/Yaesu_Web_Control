@@ -71,6 +71,9 @@ function el(tag, attrs = {}, ...kids) {
  * options.catRole / options.standardRole   port roles from portsApi details
  * options.findRadio    optional async () => { radioModel?, serialPort?, baudRate?, message }
  * options.doneHref     where Finish goes
+ *
+ * POST radio answers { saved, changed, restartNeeded, notReady? }: notReady is
+ * shown as the test result, without testing, when the app won't open the port yet.
  */
 export function startSetupWizard(root, options = {}) {
     const o = Object.assign({
@@ -85,6 +88,7 @@ export function startSetupWizard(root, options = {}) {
     let step = 'radio';
     let radioSaved = false;      // the current radio/port/baud are on disk
     let restartNeeded = false;
+    let notReady = '';           // the app's reason the radio can't be opened yet, from the save
     let testResult = null;       // { success, message }
     let ports = [];
 
@@ -102,7 +106,7 @@ export function startSetupWizard(root, options = {}) {
     function set(key, value) {
         if (choice[key] === value) return;
         choice[key] = value;
-        if (key !== 'bandPlan') { radioSaved = false; testResult = null; }
+        if (key !== 'bandPlan') { radioSaved = false; testResult = null; notReady = ''; }
         if (key === 'radioModel') choice.baudRate = suggestedBaud(value, { savedModel: saved.radioModel, savedBaud: saved.baudRate, baudFor: o.baudFor, fallback: o.baudFallback });
     }
 
@@ -132,6 +136,7 @@ export function startSetupWizard(root, options = {}) {
         const r = await post(`${o.api}/radio`, { radioModel: choice.radioModel, serialPort: choice.serialPort, baudRate: Number(choice.baudRate) });
         radioSaved = true;
         restartNeeded = restartNeeded || !!r.restartNeeded;
+        notReady = r.notReady || '';
     }
 
     async function runTest(result, button) {
@@ -140,7 +145,8 @@ export function startSetupWizard(root, options = {}) {
         result.textContent = 'Saving and testing…';
         try {
             await saveRadio();
-            testResult = o.testApi ? await post(o.testApi) : { success: true, message: 'Saved.' };
+            testResult = notReady ? { success: false, message: notReady }
+                : o.testApi ? await post(o.testApi) : { success: true, message: 'Saved.' };
         } catch (e) {
             testResult = { success: false, message: e.message };
         }
