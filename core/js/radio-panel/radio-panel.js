@@ -27,6 +27,7 @@ import { mountPanelWindows } from './panel-windows.js';
 import { freqDigits, wheelDigits } from './freq-digits.js';
 import { turnable } from './turnable.js';
 import { PopoutHost } from '/js/popout/popout.js';
+import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
 
 const DESIGN_WIDTH = 1600;
 const SIZES = ['fit', '50', '67', '75', '90', '100', '110', '125', '150'];
@@ -601,6 +602,8 @@ export function mountRadioPanel(root, opts = {}) {
                         return;
                     }
                     act('spectrum', String(at.hz), d.id);
+                    // On a DX spot: its call goes to the logger too (Log4OM, when switched on).
+                    if (at.spot?.call) sendCallToLogger(at.spot.call);
                 });
                 // The wheel tunes that pane's VFO one step a notch, as the dial does.
                 el.addEventListener('wheel', e => {

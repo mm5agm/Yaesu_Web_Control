@@ -12,6 +12,7 @@ import { autoModeForHz } from '../ui/band-plan.js?v=1';
 import { tuningStep } from '../ui/tuning-step.js?v=1';
 import { formatTuningStep } from '../tuning/tuning-step-store.js?v=1';
 import { loadRttySettings, afskMidpointAudioHz } from '../rtty/rtty-settings.js?v=1';
+import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
 
 // The radio's top tuning frequency, from #vfoRow's data-max-hz (75 MHz for
 // most models, 470 MHz for the FT-991A). A fixed 75 MHz sent a 2 m user to
@@ -1533,6 +1534,8 @@ export class SpectrumPanel {
             const sx = ((s.frequencyHz - leftHz) / this._lastSpanHz) * W;
             if (Math.abs(sx - canvasX) <= 8) {
                 targetHz = s.frequencyHz;
+                // The spot's call goes to the logger too (Log4OM, when switched on).
+                if (s.callsign) sendCallToLogger(s.callsign);
                 break;
             }
         }
