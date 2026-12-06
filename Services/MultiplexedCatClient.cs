@@ -58,6 +58,12 @@ namespace Yaesu_Web_Control.Services
             return _multiplexer.SendWithoutReplyAsync(command, cancellationToken);
         }
 
+        public Task SendSetAsync(string command, string clientId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogDebug("[set] {Command}", command.Trim());
+            return _multiplexer.SendSetAsync(command, cancellationToken);
+        }
+
         // Overload for legacy code (optional)
         public Task<string> SendCommandAsync(string command, CancellationToken cancellationToken = default)
             => SendCommandAsync(command, DefaultClientId, cancellationToken);
