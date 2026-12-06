@@ -68,12 +68,15 @@ namespace Yaesu_Web_Control.Services
         /// <param name="ifShiftHz">IF shift in Hz, signed.</param>
         /// <param name="cwPitchHz">CW pitch in Hz; anything not positive falls back to 700.</param>
         /// <param name="dataShiftHz">The DATA SHIFT (SSB) menu (EX010405) in Hz; DATA-L/U only.</param>
+        /// <param name="rttyShiftHz">The radio's RTTY SHIFT FREQ in Hz; FT-991A RTTY only.</param>
+        /// <param name="dataOffsetHz">The radio's menu 064 OTHER DISP in OTHERS, 0 in PSK; FT-991A DATA only.</param>
         public static int LoSlideHz(string? model, string? mode, int? ifWidthHz, int ifShiftHz, int cwPitchHz,
-                                    int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
+                                    int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
+                                    int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             if (model is null || RadioCapabilities.SdrIfOutHz(model, "A") is null) return 0;
 
-            if (model == "FT-991A") return LoSlideHz991A(mode, offsets);
+            if (model == "FT-991A") return LoSlideHz991A(mode, offsets, ifShiftHz, rttyShiftHz, dataOffsetHz);
 
             string m     = (mode ?? "").ToUpperInvariant();
             int    pitch = cwPitchHz > 0 ? cwPitchHz : DefaultCwPitchHz;
@@ -99,20 +102,31 @@ namespace Yaesu_Web_Control.Services
         }
 
         /// <summary>
-        /// Audio frequency the FT-991A's SSB dial sits from the 69.450 MHz tap,
-        /// owner-confirmed: the dial appears at IF OUT + 1500 Hz in LSB and
-        /// IF OUT - 1500 Hz in USB (the tap is spectrally inverted). Must match
+        /// Where the FT-991A's SSB dial sits from the 69.450 MHz tap, in the raw
+        /// (unflipped) IF: a signal at the dial frequency appears at IF OUT + 1500 Hz
+        /// in USB and IF OUT - 1500 Hz in LSB, the same signs as the FTdx101 (the tap
+        /// is spectrally inverted, so the passband runs down from the dial in USB).
+        /// Must match
         /// SSB_CARRIER_POINT_HZ_991 in if-out-offset.js.
         /// </summary>
         public const int SsbCarrierPointHz991 = 1500;
 
         /// <summary>
-        /// RTTY-L/U dial offset from IF OUT at the radio's default 170 Hz shift,
-        /// the same in both sidebands: about -(shift / 2 + 20 Hz) on the owner's
-        /// bench (-105 Hz at 170, -445 Hz at 850). Other shifts are set in
-        /// Settings. Must match RTTY_OFFSET_HZ_991 in if-out-offset.js.
+        /// The radio's own default RTTY SHIFT FREQ, used until the radio has been
+        /// asked. Must match RTTY_SHIFT_DEFAULT_HZ_991 in if-out-offset.js.
         /// </summary>
-        public const int RttyOffsetHz991 = -105;
+        public const int RttyShiftDefaultHz991 = 170;
+
+        /// <summary>
+        /// RTTY-L/U dial offset from IF OUT, the same in both sidebands:
+        /// -(shift / 2), so -85 Hz at the default 170 Hz shift (the FTdx101's RTTY
+        /// centre is the same). Read on the spectrum at 170, 200, 425 and 850 Hz
+        /// (2026-12-06): -85, -106, -215 and -426 Hz, within 6 Hz of the formula.
+        /// The shift is the radio's RTTY SHIFT FREQ (menu 100), which the page reads
+        /// when RTTY is entered. A box in Settings still overrides it. Must match
+        /// rttyOffset991 in if-out-offset.js.
+        /// </summary>
+        public static int RttyOffset991(int shiftHz) => -((shiftHz > 0 ? shiftHz : RttyShiftDefaultHz991) / 2);
 
         /// <summary>
         /// How close the SDR's set centre must be to the FT-991A's 69.450 MHz
@@ -136,23 +150,44 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>
         /// FT-991A built-in default for the dial's position from IF OUT, by mode,
-        /// measured by the owner on the 69.450 MHz tap (the tap is inverted, so
-        /// the signs are the opposite of the FTdx101 rows above). DATA follows
-        /// SSB while menu 064 OTHER DISP is 0; 064 moves it 1:1, so the operator
-        /// adds it in Settings (<see cref="IfModeOffsets"/>). CW sits on the dial
-        /// whatever menu 059 says. IF shift is not applied.
+        /// measured by the owner on the 69.450 MHz tap as raw IF frequencies (not
+        /// flipped; above IF OUT is positive, the same signs as the FTdx101 rows
+        /// above). DATA-L/U sit on the dial (0) in PSK (menu 062, the factory
+        /// setting) and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK
+        /// TONE and 065 OTHER SHIFT say (recorded on the IF OUT 2026-12-05). In
+        /// OTHERS, 064 moves them 1:1, + in DATA-U and - in DATA-L; <paramref name="dataOffsetHz"/>
+        /// is that value (menu 064 in OTHERS, 0 in PSK), which the page reads from
+        /// the radio. A box in Settings (<see cref="IfModeOffsets"/>) still wins. CW
+        /// sits on the dial whatever menu 059 or the pitch says. These are the
+        /// offsets at IF SHIFT 0; <see cref="LoSlideHz"/> adds the shift.
         /// </summary>
-        public static int Default991A(string? mode) =>
+        public static int Default991A(string? mode, int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0) =>
             (mode ?? "").ToUpperInvariant() switch
             {
-                "LSB" or "DATA-L" =>  SsbCarrierPointHz991,
-                "USB" or "DATA-U" => -SsbCarrierPointHz991,
-                "RTTY-L" or "RTTY-U" => RttyOffsetHz991,
+                "LSB" => -SsbCarrierPointHz991,
+                "USB" =>  SsbCarrierPointHz991,
+                "RTTY-L" or "RTTY-U" => RttyOffset991(rttyShiftHz),
+                "DATA-U" =>  dataOffsetHz,
+                "DATA-L" => -dataOffsetHz,
                 _ => 0,   // CW, AM, FM
             };
 
-        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets) =>
-            offsets?.For(mode) ?? Default991A(mode);
+        /// <summary>
+        /// The dial's position from IF OUT: the mode's offset at IF SHIFT 0
+        /// (Settings, else <see cref="Default991A"/>) plus the radio's IF SHIFT,
+        /// which moves it 1:1 in the sideband's direction in SSB, CW, DATA and
+        /// RTTY and not at all in AM and FM (recorded on the 5 MHz BPM carrier,
+        /// 2026-12-06, at +-500 and +-600 Hz; the IF width and CW pitch do not
+        /// matter).
+        /// </summary>
+        private static int LoSlideHz991A(string? mode, IfModeOffsets? offsets, int ifShiftHz, int rttyShiftHz, int dataOffsetHz)
+        {
+            string m    = (mode ?? "").ToUpperInvariant();
+            int    dial = offsets?.For(mode) ?? Default991A(mode, rttyShiftHz, dataOffsetHz);
+            int    side = m is "LSB" or "DATA-L" or "CW-L" or "RTTY-L" ? -1 : 1;
+            bool   moves = m is "LSB" or "USB" or "DATA-L" or "DATA-U" or "CW-L" or "CW-U" or "RTTY-L" or "RTTY-U";
+            return moves ? dial + side * ifShiftHz : dial;
+        }
 
         /// <summary>
         /// The IF frequency the dial sits at in this receiver's IF OUT, for
@@ -164,12 +199,13 @@ namespace Yaesu_Web_Control.Services
         /// the same way.
         /// </summary>
         public static long? DialIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
-                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
+                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
+                                     int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             if (RadioCapabilities.SdrIfOutHz(model, vfo) is not long ifOut) return null;
             int? widthHz = YaesuIfWidth.HzForCode(model, mode, ifWidthCode);
             int  pitchHz = 300 + Math.Clamp(cwPitchCode, 0, 75) * 10;
-            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz, offsets);
+            return ifOut + LoSlideHz(model, mode, widthHz, ifShiftHz, pitchHz, dataShiftHz, offsets, rttyShiftHz, dataOffsetHz);
         }
 
         /// <summary>
@@ -183,13 +219,14 @@ namespace Yaesu_Web_Control.Services
         /// same point. Null when the model's IF OUT has not been measured.
         /// </summary>
         public static long? ViewIfHz(string model, string vfo, string? mode, string? ifWidthCode, int ifShiftHz, int cwPitchCode,
-                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null)
+                                     int dataShiftHz = SsbCarrierPointHz101, IfModeOffsets? offsets = null,
+                                     int rttyShiftHz = RttyShiftDefaultHz991, int dataOffsetHz = 0)
         {
             // The FTdx101 holds its DATA filter centre still at the IF OUT. The
             // FT-991A has no such measurement, so it views the dial in every mode.
             if (model != "FT-991A" && (mode ?? "").ToUpperInvariant() is "DATA-L" or "DATA-U")
                 return RadioCapabilities.SdrIfOutHz(model, vfo);
-            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz, offsets);
+            return DialIfHz(model, vfo, mode, ifWidthCode, ifShiftHz, cwPitchCode, dataShiftHz, offsets, rttyShiftHz, dataOffsetHz);
         }
     }
 }

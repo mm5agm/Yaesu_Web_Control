@@ -20,7 +20,7 @@ namespace YaesuWebControl.Tests
         [InlineData("RTTY_CENTRE_HZ_101", YaesuIfOutOffset.RttyCentreHz101)]
         [InlineData("CW_MAX_SLIDE_WIDTH_HZ_101", YaesuIfOutOffset.CwMaxSlideWidthHz101)]
         [InlineData("SSB_CARRIER_POINT_HZ_991", YaesuIfOutOffset.SsbCarrierPointHz991)]
-        [InlineData("RTTY_OFFSET_HZ_991", YaesuIfOutOffset.RttyOffsetHz991)]
+        [InlineData("RTTY_SHIFT_DEFAULT_HZ_991", YaesuIfOutOffset.RttyShiftDefaultHz991)]
         [InlineData("IF_TAP_WINDOW_HZ_991", YaesuIfOutOffset.IfTapWindowHz991)]
         public void The_constants_match_the_browser_copy(string name, int expected)
         {
@@ -109,20 +109,107 @@ namespace YaesuWebControl.Tests
 
         // Pitch code 40 = 700 Hz (300 + 40 * 10).
         [Theory]
-        [InlineData("LSB",     1500)]   // the tap is inverted: LSB dial sits above IF OUT...
-        [InlineData("USB",    -1500)]   // ...and USB below. Opposite sign to the FTdx101.
-        [InlineData("DATA-L",  1500)]   // menu 064 = 0: as SSB
-        [InlineData("DATA-U", -1500)]
-        [InlineData("RTTY-L",  -105)]   // 170 Hz shift, both sidebands
-        [InlineData("RTTY-U",  -105)]
+        [InlineData("LSB",    -1500)]   // a signal at the dial appears below IF OUT in LSB...
+        [InlineData("USB",     1500)]   // ...and above it in USB, as on the FTdx101.
+        [InlineData("DATA-L",     0)]   // on the dial with menu 064 = 0, whatever 063 and 065 say
+        [InlineData("DATA-U",     0)]
+        [InlineData("RTTY-L",   -85)]   // 170 Hz shift, both sidebands
+        [InlineData("RTTY-U",   -85)]
         [InlineData("CW-L",       0)]   // on the dial whatever menu 059 says
         [InlineData("CW-U",       0)]
         [InlineData("AM",         0)]
         [InlineData("FM",         0)]
-        public void The_991A_defaults_ignore_IF_shift_width_and_pitch(string mode, int expected)
+        public void The_991A_defaults_ignore_width_and_pitch(string mode, int expected)
         {
-            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 300, 700));
-            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 300, 40));
+            foreach (var (width, code, pitch) in new[] { (2400, "0", 700), (500, "10", 300), (3000, "17", 1050) })
+            {
+                Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, width, 0, pitch));
+                Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, code, 0, (pitch - 300) / 10));
+            }
+        }
+
+        // The 991A's IF SHIFT moves the carrier 1:1 in the sideband's direction in
+        // SSB, CW, DATA and RTTY and not at all in AM and FM (recorded on the 5 MHz
+        // BPM carrier on 2026-12-06 at +-500 and +-600 Hz, at every IF width).
+        [Theory]
+        [InlineData("USB",      600,  2100)]
+        [InlineData("USB",     -600,   900)]
+        [InlineData("LSB",      600, -2100)]
+        [InlineData("LSB",     -600,  -900)]
+        [InlineData("CW-U",     500,   500)]
+        [InlineData("CW-L",     500,  -500)]
+        [InlineData("DATA-U",   500,   500)]
+        [InlineData("DATA-L",   500,  -500)]
+        [InlineData("RTTY-U",   500,   415)]
+        [InlineData("RTTY-L",   500,  -585)]
+        [InlineData("AM",       500,     0)]
+        [InlineData("FM",       500,     0)]
+        [InlineData("DATA-FM",  500,     0)]
+        [InlineData("C4FM",     500,     0)]
+        public void The_991A_IF_shift_moves_the_dial_with_the_sideband(string mode, int shift, int expected)
+        {
+            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, shift, 700));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", shift, 40));
+        }
+
+        [Fact]
+        public void The_991A_IF_shift_adds_to_a_Settings_value()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = 1500, DataL = -1500 };
+            Assert.Equal(2000,  YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 500, 700, offsets: o));
+            Assert.Equal(-2000, YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-L", 2400, 500, 700, offsets: o));
+        }
+
+        // The DATA default follows menu 064 OTHER DISP when menu 062 is OTHERS (the page
+        // passes 0 in PSK): + in DATA-U, - in DATA-L, IF SHIFT on top; a Settings value
+        // still wins, and no other mode looks at it.
+        [Theory]
+        [InlineData("DATA-U",  1500,    0,  1500)]
+        [InlineData("DATA-L",  1500,    0, -1500)]
+        [InlineData("DATA-U", -3000,    0, -3000)]
+        [InlineData("DATA-L", -3000,    0,  3000)]
+        [InlineData("DATA-U",  1500,  500,  2000)]
+        [InlineData("DATA-L",  1500,  500, -2000)]
+        [InlineData("DATA-U",     0,    0,     0)]
+        [InlineData("USB",     1500,    0,  1500)]   // SSB keeps its 1500
+        [InlineData("CW-U",    1500,    0,     0)]
+        [InlineData("DATA-FM", 1500,    0,     0)]
+        public void The_991A_DATA_default_follows_menu_064(string mode, int dataOffsetHz, int shift, int expected)
+        {
+            Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, shift, 700, dataOffsetHz: dataOffsetHz));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", shift, 40, dataOffsetHz: dataOffsetHz));
+            Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", mode, "0", shift, 40, dataOffsetHz: dataOffsetHz));
+        }
+
+        [Fact]
+        public void A_Settings_DATA_value_beats_menu_064()
+        {
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = 300, DataL = -300 };
+            Assert.Equal(300,  YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o, dataOffsetHz: 1500));
+            Assert.Equal(-300, YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-L", 2400, 0, 700, offsets: o, dataOffsetHz: 1500));
+        }
+
+        // The RTTY filter sits -(shift / 2) from IF OUT, so the default follows the
+        // radio's RTTY SHIFT FREQ (170 / 200 / 425 / 850 Hz); an unknown or zero shift
+        // falls back to the radio's default 170 Hz.
+        [Theory]
+        [InlineData(170,  -85)]
+        [InlineData(200, -100)]
+        [InlineData(425, -212)]
+        [InlineData(850, -425)]
+        [InlineData(0,    -85)]
+        public void The_991A_RTTY_default_follows_the_radios_shift(int shiftHz, int expected)
+        {
+            foreach (var mode in new[] { "RTTY-L", "RTTY-U" })
+            {
+                Assert.Equal(expected, YaesuIfOutOffset.LoSlideHz("FT-991A", mode, 2400, 0, 700, rttyShiftHz: shiftHz));
+                Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, "0", 0, 40, rttyShiftHz: shiftHz));
+                Assert.Equal(69_450_000 + expected, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", mode, "0", 0, 40, rttyShiftHz: shiftHz));
+            }
+            // Only RTTY follows it; a Settings value still wins.
+            Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, rttyShiftHz: shiftHz));
+            var o = new Yaesu_Web_Control.Models.IfModeOffsets { RttyL = -90 };
+            Assert.Equal(-90, YaesuIfOutOffset.LoSlideHz("FT-991A", "RTTY-L", 2400, 0, 700, offsets: o, rttyShiftHz: shiftHz));
         }
 
         [Fact]
@@ -132,7 +219,7 @@ namespace YaesuWebControl.Tests
             Assert.Equal(-1400, YaesuIfOutOffset.LoSlideHz("FT-991A", "USB", 2400, 0, 700, offsets: o));
             Assert.Equal(0,     YaesuIfOutOffset.LoSlideHz("FT-991A", "DATA-U", 2400, 0, 700, offsets: o));
             Assert.Equal(-650,  YaesuIfOutOffset.LoSlideHz("FT-991A", "CW-U", 2400, 0, 700, offsets: o));
-            Assert.Equal(1500,  YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
+            Assert.Equal(-1500, YaesuIfOutOffset.LoSlideHz("FT-991A", "LSB", 2400, 0, 700, offsets: o));   // untouched
             Assert.Equal(69_450_000 - 1400, YaesuIfOutOffset.DialIfHz("FT-991A", "A", "USB", "0", 0, 40, offsets: o));
             // The overrides belong to the 991A; another model ignores them.
             Assert.Equal(1500, YaesuIfOutOffset.LoSlideHz("FTdx101MP", "USB", 2400, 0, 700, offsets: o));
@@ -144,7 +231,7 @@ namespace YaesuWebControl.Tests
             var o = new Yaesu_Web_Control.Models.IfModeOffsets { DataU = -1000, DataL = 1000 };
             Assert.Equal(69_450_000 - 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40, offsets: o));
             Assert.Equal(69_450_000 + 1000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-L", "0", 0, 40, offsets: o));
-            Assert.Equal(69_450_000 - 1500, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
+            Assert.Equal(69_450_000, YaesuIfOutOffset.ViewIfHz("FT-991A", "A", "DATA-U", "0", 0, 40));
         }
 
         [Theory]

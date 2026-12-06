@@ -3829,7 +3829,11 @@ namespace Yaesu_Web_Control.Controllers
 
                 var shift = await ReadExValueAsync(addr.ShiftFreq);
                 var shiftHz = RttyToneMap.ShiftHzFromCode(shift);
-                if (shiftHz.HasValue) { resp.ShiftHz = shiftHz.Value; resp.FromRadio = true; }
+                if (shiftHz.HasValue)
+                {
+                    resp.ShiftHz = shiftHz.Value; resp.FromRadio = true;
+                    _radioStateService.RttyShiftHz = shiftHz.Value;
+                }
 
                 if (addr.PolarityRx != null)
                 {
@@ -3860,6 +3864,7 @@ namespace Yaesu_Web_Control.Controllers
             var settings   = await _settingsService.GetSettingsAsync();
             var radioModel = settings.RadioModel ?? "";
             bool is101 = radioModel is "FTdx101MP" or "FTdx101D";
+            if (radioModel == "FT-991A") return await ReadDataOffset991Async(radioModel);
             if (!is101)
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
 
@@ -3880,6 +3885,46 @@ namespace Yaesu_Web_Control.Controllers
             {
                 _logger.LogError(ex, "Error reading DATA SHIFT");
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        // FT-991A: where a DATA signal sits from the dial on the IF OUT. Menu 062
+        // DATA MODE = OTHERS (1) puts it at menu 064 OTHER DISP, 1:1; PSK (0)
+        // leaves it on the dial (measured 2026-12-06, see docs). The page applies
+        // + in DATA-U and - in DATA-L; the server keeps the value for the SDR crop.
+        private async Task<IActionResult> ReadDataOffset991Async(string radioModel)
+        {
+            int current = _radioStateService.DataOffsetHz;
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                var mode = await ReadExValueAsync("062");
+                if (mode is "0" or "1")
+                {
+                    int hz = 0;
+                    bool ok = mode == "0";   // PSK: on the dial, whatever 064 says
+                    if (!ok)
+                    {
+                        var disp = await ReadExValueAsync("064");
+                        ok = int.TryParse(disp, System.Globalization.NumberStyles.AllowLeadingSign,
+                                          System.Globalization.CultureInfo.InvariantCulture, out hz)
+                             && hz >= -3000 && hz <= 3000;
+                    }
+                    if (ok)
+                    {
+                        _radioStateService.DataOffsetHz = hz;
+                        return Ok(new { radioModel, fromRadio = true, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = hz });
+                    }
+                }
+                return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = current });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error reading DATA offset");
+                return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = current });
             }
             finally { _requestSemaphore.Release(); }
         }

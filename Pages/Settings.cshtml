@@ -2584,12 +2584,16 @@
                             }
                         </div>
                         <div class="form-text">
-                            FT-991A with an IF tap only. Where the dial sits in the SDR stream, relative to
-                            the IF OUT frequency; blank uses the default. Defaults on the 69.450 MHz tap
-                            (inverted): LSB and DATA-L +1500, USB and DATA-U −1500, RTTY −105,
-                            CW, AM and FM 0. Menu 064 OTHER DISP (SSB) moves the DATA position 1:1, so add it
-                            to the DATA value. RTTY is −(shift / 2 + 20) Hz: change it with menu 100
-                            RTTY SHIFT FREQ (−445 at 850 Hz).
+                            FT-991A with an IF tap only. Where a signal at the dial frequency sits in the raw IF, relative to
+                            the IF OUT frequency (positive = above it); blank uses the default. Defaults on the
+                            69.450 MHz tap (inverted): USB +1500, LSB -1500, RTTY -(shift / 2), DATA-U +064 and DATA-L -064 in OTHERS, CW, AM, FM and DATA in PSK 0.
+                            With menu 062 DATA MODE at OTHERS, menu 064 OTHER DISP (SSB) moves the DATA position
+                            1:1 (+ in DATA-U, - in DATA-L): the page reads 064 from the radio when a VFO enters
+                            DATA-U or DATA-L, and a value entered here overrides it (064 at +1500 is DATA-U +1500 and
+                            DATA-L -1500). Menus 063 PSK TONE and 065 OTHER SHIFT do not move it. These are the
+                            values at IF SHIFT 0; the radio's IF SHIFT is added on top in SSB, CW, DATA and RTTY.
+                            RTTY follows the radio's menu 100 RTTY SHIFT FREQ, which is read when RTTY is
+                            entered: -85 at 170 Hz, -425 at 850 Hz (read on the spectrum within 6 Hz of that).
                         </div>
                     </div>
                     <div class="mb-3">

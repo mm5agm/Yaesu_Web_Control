@@ -634,6 +634,18 @@ namespace Yaesu_Web_Control.Services
         private int _dataShiftHz = 1500;
         public int DataShiftHz { get => _dataShiftHz; set => SetField(ref _dataShiftHz, value); }
 
+        // RTTY SHIFT FREQ menu, Hz. The FT-991A's IF OUT puts an RTTY signal
+        // -(shift / 2) from the dial, so the spectrum follows it. Read on demand
+        // by GET api/cat/rtty; 170 is the radio's default.
+        private int _rttyShiftHz = 170;
+        public int RttyShiftHz { get => _rttyShiftHz; set => SetField(ref _rttyShiftHz, value); }
+
+        // FT-991A: where the IF OUT puts a DATA signal relative to the dial, Hz,
+        // before the sideband sign. Menu 064 OTHER DISP while menu 062 DATA MODE
+        // is OTHERS, 0 in PSK. Read on demand by GET api/cat/datashift.
+        private int _dataOffsetHz;
+        public int DataOffsetHz { get => _dataOffsetHz; set => SetField(ref _dataOffsetHz, value); }
+
         // RF Gain per VFO: 0–255 (RG command)
         private int _rfGainA = 255;
         public int RfGainA { get => _rfGainA; set => SetField(ref _rfGainA, value); }
