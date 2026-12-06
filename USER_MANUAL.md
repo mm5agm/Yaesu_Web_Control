@@ -72,6 +72,7 @@
    - 9.7 [Propagation](#97-propagation)
    - 9.8 [Callsign Lookup](#98-callsign-lookup)
    - 9.9 [QSO Recorder](#99-qso-recorder)
+   - 9.10 [Rotator](#910-rotator)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -2936,7 +2937,7 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 - **States and provinces** (*new in v2.5.6-pre52*): zoom in and the borders of the US states, Canadian provinces, Australian states and the regions of Russia, Brazil, China, India, Indonesia and South Africa appear, with their abbreviations (TX, ON, NSW), then their full names as you zoom in further. **States** at the top hides or shows them.
 - **Grid squares** (*new in v2.5.6-pre52*): **Grid** at the top shows the Maidenhead grid: fields (FN, IO) on the whole map, squares (FN31) as you zoom in, then subsquares (FN31pr) when zoomed right in. It starts off; the page remembers your choice.
 - **One whole world** (*new in v2.5.6-pre50*): the map opens with exactly one world across the window, centred on you, and keeps it fitted when you resize the window or the right-hand side. On a very wide window, such as a wide second monitor, it zooms out a little so that everything from Svalbard down to Cape Horn fits top to bottom, so South Africa, Australia and South America are never cut off (*v2.5.6-pre52*). The map then repeats at the left and right edges, spots included. The mouse wheel and the **+** and **−** buttons zoom in small steps. Pan or zoom, and the page opens on that view next time. **World** at the top brings back the whole world.
-- **No spots yet** (*new in v2.5.6-pre52*): if PSK Reporter has nothing for your callsign in the last 24 hours, a notice on the map says so, instead of leaving an empty world. Spots appear as soon as they arrive: **Heard me** when someone hears you transmit, **I heard** as soon as WSJT-X decodes a station whose grid is known (see **How quickly spots appear** below). PSK Reporter's history sometimes runs behind: it may know when you were last heard but send no spots. If it gives that time, the notice shows it.
+- **No spots yet** (*new in v2.5.6-pre52*): while the page waits for the first spots, a notice on the map says so and why it can take a few minutes: stations that hear you send their spots to PSK Reporter in batches, usually every 5 minutes, and PSK Reporter allows one history query every 5 minutes, so **Heard me** loads first and **I heard** about 5 minutes later. If PSK Reporter has nothing for your callsign in the last 24 hours, the notice says that too, instead of leaving an empty world. Spots appear as soon as they arrive: **Heard me** when someone hears you transmit, **I heard** as soon as WSJT-X decodes a station whose grid is known (see **How quickly spots appear** below). PSK Reporter's history sometimes runs behind: it may know when you were last heard but send no spots. If it gives that time, the notice shows it.
 
 **The list** (right-hand side): **Who**, **Band**, **SNR**, **Distance** and **Time UTC**, newest first. Click a column heading to sort by it, and again to reverse it. Click a row to go to that station on the map. **List** at the top hides or shows it.
 
@@ -2967,9 +2968,15 @@ Drag the bar between the map and the right-hand side to resize them.
 
 The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**), and the tooltip says who it is working, for example "In QSO with DL1ABC", so nothing depends on the colour alone. This needs WSJT-X (or WS, JTDX) connected over the UDP link; PSK Reporter doesn't say what a station was doing.
 
-**Colours** (*new in v2.5.6-pre52*): click **Colours** at the top to change the colour of any kind of spot. Your colours are kept in that browser. **Standard colours** puts them back. The standard colours were picked to stay apart for people with red-green or blue-yellow colour blindness, as well as for normal sight.
+**Colours** (*new in v2.5.6-pre52*): click **Colours** at the top to change the colour of any kind of spot. Your colours are kept in that browser. **Standard colours** puts them back. All six colours are always listed. The four for what decoded stations are doing (calling CQ, calling you, in a QSO, sent 73) only show on the map when your callsign comes from WSJT-X; until then the box says so. The standard colours were picked to stay apart for people with red-green or blue-yellow colour blindness, as well as for normal sight.
 
 **Calling a station** (*new in v2.5.6-pre52*): **double-click** a station you decoded, on the map or in the list, to call it straight away. A single click opens its popup with a **Call** button, which does the same. Either way, it does the same as double-clicking that station's last decode in WSJT-X's Band Activity: WSJT-X sets up the QSO and, if **Enable Tx** is on (or its settings turn it on), **starts transmitting** on the next period. If the station is **In QSO**, the button says "Call anyway": it's better manners to wait for its 73. A double-click calls an In QSO station too, so check its colour first. WSJT-X can answer only a decode still in its Band Activity window, and YWC won't send a call for a decode older than 30 minutes. If WSJT-X doesn't start calling, double-click the station in WSJT-X instead. Stations seen only through PSK Reporter have no Call button.
+
+**Propagation and Lookup on the map** (*new in v2.5.7-pre6*): **Propagation** and **Lookup** at the top open those pages ([9.7](#97-propagation), [9.8](#98-callsign-lookup)) in a panel over the map, so they no longer need windows of their own. Drag a panel by its title to move it, and drag its bottom right corner to resize it. **Close** hides it. **Pop out** moves it to a window of its own, for another monitor; **Back to Spot Map** in that window puts it back in the panel. The page remembers which panels were open and where.
+
+**Station details** (*new in v2.5.7-pre6*): **right-click** a station, on the map, in the list or in Best DX, and the **Lookup** panel opens with that station looked up: name, QTH, grid, distance and beam heading. If Lookup is popped out, its window looks the station up and comes to the front.
+
+**Rotator setup** (*new in v2.5.7-pre6*): **Rotator setup** at the top opens the **Rotator** tab of Settings, to choose the rotator's COM port ([9.10](#910-rotator)). Once a rotator is set up, click a station for the **Turn rotator** buttons.
 
 **Notes:**
 
@@ -2981,9 +2988,9 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 
 *New in v2.5.7-pre5.*
 
-The Propagation page shows the solar and band-condition figures from N0NBH's free feed at [hamqsl.com](https://www.hamqsl.com/solar.html), the numbers behind the familiar solar banner. It is made for a second monitor or a quick look. Open it from **Propagation** in the Radio page menu (under **RECEIVE**), or in the Classic page's menu bar; it opens in a new window.
+The Propagation page shows the solar and band-condition figures from N0NBH's free feed at [hamqsl.com](https://www.hamqsl.com/solar.html), the numbers behind the familiar solar banner. It is made for a second monitor or a quick look. Open it from **Propagation** at the top of the **Spot Map** ([9.6](#96-spot-map-psk-reporter)); it opens in a panel over the map, and **Pop out** moves it to a window of its own. (*v2.5.7-pre6: it is no longer in the Radio page menu or the Classic menu bar.*)
 
-**The tiles** show each figure with a few words on what it means:
+**The figures table** shows each figure, its value now, and a few words on what it means:
 
 - **Solar flux (SFI)**: higher is better for the high bands. Under 80, 10 m and 12 m are mostly closed; over 170, 10 m and even 6 m F2 are possible.
 - **K index** and **A index**: how disturbed the Earth's magnetic field is. Low is quiet; a K of 5 or more is a storm (G1 to G5), which hurts HF, especially on polar paths.
@@ -3005,7 +3012,7 @@ The Propagation page shows the solar and band-condition figures from N0NBH's fre
 
 *New in v2.5.7-pre5.*
 
-The Callsign Lookup page tells you who a station is and where to point the beam. Open it from **Callsign Lookup** in the Radio page menu (under **RECEIVE**), or **Lookup** in the Classic page's menu bar; it opens in a new window.
+The Callsign Lookup page tells you who a station is and where to point the beam. Open it from **Lookup** at the top of the **Spot Map** ([9.6](#96-spot-map-psk-reporter)); it opens in a panel over the map, and **Pop out** moves it to a window of its own. **Right-click** a station on the Spot Map to look it up straight away. (*v2.5.7-pre6: it is no longer in the Radio page menu or the Classic menu bar.*)
 
 Type a callsign and press **Look up** (or Enter). You always get, with no account and no internet:
 
@@ -3054,6 +3061,36 @@ Your recordings are listed under the Record button, newest first. Play one in th
 - When the folder passes 5 GB, YWC deletes the oldest recordings when you start a new one. Move any you want to keep somewhere else.
 - The files are mono, 48 kHz, 16-bit: about 5.5 MB a minute.
 - Another page can fill in the call with `/recorder?call=G4ABC`.
+
+### 9.10 Rotator
+
+*New in v2.5.7-pre5. Testers wanted: it has been tested with a simulated controller, not yet with a real rotator.*
+
+The Rotator page shows where your beam points and turns it, through a **Yaesu GS-232A or GS-232B** rotator controller on a COM port, or a box that copies one (ERC and many other rotator interfaces). Open it from **Rotator** in the Radio page menu (under **SETUP**, *moved in v2.5.7-pre6*), or **Rotator** in the Classic page's menu bar; it opens in a new window.
+
+**Setting it up:** open **Settings** and its **Rotator** tab (*new in v2.5.7-pre6*), or press **Rotator setup** on the Spot Map, or the **Settings, Rotator** link under **Setup** on the Rotator page. Choose the controller's **COM port** and **baud rate** (GS-232 is usually 9600) and press **Save rotator port**. It saves at once; you don't need **Save Settings**. Close PSTRotator, HRD Rotator or any other program using that port first. The radio's own CAT port is greyed out and can't be chosen. Then type **Your grid** under **Setup** on the Rotator page, for headings to a callsign; it is shared with the Callsign Lookup page.
+
+Saving only reads the heading. **The rotator turns only when you press a Turn button.**
+
+- The compass shows the beam heading as a white needle, and where it is turning to as a dashed orange line. The heading is read once a second.
+- **Turn to**: type a bearing (0-359, or a compass point such as NE) and press **Turn**, or press one of the eight compass point buttons.
+- **STOP** (or the Esc key anywhere on the page) stops the rotator at once.
+- **Point at a station**: type a callsign and press **Find heading**. The page shows the country and distance, and two buttons: **short path** and **long path**. Press one to turn. With a callbook set up ([§9.8](#98-callsign-lookup)) the heading uses the station's own grid; without one, the middle of its country.
+
+Once a rotator is set up:
+
+- The Callsign Lookup page has **Turn rotator** and **Long path** buttons on each result.
+- Each DX spot in the DX Spots list has a small compass button beside the callsign. It opens the Rotator page with that station's headings; press short or long path there to turn.
+- On the **Spot Map**, click a station's dot for **Turn rotator** and **Long path** buttons. Its hover text shows the beam heading, short and long path, with or without a rotator.
+- Click any empty part of the Spot Map for the same buttons, with the heading to that spot on the map. Use it for a station that isn't on the map, or to aim at the right part of a big country when a station only has an approximate position (a dashed ring).
+
+**Notes:**
+
+- YWC sends only three GS-232 commands: **C** (read the heading), **M** (turn to a heading) and **S** (stop).
+- The port and baud rate are kept in rotator.json in YWC's settings folder. Choose **None** to turn rotator control off and free the port.
+- If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
+- On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.
+- Another page can open the Rotator page for a station with `/rotator?call=G4ABC`. It shows the headings; it never turns by itself.
 
 ---
 

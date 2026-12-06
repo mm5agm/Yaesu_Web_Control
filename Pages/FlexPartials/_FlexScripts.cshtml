@@ -563,6 +563,8 @@
             window.dxSpotsPanel = new DxSpotsPanel();
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Yaesu_Web_Control.AppVersion.Current').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'ywc-rotator' })).catch(() => {});
 
             // The CW reader is independent of the SDR and of the cluster: it
             // needs only the audio bridge, which it taps rather than opening a

@@ -18,16 +18,14 @@ const CSS = `
 body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
 .pg { max-width: 760px; margin: 0 auto; padding: 16px; }
 .pg h1 { font-size: 1.3rem; margin: 0 0 4px; }
+/* In a Spot Map panel the panel's title bar names it (popout.js sets rwc-embedded). */
+.rwc-embedded .pg h1 { display: none; }
 .pg .sub { color: #aaa; font-size: .9rem; margin-bottom: 14px; }
-.pg .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
-.pg .tile { background: #1d1d1d; border: 1px solid #333; border-radius: 8px; padding: 10px 12px; }
-.pg .tile .k { color: #aaa; font-size: .85rem; }
-.pg .tile .v { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pg .tile .w { color: #ccc; font-size: .85rem; min-height: 1.2em; }
 .pg table { border-collapse: collapse; width: 100%; margin-bottom: 18px; }
 .pg th, .pg td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #2a2a2a; }
 .pg th { color: #aaa; font-weight: 500; font-size: .9rem; }
-.pg td.c { font-weight: 600; }
+.pg td.c { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg td.w { color: #ccc; }
 .pg .good { color: #4cd964; } .pg .fair { color: #ffcc33; } .pg .poor { color: #ff6b5e; }
 .pg .closed { color: #888; } .pg .open { color: #5ee6d0; } .pg .none { color: #666; }
 .pg .foot { color: #888; font-size: .85rem; }
@@ -41,14 +39,6 @@ function el(tag, cls, text) {
     if (cls) e.className = cls;
     if (text !== undefined && text !== null) e.textContent = text;
     return e;
-}
-
-function tile(label, value, words) {
-    const t = el('div', 'tile');
-    t.setAttribute('role', 'group');
-    t.setAttribute('aria-label', `${label} ${value ?? 'no report'}${words ? ', ' + words : ''}`);
-    t.append(el('div', 'k', label), el('div', 'v', value ?? '–'), el('div', 'w', words || ''));
-    return t;
 }
 
 function render(root, r, error) {
@@ -70,19 +60,32 @@ function render(root, r, error) {
     if (error) pg.append(el('div', 'err', error));
 
     if (r) {
-        const tiles = el('div', 'tiles');
-        tiles.append(
-            tile('Solar flux (SFI)', r.solarFlux, fluxWords(r.solarFlux)),
-            tile('K index', r.kIndex, kIndexWords(r.kIndex)),
-            tile('A index', r.aIndex, r.aIndex == null ? null : (r.aIndex < 10 ? 'quiet' : r.aIndex < 30 ? 'unsettled' : 'disturbed')),
-            tile('X-ray', r.xRay || null, xrayWords(r.xRay)),
-            tile('Sunspots', r.sunspots, null),
-            tile('Solar wind', r.solarWind == null ? null : Math.round(r.solarWind), r.solarWind == null ? null : 'km/s'),
-            tile('Bz', r.magneticField, r.magneticField == null ? null : (r.magneticField < -5 ? 'southward: storms likelier' : 'nT')),
-            tile('Noise', r.signalNoise || null, r.geomagField ? r.geomagField.toLowerCase().replace(/^vr\b/, 'very') : null),
-        );
-        if (r.muf) tiles.append(tile('MUF', r.muf, 'MHz'));
-        pg.append(tiles);
+        // The solar figures as a table, like the band conditions below
+        // (Colin, 2026-12-04: rows read better than the old tiles).
+        const t = el('table', 'figs');
+        const cap = el('caption', null, 'Solar and geomagnetic figures');
+        cap.style.textAlign = 'left'; cap.style.color = '#aaa'; cap.style.padding = '0 0 6px';
+        t.append(cap);
+        const head = el('tr');
+        head.append(el('th', null, 'Figure'), el('th', null, 'Now'), el('th', null, 'Meaning'));
+        const thead = el('thead'); thead.append(head); t.append(thead);
+        const tb = el('tbody');
+        const row = (label, value, words) => {
+            const tr = el('tr');
+            tr.append(el('td', null, label), el('td', 'c', value ?? '–'), el('td', 'w', words || ''));
+            tb.append(tr);
+        };
+        row('Solar flux (SFI)', r.solarFlux, fluxWords(r.solarFlux));
+        row('K index', r.kIndex, kIndexWords(r.kIndex));
+        row('A index', r.aIndex, r.aIndex == null ? null : (r.aIndex < 10 ? 'quiet' : r.aIndex < 30 ? 'unsettled' : 'disturbed'));
+        row('X-ray', r.xRay || null, xrayWords(r.xRay));
+        row('Sunspots', r.sunspots, null);
+        row('Solar wind', r.solarWind == null ? null : `${Math.round(r.solarWind)} km/s`, null);
+        row('Bz', r.magneticField == null ? null : `${r.magneticField} nT`, r.magneticField == null ? null : (r.magneticField < -5 ? 'southward: storms likelier' : null));
+        row('Noise', r.signalNoise || null, r.geomagField ? r.geomagField.toLowerCase().replace(/^vr/, 'very') : null);
+        if (r.muf) row('MUF', `${r.muf} MHz`, null);
+        t.append(tb);
+        pg.append(t);
 
         if (r.bands?.length) {
             const t = el('table');
