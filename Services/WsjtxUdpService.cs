@@ -413,7 +413,7 @@ namespace Yaesu_Web_Control.Services
                     {
                         CallList.Add(decode, DateTime.UtcNow);
                         RememberDecode(decode, DateTime.UtcNow);
-                        HeardList.Add(decode, DialFrequency, WsjtxMode, DeCall, DateTime.UtcNow);
+                        HeardList.Add(decode, WsjtxHeardList.DialFor(DialFrequency, _radioStateService.FrequencyA), WsjtxMode, DeCall, DateTime.UtcNow);
                     }
                     break;
 
