@@ -240,6 +240,12 @@
         /// is the mode that was written. <paramref name="actual"/> is the mode
         /// the radio reports, or null when it gave no usable answer.
         /// </summary>
+        // APF (CO P2=2/3) exists only in CW. Measured on the FTdx101MP
+        // 2026-12-06: "CO120000;" in DATA-U answers "?;", so re-applying APF
+        // after a mode change to anything else only logs a refusal.
+        public static bool ModeHasApf(string? mode) =>
+            mode is not null && mode.StartsWith("CW", StringComparison.OrdinalIgnoreCase);
+
         public static ModeWriteOutcome CheckModeReadback(char code, string? readback, string? radioModel, out string? actual)
         {
             actual = readback is { Length: >= 4 } && readback.StartsWith("MD")

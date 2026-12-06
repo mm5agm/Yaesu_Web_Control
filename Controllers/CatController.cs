@@ -1148,9 +1148,12 @@ namespace Yaesu_Web_Control.Controllers
                         await TrySetAsync($"CO{p1}0000{(contourOn ? 1 : 0)};", "User");
                         await TrySetAsync($"CO{p1}1{cFreq:D4};", "User");
 
-                        int  aVvvv = Math.Max(0, Math.Min(50, (apfHz / 10) + 25));
-                        await TrySetAsync($"CO{p1}2000{(apfOn ? 1 : 0)};", "User");
-                        await TrySetAsync($"CO{p1}3{aVvvv:D4};", "User");
+                        if (CatCommands.ModeHasApf(actualMode))
+                        {
+                            int  aVvvv = Math.Max(0, Math.Min(50, (apfHz / 10) + 25));
+                            await TrySetAsync($"CO{p1}2000{(apfOn ? 1 : 0)};", "User");
+                            await TrySetAsync($"CO{p1}3{aVvvv:D4};", "User");
+                        }
                     }
                 }
 
