@@ -63,4 +63,14 @@ public sealed class ModeWriteTests
         Assert.Equal(CatCommands.ModeWriteOutcome.Applied, CatCommands.CheckModeReadback('E', "MD0E;", "FTdx101MP", out var b));
         Assert.Equal("PSK", b);
     }
+
+    [Theory]
+    [InlineData("CW-U", true)]
+    [InlineData("CW-L", true)]
+    [InlineData("DATA-U", false)]
+    [InlineData("USB", false)]
+    [InlineData("RTTY-L", false)]
+    [InlineData(null, false)]
+    public void ModeHasApf_OnlyInCw(string? mode, bool expected)
+        => Assert.Equal(expected, CatCommands.ModeHasApf(mode));
 }
