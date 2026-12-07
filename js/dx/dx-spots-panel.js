@@ -51,15 +51,21 @@ export class DxSpotsPanel {
      * @param {boolean} [opts.floating=true]  false in the /DxSpots pop-out
      *        window, where the window frame does the moving and sizing: no
      *        header drag, and the main page's saved place is left alone
-     * @param {(hz: number) => void} [opts.tune]  click-to-QSY; defaults to
-     *        the main page's window.radioControl and window.setMode
+     * @param {(hz: number, spotMode: string) => void} [opts.tune]  click-to-QSY;
+     *        defaults to the main page's window.radioControl and window.setMode.
+     *        spotMode is the mode the spot's comment names ('CW', 'FT8', ...)
+     *        or '' when it names none
      * @param {(hz: number) => (string|null)} [opts.autoModeForHz]  the mode to
      *        follow a main-page QSY with, or null for none (the app's band plan)
+     * @param {(hz: number, spotMode: string) => (string|null)} [opts.autoModeForSpot]
+     *        as autoModeForHz, but given the spot's own mode too; used in its
+     *        place when supplied
      */
-    constructor({ floating = true, tune = null, autoModeForHz = null } = {}) {
+    constructor({ floating = true, tune = null, autoModeForHz = null, autoModeForSpot = null } = {}) {
         this._floating       = floating;
         this._autoModeForHz  = autoModeForHz;
-        this._tune           = tune ?? (hz => this._tuneHere(hz));
+        this._autoModeForSpot = autoModeForSpot;
+        this._tune           = tune ?? ((hz, spotMode) => this._tuneHere(hz, spotMode));
         this._spots          = [];
         this._vfoHz          = 0;
         this._showAllBands   = false;
@@ -210,6 +216,12 @@ export class DxSpotsPanel {
         return b ? b.name : '';
     }
 
+    /** The mode the spot's comment names, or '' (no frequency guessing). */
+    _statedModeFromSpot(spot) {
+        const m = (spot.comment || '').match(MODE_RX);
+        return m ? m[1].toUpperCase() : '';
+    }
+
     _modeFromSpot(spot) {
         const m = (spot.comment || '').match(MODE_RX);
         if (m) {
@@ -326,7 +338,8 @@ export class DxSpotsPanel {
             const comment  = this._esc(s.comment || '');
             const spotter  = this._esc(s.spotter || '');
             const callsign = this._esc(s.callsign || '');
-            html += `<tr data-hz="${s.frequencyHz}" data-call="${callsign}">`
+            const stated   = this._statedModeFromSpot(s);
+            html += `<tr data-hz="${s.frequencyHz}" data-call="${callsign}" data-mode="${stated}">`
                   + `<td class="${callCls}">${callsign}${this._beam && callsign
                         ? ` <button type="button" class="dxs-beam" data-call="${callsign}" title="Point the rotator at ${callsign}" aria-label="Point the rotator at ${callsign}">&#129517;</button>` : ''}</td>`
                   + `<td class="dxs-num">${freqStr}</td>`
@@ -351,7 +364,7 @@ export class DxSpotsPanel {
                 if (!tr) return;
                 const hz = parseInt(tr.dataset.hz, 10);
                 if (!hz) return;
-                this._tune(hz);
+                this._tune(hz, tr.dataset.mode || '');
                 if (tr.dataset.call) sendCallToLogger(tr.dataset.call);
             });
             this._rowClickWired = true;
@@ -359,7 +372,7 @@ export class DxSpotsPanel {
     }
 
     /** Click-to-QSY on the main page, through site.js. */
-    _tuneHere(hz) {
+    _tuneHere(hz, spotMode = '') {
         if (!window.radioControl || typeof window.radioControl.setFrequency !== 'function') return;
         window.radioControl.setFrequency('A', hz);
         // Match the spectrum-panel click behaviour — follow the
@@ -367,8 +380,11 @@ export class DxSpotsPanel {
         // an FT8 spot from a phone spot also flips USB→DATA-U.
         // autoModeForHz returns the mode name window.setMode
         // accepts, or null when the operator has turned the
-        // automatic change off in Settings (discussion #169).
-        const targetMode = this._autoModeForHz ? this._autoModeForHz(hz) : null;
+        // automatic change off in Settings (discussion #169). A spot whose
+        // comment names its mode is tuned in that mode, not the band plan's:
+        // a US CW spot at 7.110 stayed LSB in Log4OM (Rick W2JAZ, 2026-12-07).
+        const targetMode = this._autoModeForSpot ? this._autoModeForSpot(hz, spotMode)
+                         : this._autoModeForHz   ? this._autoModeForHz(hz) : null;
         if (targetMode && typeof window.setMode === 'function') {
             try { window.setMode('A', targetMode); } catch { /* ignore */ }
         }
