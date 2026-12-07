@@ -44,6 +44,19 @@ public class SetupWizardRouteTests
         Assert.Contains("<a href='/Settings'", js);
     }
 
+    // Most users never find the tray icon, so Settings has the wizard as the
+    // first thing in its tab row: a link, outside the tab list.
+    [Fact]
+    public void Settings_has_a_setup_wizard_tab_before_the_tabs()
+    {
+        string page = Read("Pages/Settings.cshtml");
+        int link = page.IndexOf("<a href=\"/setup\" id=\"settingsSetupWizardTab\"", StringComparison.Ordinal);
+        int nav = page.IndexOf("<nav id=\"settingsTabs\"", StringComparison.Ordinal);
+        Assert.True(link > 0, "Setup wizard tab missing");
+        Assert.True(nav > link, "the wizard tab comes before the tab list, not inside it");
+        Assert.Contains("<span>Setup wizard</span>", page);
+    }
+
     [Theory]
     [InlineData("Services/SystemTrayService.cs", "new ToolStripMenuItem(\"Setup wizard\"")]
     [InlineData("Services/MacSystemTrayService.cs", "new NativeMenuItem(\"Setup wizard\")")]
