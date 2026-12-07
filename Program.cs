@@ -115,7 +115,7 @@ static string LoadConfiguredUrlHost()
     var path = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
-    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.UrlHost : "localhost";
+    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost"; // same fallback as the running copy
 }
 
 static bool IsPortInUseException(Exception ex)
