@@ -2146,7 +2146,7 @@
             </p>
             @if (Model.RigctldStatus is { } rs)
             {
-                <p class="form-text mb-0" id="rigctldStatus">
+                <p class="form-text mb-2" id="rigctldStatus">
                     @if (rs.Listening)
                     {
                         <span><i class="bi bi-check-circle text-success" aria-hidden="true"></i>&nbsp;Listening on port @Yaesu_Web_Control.Services.RigctldServer.RigctldPort. Programs connected: @rs.Clients.</span>
@@ -2157,6 +2157,16 @@
                     }
                 </p>
             }
+            <div class="mb-2 form-check">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.RigctldAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.RigctldAllowNetwork">Allow rigctld connections from another PC</label>
+                <div class="form-text">Off (default) listens on <code>127.0.0.1</code> only. Enable only on a trusted LAN — rigctld has no authentication and can key the transmitter. Takes effect after restart.</div>
+            </div>
+            <div class="mb-0 form-check">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.WsjtxAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.WsjtxAllowNetwork">Allow WSJT-X UDP from another PC</label>
+                <div class="form-text">Off (default) accepts WSJT-X UDP packets from this PC only. Enable only when WSJT-X runs on another PC on a trusted LAN. Takes effect after restart.</div>
+            </div>
         </div>
     </details>
 
@@ -2323,8 +2333,8 @@
                         <div class="mb-3">
                             <label class="form-label">Network Interface</label>
                             <select asp-for="Settings.WebAddress" class="form-select" id="webAddressSelect">
-                                <option value="localhost">localhost (This PC only)</option>
-                                <option value="0.0.0.0">All Interfaces (Recommended - works with DHCP and Static IP)</option>
+                                <option value="localhost">localhost (This PC only - Recommended default)</option>
+                                <option value="0.0.0.0">All Interfaces (0.0.0.0 - LAN / remote access)</option>
                                 @if (Model.NetworkAddresses != null)
                                 {
                                     @foreach (var addr in Model.NetworkAddresses)
@@ -2334,10 +2344,17 @@
                                 }
                             </select>
                             <div class="form-text">
-                                <strong>localhost:</strong> Only accessible from this computer<br />
-                                <strong>All Interfaces (0.0.0.0):</strong> Best choice - works regardless of DHCP or Static IP<br />
+                                <strong>localhost:</strong> Only accessible from this computer (recommended default)<br />
+                                <strong>All Interfaces (0.0.0.0):</strong> Accessible from other devices on your LAN<br />
                                 <strong>Specific IP:</strong> Bind to a particular network interface
                             </div>
+                            @if (Yaesu_Web_Control.Services.WebBindAddress.TryParse(Model.Settings.WebAddress, out var parsedBind, out _) && parsedBind is { IsLoopback: false })
+                            {
+                                <div class="alert alert-warning mt-2 mb-0 py-2 small" role="alert">
+                                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                                    <strong>Non-loopback exposure:</strong> Yaesu Web Control is configured to listen on <code>@parsedBind.DisplayLabel</code> without built-in authentication. Use only on a trusted LAN or behind an authenticated reverse proxy.
+                                </div>
+                            }
                             <span asp-validation-for="Settings.WebAddress" class="text-danger"></span>
                         </div>
                         <div class="mb-3">

@@ -298,16 +298,37 @@ namespace Yaesu_Web_Control.Services
                     _logger.LogInformation("WSJT-X integration is disabled in settings — not binding the UDP port, so it stays free for other WSJT-X tools.");
                     return;
                 }
-                _logger.LogInformation("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
-                udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
+                _logger.LogInformation("WSJT-X UDP Settings: Address={Address}, Port={Port}, AllowNetwork={AllowNetwork}",
+                    settings.WsjtxUdpAddress, settings.WsjtxUdpPort, settings.WsjtxAllowNetwork);
+                bool allowNetwork = settings.WsjtxAllowNetwork;
+                if (allowNetwork)
+                {
+                    _logger.LogWarning(
+                        "WSJT-X UDP listener accepts packets from remote network hosts (WsjtxAllowNetwork=true) without authentication.");
+                }
+                var localAddresses = GetLocalHostAddresses();
+                bool warnedRemoteDrop = false;
+                udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort, allowNetwork);
                 lock (_lock) _udpClient = udpClient;
-                _logger.LogInformation("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
+                _logger.LogInformation("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address}, allowNetwork: {AllowNetwork})",
+                    settings.WsjtxUdpPort, settings.WsjtxUdpAddress, allowNetwork);
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     try
                     {
                         var result = await udpClient.ReceiveAsync(stoppingToken);
+                        if (!IsAllowedSender(result.RemoteEndPoint.Address, allowNetwork, localAddresses))
+                        {
+                            if (!warnedRemoteDrop)
+                            {
+                                _logger.LogWarning(
+                                    "[WSJT-X UDP] Dropped packet from remote address {RemoteAddress} (WsjtxAllowNetwork is false). Enable 'Allow WSJT-X UDP from another PC' in Settings only on a trusted LAN.",
+                                    result.RemoteEndPoint.Address);
+                                warnedRemoteDrop = true;
+                            }
+                            continue;
+                        }
                         // Debug: WSJT-X sends a status packet roughly once a second
                         // while it is running, so this is a steady stream, not an event.
                         _logger.LogDebug("[WSJT-X UDP] Packet received: {Length} bytes from {RemoteEndPoint}", result.Buffer.Length, result.RemoteEndPoint);
@@ -336,22 +357,53 @@ namespace Yaesu_Web_Control.Services
 
         // --- Message parsing (all synchronous — spans are safe here) ---
 
-        private UdpClient CreateUdpListener(string udpAddress, int udpPort)
+        internal static IPAddress ResolveUnicastBindAddress(bool allowNetwork) =>
+            allowNetwork ? IPAddress.Any : IPAddress.Loopback;
+
+        internal static bool IsAllowedSender(IPAddress senderAddress, bool allowNetwork, IReadOnlySet<IPAddress> localAddresses)
+        {
+            if (allowNetwork) return true;
+            var normalized = senderAddress.IsIPv4MappedToIPv6 ? senderAddress.MapToIPv4() : senderAddress;
+            return IPAddress.IsLoopback(normalized) || localAddresses.Contains(normalized);
+        }
+
+        private static HashSet<IPAddress> GetLocalHostAddresses()
+        {
+            var set = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        var ip = ua.Address.IsIPv4MappedToIPv6 ? ua.Address.MapToIPv4() : ua.Address;
+                        set.Add(ip);
+                    }
+                }
+            }
+            catch { }
+            return set;
+        }
+
+        private UdpClient CreateUdpListener(string udpAddress, int udpPort, bool allowNetwork)
         {
             var udp = new UdpClient();
             udp.ExclusiveAddressUse = false;
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            udp.Client.Bind(new IPEndPoint(IPAddress.Any, udpPort));
 
-            _logger.LogInformation("UDP socket bound to port {Port} on all interfaces", udpPort);
+            bool isMulticast = IPAddress.TryParse(udpAddress, out var ip)
+                && ip.AddressFamily == AddressFamily.InterNetwork
+                && ip.IsMulticast();
 
-            // If multicast address, join group on default interface and also on loopback.
-            // WSJT-X may be configured with "Outgoing Interfaces: loopback_0", in which case
-            // packets only arrive on the loopback adapter and won't be seen if we only join
-            // on the default (LAN) interface.
-            if (IPAddress.TryParse(udpAddress, out var ip) &&
-                ip.AddressFamily == AddressFamily.InterNetwork &&
-                ip.IsMulticast())
+            var bindIp = isMulticast ? IPAddress.Any : ResolveUnicastBindAddress(allowNetwork);
+            udp.Client.Bind(new IPEndPoint(bindIp, udpPort));
+
+            _logger.LogInformation("UDP socket bound to {Address}:{Port}", bindIp, udpPort);
+
+            // If multicast address, join group on loopback (and on default interface so local
+            // WSJT-X sending via the default NIC is still received, with sender-IP filtering
+            // enforcing local-only reception when allowNetwork is false).
+            if (isMulticast && ip is not null)
             {
                 try
                 {
@@ -375,7 +427,7 @@ namespace Yaesu_Web_Control.Services
             }
             else
             {
-                _logger.LogInformation("Listening for unicast UDP on port {Port} (address {Address} is not multicast)", udpPort, udpAddress);
+                _logger.LogInformation("Listening for unicast UDP on {BindAddress}:{Port} (configured address: {Address})", bindIp, udpPort, udpAddress);
             }
             return udp;
         }

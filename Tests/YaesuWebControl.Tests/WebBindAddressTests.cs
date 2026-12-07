@@ -52,16 +52,16 @@ public class WebBindAddressTests
     }
 
     [Fact]
-    public void TryLoadFromFile_MissingFile_DefaultsToAny()
+    public void TryLoadFromFile_MissingFile_DefaultsToLocalhost()
     {
         var missing = Path.Combine(Path.GetTempPath(), $"ywc-missing-{Guid.NewGuid():N}.json");
         Assert.True(WebBindAddress.TryLoadFromFile(missing, out var parsed, out var error));
         Assert.Null(error);
-        Assert.Equal(WebBindMode.Any, parsed!.Mode);
+        Assert.Equal(WebBindMode.Localhost, parsed!.Mode);
     }
 
     [Fact]
-    public void TryLoadFromFile_OmittingWebAddress_DefaultsToAny()
+    public void TryLoadFromFile_OmittingWebAddress_DefaultsToLocalhost()
     {
         var path = Path.GetTempFileName();
         try
@@ -69,7 +69,7 @@ public class WebBindAddressTests
             File.WriteAllText(path, """{"HttpPort": 8080}""");
             Assert.True(WebBindAddress.TryLoadFromFile(path, out var parsed, out var error));
             Assert.Null(error);
-            Assert.Equal(WebBindMode.Any, parsed!.Mode);
+            Assert.Equal(WebBindMode.Localhost, parsed!.Mode);
         }
         finally { File.Delete(path); }
     }

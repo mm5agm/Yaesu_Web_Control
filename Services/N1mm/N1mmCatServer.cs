@@ -111,6 +111,12 @@ namespace Yaesu_Web_Control.Services.N1mm
                 _listenerCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 _running = (port, network);
                 _logger.LogInformation("N1MM CAT server listening on {Address}:{Port}", address, port);
+                if (network)
+                {
+                    _logger.LogWarning(
+                        "N1MM CAT server is bound to {Address}:{Port} (N1mmCatServerAllowNetwork=true). Network clients can send raw CAT commands including transmit without authentication.",
+                        address, port);
+                }
                 _ = AcceptLoopAsync(listener, _listenerCts.Token);
             }
             catch (SocketException ex)

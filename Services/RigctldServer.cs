@@ -15,6 +15,7 @@ namespace Yaesu_Web_Control.Services
         private readonly ILogger<RigctldServer> _logger;
         private readonly FrequencyRejectionNotifier _rejectionNotifier;
         private readonly CatClientPresence _presence;
+        private readonly ISettingsService? _settingsService;
         private TcpListener? _listener;
         private readonly List<TcpClient> _clients = new();
         private readonly object _clientsLock = new();
@@ -108,23 +109,41 @@ namespace Yaesu_Web_Control.Services
             RadioStateService radioStateService,
             ILogger<RigctldServer> logger,
             FrequencyRejectionNotifier rejectionNotifier,
-            CatClientPresence presence)
+            CatClientPresence presence,
+            ISettingsService? settingsService = null)
         {
             _presence = presence;
             _multiplexer = multiplexer;
             _radioStateService = radioStateService;
             _logger = logger;
             _rejectionNotifier = rejectionNotifier;
+            _settingsService = settingsService;
         }
+
+        internal static IPAddress ResolveBindAddress(bool allowNetwork) =>
+            allowNetwork ? IPAddress.Any : IPAddress.Loopback;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             try
             {
-                _listener = await StartListeningAsync(stoppingToken);
+                bool allowNetwork = false;
+                if (_settingsService is not null)
+                {
+                    var settings = await _settingsService.GetSettingsAsync();
+                    allowNetwork = settings.RigctldAllowNetwork;
+                }
+                var bindIp = ResolveBindAddress(allowNetwork);
+                _listener = await StartListeningAsync(bindIp, stoppingToken);
                 _listening = true;
                 _notListeningWhy = null;
-                _logger.LogInformation("✓ rigctld server listening on port {Port}", RigctldPort);
+                _logger.LogInformation("✓ rigctld server listening on {Address}:{Port}", bindIp, RigctldPort);
+                if (allowNetwork)
+                {
+                    _logger.LogWarning(
+                        "rigctld is bound to {Address}:{Port} (RigctldAllowNetwork=true). Hamlib clients on the network can control and key the radio without authentication.",
+                        bindIp, RigctldPort);
+                }
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
@@ -165,14 +184,14 @@ namespace Yaesu_Web_Control.Services
         /// when the port is taken (with the program holding it, if Windows
         /// says), every minute while it stays taken, and when it comes free.
         /// </summary>
-        private async Task<TcpListener> StartListeningAsync(CancellationToken stoppingToken)
+        private async Task<TcpListener> StartListeningAsync(IPAddress bindAddress, CancellationToken stoppingToken)
         {
             var since = DateTime.UtcNow;
             var nextReminder = since + TimeSpan.FromMinutes(1);
             bool warned = false;
             while (true)
             {
-                var listener = new TcpListener(IPAddress.Any, RigctldPort);
+                var listener = new TcpListener(bindAddress, RigctldPort);
                 try
                 {
                     listener.Start();

@@ -10,7 +10,16 @@
         // S-meter but increases CAT traffic on a bus shared with rigctld/WSJT-X.
         // Valid range: 50–1000. Default 200.
         public int MeterPollIntervalMs { get; set; } = 200;
-        public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
+        // Default to localhost on new installs so YWC does not expose unauthenticated
+        // radio control to the LAN unintentionally. Existing appsettings.user.json files
+        // that explicitly store "0.0.0.0" keep working unchanged.
+        public string WebAddress { get; set; } = "localhost";
+
+        /// <summary>
+        /// When false (default), rigctld (TCP 4532) binds loopback only (127.0.0.1).
+        /// Set true only when Hamlib / WSJT-X / loggers connect from another PC on a trusted LAN.
+        /// </summary>
+        public bool RigctldAllowNetwork { get; set; } = false;
 
         // HTTP port the web server listens on. Default 8080. If that port is
         // already in use, the app tries 8081…8089 in turn at startup and uses
@@ -155,6 +164,12 @@
         // it free for another WSJT-X tool. Default true (unchanged behaviour) —
         // see WsjtxUdpService, which returns early when this is off.
         public bool WsjtxIntegrationEnabled { get; set; } = true;
+
+        /// <summary>
+        /// When false (default), WSJT-X UDP binds loopback for unicast and drops packets from
+        /// remote hosts. Set true only when WSJT-X runs on another PC on a trusted LAN.
+        /// </summary>
+        public bool WsjtxAllowNetwork { get; set; } = false;
 
         // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off by default:
         // its tiles ask WSJT-Z to answer stations, so an operator turns it on

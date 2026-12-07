@@ -256,6 +256,8 @@ namespace Yaesu_Web_Control.Pages
                 // needs to restart for the change to fully take effect (Issue #9).
                 var oldRadioModel = current.RadioModel;
                 var oldWebAddress = current.WebAddress;
+                var oldRigctldNet = current.RigctldAllowNetwork;
+                var oldWsjtxNet   = current.WsjtxAllowNetwork;
                 var oldHttpPort   = current.HttpPort;
                 var oldHttpsEnabled = current.HttpsEnabled;
                 var oldHttpsPort    = current.HttpsPort;
@@ -312,6 +314,8 @@ namespace Yaesu_Web_Control.Pages
                 // The same range MeterPollingService holds it to.
                 current.MeterPollIntervalMs = Math.Clamp(Settings.MeterPollIntervalMs, 50, 1000);
                 current.WebAddress        = Settings.WebAddress;
+                current.RigctldAllowNetwork = Settings.RigctldAllowNetwork;
+                current.WsjtxAllowNetwork   = Settings.WsjtxAllowNetwork;
                 current.SdrDeviceKeyA     = Settings.SdrDeviceKeyA ?? string.Empty;
                 current.SdrDeviceKeyB     = Settings.SdrDeviceKeyB ?? string.Empty;
                 current.SdrDeviceKey      = string.Empty;  // legacy field — kept blank in v2.3.0+ files
@@ -475,6 +479,10 @@ namespace Yaesu_Web_Control.Pages
                     reasons.Add($"radio model ({oldRadioModel} → {current.RadioModel})");
                 if (!string.Equals(oldWebAddress, current.WebAddress, StringComparison.Ordinal))
                     reasons.Add($"web server address ({oldWebAddress} → {current.WebAddress})");
+                if (oldRigctldNet != current.RigctldAllowNetwork)
+                    reasons.Add("rigctld network access");
+                if (oldWsjtxNet != current.WsjtxAllowNetwork)
+                    reasons.Add("WSJT-X UDP network access");
                 if (oldHttpPort != current.HttpPort)
                     reasons.Add($"HTTP port ({oldHttpPort} → {current.HttpPort})");
                 if (oldHttpsEnabled != current.HttpsEnabled || oldHttpsPort != current.HttpsPort)

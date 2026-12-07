@@ -790,6 +790,12 @@ builder.WebHost.ConfigureKestrel(options =>
         });
         Log.Information("HTTPS listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, hp);
     }
+    if (!bindAddress.IsLoopback)
+    {
+        Log.Warning(
+            "Web server is bound to non-loopback address {BindAddress}. Radio control endpoints have no built-in authentication; expose only on a trusted LAN or behind an authenticated reverse proxy.",
+            bindAddress.DisplayLabel);
+    }
 });
 
 // Publish the chosen port and bind host so every consumer reads from one source of truth.

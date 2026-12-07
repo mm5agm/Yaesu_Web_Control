@@ -34,6 +34,10 @@ namespace Yaesu_Web_Control.Services
             _ => "localhost",
         };
 
+        /// <summary>True when this bind address is restricted to the local loopback interface.</summary>
+        public bool IsLoopback => Mode == WebBindMode.Localhost
+            || (Mode == WebBindMode.SpecificIp && Address is not null && IPAddress.IsLoopback(Address));
+
         /// <summary>Human-readable bind target for logs and diagnostics.</summary>
         public string DisplayLabel => Mode switch
         {
@@ -108,7 +112,7 @@ namespace Yaesu_Web_Control.Services
         /// <summary>
         /// Reads and validates <c>WebAddress</c> from <c>appsettings.user.json</c>.
         /// If the file does not exist or omits <c>WebAddress</c>, returns the default
-        /// (<see cref="Any"/>). If the file is unreadable/invalid JSON or contains an
+        /// (<see cref="Localhost"/>). If the file is unreadable/invalid JSON or contains an
         /// invalid <c>WebAddress</c>, returns <c>false</c> rather than falling back to 0.0.0.0.
         /// </summary>
         public static bool TryLoadFromFile(string path, out WebBindAddress? result, out string? error)
@@ -118,7 +122,7 @@ namespace Yaesu_Web_Control.Services
 
             if (!File.Exists(path))
             {
-                result = Any;
+                result = Localhost;
                 return true;
             }
 
@@ -133,7 +137,7 @@ namespace Yaesu_Web_Control.Services
 
                 if (!doc.RootElement.TryGetProperty("WebAddress", out var prop))
                 {
-                    result = Any;
+                    result = Localhost;
                     return true;
                 }
 
