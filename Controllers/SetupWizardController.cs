@@ -235,7 +235,7 @@ namespace Yaesu_Web_Control.Controllers
                     s.N1mmSpotFeedEnabled = Bool(body, nameof(s.N1mmSpotFeedEnabled));
                     message = "Saved. Log4OM and other programs use the rigctld port 4532"
                         + (s.N1mmCatServerEnabled ? "; N1MM's CAT port 4535 starts within a few seconds" : "")
-                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port 7373" : "") + ".";
+                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "") + ".";
                     break;
 
                 case "audio":
