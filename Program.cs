@@ -910,6 +910,34 @@ try
     // .bin is added for the paddle adapter's firmware (wwwroot/firmware), which
     // the CW Paddle page's Install / Update box fetches: an unknown type is
     // otherwise a 404.
+    // Host (DNS rebinding) guard: first in the pipeline, ahead of static files and of
+    // UseForwardedHeaders, so a page cannot pass a rebound name off as localhost with
+    // X-Forwarded-Host. Extra names come from Settings and are re-read per request.
+    var settingsForGuard = app.Services.GetRequiredService<ISettingsService>();
+    var browserGuard = new Yaesu_Web_Control.Services.BrowserRequestGuard(
+        Yaesu_Web_Control.Services.BrowserRequestGuard.ParseHostList(builder.Configuration["AllowedHosts"] is string ah && ah != "*" ? ah : null),
+        extraHostsSource: () =>
+        {
+            var s = settingsForGuard.GetCachedSettings();
+            return string.Concat(s.AllowedHostNames, " ", s.HttpsSanHosts);
+        });
+    static async Task RejectBrowserRequestAsync(HttpContext ctx, Yaesu_Web_Control.Services.BrowserRequestGuard.GuardVerdict verdict)
+    {
+        Log.Warning("Blocked browser request {Method} {Path} (Host={Host}, Origin={Origin}): {Reason}",
+            ctx.Request.Method, ctx.Request.Path, ctx.Request.Host.Value,
+            ctx.Request.Headers.Origin.ToString(), verdict.Reason);
+        ctx.Response.StatusCode = verdict.StatusCode;
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        await ctx.Response.WriteAsync("Request rejected.");
+    }
+    app.Use(async (ctx, next) =>
+    {
+        var verdict = browserGuard.EvaluateHost(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
+        await next();
+    });
+
     var staticTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
     staticTypes.Mappings[".bin"] = "application/octet-stream";
     app.UseStaticFiles(new StaticFileOptions
@@ -937,6 +965,7 @@ try
     }
     // Trust X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host only from loopback
     // reverse proxies (ASP.NET Core default KnownProxies = 127.0.0.1 / ::1).
+    // The Host check ran BEFORE this (above), on the Host the client really sent.
     app.UseForwardedHeaders(new ForwardedHeadersOptions
     {
         ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
@@ -944,24 +973,12 @@ try
                          | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost,
     });
 
-    // Host (DNS rebinding) and browser Origin / Sec-Fetch-Site (CSRF / CSWSH) guard
-    // across HTTP APIs, Razor Pages, SignalR /radioHub, and WebSockets (/audio, etc.).
-    var initialSettings = app.Services.GetRequiredService<ISettingsService>().GetCachedSettings();
-    var extraAllowedHosts = Yaesu_Web_Control.Services.BrowserRequestGuard.ParseHostList(initialSettings.HttpsSanHosts)
-        .Concat(Yaesu_Web_Control.Services.BrowserRequestGuard.ParseHostList(builder.Configuration["AllowedHosts"] is string ah && ah != "*" ? ah : null));
-    var browserGuard = new Yaesu_Web_Control.Services.BrowserRequestGuard(extraAllowedHosts);
+    // Origin / Sec-Fetch-Site (CSRF / CSWSH) across HTTP APIs, Razor Pages, SignalR /radioHub
+    // and WebSockets (/audio, etc.); needs the forwarded scheme / host, so it runs after them.
     app.Use(async (ctx, next) =>
     {
-        var verdict = browserGuard.Evaluate(ctx);
-        if (!verdict.Allowed)
-        {
-            Log.Warning("Blocked browser request {Method} {Path} (Host={Host}, Origin={Origin}): {Reason}",
-                ctx.Request.Method, ctx.Request.Path, ctx.Request.Host.Value,
-                ctx.Request.Headers.Origin.ToString(), verdict.Reason);
-            ctx.Response.StatusCode = verdict.StatusCode;
-            await ctx.Response.WriteAsync(verdict.Reason ?? "Request rejected.");
-            return;
-        }
+        var verdict = browserGuard.EvaluateOrigin(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
         await next();
     });
 

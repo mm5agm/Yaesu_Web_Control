@@ -2341,6 +2341,16 @@
                             <span asp-validation-for="Settings.WebAddress" class="text-danger"></span>
                         </div>
                         <div class="mb-3">
+                            <label asp-for="Settings.AllowedHostNames" class="form-label">Additional host names accepted</label>
+                            <textarea asp-for="Settings.AllowedHostNames" class="form-control" rows="2"
+                                      placeholder="e.g. ywc.example.net"></textarea>
+                            <div class="form-text">
+                                Browsers may only use localhost, this PC's own names and addresses, and the certificate names
+                                below. Add a DDNS name or reverse-proxy name here (one per line); other Host names are
+                                refused to block DNS rebinding. Applies immediately.
+                            </div>
+                        </div>
+                        <div class="mb-3">
                             <label asp-for="Settings.HttpPort" class="form-label">HTTP Port</label>
                             <input asp-for="Settings.HttpPort" type="number" min="1" max="65535" class="form-control" style="max-width: 12em;" />
                             <div class="form-text">

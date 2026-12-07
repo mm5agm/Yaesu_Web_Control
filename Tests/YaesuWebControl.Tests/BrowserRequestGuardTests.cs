@@ -51,6 +51,41 @@ public sealed class BrowserRequestGuardTests
     }
 
     [Fact]
+    public void ExtraHosts_FromSettingsSource_ApplyWithoutRestart()
+    {
+        string? raw = "";
+        var guard = new BrowserRequestGuard(
+            localHostNames: new[] { "shack-pc" }, localIps: new[] { IPAddress.Parse("192.168.1.10") },
+            extraHostsSource: () => raw);
+        Assert.False(guard.IsAllowedHost(new HostString("radio.example.net:8080")));
+
+        raw = "radio.example.net\nother.example.net";
+        Assert.True(guard.IsAllowedHost(new HostString("radio.example.net:8080")));
+        Assert.True(guard.IsAllowedHost(new HostString("OTHER.example.net")));
+
+        raw = "";
+        Assert.False(guard.IsAllowedHost(new HostString("radio.example.net:8080")));
+    }
+
+    [Fact]
+    public void RejectedHost_VerdictDoesNotReflectTheHostHeader()
+    {
+        var guard = CreateGuard();
+        var v = guard.EvaluateHost(MakeCtx("GET", "http", "attacker.evil:8080"));
+        Assert.False(v.Allowed);
+        Assert.DoesNotContain("attacker", v.Reason);
+    }
+
+    [Fact]
+    public void EvaluateHost_DoesNotLookAtOriginOrSecFetchSite()
+    {
+        var guard = CreateGuard();
+        var ctx = MakeCtx("POST", "http", "localhost:8080", origin: "https://evil.example", secFetchSite: "cross-site");
+        Assert.True(guard.EvaluateHost(ctx).Allowed);
+        Assert.False(guard.EvaluateOrigin(ctx).Allowed);
+    }
+
+    [Fact]
     public void StateChangingPost_SameOriginBrowser_IsAllowed()
     {
         var guard = CreateGuard();
@@ -119,19 +154,27 @@ public sealed class BrowserRequestGuardTests
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
         await using var app = builder.Build();
 
+        // Same order as Program.cs: Host check on the raw Host, then forwarded headers, then Origin.
+        static async Task Reject(HttpContext ctx, BrowserRequestGuard.GuardVerdict v)
+        {
+            ctx.Response.StatusCode = v.StatusCode;
+            ctx.Response.ContentType = "text/plain; charset=utf-8";
+            await ctx.Response.WriteAsync("Request rejected.");
+        }
+        app.Use(async (ctx, next) =>
+        {
+            var v = guard.EvaluateHost(ctx);
+            if (!v.Allowed) { await Reject(ctx, v); return; }
+            await next();
+        });
         app.UseForwardedHeaders(new ForwardedHeadersOptions
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost,
         });
         app.Use(async (ctx, next) =>
         {
-            var v = guard.Evaluate(ctx);
-            if (!v.Allowed)
-            {
-                ctx.Response.StatusCode = v.StatusCode;
-                await ctx.Response.WriteAsync(v.Reason ?? "rejected");
-                return;
-            }
+            var v = guard.EvaluateOrigin(ctx);
+            if (!v.Allowed) { await Reject(ctx, v); return; }
             await next();
         });
         app.UseWebSockets();
@@ -177,6 +220,19 @@ public sealed class BrowserRequestGuardTests
             req.Headers.Host = $"attacker.evil:{port}";
             using var resp = await http.SendAsync(req);
             Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        // 3b. DNS rebinding that spoofs X-Forwarded-Host: localhost (the peer is loopback, so it is a
+        //     trusted proxy) must still be refused on the Host the client actually sent -> 400,
+        //     with a fixed text/plain body that does not echo the Host.
+        using (var req = new HttpRequestMessage(HttpMethod.Get, "/api/cat/tx"))
+        {
+            req.Headers.Host = $"attacker.evil:{port}";
+            req.Headers.Add("X-Forwarded-Host", $"localhost:{port}");
+            using var resp = await http.SendAsync(req);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+            Assert.StartsWith("text/plain", resp.Content.Headers.ContentType?.MediaType);
+            Assert.DoesNotContain("attacker", await resp.Content.ReadAsStringAsync());
         }
 
         // 4. Reverse-proxy (loopback) X-Forwarded-Proto/Host + matching Origin -> 200

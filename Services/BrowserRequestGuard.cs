@@ -13,16 +13,29 @@ namespace Yaesu_Web_Control.Services
     /// </summary>
     public sealed class BrowserRequestGuard
     {
-        private readonly HashSet<string> _localHostNames;
-        private readonly HashSet<IPAddress> _localIps;
-        private readonly HashSet<string> _extraAllowedHosts;
-        private readonly bool _allowAnyHost;
+        // Interface addresses change (DHCP, VPN, Wi-Fi): a literal-IP Host that misses is re-checked
+        // against fresh NIC addresses, at most once per interval so a probe cannot force enumeration.
+        private const long IpRefreshIntervalMs = 10_000;
 
+        private readonly HashSet<string> _localHostNames;
+        private readonly bool _systemIps;
+        private readonly Func<string?>? _extraHostsSource;
+        private readonly ExtraHosts _fixedExtra;
+        private volatile HashSet<IPAddress> _localIps;
+        private long _ipRefreshedMs = Environment.TickCount64;
+        private volatile ExtraHosts? _dynamicExtra;
+
+        private sealed record ExtraHosts(string? Raw, HashSet<string> Names, bool AllowAny);
+
+        /// <param name="extraAllowedHosts">Fixed extra host names (appsettings AllowedHosts).</param>
+        /// <param name="extraHostsSource">Re-read on every request, so a Settings change applies without a restart.</param>
         public BrowserRequestGuard(
             IEnumerable<string>? extraAllowedHosts = null,
             IEnumerable<string>? localHostNames = null,
-            IEnumerable<IPAddress>? localIps = null)
+            IEnumerable<IPAddress>? localIps = null,
+            Func<string?>? extraHostsSource = null)
         {
+            _extraHostsSource = extraHostsSource;
             _localHostNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "localhost",
@@ -37,34 +50,53 @@ namespace Yaesu_Web_Control.Services
                 AddSystemHostNames(_localHostNames);
             }
 
-            _localIps = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
+            var ips = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
             if (localIps is not null)
             {
                 foreach (var ip in localIps)
-                    _localIps.Add(NormalizeIp(ip));
+                    ips.Add(NormalizeIp(ip));
             }
             else
             {
-                AddSystemIps(_localIps);
+                _systemIps = true;
+                AddSystemIps(ips);
             }
+            _localIps = ips;
 
-            _extraAllowedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (extraAllowedHosts is not null)
+            _fixedExtra = ParseExtra(extraAllowedHosts, null);
+        }
+
+        private static ExtraHosts ParseExtra(IEnumerable<string>? hosts, string? raw)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool any = false;
+            if (hosts is not null)
             {
-                foreach (var raw in extraAllowedHosts)
+                foreach (var item in hosts)
                 {
-                    if (string.IsNullOrWhiteSpace(raw)) continue;
-                    var t = raw.Trim();
-                    if (t == "*") { _allowAnyHost = true; continue; }
+                    if (string.IsNullOrWhiteSpace(item)) continue;
+                    var t = item.Trim();
+                    if (t == "*") { any = true; continue; }
                     // Strip optional scheme or port if user supplied one
                     if (Uri.TryCreate(t, UriKind.Absolute, out var u))
                         t = u.Host;
                     else if (t.Contains(':') && !t.StartsWith('['))
                         t = t[..t.IndexOf(':')];
                     t = t.Trim('[', ']').TrimEnd('.');
-                    if (t.Length > 0) _extraAllowedHosts.Add(t);
+                    if (t.Length > 0) names.Add(t);
                 }
             }
+            return new ExtraHosts(raw, names, any);
+        }
+
+        private ExtraHosts? CurrentDynamicExtra()
+        {
+            if (_extraHostsSource is null) return null;
+            var raw = _extraHostsSource();
+            var cur = _dynamicExtra;
+            if (cur is null || !string.Equals(raw, cur.Raw, StringComparison.Ordinal))
+                _dynamicExtra = cur = ParseExtra(ParseHostList(raw), raw);
+            return cur;
         }
 
         public readonly record struct GuardVerdict(bool Allowed, int StatusCode, string? Reason)
@@ -73,14 +105,27 @@ namespace Yaesu_Web_Control.Services
             public static GuardVerdict Reject(int statusCode, string reason) => new(false, statusCode, reason);
         }
 
-        /// <summary>Evaluates Host (DNS rebinding), Origin, and Sec-Fetch-Site headers for a request.</summary>
+        /// <summary>Evaluates Host, then Origin and Sec-Fetch-Site (for use when no forwarded-header middleware runs in between).</summary>
         public GuardVerdict Evaluate(HttpContext context)
         {
-            var req = context.Request;
+            var host = EvaluateHost(context);
+            return host.Allowed ? EvaluateOrigin(context) : host;
+        }
 
-            // 1. Host header check (DNS rebinding defense).
-            if (!IsAllowedHost(req.Host))
-                return GuardVerdict.Reject(StatusCodes.Status400BadRequest, $"Disallowed Host header: {req.Host.Value}");
+        /// <summary>
+        /// Host header check (DNS rebinding defense). Run it BEFORE any middleware that rewrites
+        /// <c>Request.Host</c> from <c>X-Forwarded-Host</c>: a page can set that header, and a
+        /// loopback peer (the user's own browser) counts as a trusted proxy.
+        /// </summary>
+        public GuardVerdict EvaluateHost(HttpContext context) =>
+            IsAllowedHost(context.Request.Host)
+                ? GuardVerdict.Ok
+                : GuardVerdict.Reject(StatusCodes.Status400BadRequest, "Disallowed Host header.");
+
+        /// <summary>Origin and Sec-Fetch-Site checks (CSRF / CSWSH) for WebSocket upgrades and state-changing methods.</summary>
+        public GuardVerdict EvaluateOrigin(HttpContext context)
+        {
+            var req = context.Request;
 
             bool isWs = context.WebSockets.IsWebSocketRequest
                 || string.Equals(req.Headers.Upgrade.ToString(), "websocket", StringComparison.OrdinalIgnoreCase);
@@ -116,7 +161,8 @@ namespace Yaesu_Web_Control.Services
 
         public bool IsAllowedHost(HostString host)
         {
-            if (_allowAnyHost) return true;
+            var dyn = CurrentDynamicExtra();
+            if (_fixedExtra.AllowAny || dyn?.AllowAny == true) return true;
             if (!host.HasValue || string.IsNullOrWhiteSpace(host.Host)) return false;
 
             string h = host.Host.Trim('[', ']').TrimEnd('.');
@@ -125,13 +171,25 @@ namespace Yaesu_Web_Control.Services
             if (_localHostNames.Contains(h) || h.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            if (_extraAllowedHosts.Contains(h))
+            if (_fixedExtra.Names.Contains(h) || dyn?.Names.Contains(h) == true)
                 return true;
 
             if (IPAddress.TryParse(h, out var ip))
             {
                 var norm = NormalizeIp(ip);
-                return IPAddress.IsLoopback(norm) || _localIps.Contains(norm);
+                if (IPAddress.IsLoopback(norm) || _localIps.Contains(norm)) return true;
+                if (!_systemIps) return false;
+
+                var last = Interlocked.Read(ref _ipRefreshedMs);
+                var now = Environment.TickCount64;
+                if (now - last < IpRefreshIntervalMs
+                    || Interlocked.CompareExchange(ref _ipRefreshedMs, now, last) != last)
+                    return false;
+
+                var fresh = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
+                AddSystemIps(fresh);
+                _localIps = fresh;
+                return fresh.Contains(norm);
             }
 
             return false;
