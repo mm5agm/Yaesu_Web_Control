@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-07 - v2.5.7-pre9 (pre-release)
+
+*Clicking a DX spot now sets the mode the spot says. Everything in v2.5.7-pre8 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**DX spot click: the right mode** [§5.17](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre9/USER_MANUAL.md#517-dx-spots-list)
+
+- A spot that says its mode (CW, SSB, FT8, RTTY and so on, in the mode column or the comment) now sets that mode when you click it, in the DX Spots list and the DX Spots window. SSB means LSB below 10 MHz (USB on 60 m) and USB above.
+- With no mode in the spot, the band plan picks it as before. Region 2 now has CW on the US CW-only segments: 7.100-7.125, 14.099-14.150, 21.149-21.200 and 28.190-28.300 MHz. They used to give LSB or USB.
+- The Radio and Spectrum pop-out windows now use your band plan region too.
+- Reported by Rick W2JAZ: a CW spot click left the radio, and so Log4OM, on LSB.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre9/RELEASE_HISTORY.md).
+
 ## 2026-12-06 - v2.5.7-pre8 (pre-release)
 
 *Click a spot and its call goes into Log4OM; the rotator can turn when you call a station; FT-991A IF tap corrected. Everything in v2.5.7-pre7 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
