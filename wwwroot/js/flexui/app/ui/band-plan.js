@@ -572,16 +572,26 @@ export function segmentForHz(bandPlan, band, hz) {
  * sub-band assignments. Used when the operator clicks a new frequency on the
  * spectrum so the mode follows them without a separate mode-button press.
  *
- * Region-agnostic: the digital and CW sub-bands are broadly the same across
- * IARU regions, so a single lookup covers all four. The 60m channels return
+ * One table for all regions, with Region 2 (the Americas) overrides where
+ * the US band plan keeps phone out of the low end: CW and data only below
+ * 7.125, 14.150, 21.200 and 28.300 MHz, so a CW spot there must not turn
+ * into SSB (Rick W2JAZ, Log4OM, 2026-12-07). The region is the operator's
+ * Settings > Band Plan, rendered into the page as window.bandPlan; a page
+ * that doesn't render it gets the Region 1 table. The 60m channels return
  * USB because every region uses USB on 5 MHz.
  *
  * Returns one of the mode names accepted by window.setMode() (LSB, USB, CW-U,
  * DATA-U, FM, AM). Returns null for frequencies outside known amateur
  * bands so the caller can decide not to change mode.
  */
-export function modeForHz(hz) {
+export function modeForHz(hz, region = globalThis.bandPlan) {
     const khz = hz / 1000;
+    if (region === 'Region2' || region === 'USA') {
+        if (khz >= 7100  && khz < 7125)  return 'CW-U';
+        if (khz >= 14099 && khz < 14150) return 'CW-U';
+        if (khz >= 21149 && khz < 21200) return 'CW-U';
+        if (khz >= 28190 && khz < 28300) return 'CW-U';
+    }
     // 160m
     if (khz >= 1800 && khz < 1838) return 'CW-U';
     if (khz >= 1838 && khz < 1843) return 'DATA-U';   // FT8 1840
@@ -660,4 +670,37 @@ export function autoModeForHz(hz) {
     // default to on — the behaviour everyone had before this setting existed.
     if (globalThis.ywcAutoModeChangeOnTune === false) return null;
     return modeForHz(hz);
+}
+
+/**
+ * The radio mode for a DX spot whose comment names its mode ("CW 22 dB",
+ * "FT8 -12"), or null when the comment names none. A spot's own mode beats
+ * the band plan: a US CW station at 7.110 or an SSB DXpedition in a CW
+ * segment would otherwise be tuned in the wrong mode. SSB takes the usual
+ * sideband: LSB below 10 MHz except the 60m channels, USB above.
+ */
+export function modeForSpotMode(hz, spotMode) {
+    const m = String(spotMode || '').toUpperCase();
+    if (!m) return null;
+    const khz = hz / 1000;
+    if (m === 'CW') return 'CW-U';
+    if (m === 'SSB' || m === 'USB' || m === 'LSB') {
+        if (m !== 'SSB') return m;
+        return khz < 10000 && !(khz >= 5250 && khz < 5450) ? 'LSB' : 'USB';
+    }
+    if (m === 'RTTY') return 'RTTY-L';
+    if (m === 'AM') return 'AM';
+    if (m === 'FM') return 'FM';
+    if (/^(FT8|FT4|JS8|JT65|JT9|JT4|MFSK|FSK441|MSK144|PSK\d*|DATA|DIGITAL)$/.test(m)) return 'DATA-U';
+    return null;
+}
+
+/**
+ * autoModeForHz for a DX spot click: the spot's own mode when its comment
+ * names one, else the band plan. Null when the operator has turned the
+ * automatic mode change off.
+ */
+export function autoModeForSpot(hz, spotMode) {
+    if (globalThis.ywcAutoModeChangeOnTune === false) return null;
+    return modeForSpotMode(hz, spotMode) ?? modeForHz(hz);
 }
