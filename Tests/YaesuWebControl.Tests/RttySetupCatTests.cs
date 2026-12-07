@@ -102,6 +102,25 @@ namespace YaesuWebControl.Tests
         }
 
         [Fact]
+        public void With_no_page_named_the_app_opens_the_view_last_used()
+        {
+            Yaesu_Web_Control.Services.LaunchPage.ReadFrom(new[] { "--urls=x" });
+            Assert.Equal("http://localhost:8080/start",
+                         Yaesu_Web_Control.Services.LaunchPage.At("http://localhost:8080/"));
+            Yaesu_Web_Control.Services.LaunchPage.ReadFrom(new[] { "classic" });
+            Assert.Equal("http://localhost:8080/",
+                         Yaesu_Web_Control.Services.LaunchPage.At("http://localhost:8080/"));
+            Yaesu_Web_Control.Services.LaunchPage.ReadFrom(System.Array.Empty<string>());
+        }
+
+        [Fact]
+        public void The_wizard_url_keeps_only_the_host_of_the_start_url()
+        {
+            Assert.Equal("http://localhost:8081/setup",
+                         Yaesu_Web_Control.Services.LaunchPage.FirstRunAt("http://localhost:8081/start"));
+        }
+
+        [Fact]
         public void A_new_installation_opens_the_setup_wizard()
         {
             Assert.Equal("http://localhost:8080/setup",
@@ -119,6 +138,64 @@ namespace YaesuWebControl.Tests
             var src = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "Services", "BrowserLauncher.cs"));
             Assert.Contains("_settings.IsFirstRun && LaunchPage.Path is null", src);
             Assert.Contains("LaunchPage.FirstRunAt(url)", src);
+        }
+    }
+}
+
+namespace YaesuWebControl.Tests
+{
+    using Yaesu_Web_Control.Models;
+
+    // YWC opens on the view last used (Classic, Experimental, Radio or RTTY
+    // Contest), as IWC does: each view's page saves ApplicationSettings.LastView
+    // and /start redirects to it.
+    public class LastViewTests
+    {
+        [Fact]
+        public void A_new_install_starts_on_Classic()
+        {
+            Assert.Equal(AppViews.Classic, new ApplicationSettings().LastView);
+            Assert.Equal("/", AppViews.For(null).Path);
+            Assert.Equal("/", AppViews.For("nonsense").Path);
+        }
+
+        [Theory]
+        [InlineData(AppViews.Classic, "/")]
+        [InlineData(AppViews.Experimental, "/flexui")]
+        [InlineData(AppViews.Radio, "/radio")]
+        [InlineData(AppViews.RttyContest, "/rtty-contest")]
+        public void Each_view_maps_to_its_page(string key, string path) =>
+            Assert.Equal(path, AppViews.For(key).Path);
+
+        private static readonly System.Reflection.PropertyInfo ViewKeyProp =
+            typeof(Yaesu_Web_Control.Pages.IndexModel).GetProperty("ViewKey",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        private static string? KeyOf(System.Type page) =>
+            (string?)ViewKeyProp.GetValue(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(page));
+
+        [Fact]
+        public void Each_view_page_saves_its_own_key_and_pop_outs_save_none()
+        {
+            Assert.Equal(AppViews.Classic, KeyOf(typeof(Yaesu_Web_Control.Pages.IndexModel)));
+            Assert.Equal(AppViews.Experimental, KeyOf(typeof(Yaesu_Web_Control.Pages.FlexUiModel)));
+            Assert.Equal(AppViews.Radio, KeyOf(typeof(Yaesu_Web_Control.Pages.RadioPanelModel)));
+            Assert.Equal(AppViews.RttyContest, KeyOf(typeof(Yaesu_Web_Control.Pages.RttyContestModel)));
+            Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.RadioSpectrumModel)));
+            Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.RadioWindowModel)));
+            Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.RttyContestWindowModel)));
+        }
+
+        [Fact]
+        public void Every_page_on_the_index_model_says_whether_it_is_a_view()
+        {
+            // A new pop-out built on IndexModel must override ViewKey, or opening
+            // it would make the next start-up open the pop-out's parent view.
+            var known = new[] { "IndexModel", "FlexUiModel", "RadioPanelModel", "RttyContestModel", "RadioSpectrumModel", "RadioWindowModel", "RttyContestWindowModel" };
+            var all = typeof(Yaesu_Web_Control.Pages.IndexModel).Assembly.GetTypes()
+                .Where(t => typeof(Yaesu_Web_Control.Pages.IndexModel).IsAssignableFrom(t) && !t.IsAbstract)
+                .Select(t => t.Name).OrderBy(n => n).ToArray();
+            Assert.Equal(known.OrderBy(n => n).ToArray(), all);
         }
     }
 }

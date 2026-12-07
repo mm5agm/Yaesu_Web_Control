@@ -91,6 +91,12 @@
         /// </summary>
         public bool OpenBrowserOnStartup { get; set; } = true;
 
+        // The view last opened (an AppViews key: "classic", "experimental",
+        // "radio" or "rtty-contest"). Written when one of those pages loads;
+        // read by /start, which the app opens at start-up and from the tray,
+        // so the operator lands back where they were. Classic until then.
+        public string LastView { get; set; } = AppViews.Classic;
+
         public string RadioModel { get; set; } = "FTdx101MP"; // MP = dual receiver, D = single receiver
 
         /// <summary>

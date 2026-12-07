@@ -943,6 +943,13 @@ try
     app.MapRazorPages();
     app.MapControllers();
 
+    // The view the operator last used (ApplicationSettings.LastView). This is
+    // what the app opens at start-up and from the tray, so it comes back up in
+    // Classic, Experimental, Radio or RTTY Contest, whichever was open last.
+    // As in IWC.
+    app.MapGet(Yaesu_Web_Control.Services.LaunchPage.StartPath, async (Yaesu_Web_Control.Services.ISettingsService settingsService) =>
+        Results.Redirect(Yaesu_Web_Control.Models.AppViews.For((await settingsService.GetSettingsAsync()).LastView).Path));
+
     // MAP SIGNALR HUB:
     app.MapHub<Yaesu_Web_Control.Hubs.RadioHub>("/radioHub");
 
