@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Yaesu_Web_Control.Controllers;
 using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services;
+using Yaesu_Web_Control.Services.Audio;
 
 namespace YaesuWebControl.Tests;
 
@@ -14,6 +15,32 @@ namespace YaesuWebControl.Tests;
 /// </summary>
 public class SetupWizardExtrasTests
 {
+    private static AudioDeviceInfo Dev(string name) => new(0, name, "Windows WASAPI", 0, 2, 2, 48000);
+
+    private static string[] Labels(object[] list) =>
+        list.Select(o => (string)o.GetType().GetProperty("label")!.GetValue(o)!).ToArray();
+
+    [Fact]
+    public void Remote_Audio_stars_only_the_Yaesus_own_sound_device_when_it_is_found_by_hub()
+    {
+        var devices = new[] { Dev("Microphone (3- USB Audio Device)"), Dev("Line (USB AUDIO  CODEC)"), Dev("Digital Audio Interface (USB Audio)") };
+        var found = new RadioAudioDevices.Found(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Line (USB AUDIO  CODEC)" },
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Speakers (USB AUDIO  CODEC)" });
+        var labels = Labels(SetupWizardController.StarRadio(devices, input: true, found));
+        Assert.StartsWith("★ Line (USB AUDIO  CODEC)", labels[0]);
+        Assert.Single(labels, l => l.StartsWith("★"));
+    }
+
+    [Fact]
+    public void Remote_Audio_falls_back_to_the_name_when_no_Yaesu_is_found_by_hub()
+    {
+        var devices = new[] { Dev("Microphone (Webcam)"), Dev("Line (USB AUDIO  CODEC)") };
+        var labels = Labels(SetupWizardController.StarRadio(devices, input: true, RadioAudioDevices.Found.None));
+        Assert.StartsWith("★ Line (USB AUDIO  CODEC)", labels[0]);
+        Assert.DoesNotContain(labels, l => l.StartsWith("★ Microphone"));
+    }
+
     [Fact]
     public async Task About_you_saves_the_callsign_as_the_cluster_login_and_nothing_else()
     {

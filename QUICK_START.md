@@ -33,6 +33,9 @@ Start YWC from its desktop shortcut. The first time, the browser opens on the se
 6. **About you.** Your callsign and grid square. Both optional.
 7. **What else do you want to use?** Tick FT8, DX spots, a logger, Remote Audio and so on, and the wizard shows a short page for each. Or tick nothing and finish.
 
+<img src="pictures/YWC_First_Install_Port.png" width="420" alt="The wizard's Which port? step: COM4 is marked with a star as the radio's CAT port, COM3 is labelled the radio's other port, not for CAT, and a green line says COM4 looks like your radio">
+<img src="pictures/YWC_First_Install_Connection_Pass.png" width="420" alt="The wizard's Test the connection step: FTdx101MP on COM4 at 38400, with a green box saying Connection succeeded, radio ID 0682">
+
 If the test fails, press **Back** and try the other port. You can run the wizard again later from the green **Setup wizard** tab on **Settings**. If YWC can't open the radio's port when it starts, it opens the wizard for you.
 
 *The wizard is new in v2.5.7-pre5; steps 6 and 7 are new in v2.5.7-pre11. On older versions, set the radio, port, baud rate and band plan in **Settings** and press **Test Connection** ([manual §3.2](USER_MANUAL.md#32-setting-up-by-hand)).*
