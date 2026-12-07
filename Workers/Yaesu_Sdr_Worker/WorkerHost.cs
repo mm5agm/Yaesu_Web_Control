@@ -226,7 +226,7 @@ internal sealed class WorkerHost
                 SpectrumZoom.View cut = view is { } w
                     ? SpectrumZoom.Crop(bins, hzPerBin, tuneHz, w.CentreHz, w.SpanHz, MaxWireBins)
                     : bins.Length <= MaxWireBins
-                        ? new SpectrumZoom.View(bins, tuneHz, fullSpan)
+                        ? SpectrumZoom.FullView(bins, hzPerBin, tuneHz, fullSpan)
                         : SpectrumZoom.Crop(bins, hzPerBin, tuneHz, tuneHz, fullSpan, MaxWireBins);
 
                 // A copy, because the frame now waits in the queue while the

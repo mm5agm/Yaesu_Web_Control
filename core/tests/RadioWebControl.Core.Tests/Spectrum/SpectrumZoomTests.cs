@@ -127,6 +127,25 @@ namespace RadioWebControl.Core.Tests.Spectrum
                 () => SpectrumZoom.Crop(IndexBins(64), 10, Tune, Tune, span, 64));
         }
 
+        [Theory]
+        [InlineData(500_000, 16384)]
+        [InlineData(1_000_000, 16384)]
+        [InlineData(2_000_000, 2048)]
+        [InlineData(2_000_000, 16384)]
+        [InlineData(2_000_000, 65536)]
+        [InlineData(8_000_000, 16384)]
+        public void FullView_centre_matches_uncropped_Crop_midpoint(long fullSpanHz, int fftSize)
+        {
+            double hzPerBin = (double)fullSpanHz / fftSize;
+            var bins = new float[fftSize];
+            var full = SpectrumZoom.FullView(bins, hzPerBin, Tune, fullSpanHz);
+            var cropped = SpectrumZoom.Crop(bins, hzPerBin, Tune, Tune, fullSpanHz, fftSize);
+
+            Assert.Equal(cropped.CentreHz, full.CentreHz);
+            Assert.Equal(Tune - (long)Math.Round(0.5 * hzPerBin), full.CentreHz);
+            Assert.Equal(fullSpanHz, full.SpanHz);
+        }
+
         // ── OverlapBuffer ────────────────────────────────────────────────────
 
         [Fact]
