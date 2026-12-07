@@ -33,6 +33,9 @@ namespace Yaesu_Web_Control.Services
         private DateTime _lastAntennaPollUtc = DateTime.MinValue;
         private static readonly TimeSpan AntennaPollInterval = TimeSpan.FromMilliseconds(2000);
         private DateTime _lastIfMenuPollUtc = DateTime.MinValue;
+        // Unanswered initial menu reads back off (0.5 s, 1 s ... 32 s) so a radio that never
+        // answers EX does not get two extra CAT commands every 500 ms on a shared bus.
+        private int _ifMenuInitialAttempts;
 
         // Frequency backstop poll — single-receiver radios only. On the FTdx10 /
         // FT-710 / FTDX3000 the radio's unsolicited FA/FB auto-info pushes are
@@ -503,10 +506,14 @@ namespace Yaesu_Web_Control.Services
                             (cmd, token) => _multiplexer.SendCommandAsync(cmd, "MeterPoll", token),
                             stoppingToken);
                     }
-                    else if (IfMenuStatePoller.NeedsInitialPoll(settings.RadioModel, _stateService)
-                        && now - _lastIfMenuPollUtc >= TimeSpan.FromMilliseconds(500))
+                    else if (!IfMenuStatePoller.NeedsInitialPoll(settings.RadioModel, _stateService))
+                    {
+                        _ifMenuInitialAttempts = 0;
+                    }
+                    else if (now - _lastIfMenuPollUtc >= TimeSpan.FromMilliseconds(500L << Math.Min(_ifMenuInitialAttempts, 6)))
                     {
                         _lastIfMenuPollUtc = now;
+                        _ifMenuInitialAttempts++;
                         await IfMenuStatePoller.PollAsync(
                             settings.RadioModel,
                             _stateService,

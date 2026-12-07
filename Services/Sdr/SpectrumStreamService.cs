@@ -131,10 +131,16 @@ public sealed class SpectrumStreamService
         }
     }
 
-    // No Origin means not a browser page; a browser's must match scheme, host, and port
-    // (after ForwardedHeadersMiddleware has applied any trusted reverse-proxy headers).
+    // A browser's Sec-Fetch-Site decides when present: a page cannot set it, and it stays right behind a
+    // reverse proxy that is not a trusted proxy. Otherwise no Origin means not a browser page, and a
+    // browser's Origin must match scheme, host, and port (after ForwardedHeadersMiddleware has applied
+    // any trusted reverse-proxy headers).
     internal static bool SameOrigin(HttpRequest r)
     {
+        string sfs = r.Headers["Sec-Fetch-Site"].ToString();
+        if (sfs.Length > 0)
+            return string.Equals(sfs, "same-origin", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sfs, "none", StringComparison.OrdinalIgnoreCase);
         string? origin = r.Headers.Origin;
         if (string.IsNullOrEmpty(origin)) return true;
         if (!Uri.TryCreate(origin, UriKind.Absolute, out var u)) return false;
