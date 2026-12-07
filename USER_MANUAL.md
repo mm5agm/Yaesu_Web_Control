@@ -309,6 +309,8 @@ These radios use the same older CAT as the FT-847, so YWC treats them the same w
 
 ## 2. Installation
 
+> **New to YWC?** The one-page [Quick start](QUICK_START.md) covers install, the radio menus, the setup wizard and which page to open first.
+
 > **USB CAT tip:** if the radio's serial ports never appear, or **Test Connection** fails with no reply from the radio, install the Silicon Labs CP210x VCP driver on **Windows or macOS** and reboot — see [§2.4](#24-usb-serial-driver-windows--macos--linux). **Linux** users can normally skip this (CP210x is in the kernel).
 
 ### 2.1 Windows (installer)
@@ -463,7 +465,7 @@ The first time YWC starts on a computer, the browser opens on the **setup wizard
 4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try the other port or rate, or press **Next (skip the test)** to carry on and fix it later.
 5. **Which band plan?** Region 1, 2, 3 or Japan.
 
-The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where YWC was already set up, the wizard asks you to restart YWC from its tray icon so every page uses the new radio. *New in v2.5.7-pre5.*
+The last page shows what was saved, with a button to open the **Radio** page ([§5.23](#523-radio-panel)). That is the page to start on. If you use a screen reader or voice control, start on the Classic page instead ([§5](#5-main-control-panel)). The Experimental UI and RTTY Contest pages are optional. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where YWC was already set up, the wizard asks you to restart YWC from its tray icon so every page uses the new radio. *New in v2.5.7-pre5.*
 
 The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
 
