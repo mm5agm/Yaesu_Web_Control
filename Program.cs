@@ -41,7 +41,7 @@ if (!createdNew)
     catch { others = Array.Empty<Process>(); }
 
     int existingPort = LoadConfiguredHttpPort();
-    string url = LaunchPage.At($"http://localhost:{existingPort}");
+    string url = LaunchPage.At($"http://{LoadConfiguredUrlHost()}:{existingPort}");
     string who = others.Length > 0
         ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
         : "(its window may be minimised to the system tray)";
@@ -108,6 +108,16 @@ if (!createdNew)
 AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+// Host to put in the URL of the running copy: its bound address when it is a specific IP
+// (a server bound to 192.168.x.x does not answer on localhost).
+static string LoadConfiguredUrlHost()
+{
+    var path = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.UrlHost : "localhost";
+}
+
 static bool IsPortInUseException(Exception ex)
 {
     var full = ex.ToString();
@@ -708,6 +718,9 @@ if (!WebBindAddress.TryLoadFromFile(userSettingsPath, out var bindAddress, out v
 #endif
     return;
 }
+
+bindAddress = bindAddress.ResolveForStartup(out var bindFallbackWarning);
+if (bindFallbackWarning is not null) Log.Warning("{Message}", bindFallbackWarning);
 
 if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
 {
