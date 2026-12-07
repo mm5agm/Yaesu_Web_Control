@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-07 - v2.5.7-pre12 (pre-release)
+
+*Setup wizard fixes from the first-install test. Everything in v2.5.7-pre11 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Setup wizard fixes** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/USER_MANUAL.md#31-setup-wizard)
+
+- **Remote Audio** now stars only the Yaesu's own USB sound devices: the ones on the same USB hub as its COM ports, as the Settings page does. Before, any device with "USB Audio" in its name got a star, so another radio's sound card (an Icom's, for example) could be picked by mistake.
+- An error from pressing **Next** now goes as soon as you change a field, instead of staying under choices that have put it right.
+- The **CW** page links the CW Reader page and the CW Reader and CW Send manual sections.
+- The [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/QUICK_START.md) has pictures of the port and connection test steps.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/RELEASE_HISTORY.md).
+
 ## 2026-12-07 - v2.5.7-pre11 (pre-release)
 
 *The setup wizard now asks your callsign and grid square, and offers tick boxes for FT8, DX spots, a logger, Remote Audio and more. Everything in v2.5.7-pre10 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
