@@ -1915,12 +1915,16 @@ A setting the SDRplay API refuses is not saved: the panel shows the error and go
 
 #### Spur suppression
 
-Receivers and radios put a few lines of their own into the spectrum. **Settings → Spur suppression (display only)** removes some known ones, with two switches for each SDR, both off by default. Only the picture changes.
+Receivers and radios put a few lines of their own into the spectrum. **Settings → Spur suppression profiles (display only)** removes known ones. Each VFO has a list of **SDR** profiles and a list of **Radio** profiles; tick the ones that match your equipment. None is ticked by default. Only the picture changes: the raw samples are untouched.
 
-- **RSP1B spurs** — the RSP1B's 72 MHz clock harmonic and its image at the 1M, 2M and 10M spans, and one further line at the 1M and 2M spans when the SDR is tuned between 66.24 and 66.36 MHz. Measured on an RSP1B; leave it off for other receivers.
-- **FT-991A LO leakage** — for an FT-991A with the SDR on its 69.450 MHz IF: the FM second local oscillator (69.000 MHz, present in every mode), and the first local oscillator, which moves with the VFO and is on screen only when the VFO is below about half the span. The second of these is removed in USB, LSB, DATA-U, CW, AM, FM and C4FM. Its position follows the radio's mode, IF SHIFT and menu 064; the **IF OUT offsets** in Settings correct the display and do not move it.
+Two profiles come with YWC:
 
-A real signal exactly on one of these lines is removed with it. A strong line may be reduced rather than gone: on an FT-991A with an RSP1B, in DATA-U and LSB, the first-oscillator line fell by 35 to 41 dB and could still be seen. After you retune or change mode a line can show again for a moment while it is found.
+- **RSP1B (`sdrplay-rsp1b`)** — the RSP1B's 72 MHz clock harmonic and its image at the 1M, 2M and 10M spans, and one further line at the 1M and 2M spans when the SDR is tuned between 66.24 and 66.36 MHz. Measured on an RSP1B; leave it off for other receivers.
+- **FT-991A (`yaesu-ft991a`)** — for an FT-991A with the SDR on its 69.450 MHz IF: the FM second local oscillator (69.000 MHz, present in every mode), and the first local oscillator, which moves with the VFO and is on screen only when the VFO is below about half the span. The second of these is removed in USB, LSB, DATA-U, CW, AM, FM and C4FM. Its position follows the radio's mode, IF SHIFT and menu 064; the **IF OUT offsets** in Settings correct the display and do not move it.
+
+**Your own profiles.** A profile is a small JSON file that lists lines: a fixed RF or baseband frequency, a mixing product `a × tuned frequency + b`, an I/Q image, or a radio's local oscillator, each with the span, IF, tuned range or mode it applies to. **Export** a built-in profile to get a template, edit it, and use **Import profile JSON**. YWC keeps them in `%APPDATA%\MM5AGM\Yaesu Web Control\spur-profiles` (one file per profile, at most 64 profiles of 64 KB). A file with an error is skipped and the reason is listed under the profiles, an unknown field counts as an error so that a misspelt name is reported instead of ignored, and a change takes effect at once, without a restart.
+
+A line is removed only while it is there: where nothing stands out from the noise at the line, the picture is left alone, and on the longest FFTs, which search more bins, a line has to stand out further before it is taken out. A real signal exactly on one of these lines is removed with it. A strong line may be reduced rather than gone: on an FT-991A with an RSP1B, in DATA-U and LSB, the first-oscillator line fell by 35 to 41 dB and could still be seen. After you retune or change mode a line can show again for a moment while it is found.
 
 #### Free the SDR when the last browser closes
 
