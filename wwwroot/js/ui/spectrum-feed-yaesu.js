@@ -147,6 +147,9 @@ export function startYaesuSpectrumFeed(cfg) {
         ...perVfo('A'),
         ...perVfo('B'),
         CwPitch: v => { r.pitchCode = num(v); },
+        DataOffsetHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataOffsetHz = hz; vfos.forEach(refreshPassband); } },
+        DataShiftHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataShiftHz = hz; vfos.forEach(refreshPassband); } },
+        RttyShiftHz: v => { const hz = num(v); if (Number.isFinite(hz) && hz > 0) { r.rttyShiftHz = hz; vfos.forEach(refreshPassband); } },
         SdrStatus: v => {
             const p = pane(v?.sdrId);
             if (!p) return;

@@ -370,7 +370,23 @@ namespace Yaesu_Web_Control.Services
         public int ApfFreqB { get => _apfFreqB; set => SetField(ref _apfFreqB, value); }
 
         private bool _isConnected = false;
-        public bool IsConnected { get => _isConnected; set => SetField(ref _isConnected, value); }
+        public bool IsConnected
+        {
+            get => _isConnected;
+            set
+            {
+                bool wasConnected = _isConnected;
+                SetField(ref _isConnected, value);
+                if (wasConnected && !value)
+                {
+                    // Menu-backed IF offsets must be re-read after reconnect so
+                    // stale values from a previous session are not trusted.
+                    DataOffsetKnown = false;
+                    RttyShiftKnown = false;
+                    DataShiftKnown = false;
+                }
+            }
+        }
 
         private string _bandA = "20m";
         public string BandA { get => _bandA; set => SetField(ref _bandA, value); }
@@ -630,21 +646,30 @@ namespace Yaesu_Web_Control.Services
 
         // DATA SHIFT (SSB) menu, Hz - the carrier point in DATA-L/U, which
         // decides where the radio puts its DATA filter in the IF OUT (#172).
-        // Read on demand by GET api/cat/datashift; 1500 is the radio's default.
+        // Polled by MeterPollingService while in DATA-L/U and also readable via
+        // GET api/cat/datashift; 1500 is the radio's default.
         private int _dataShiftHz = 1500;
         public int DataShiftHz { get => _dataShiftHz; set => SetField(ref _dataShiftHz, value); }
+        private bool _dataShiftKnown;
+        public bool DataShiftKnown { get => _dataShiftKnown; set => SetField(ref _dataShiftKnown, value); }
 
         // RTTY SHIFT FREQ menu, Hz. The FT-991A's IF OUT puts an RTTY signal
-        // -(shift / 2) from the dial, so the spectrum follows it. Read on demand
-        // by GET api/cat/rtty; 170 is the radio's default.
+        // -(shift / 2) from the dial, so the spectrum follows it. Polled by
+        // MeterPollingService while in RTTY-L/U and also readable via
+        // GET api/cat/rtty; 170 is the radio's default.
         private int _rttyShiftHz = 170;
         public int RttyShiftHz { get => _rttyShiftHz; set => SetField(ref _rttyShiftHz, value); }
+        private bool _rttyShiftKnown;
+        public bool RttyShiftKnown { get => _rttyShiftKnown; set => SetField(ref _rttyShiftKnown, value); }
 
         // FT-991A: where the IF OUT puts a DATA signal relative to the dial, Hz,
         // before the sideband sign. Menu 064 OTHER DISP while menu 062 DATA MODE
-        // is OTHERS, 0 in PSK. Read on demand by GET api/cat/datashift.
+        // is OTHERS, 0 in PSK. Polled by MeterPollingService while in DATA-L/U
+        // and also readable via GET api/cat/datashift.
         private int _dataOffsetHz;
         public int DataOffsetHz { get => _dataOffsetHz; set => SetField(ref _dataOffsetHz, value); }
+        private bool _dataOffsetKnown;
+        public bool DataOffsetKnown { get => _dataOffsetKnown; set => SetField(ref _dataOffsetKnown, value); }
 
         // RF Gain per VFO: 0–255 (RG command)
         private int _rfGainA = 255;

@@ -3498,6 +3498,18 @@
                 window.filterScopePanelA?.setState({ cwPitchHz: hz });
                 window.filterScopePanelB?.setState({ cwPitchHz: hz });
             });
+            spectrumPipeline.onDataOffsetHz(hz => {
+                window.filterScopePanelA?.setState({ dataOffsetHz: hz });
+                window.filterScopePanelB?.setState({ dataOffsetHz: hz });
+            });
+            spectrumPipeline.onDataShiftHz(hz => {
+                window.filterScopePanelA?.setState({ dataShiftHz: hz });
+                window.filterScopePanelB?.setState({ dataShiftHz: hz });
+            });
+            spectrumPipeline.onRttyShiftHz(hz => {
+                window.filterScopePanelA?.setState({ rttyShiftHz: hz });
+                window.filterScopePanelB?.setState({ rttyShiftHz: hz });
+            });
             spectrumPipeline.onModeA(mode => {
                 spectrumPanelA?.setMode(mode);
                 readerModeA = mode || '';

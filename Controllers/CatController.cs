@@ -4065,6 +4065,7 @@ namespace Yaesu_Web_Control.Controllers
                 {
                     resp.ShiftHz = shiftHz.Value; resp.FromRadio = true;
                     _radioStateService.RttyShiftHz = shiftHz.Value;
+                    _radioStateService.RttyShiftKnown = true;
                 }
 
                 if (addr.PolarityRx != null)
@@ -4109,6 +4110,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (int.TryParse(code, out int hz) && hz >= 0 && hz <= 3000)
                 {
                     _radioStateService.DataShiftHz = hz;
+                    _radioStateService.DataShiftKnown = true;
                     return Ok(new { radioModel, fromRadio = true, dataShiftHz = hz });
                 }
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
@@ -4148,6 +4150,7 @@ namespace Yaesu_Web_Control.Controllers
                     if (ok)
                     {
                         _radioStateService.DataOffsetHz = hz;
+                        _radioStateService.DataOffsetKnown = true;
                         return Ok(new { radioModel, fromRadio = true, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = hz });
                     }
                 }
