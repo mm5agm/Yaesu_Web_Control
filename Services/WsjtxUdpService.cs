@@ -307,6 +307,7 @@ namespace Yaesu_Web_Control.Services
                         "WSJT-X UDP listener accepts packets from remote network hosts (WsjtxAllowNetwork=true) without authentication.");
                 }
                 var localAddresses = GetLocalHostAddresses();
+                long localRefreshedMs = Environment.TickCount64;
                 bool warnedRemoteDrop = false;
                 udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort, allowNetwork);
                 lock (_lock) _udpClient = udpClient;
@@ -318,7 +319,15 @@ namespace Yaesu_Web_Control.Services
                     try
                     {
                         var result = await udpClient.ReceiveAsync(stoppingToken);
-                        if (!IsAllowedSender(result.RemoteEndPoint.Address, allowNetwork, localAddresses))
+                        bool allowed = IsAllowedSender(result.RemoteEndPoint.Address, allowNetwork, localAddresses);
+                        if (!allowed && Environment.TickCount64 - localRefreshedMs >= 10_000)
+                        {
+                            // An adapter that came up after start (DHCP, VPN) is still this PC.
+                            localAddresses = GetLocalHostAddresses();
+                            localRefreshedMs = Environment.TickCount64;
+                            allowed = IsAllowedSender(result.RemoteEndPoint.Address, allowNetwork, localAddresses);
+                        }
+                        if (!allowed)
                         {
                             if (!warnedRemoteDrop)
                             {
@@ -360,6 +369,9 @@ namespace Yaesu_Web_Control.Services
         internal static IPAddress ResolveUnicastBindAddress(bool allowNetwork) =>
             allowNetwork ? IPAddress.Any : IPAddress.Loopback;
 
+        // Limits: this is a source-address filter, not authentication. UDP source addresses can be
+        // forged on the LAN, and a multicast socket is bound to all interfaces, so datagrams from other
+        // hosts still reach the process and are discarded only after receipt. Keep it for a trusted LAN.
         internal static bool IsAllowedSender(IPAddress senderAddress, bool allowNetwork, IReadOnlySet<IPAddress> localAddresses)
         {
             if (allowNetwork) return true;

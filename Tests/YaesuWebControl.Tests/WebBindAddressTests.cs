@@ -91,7 +91,7 @@ public class WebBindAddressTests
         var missing = Path.Combine(Path.GetTempPath(), $"ywc-missing-{Guid.NewGuid():N}.json");
         Assert.True(WebBindAddress.TryLoadFromFile(missing, out var parsed, out var error));
         Assert.Null(error);
-        Assert.Equal(WebBindMode.Localhost, parsed!.Mode);
+        Assert.Equal(WebBindAddress.DefaultFor(HostRuntime.IsContainer).Mode, parsed!.Mode);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class WebBindAddressTests
             File.WriteAllText(path, """{"HttpPort": 8080}""");
             Assert.True(WebBindAddress.TryLoadFromFile(path, out var parsed, out var error));
             Assert.Null(error);
-            Assert.Equal(WebBindMode.Localhost, parsed!.Mode);
+            Assert.Equal(WebBindAddress.DefaultFor(HostRuntime.IsContainer).Mode, parsed!.Mode);
         }
         finally { File.Delete(path); }
     }

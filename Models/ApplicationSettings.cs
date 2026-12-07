@@ -12,14 +12,17 @@
         public int MeterPollIntervalMs { get; set; } = 200;
         // Default to localhost on new installs so YWC does not expose unauthenticated
         // radio control to the LAN unintentionally. Existing appsettings.user.json files
-        // that explicitly store "0.0.0.0" keep working unchanged.
-        public string WebAddress { get; set; } = "localhost";
+        // that explicitly store "0.0.0.0" keep working unchanged. Inside a container a
+        // loopback-only listener cannot be reached through a published port, so the
+        // container default is all interfaces (restrict with the port mapping, e.g.
+        // -p 127.0.0.1:8080:8080).
+        public string WebAddress { get; set; } = Services.HostRuntime.IsContainer ? "0.0.0.0" : "localhost";
 
         /// <summary>
         /// When false (default), rigctld (TCP 4532) binds loopback only (127.0.0.1).
         /// Set true only when Hamlib / WSJT-X / loggers connect from another PC on a trusted LAN.
         /// </summary>
-        public bool RigctldAllowNetwork { get; set; } = false;
+        public bool RigctldAllowNetwork { get; set; } = Services.HostRuntime.IsContainer;
 
         // HTTP port the web server listens on. Default 8080. If that port is
         // already in use, the app tries 8081…8089 in turn at startup and uses
@@ -62,7 +65,7 @@
         /// </summary>
         public bool N1mmCatServerEnabled { get; set; } = false;
         public int N1mmCatServerPort { get; set; } = 4535;
-        public bool N1mmCatServerAllowNetwork { get; set; } = false;
+        public bool N1mmCatServerAllowNetwork { get; set; } = Services.HostRuntime.IsContainer;
 
         /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
@@ -169,7 +172,7 @@
         /// When false (default), WSJT-X UDP binds loopback for unicast and drops packets from
         /// remote hosts. Set true only when WSJT-X runs on another PC on a trusted LAN.
         /// </summary>
-        public bool WsjtxAllowNetwork { get; set; } = false;
+        public bool WsjtxAllowNetwork { get; set; } = Services.HostRuntime.IsContainer;
 
         // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off by default:
         // its tiles ask WSJT-Z to answer stations, so an operator turns it on

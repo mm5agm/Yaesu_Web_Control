@@ -34,6 +34,12 @@ namespace Yaesu_Web_Control.Services
             _ => "localhost",
         };
 
+        /// <summary>
+        /// Address used when <c>WebAddress</c> is not configured: loopback on a desktop install, all
+        /// interfaces in a container (a loopback-only listener is unreachable through a published port).
+        /// </summary>
+        public static WebBindAddress DefaultFor(bool inContainer) => inContainer ? Any : Localhost;
+
         /// <summary>True when this bind address is restricted to the local loopback interface.</summary>
         public bool IsLoopback => Mode == WebBindMode.Localhost
             || (Mode == WebBindMode.SpecificIp && Address is not null && IPAddress.IsLoopback(Address));
@@ -112,7 +118,7 @@ namespace Yaesu_Web_Control.Services
         /// <summary>
         /// Reads and validates <c>WebAddress</c> from <c>appsettings.user.json</c>.
         /// If the file does not exist or omits <c>WebAddress</c>, returns the default
-        /// (<see cref="Localhost"/>). If the file is unreadable/invalid JSON or contains an
+        /// (<see cref="DefaultFor"/>: localhost, or all interfaces in a container). If the file is unreadable/invalid JSON or contains an
         /// invalid <c>WebAddress</c>, returns <c>false</c> rather than falling back to 0.0.0.0.
         /// </summary>
         public static bool TryLoadFromFile(string path, out WebBindAddress? result, out string? error)
@@ -122,7 +128,7 @@ namespace Yaesu_Web_Control.Services
 
             if (!File.Exists(path))
             {
-                result = Localhost;
+                result = DefaultFor(HostRuntime.IsContainer);
                 return true;
             }
 
@@ -137,7 +143,7 @@ namespace Yaesu_Web_Control.Services
 
                 if (!doc.RootElement.TryGetProperty("WebAddress", out var prop))
                 {
-                    result = Localhost;
+                    result = DefaultFor(HostRuntime.IsContainer);
                     return true;
                 }
 

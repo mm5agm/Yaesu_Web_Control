@@ -82,6 +82,9 @@ RUN if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
          libtiff6 \
     && rm -rf /var/lib/apt/lists/*
 
+# In a container the web server, rigctld, WSJT-X UDP and N1MM CAT listeners default to all
+# interfaces (a loopback-only listener cannot be reached through a published port). Limit who can
+# connect with the port mapping, e.g. -p 127.0.0.1:8080:8080, or a firewall.
 # Persist settings/logs under XDG_CONFIG_HOME (SpecialFolder.ApplicationData).
 # Official aspnet images ship a non-root `app` user (uid is image-defined).
 ENV DOTNET_RUNNING_IN_CONTAINER=true \

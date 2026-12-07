@@ -10,11 +10,20 @@ public sealed class NetworkExposureTests
     [Fact]
     public void ApplicationSettings_DefaultsToLoopbackAndLocalOnly()
     {
+        // Outside a container (the case on a desktop and in CI); containers are covered below.
         var s = new ApplicationSettings();
-        Assert.Equal("localhost", s.WebAddress);
-        Assert.False(s.RigctldAllowNetwork);
-        Assert.False(s.N1mmCatServerAllowNetwork);
-        Assert.False(s.WsjtxAllowNetwork);
+        bool container = HostRuntime.IsContainer;
+        Assert.Equal(container ? "0.0.0.0" : "localhost", s.WebAddress);
+        Assert.Equal(container, s.RigctldAllowNetwork);
+        Assert.Equal(container, s.N1mmCatServerAllowNetwork);
+        Assert.Equal(container, s.WsjtxAllowNetwork);
+    }
+
+    [Fact]
+    public void WebBindAddress_DefaultFor_IsAnyInContainerAndLocalhostOtherwise()
+    {
+        Assert.Equal(WebBindMode.Any, WebBindAddress.DefaultFor(inContainer: true).Mode);
+        Assert.Equal(WebBindMode.Localhost, WebBindAddress.DefaultFor(inContainer: false).Mode);
     }
 
     [Theory]
