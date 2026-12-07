@@ -56,6 +56,7 @@
 
 using System.Buffers.Binary;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Yaesu_Web_Control.Services.Sdr;
@@ -68,6 +69,7 @@ public enum MessageType : byte
     DspSettings   = 0x04,
     ViewWindow    = 0x05,
     FftSettings   = 0x07,
+    SpectrumFrame16 = 0x0C,
 }
 
 public readonly record struct FftSettingsPayload(int Window, int AverageMs)
@@ -96,10 +98,25 @@ public readonly record struct ViewWindowPayload(long CentreHz, long SpanHz);
 /// </summary>
 public sealed class FrameWriter
 {
+    /// <summary>
+    /// Quantises a dB bin to signed int16 tenths of a dB with safe handling of
+    /// non-finite values (NaN / -Inf map to short.MinValue, +Inf to short.MaxValue).
+    /// </summary>
+    public static short QuantizeDbToTenths(float db)
+    {
+        if (float.IsNaN(db) || float.IsNegativeInfinity(db)) return short.MinValue;
+        if (float.IsPositiveInfinity(db)) return short.MaxValue;
+        float scaled = MathF.Round(db * 10f);
+        if (scaled <= short.MinValue) return short.MinValue;
+        if (scaled >= short.MaxValue) return short.MaxValue;
+        return (short)scaled;
+    }
+
     private readonly NetworkStream _stream;
-    // Reusable buffer for the frame header + small payloads. Spectrum frames
-    // allocate a one-shot buffer per call (bin count varies).
-    private readonly byte[] _headerBuf = new byte[5];   // 4-byte length + 1-byte type
+    private readonly byte[] _headerBuf = new byte[5];
+    // Reusable buffer for spectrum frames (zero per-frame LOH allocations).
+    private byte[] _spectrumBuf = Array.Empty<byte>();
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public FrameWriter(NetworkStream stream) => _stream = stream;
 
@@ -108,20 +125,63 @@ public sealed class FrameWriter
     {
         // Payload layout: 8 + 8 + 8 + 4 + binCount*4
         int payloadLen = 8 + 8 + 8 + 4 + bins.Length * 4;
-        var buf = new byte[5 + payloadLen];   // length + type + payload
-        BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(0, 4), (uint)payloadLen);
-        buf[4] = (byte)MessageType.SpectrumFrame;
-        int o = 5;
-        BinaryPrimitives.WriteUInt64BigEndian(buf.AsSpan(o, 8), sequence); o += 8;
-        BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), centreHz); o += 8;
-        BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), spanHz);   o += 8;
-        BinaryPrimitives.WriteInt32BigEndian (buf.AsSpan(o, 4), bins.Length); o += 4;
-        for (int i = 0; i < bins.Length; i++)
+        int totalLen = 5 + payloadLen;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            BinaryPrimitives.WriteSingleBigEndian(buf.AsSpan(o, 4), bins[i]);
-            o += 4;
+            if (_spectrumBuf.Length < totalLen) _spectrumBuf = new byte[totalLen];
+            var buf = _spectrumBuf;
+            BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(0, 4), (uint)payloadLen);
+            buf[4] = (byte)MessageType.SpectrumFrame;
+            int o = 5;
+            BinaryPrimitives.WriteUInt64BigEndian(buf.AsSpan(o, 8), sequence); o += 8;
+            BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), centreHz); o += 8;
+            BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), spanHz);   o += 8;
+            BinaryPrimitives.WriteInt32BigEndian (buf.AsSpan(o, 4), bins.Length); o += 4;
+            for (int i = 0; i < bins.Length; i++)
+            {
+                BinaryPrimitives.WriteSingleBigEndian(buf.AsSpan(o, 4), bins[i]);
+                o += 4;
+            }
+            await _stream.WriteAsync(buf.AsMemory(0, totalLen), ct).ConfigureAwait(false);
         }
-        await _stream.WriteAsync(buf.AsMemory(), ct).ConfigureAwait(false);
+        finally { _gate.Release(); }
+    }
+
+    public async Task WriteSpectrum16Async(
+        ulong sequence, long centreHz, long spanHz, ReadOnlyMemory<short> binsTenthsDb, CancellationToken ct)
+    {
+        int binCount = binsTenthsDb.Length;
+        int payloadLen = 8 + 8 + 8 + 4 + binCount * 2;
+        int totalLen = 5 + payloadLen;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_spectrumBuf.Length < totalLen) _spectrumBuf = new byte[totalLen];
+            var buf = _spectrumBuf;
+            BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(0, 4), (uint)payloadLen);
+            buf[4] = (byte)MessageType.SpectrumFrame16;
+            int o = 5;
+            BinaryPrimitives.WriteUInt64BigEndian(buf.AsSpan(o, 8), sequence); o += 8;
+            BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), centreHz); o += 8;
+            BinaryPrimitives.WriteInt64BigEndian (buf.AsSpan(o, 8), spanHz);   o += 8;
+            BinaryPrimitives.WriteInt32BigEndian (buf.AsSpan(o, 4), binCount); o += 4;
+            var src = binsTenthsDb.Span;
+            if (BitConverter.IsLittleEndian)
+            {
+                MemoryMarshal.AsBytes(src).CopyTo(buf.AsSpan(o, binCount * 2));
+            }
+            else
+            {
+                for (int i = 0; i < binCount; i++)
+                {
+                    BinaryPrimitives.WriteInt16LittleEndian(buf.AsSpan(o, 2), src[i]);
+                    o += 2;
+                }
+            }
+            await _stream.WriteAsync(buf.AsMemory(0, totalLen), ct).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
     }
 
     public Task WriteStatusAsync(string status, CancellationToken ct) =>

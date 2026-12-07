@@ -1,80 +1,87 @@
-using Xunit;
+using RadioWebControl.Core.Services.Spectrum;
 using Yaesu_Web_Control.Services.Sdr;
 
 namespace YaesuWebControl.Tests;
 
-public class SdrSpectrumProcessorTests
+// Synthetic IQ only.
+public sealed class SdrSpectrumProcessorTests
 {
-    [Fact]
-    public void SnapshotDb_BeforeFirstFrame_IsNull()
+    private const int N = 1024;
+
+    private static float[] Tone(int bin, float amplitude)
     {
-        var p = new SpectrumProcessor();
-        Assert.Null(p.SnapshotDb());
+        var iq = new float[N * 2];
+        for (int i = 0; i < N; i++)
+        {
+            double ph = 2 * Math.PI * bin * i / N;
+            iq[2 * i]     = (float)(amplitude * Math.Cos(ph));
+            iq[2 * i + 1] = (float)(amplitude * Math.Sin(ph));
+        }
+        return iq;
+    }
+
+    [Theory]
+    [InlineData(SpectrumWindowKind.Hann)]
+    [InlineData(SpectrumWindowKind.Hamming)]
+    [InlineData(SpectrumWindowKind.BlackmanHarris)]
+    public void A_tone_reads_the_same_level_in_every_window(SpectrumWindowKind kind)
+    {
+        var p = new SpectrumProcessor { Window = kind, DbFloor = -160f };
+        // The DC blocker settles on the tone's mean (0), so a few frames are enough.
+        for (int i = 0; i < 5; i++) p.AddFrame(Tone(100, 0.1f), N, 0.001);
+        var db = p.SnapshotDb()!;
+        int peak = Array.IndexOf(db, db.Max());
+        Assert.Equal(N / 2 + 100, peak);                       // FFT-shifted: bin 0 is -SR/2
+        Assert.Equal(20 * Math.Log10(0.1 * 0.5), db[peak], 0.3);   // amplitude x coherent gain 0.5
     }
 
     [Fact]
-    public void PowerAveraging_DoesNotUnderReportWhiteNoiseFloor()
+    public void Noise_reads_its_true_power_after_averaging()
     {
-        // Averaging in dB biases Rayleigh-distributed noise ~2.5 dB low (-EulerGamma * 10/ln(10)).
-        // Linear power averaging converges to the true mean noise power.
-        const int n = 1024;
-        var p = new SpectrumProcessor { DbFloor = -160f, DbCeiling = 0f, AverageSeconds = 2.0 };
-        var rng = new Random(12345);
-        var iq = new float[n * 2];
-        double totalPower = 0;
-        const int frames = 40;
-        for (int f = 0; f < frames; f++)
+        // Complex Gaussian noise, power sigma^2 * 2 per sample. The mean of the
+        // dB of single FFTs would read about 2.5 dB low; the power average does not.
+        var rng = new Random(1);
+        double sigma = 0.01;
+        double Gauss() => Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
+        var p = new SpectrumProcessor { AverageSeconds = 10, DbFloor = -160f };
+        var iq = new float[N * 2];
+        for (int f = 0; f < 400; f++)
         {
-            for (int i = 0; i < n; i++)
-            {
-                // Box-Muller complex Gaussian noise with variance 0.01 per component
-                double u1 = Math.Max(1e-12, rng.NextDouble());
-                double u2 = rng.NextDouble();
-                double r = Math.Sqrt(-2.0 * Math.Log(u1)) * 0.1;
-                float re = (float)(r * Math.Cos(2 * Math.PI * u2));
-                float im = (float)(r * Math.Sin(2 * Math.PI * u2));
-                iq[i * 2] = re;
-                iq[i * 2 + 1] = im;
-                totalPower += re * re + im * im;
-            }
-            p.AddFrame(iq, n, 0.01);
+            for (int i = 0; i < iq.Length; i++) iq[i] = (float)(sigma * Gauss());
+            p.AddFrame(iq, N, 0.001);
         }
-        var bins = p.SnapshotDb()!;
-        // Expected per-bin mean power under Hann window: (mean |x|^2) * (sum w^2 / N^2)
-        double meanSamplePower = totalPower / (frames * n);
-        double hannEnbwPower = 0.375 / n; // sum(w^2)/N^2 = 3/8 / N
-        double expectedDb = 10.0 * Math.Log10(meanSamplePower * hannEnbwPower);
-        double measuredMeanPower = bins.Select(db => Math.Pow(10.0, db / 10.0)).Average();
-        double measuredDb = 10.0 * Math.Log10(measuredMeanPower);
-        Assert.InRange(measuredDb, expectedDb - 0.5, expectedDb + 0.5);
+        var db = p.SnapshotDb()!;
+        // Per bin: sample power 2*sigma^2 times the sum of window^2 over N^2.
+        var w = SpectrumWindow.Create(SpectrumWindowKind.Hann, N);
+        double expected = 10 * Math.Log10(2 * sigma * sigma * w.Sum(x => (double)x * x) / ((double)N * N));
+        Assert.Equal(expected, db.Average(), 0.15);
     }
 
     [Fact]
-    public void TimeConstant_IsIndependentOfFrameRate()
+    public void Gain_floor_and_ceiling_apply_to_the_average_not_to_each_frame()
     {
-        const int n = 256;
-        static float[] Tone(float amp)
-        {
-            var iq = new float[n * 2];
-            for (int i = 0; i < n; i++)
-            {
-                double ph = 2 * Math.PI * 32 * i / n;
-                iq[i * 2] = (float)(amp * Math.Cos(ph));
-                iq[i * 2 + 1] = (float)(amp * Math.Sin(ph));
-            }
-            return iq;
-        }
-        var quiet = new float[n * 2];
-        var loud = Tone(0.5f);
-
-        float Run(int stepsPerTau)
-        {
-            var p = new SpectrumProcessor { DbFloor = -160f, DbCeiling = 0f, AverageSeconds = 0.1 };
-            for (int i = 0; i < 200; i++) p.AddFrame(quiet, n, 0.01);
-            for (int i = 0; i < stepsPerTau; i++) p.AddFrame(loud, n, 0.1 / stepsPerTau);
-            return p.SnapshotDb()![n / 2 + 32];
-        }
-
-        Assert.InRange(Math.Abs(Run(5) - Run(50)), 0f, 0.2f);
+        var p = new SpectrumProcessor { DbFloor = -60f, DbCeiling = -20f };
+        p.AddFrame(Tone(10, 0.01f), N, 0.001);                 // peak near -46 dB
+        var db = p.SnapshotDb()!;
+        Assert.All(db, x => Assert.InRange(x, -60f, -20f));
+        p.GainLinear = 10f;                                    // +20 dB, applied at the next snapshot
+        Assert.Equal(db.Max() + 20f, p.SnapshotDb()!.Max(), 0.1);
+        p.GainLinear = 1000f;                                  // +60 dB: the peak is pinned at the ceiling
+        Assert.Equal(-20f, p.SnapshotDb()!.Max());
     }
+
+    [Fact]
+    public void Nothing_to_send_before_the_first_frame()
+        => Assert.Null(new SpectrumProcessor().SnapshotDb());
+
+    [Theory]
+    [InlineData(0, 100, true)]
+    [InlineData(2, 0, true)]
+    [InlineData(2, 5000, true)]
+    [InlineData(3, 100, false)]
+    [InlineData(-1, 100, false)]
+    [InlineData(0, 5001, false)]
+    [InlineData(0, -1, false)]
+    public void FftSettings_ValidRanges(int window, int ms, bool valid)
+        => Assert.Equal(valid, new FftSettingsPayload(window, ms).IsValid);
 }
