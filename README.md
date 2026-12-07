@@ -7,7 +7,7 @@
 
 Yaesu Web Control (YWC) runs a Yaesu HF transceiver from a browser on your PC, tablet or phone: frequency, mode, meters, a live spectrum and waterfall, CW, RTTY, DX spots and voice control. It is free and open source, and it runs on your own PC or Raspberry Pi with no account and no cloud service.
 
-**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
+**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | **[Quick start](QUICK_START.md)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
 
 ![The Radio panel on an FTdx101MP, with an SDR spectrum and waterfall for Main and Sub](pictures/Radio_Panel.png)
 
@@ -20,6 +20,8 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 ## What it does
 
 **Four views of the radio**
+
+New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen reader or voice control. The other two are optional. The [Quick start](QUICK_START.md) takes you from install to the first page.
 
 - **[Classic](USER_MANUAL.md#5-main-control-panel)**: everything on one page, made for [NVDA and Windows Narrator](USER_MANUAL.md#16-accessibility-and-screen-readers), with [voice control](USER_MANUAL.md#17-voice-control), [spoken announcements](USER_MANUAL.md#516-voice-announcements), High Contrast mode and labels you can rename in any language.
 - **[Radio panel](USER_MANUAL.md#523-radio-panel)**: laid out like the front of the radio, with working keys, knobs and a main dial, in several themes.
