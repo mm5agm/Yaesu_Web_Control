@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.NetworkInformation;
 
 namespace Yaesu_Web_Control.Services
 {
@@ -13,16 +12,9 @@ namespace Yaesu_Web_Control.Services
     /// </summary>
     public sealed class BrowserRequestGuard
     {
-        // Interface addresses change (DHCP, VPN, Wi-Fi): a literal-IP Host that misses is re-checked
-        // against fresh NIC addresses, at most once per interval so a probe cannot force enumeration.
-        private const long IpRefreshIntervalMs = 10_000;
-
         private readonly HashSet<string> _localHostNames;
-        private readonly bool _systemIps;
         private readonly Func<string?>? _extraHostsSource;
         private readonly ExtraHosts _fixedExtra;
-        private volatile HashSet<IPAddress> _localIps;
-        private long _ipRefreshedMs = Environment.TickCount64;
         private volatile ExtraHosts? _dynamicExtra;
 
         private sealed record ExtraHosts(string? Raw, HashSet<string> Names, bool AllowAny);
@@ -32,7 +24,6 @@ namespace Yaesu_Web_Control.Services
         public BrowserRequestGuard(
             IEnumerable<string>? extraAllowedHosts = null,
             IEnumerable<string>? localHostNames = null,
-            IEnumerable<IPAddress>? localIps = null,
             Func<string?>? extraHostsSource = null)
         {
             _extraHostsSource = extraHostsSource;
@@ -50,18 +41,6 @@ namespace Yaesu_Web_Control.Services
                 AddSystemHostNames(_localHostNames);
             }
 
-            var ips = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
-            if (localIps is not null)
-            {
-                foreach (var ip in localIps)
-                    ips.Add(NormalizeIp(ip));
-            }
-            else
-            {
-                _systemIps = true;
-                AddSystemIps(ips);
-            }
-            _localIps = ips;
 
             _fixedExtra = ParseExtra(extraAllowedHosts, null);
         }
@@ -137,23 +116,24 @@ namespace Yaesu_Web_Control.Services
             if (!isWs && !isStateChanging)
                 return GuardVerdict.Ok;
 
-            // 2. Origin header check (browsers send Origin on WebSocket upgrades and cross-origin/state-changing requests).
+            // Sec-Fetch-Site: a page cannot set it, and the browser has already compared the origins, so
+            // it stays right behind a reverse proxy that is not a trusted proxy (another host or container)
+            // and therefore cannot correct the scheme or host seen here.
+            if (req.Headers.TryGetValue("Sec-Fetch-Site", out var sfsValues) && sfsValues.Count > 0)
+            {
+                string sfs = sfsValues.ToString().Trim();
+                return string.Equals(sfs, "same-origin", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sfs, "none", StringComparison.OrdinalIgnoreCase)
+                    ? GuardVerdict.Ok
+                    : GuardVerdict.Reject(StatusCodes.Status403Forbidden, $"Cross-site request rejected (Sec-Fetch-Site: {sfs}).");
+            }
+
+            // Browsers without Sec-Fetch-Site: compare Origin (sent on WebSocket upgrades and state-changing requests).
             if (req.Headers.TryGetValue("Origin", out var originValues) && originValues.Count > 0)
             {
                 string origin = originValues.ToString().Trim();
                 if (!IsSameOrigin(origin, req.Scheme, req.Host))
                     return GuardVerdict.Reject(StatusCodes.Status403Forbidden, "Cross-origin request rejected.");
-            }
-
-            // 3. Sec-Fetch-Site check (modern browsers set this forbidden header on every request).
-            if (req.Headers.TryGetValue("Sec-Fetch-Site", out var sfsValues) && sfsValues.Count > 0)
-            {
-                string sfs = sfsValues.ToString().Trim();
-                if (!string.Equals(sfs, "same-origin", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(sfs, "none", StringComparison.OrdinalIgnoreCase))
-                {
-                    return GuardVerdict.Reject(StatusCodes.Status403Forbidden, $"Cross-site request rejected (Sec-Fetch-Site: {sfs}).");
-                }
             }
 
             return GuardVerdict.Ok;
@@ -174,25 +154,9 @@ namespace Yaesu_Web_Control.Services
             if (_fixedExtra.Names.Contains(h) || dyn?.Names.Contains(h) == true)
                 return true;
 
-            if (IPAddress.TryParse(h, out var ip))
-            {
-                var norm = NormalizeIp(ip);
-                if (IPAddress.IsLoopback(norm) || _localIps.Contains(norm)) return true;
-                if (!_systemIps) return false;
-
-                var last = Interlocked.Read(ref _ipRefreshedMs);
-                var now = Environment.TickCount64;
-                if (now - last < IpRefreshIntervalMs
-                    || Interlocked.CompareExchange(ref _ipRefreshedMs, now, last) != last)
-                    return false;
-
-                var fresh = new HashSet<IPAddress> { IPAddress.Loopback, IPAddress.IPv6Loopback };
-                AddSystemIps(fresh);
-                _localIps = fresh;
-                return fresh.Contains(norm);
-            }
-
-            return false;
+            // An IP literal cannot be a rebound name: DNS rebinding needs the attacker's domain in Host.
+            // Any address is accepted, so Docker port mappings, NAT, VPN and DHCP changes keep working.
+            return IPAddress.TryParse(h, out _);
         }
 
         public static bool IsSameOrigin(string originHeader, string requestScheme, HostString requestHost)
@@ -223,8 +187,6 @@ namespace Yaesu_Web_Control.Services
         private static int DefaultPortForScheme(string scheme) =>
             string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) ? 443 : 80;
 
-        private static IPAddress NormalizeIp(IPAddress ip) =>
-            ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
 
         private static void AddSystemHostNames(HashSet<string> set)
         {
@@ -239,18 +201,6 @@ namespace Yaesu_Web_Control.Services
             try { AddName(Dns.GetHostName()); } catch { }
         }
 
-        private static void AddSystemIps(HashSet<IPAddress> set)
-        {
-            try
-            {
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
-                        set.Add(NormalizeIp(ua.Address));
-                }
-            }
-            catch { }
-        }
 
         /// <summary>Parses comma/semicolon/whitespace-separated hostnames from settings (e.g. HttpsSanHosts).</summary>
         public static IEnumerable<string> ParseHostList(string? raw)

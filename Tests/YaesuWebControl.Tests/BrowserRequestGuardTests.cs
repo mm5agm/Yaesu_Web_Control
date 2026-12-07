@@ -13,8 +13,7 @@ public sealed class BrowserRequestGuardTests
     private static BrowserRequestGuard CreateGuard(params string[] extraHosts) =>
         new(
             extraAllowedHosts: extraHosts,
-            localHostNames: new[] { "shack-pc", "shack-pc.local" },
-            localIps: new[] { IPAddress.Parse("192.168.1.10") });
+            localHostNames: new[] { "shack-pc", "shack-pc.local" });
 
     private static DefaultHttpContext MakeCtx(
         string method, string scheme, string host,
@@ -40,7 +39,9 @@ public sealed class BrowserRequestGuardTests
     [InlineData("shack-pc.local:8080", true)]
     [InlineData("radio.example.com", true)]
     [InlineData("attacker.evil:8080", false)]
-    [InlineData("192.168.1.99:8080", false)]
+    [InlineData("203.0.113.7:8080", true)]   // any IP literal: not a rebound name (Docker mapping, NAT, VPN)
+    [InlineData("[2001:db8::1]:8080", true)]
+    [InlineData("attacker.evil.", false)]
     public void HostCheck_BlocksDnsRebindingAndAllowsLocalOrConfiguredHosts(string host, bool expectedAllowed)
     {
         var guard = CreateGuard("radio.example.com");
@@ -55,7 +56,7 @@ public sealed class BrowserRequestGuardTests
     {
         string? raw = "";
         var guard = new BrowserRequestGuard(
-            localHostNames: new[] { "shack-pc" }, localIps: new[] { IPAddress.Parse("192.168.1.10") },
+            localHostNames: new[] { "shack-pc" },
             extraHostsSource: () => raw);
         Assert.False(guard.IsAllowedHost(new HostString("radio.example.net:8080")));
 
@@ -121,6 +122,23 @@ public sealed class BrowserRequestGuardTests
         var verdict = guard.Evaluate(ctx);
         Assert.False(verdict.Allowed);
         Assert.Equal(StatusCodes.Status403Forbidden, verdict.StatusCode);
+    }
+
+    [Fact]
+    public void SecFetchSite_SameOrigin_IsTrustedWhenAProxyHidesTheRealSchemeAndHost()
+    {
+        // Proxy on another host: not a trusted proxy, so Request.Scheme/Host stay the upstream values.
+        var guard = CreateGuard();
+        var ctx = MakeCtx("POST", "http", "localhost:8080", origin: "https://radio.example.com", secFetchSite: "same-origin");
+        Assert.True(guard.Evaluate(ctx).Allowed);
+    }
+
+    [Fact]
+    public void NoSecFetchSite_FallsBackToOriginComparison()
+    {
+        var guard = CreateGuard();
+        Assert.False(guard.Evaluate(MakeCtx("POST", "http", "localhost:8080", origin: "https://radio.example.com")).Allowed);
+        Assert.True(guard.Evaluate(MakeCtx("POST", "http", "localhost:8080", origin: "http://localhost:8080")).Allowed);
     }
 
     [Fact]
