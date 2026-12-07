@@ -39,7 +39,7 @@ test('copyBins matches Array slice/reverse without boxing', () => {
     assert.deepEqual(Array.from(fwd), Array.from(src));
 });
 
-test('columnsOf LUT matches exact 10^(dB/10) power mean within 0.0005 dB', () => {
+test('columnsOf LUT matches exact 10^(dB/10) power mean within 0.0003 dB (bound 0.00029 dB)', () => {
     const n = 4096;
     const bins = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -61,7 +61,7 @@ test('columnsOf LUT matches exact 10^(dB/10) power mean within 0.0005 dB', () =>
         }
         const expectedMean = 10 * Math.log10(power / (b - a));
         assert.equal(res.peak[c], max);
-        assert.ok(Math.abs(res.mean[c] - expectedMean) < 0.0005,
+        assert.ok(Math.abs(res.mean[c] - expectedMean) < 0.0003,
             `col ${c}: got ${res.mean[c]}, expected ${expectedMean}`);
     }
 
