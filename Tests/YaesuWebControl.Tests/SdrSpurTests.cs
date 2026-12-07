@@ -307,11 +307,15 @@ public sealed class SdrSpurTests
     [InlineData(69_350_000,    500_000,  2_000_000, 450)]
     [InlineData(66_300_000,  2_000_000,  2_000_000, 0)]
     [InlineData(66_350_000,  1_000_000,  2_000_000, 0)]
-    // Outside the measured conditions: tuned beyond 69.35-69.55 MHz, the ZIF mixing line in low-IF, a low-IF line at the wrong ADC rate.
+    // Outside the measured conditions: tuned beyond 69.35-69.55 MHz, the ZIF mixing line in low-IF or at wrong ADC rate,
+    // a low-IF line at the wrong ADC rate or an unmeasured effective rate / internal decimation (e.g. 250 kHz LIF uses ÷4 instead of ÷2).
     [InlineData(69_300_000,  2_000_000,  8_000_000, 2048)]
     [InlineData(69_600_000,  2_000_000,  8_000_000, 2048)]
     [InlineData(69_300_000,    500_000,  2_000_000, 450)]
+    [InlineData(69_400_000,    250_000,  2_000_000, 450)]
+    [InlineData(69_450_000,    500_000,  8_000_000, 2048)]
     [InlineData(66_300_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(66_300_000,  2_000_000,  8_000_000, 0)]
     [InlineData(69_450_000,  2_000_000,  2_000_000, 2048)]
     [InlineData(69_450_000,    500_000,  8_000_000, 450)]
     public void BuiltInRsp1bJsonProfile_MatchesSpurModelOneToOne(double tuneHz, double rateHz, double hwHz, int ifKHz)

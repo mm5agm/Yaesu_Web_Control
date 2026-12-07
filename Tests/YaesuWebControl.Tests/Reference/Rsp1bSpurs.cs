@@ -15,7 +15,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         // Sample rates at which the 72 MHz clock harmonic and its IQ image were measured.
         private static readonly double[] Rsp1bLineRates = { 10_000_000, 8_000_000, 6_000_000, 2_000_000, 1_000_000 };
 
-        // 8 f_c - 464 MHz: measured only in zero-IF at 1 and 2 Msps with f_c 66.24-66.36 MHz.
+        // 8 f_c - 464 MHz: measured only in zero-IF (2 MHz ADC) at 1 and 2 Msps with f_c 66.24-66.36 MHz.
         private static readonly double[] Rsp1bMixRates = { 2_000_000, 1_000_000 };
         private const double Rsp1bMixTuneMinHz = 66_240_000;
         private const double Rsp1bMixTuneMaxHz = 66_360_000;
@@ -30,8 +30,12 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// <summary>RSP1B spurs; <paramref name="tuneHz"/> includes the trim, <paramref name="ifKHz"/> is the active IF (0 = ZIF, 450/2048 = LIF).</summary>
         public static IEnumerable<SpurModel.RfLine> Lines(double tuneHz, double sampleRateHz, int ifKHz = 0, double hardwareRateHz = 0)
         {
-            // The API allows IF 2048 kHz only at an 8 MHz ADC rate and IF 450 kHz only at 2 MHz; 0 = that rate.
-            if (hardwareRateHz == 0) hardwareRateHz = ifKHz == 2048 ? 8_000_000 : ifKHz == 450 ? 2_000_000 : sampleRateHz;
+            // Default hardware ADC rate for the tune plan when omitted (0).
+            if (hardwareRateHz == 0)
+                hardwareRateHz = ifKHz == 2048 ? 8_000_000
+                    : ifKHz == 450 ? 2_000_000
+                    : Array.IndexOf(Rsp1bMixRates, sampleRateHz) >= 0 ? 2_000_000
+                    : sampleRateHz;
 
             if (Array.IndexOf(Rsp1bLineRates, sampleRateHz) >= 0)
             {
@@ -41,7 +45,7 @@ namespace Yaesu_Web_Control.Services.Sdr
                 yield return new SpurModel.RfLine((long)Math.Round(2 * tuneHz - Rsp1bClockHarmonicHz), SpurKind.Replace);
             }
 
-            if (ifKHz == 0 && Array.IndexOf(Rsp1bMixRates, sampleRateHz) >= 0
+            if (ifKHz == 0 && hardwareRateHz == 2_000_000 && Array.IndexOf(Rsp1bMixRates, sampleRateHz) >= 0
                 && tuneHz >= Rsp1bMixTuneMinHz && tuneHz <= Rsp1bMixTuneMaxHz)
             {
                 yield return new SpurModel.RfLine((long)Math.Round(8 * tuneHz - 464_000_000), SpurKind.Tone);
@@ -51,15 +55,20 @@ namespace Yaesu_Web_Control.Services.Sdr
             {
                 if (ifKHz == 2048 && hardwareRateHz == 8_000_000)
                 {
-                    // 1 MHz / 2 MHz LIF (fs = 8 MHz, IF = 2048 kHz):
+                    // 1 MHz / 2 MHz LIF (fs = 8 MHz, LIF ÷4, dec 2/1, IF = 2048 kHz):
                     // 4 f_c - 208 MHz (+45..+48 dB; 69.800 MHz at f_c = 69.450 MHz)
+                    if (sampleRateHz == 1_000_000 || sampleRateHz == 2_000_000)
+                        yield return new SpurModel.RfLine((long)Math.Round(4 * tuneHz - 208_000_000), SpurKind.Tone);
+
+                    // 2 MHz LIF only (out of band at 1 MHz span over 69.35-69.55 MHz):
                     // 3 f_c - 138 MHz (+15..+18 dB; 70.350 MHz at f_c = 69.450 MHz)
-                    yield return new SpurModel.RfLine((long)Math.Round(4 * tuneHz - 208_000_000), SpurKind.Tone);
-                    yield return new SpurModel.RfLine((long)Math.Round(3 * tuneHz - 138_000_000), SpurKind.Tone);
+                    if (sampleRateHz == 2_000_000)
+                        yield return new SpurModel.RfLine((long)Math.Round(3 * tuneHz - 138_000_000), SpurKind.Tone);
                 }
-                else if (ifKHz == 450 && hardwareRateHz == 2_000_000)
+                else if (ifKHz == 450 && hardwareRateHz == 2_000_000 && sampleRateHz == 500_000)
                 {
-                    // 500 kHz LIF (fs = 2 MHz, IF = 450 kHz):
+                    // 500 kHz LIF only (fs = 2 MHz, BW_0_600, LIF ÷2, dec 2, IF = 450 kHz):
+                    // Narrower 450 kHz spans use LIF ÷4 and were not measured.
                     // 4 f_c - 208.2 MHz (+20 dB; 69.600 MHz at f_c = 69.450 MHz)
                     yield return new SpurModel.RfLine((long)Math.Round(4 * tuneHz - 208_200_000), SpurKind.Tone);
                 }

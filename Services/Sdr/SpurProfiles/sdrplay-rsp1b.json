@@ -3,7 +3,7 @@
   "id": "sdrplay-rsp1b",
   "name": "SDRplay RSP1B (Built-in)",
   "scope": "sdr",
-  "description": "Measured on RSP1B (direct 50-ohm termination and 69.450 MHz IF tap): 72 MHz clock 3rd harmonic, IQ image, ZIF 66.3 MHz mix line (zero-IF only), and low-IF lines (2048 kHz IF at 8 MS/s ADC, 450 kHz IF at 2 MS/s ADC) measured at tuning 69.35-69.55 MHz.",
+  "description": "Measured on RSP1B (direct 50-ohm termination and 69.450 MHz IF tap): 72 MHz clock 3rd harmonic, IQ image, ZIF 66.3 MHz mix line (zero-IF at 2 MS/s ADC, 1/2 MS/s effective), and low-IF lines measured at tuning 69.35-69.55 MHz (IF 2048 kHz / 8 MS/s ADC at 1/2 MS/s for 4fc-208M and 2 MS/s for 3fc-138M; IF 450 kHz / 2 MS/s ADC at 500 kS/s only).",
   "match": {
     "deviceLabelContains": "RSP1B"
   },
@@ -34,6 +34,7 @@
       "kind": "tone",
       "when": {
         "ifKHz": [0],
+        "hardwareAdcRatesHz": [2000000],
         "effectiveSampleRatesHz": [1000000, 2000000],
         "tuneMinHz": 66240000,
         "tuneMaxHz": 66360000
@@ -48,6 +49,7 @@
       "when": {
         "ifKHz": [2048],
         "hardwareAdcRatesHz": [8000000],
+        "effectiveSampleRatesHz": [1000000, 2000000],
         "tuneMinHz": 69350000,
         "tuneMaxHz": 69550000
       }
@@ -61,6 +63,7 @@
       "when": {
         "ifKHz": [2048],
         "hardwareAdcRatesHz": [8000000],
+        "effectiveSampleRatesHz": [2000000],
         "tuneMinHz": 69350000,
         "tuneMaxHz": 69550000
       }
@@ -74,6 +77,7 @@
       "when": {
         "ifKHz": [450],
         "hardwareAdcRatesHz": [2000000],
+        "effectiveSampleRatesHz": [500000],
         "tuneMinHz": 69350000,
         "tuneMaxHz": 69550000
       }
