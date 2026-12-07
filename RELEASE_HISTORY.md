@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-07 - v2.5.7-pre11 (pre-release)
+
+*The setup wizard now asks your callsign and grid square, and offers tick boxes for FT8, DX spots, a logger, Remote Audio and more. Everything in v2.5.7-pre10 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Setup wizard: About you and tick boxes** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/USER_MANUAL.md#31-setup-wizard)
+
+- After the band plan, **About you** asks your callsign and grid square. Both are optional. The callsign is used for the DX cluster login; the grid square is used by the Spot Map and Callsign Lookup.
+- **What else do you want to use?** has a tick box for each of FT8 (WSJT-X), DX spots, a logger (Log4OM, N1MM Logger+), Remote Audio, a spectrum, CW, voice control and the rotator. Tick nothing and the wizard finishes as before.
+- Each ticked feature gets one short page. FT8, DX spots, the logger and Remote Audio have their main settings on the page and save them; the others explain what to do and link to the right Settings tab and manual section.
+- The last page lists what you set up, with links.
+- The [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/QUICK_START.md) shows the two new steps.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/RELEASE_HISTORY.md).
+
 ## 2026-12-07 - v2.5.7-pre10 (pre-release)
 
 *Easier to get started: the setup wizard is one click from Settings, and YWC opens it when it can't reach the radio. YWC now opens on the page you used last. Everything in v2.5.7-pre9 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
