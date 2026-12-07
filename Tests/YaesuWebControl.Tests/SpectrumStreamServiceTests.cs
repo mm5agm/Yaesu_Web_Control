@@ -199,6 +199,25 @@ public class SpectrumStreamServiceTests
         svc.Publish("A", 1, 2, false, new byte[2]);
     }
 
+    [Fact]
+    public async Task Clients_beyond_the_cap_are_refused_and_a_freed_place_is_reusable()
+    {
+        var (svc, srv) = await Start();
+        svc.MaxClients = 2;
+        await using var _ = srv;
+        var a = await Connect(srv.Url, "A");
+        using var b = await Connect(srv.Url, "A");
+        await WaitFor(() => svc.ClientCount == 2);
+
+        await Assert.ThrowsAsync<WebSocketException>(() => Connect(srv.Url, "A"));
+        Assert.Equal(2, svc.ClientCount);
+
+        a.Abort();
+        await WaitFor(() => svc.ClientCount == 1);
+        using var c = await Connect(srv.Url, "A");
+        await WaitFor(() => svc.ClientCount == 2);
+    }
+
     [Theory]
     [InlineData("http://evil.example", false)]
     [InlineData("null", false)]

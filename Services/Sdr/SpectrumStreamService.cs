@@ -34,6 +34,12 @@ public sealed class SpectrumStreamService
 
     public int ClientCount => _clients.Count;
 
+    /// <summary>
+    /// Most simultaneous /ws/spectrum clients (each holds up to two pending frames of ~130 KB).
+    /// More are refused with 503; the page then falls back to SignalR.
+    /// </summary>
+    public int MaxClients { get; set; } = 32;
+
     public bool HasSubscribers(string vfo)
     {
         int bit = vfo == "B" ? 2 : 1;
@@ -92,6 +98,12 @@ public sealed class SpectrumStreamService
         if (!SameOrigin(ctx.Request))
         {
             ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        if (_clients.Count >= MaxClients)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             return;
         }
 
