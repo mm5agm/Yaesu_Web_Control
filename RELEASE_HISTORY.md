@@ -12,6 +12,28 @@ a different and much older format.
 
 ---
 
+## 2026-12-07 - v2.5.7-pre10 (pre-release)
+
+*Easier to get started: the setup wizard is one click from Settings, and YWC opens it when it can't reach the radio. YWC now opens on the page you used last. Everything in v2.5.7-pre9 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**The setup wizard is easy to find** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/USER_MANUAL.md#31-setup-wizard)
+
+- A green **Setup wizard** tab is the first thing in the tab row on **Settings**. The wizard asks for the radio, port, baud rate and band plan one at a time and tests the connection.
+- If YWC can't open the radio's COM port when it starts (no port chosen, the wrong port, or another program has it), the browser opens the wizard instead of the long Settings page.
+- The **COM port error** message over the Classic and Experimental pages now says **Run the setup wizard**, with Settings beside it.
+- The tray icon has a **Setup wizard** item too, on Windows and on the Mac menu bar.
+- A radio that is switched off still opens Settings: the port works, and you switch the radio on from the power button.
+
+**YWC opens on the page you used last** [§4](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/USER_MANUAL.md#4-starting-the-application)
+
+- Classic, Experimental, Radio or RTTY Contest, whichever you used last. Classic until you open another. Pop-out windows don't count, and a page named on the shortcut still wins. IWC already did this.
+
+**Quick start**
+
+- A new one-page [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/QUICK_START.md): install, connect the radio, check two radio menus, run the wizard, and which page to open first.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/RELEASE_HISTORY.md).
+
 ## 2026-12-07 - v2.5.7-pre9 (pre-release)
 
 *Clicking a DX spot now sets the mode the spot says. Everything in v2.5.7-pre8 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
