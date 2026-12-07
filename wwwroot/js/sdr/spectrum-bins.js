@@ -1,8 +1,9 @@
 // Spectrum frame bins: decoding, reversing, and reducing them to screen columns.
 
 // Precomputed 10^(dB/10) LUT for [-160.0 .. 0.0] dB at 0.1 dB steps (1601 entries).
-// Exact on every 0.1 dB quantized bin; linearly interpolated between tenths for smoothed values
-// (max interpolation error < 0.0001 dB, avoiding millions of Math.pow calls per second).
+// Quantized bins sit on the grid (up to float32 rounding); smoothed values are linearly interpolated between
+// tenths, which avoids millions of Math.pow calls per second. The interpolation overestimates the power by at most
+// (0.1 * ln10 / 10)^2 / 8 = 6.6e-5 (relative), i.e. 0.00029 dB (checked numerically: 0.000288 dB).
 const LUT_MIN_DB = -160;
 const LUT_STEPS = 1600;
 const POW10_LUT = new Float32Array(LUT_STEPS + 1);
