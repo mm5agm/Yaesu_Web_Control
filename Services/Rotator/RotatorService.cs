@@ -1,0 +1,251 @@
+namespace RadioWebControl.Core.Services.Rotator;
+
+/// <summary>An open line to a rotator controller: a COM port in the apps, a fake in tests.</summary>
+public interface IRotatorPort : IDisposable
+{
+    void Write(string text);
+
+    /// <summary>The next line (up to CR or LF) without its ending, or null if none came in time.</summary>
+    string? ReadLine(int timeoutMs);
+}
+
+/// <summary>Opens a port, or throws if it can't.</summary>
+public delegate IRotatorPort RotatorPortOpener(string port, int baud);
+
+/// <summary>What the Rotator page shows.</summary>
+public sealed record RotatorStatus(
+    string Port,
+    int Baud,
+    bool Connected,
+    int? Heading,
+    int? Target,
+    string? Error,
+    bool TurnOnCall = false);
+
+/// <summary>
+/// Talks GS-232 to the rotator controller. Once a second it asks for the
+/// heading ("C"), which never moves anything. It turns the rotator only when
+/// <see cref="Turn"/> is called (the operator pressed Turn) and stops it on
+/// <see cref="Stop"/>. When there is no port set it holds nothing open.
+///
+/// A loop thread does the talking, so a slow or silent controller never
+/// holds up a web request. Tests call <see cref="PollOnce"/> instead.
+/// </summary>
+public sealed class RotatorService : IDisposable
+{
+    public const int PollMs = 1000;
+    public const int ReplyTimeoutMs = 600;
+    public const int ReopenMs = 5000;
+    /// <summary>The heading is "there" when this close to the target.</summary>
+    public const int ArrivedDegrees = 3;
+
+    private readonly RotatorSettingsStore _store;
+    private readonly RotatorPortOpener _open;
+    private readonly Func<DateTime> _now;
+    private readonly object _lock = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private Thread? _thread;
+    private volatile bool _disposed;
+
+    private IRotatorPort? _port;
+    private string _openPort = "";
+    private int _openBaud;
+    private DateTime _nextOpen = DateTime.MinValue;
+    private string? _pending;
+    private int? _target;
+    private int? _heading;
+    private string? _error;
+    private int _silentPolls;
+
+    public RotatorService(RotatorSettingsStore store, RotatorPortOpener open, Func<DateTime>? now = null)
+    {
+        _store = store;
+        _open = open;
+        _now = now ?? (() => DateTime.UtcNow);
+    }
+
+    public RotatorSettings Settings => _store.Load();
+
+    /// <summary>Starts the loop thread. The apps call this once; tests don't.</summary>
+    public void Start()
+    {
+        lock (_lock)
+        {
+            if (_thread is not null || _disposed) return;
+            _thread = new Thread(Loop) { IsBackground = true, Name = "Rotator" };
+            _thread.Start();
+        }
+    }
+
+    public RotatorStatus Status
+    {
+        get
+        {
+            var s = _store.Load();
+            lock (_lock)
+                return new RotatorStatus(s.Port, s.Baud, _port is not null && _silentPolls == 0 && _heading is not null, _heading, _target, _error, s.TurnOnCall);
+        }
+    }
+
+    /// <summary>
+    /// Saves a new port and baud rate; the loop closes the old port and opens
+    /// the new one. A null turnOnCall keeps the saved choice.
+    /// </summary>
+    public RotatorSettings Configure(string? port, int baud, bool? turnOnCall = null)
+    {
+        var s = _store.Save(port, baud, turnOnCall);
+        lock (_lock)
+        {
+            _pending = null;
+            _target = null;
+            _heading = null;
+            _error = null;
+            _nextOpen = DateTime.MinValue;
+        }
+        _wake.Set();
+        return s;
+    }
+
+    /// <summary>Turns the rotator to a bearing (wrapped into 0-359). Returns why not, or null.</summary>
+    public string? Turn(int bearing)
+    {
+        if (!_store.Load().IsSetUp) return "Choose the rotator controller's COM port first.";
+        var b = Gs232.Normalise(bearing);
+        lock (_lock)
+        {
+            _pending = Gs232.Turn(b);
+            _target = b;
+        }
+        _wake.Set();
+        return null;
+    }
+
+    /// <summary>Stops the rotator. Returns why not, or null.</summary>
+    public string? Stop()
+    {
+        if (!_store.Load().IsSetUp) return "No rotator controller is set up.";
+        lock (_lock)
+        {
+            _pending = Gs232.Stop;
+            _target = null;
+        }
+        _wake.Set();
+        return null;
+    }
+
+    /// <summary>
+    /// One round: open the port if needed, send a waiting Turn or Stop, then
+    /// ask for the heading.
+    /// </summary>
+    public void PollOnce()
+    {
+        var s = _store.Load();
+        IRotatorPort? port;
+        string? command;
+        lock (_lock)
+        {
+            if (_port is not null && (!s.IsSetUp || _openPort != s.Port || _openBaud != s.Baud))
+                CloseLocked();
+            if (!s.IsSetUp) { _pending = null; return; }
+            if (_port is null)
+            {
+                if (_now() < _nextOpen) return;
+                try
+                {
+                    _port = _open(s.Port, s.Baud);
+                    _openPort = s.Port;
+                    _openBaud = s.Baud;
+                    _error = null;
+                    _silentPolls = 0;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    Fail($"{s.Port} is in use by another program (PSTRotator, HRD or a logger?). Close that, or choose another port.");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Fail($"{s.Port} could not be opened: {ex.Message}");
+                    return;
+                }
+            }
+            port = _port;
+            command = _pending;
+            _pending = null;
+        }
+
+        try
+        {
+            if (command is not null) port.Write(command);
+            port.Write(Gs232.Query);
+            int? heading = null;
+            // A GS-232B may echo the command or answer the M with a blank
+            // line first, so read a few lines for the heading.
+            for (int i = 0; i < 4 && heading is null; i++)
+            {
+                var line = port.ReadLine(ReplyTimeoutMs);
+                if (line is null) break;
+                if (Gs232.TryParseHeading(line, out var h)) heading = h;
+            }
+            lock (_lock)
+            {
+                if (heading is int h2)
+                {
+                    _heading = h2;
+                    _silentPolls = 0;
+                    _error = null;
+                    if (_target is int t && Distance(h2, t) <= ArrivedDegrees) _target = null;
+                }
+                else if (++_silentPolls >= 3)
+                {
+                    _heading = null;
+                    _error = $"No answer from the rotator controller on {s.Port}. Check it is on, the cable, and the baud rate ({s.Baud}; GS-232 is usually 9600).";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            lock (_lock) Fail($"Lost the rotator controller on {s.Port}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Degrees between two headings the short way round, 0-180.</summary>
+    public static int Distance(int a, int b)
+    {
+        var d = Math.Abs(Gs232.Normalise(a) - Gs232.Normalise(b));
+        return d > 180 ? 360 - d : d;
+    }
+
+    private void Fail(string error)
+    {
+        CloseLocked();
+        _error = error;
+        _heading = null;
+        _nextOpen = _now().AddMilliseconds(ReopenMs);
+    }
+
+    private void CloseLocked()
+    {
+        try { _port?.Dispose(); } catch { /* already gone */ }
+        _port = null;
+        _openPort = "";
+    }
+
+    private void Loop()
+    {
+        while (!_disposed)
+        {
+            try { PollOnce(); } catch { /* PollOnce reports its own errors */ }
+            _wake.WaitOne(PollMs);
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _wake.Set();
+        _thread?.Join(2000);
+        lock (_lock) CloseLocked();
+        _wake.Dispose();
+    }
+}

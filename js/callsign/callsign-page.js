@@ -27,6 +27,8 @@ const CSS = `
 body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
 .cl { max-width: 720px; margin: 0 auto; padding: 16px; }
 .cl h1 { font-size: 1.3rem; margin: 0 0 12px; }
+/* In a Spot Map panel the panel's title bar names it (popout.js sets rwc-embedded). */
+.rwc-embedded .cl h1 { display: none; }
 .cl form.q { display: flex; gap: 8px; margin-bottom: 10px; }
 .cl input, .cl select { background: #1d1d1d; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 10px; font: inherit; }
 .cl input.call { flex: 1; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .05em; }
@@ -76,8 +78,10 @@ function whereWords(w) {
  * options.api         base of the app's lookup API ('/api/callsign')
  * options.stationUrl  GET returning { call, grid } from WSJT-X, or '' - the
  *                     operator's grid for distance and beam heading
+ * options.rotatorApi  the app's rotator API ('/api/rotator'), or '' - adds
+ *                     Turn rotator buttons once a rotator port is set up
  */
-export function startCallsignPage(root, { api = '/api/callsign', stationUrl = '' } = {}) {
+export function startCallsignPage(root, { api = '/api/callsign', stationUrl = '', rotatorApi = '' } = {}) {
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.append(style);
@@ -152,10 +156,33 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
         card.append(dl);
         if (w.km === null && !gridToLatLon(home)) card.append(el('div', { class: 'note', text: 'Add your grid under Callbook login for distance and beam heading.' }));
         if (message) card.append(el('div', { class: 'note', text: message }));
+        if (rotatorReady && w.beam !== null) card.append(rotatorButtons(w.beam));
         const out = [card];
         if (error) out.unshift(el('div', { class: 'err', text: errorWords(error, message) }));
         result.replaceChildren(...out);
         document.title = `${info?.call || call} - Callsign lookup`;
+    }
+
+    // Turn rotator: only shown once a rotator port is set up, and only ever
+    // turns when pressed.
+    let rotatorReady = false;
+    function rotatorButtons(beam) {
+        const msg = el('span', { class: 'note', 'aria-live': 'polite' });
+        const turn = async deg => {
+            msg.className = 'note';
+            msg.textContent = 'Turning…';
+            try {
+                const r = await fetch(`${rotatorApi}/turn`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bearing: deg }) });
+                const j = await r.json().catch(() => ({}));
+                if (r.ok) { msg.className = 'ok'; msg.textContent = `Rotator turning to ${deg}°.`; } else { msg.className = 'err'; msg.textContent = j.error || 'The rotator could not be turned.'; }
+            } catch { msg.className = 'err'; msg.textContent = 'Could not reach the app.'; }
+        };
+        const longBeam = (beam + 180) % 360;
+        const shortB = el('button', { type: 'button', id: 'clTurnShort', text: `Turn rotator to ${beam}°` });
+        const longB = el('button', { type: 'button', id: 'clTurnLong', text: `Long path ${longBeam}°` });
+        shortB.addEventListener('click', () => turn(beam));
+        longB.addEventListener('click', () => turn(longBeam));
+        return el('div', { class: 'row' }, shortB, longB, msg);
     }
 
     let seq = 0;
@@ -247,6 +274,19 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
     }
 
     const first = normaliseCall(new URLSearchParams(location.search).get('call'));
-    if (first) { callInput.value = first; lookup(first); }
+    const rotatorChecked = !rotatorApi ? Promise.resolve() : fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null)).then(s => { rotatorReady = !!s?.port; }).catch(() => {});
+    if (first) { callInput.value = first; rotatorChecked.then(() => lookup(first)); }
     callInput.focus();
+
+    // The Spot Map sends a callsign here on a right-click on a station, to
+    // this page in its panel or in its own window (spot-map-panels.js).
+    try {
+        new BroadcastChannel('rwc-lookup-call').addEventListener('message', ev => {
+            const c = normaliseCall(ev.data?.call);
+            if (!c) return;
+            callInput.value = c;
+            rotatorChecked.then(() => lookup(c));
+        });
+    } catch { /* no BroadcastChannel: the Spot Map opens the page with ?call= instead */ }
 }

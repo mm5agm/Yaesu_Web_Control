@@ -12,7 +12,10 @@
 // Nothing here knows the radio. Click-to-QSY goes through window.radioControl
 // and window.setMode on the main page (each app's site.js), or through the
 // tune callback a pop-out page passes in; the band-plan mode lookup is the
-// app's own and is passed in too.
+// app's own and is passed in too. A row click also sends the spot's call to
+// the logger (Log4OM's callsign box) when the app has that switched on.
+
+import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
 
 const LS_KEY     = 'dxSpotsPanel';
 const AGE_MAX_MS = 15 * 60 * 1000;   // matches DxSpotAgeMinutes default
@@ -70,6 +73,18 @@ export class DxSpotsPanel {
         this._allBandsChk    = null;
         this._tickTimer      = null;
         this._rowClickWired  = false;
+        this._beam           = null;
+    }
+
+    /**
+     * Adds a compass button beside each callsign that calls beam(call): the
+     * app opens its Rotator page there. Null takes the buttons away. The app
+     * sets it only once a rotator controller is set up.
+     * @param {((call: string) => void)|null} beam
+     */
+    setBeam(beam) {
+        this._beam = typeof beam === 'function' ? beam : null;
+        if (this._tbody) this._render();
     }
 
     // ── Lifecycle ────────────────────────────────────────────────────────────
@@ -311,8 +326,9 @@ export class DxSpotsPanel {
             const comment  = this._esc(s.comment || '');
             const spotter  = this._esc(s.spotter || '');
             const callsign = this._esc(s.callsign || '');
-            html += `<tr data-hz="${s.frequencyHz}">`
-                  + `<td class="${callCls}">${callsign}</td>`
+            html += `<tr data-hz="${s.frequencyHz}" data-call="${callsign}">`
+                  + `<td class="${callCls}">${callsign}${this._beam && callsign
+                        ? ` <button type="button" class="dxs-beam" data-call="${callsign}" title="Point the rotator at ${callsign}" aria-label="Point the rotator at ${callsign}">&#129517;</button>` : ''}</td>`
                   + `<td class="dxs-num">${freqStr}</td>`
                   + `<td class="dxs-mode">${mode}</td>`
                   + `<td class="dxs-num">${timeStr}</td>`
@@ -326,10 +342,17 @@ export class DxSpotsPanel {
 
         if (!this._rowClickWired) {
             this._tbody.addEventListener('click', (e) => {
+                const beam = e.target.closest('.dxs-beam');
+                if (beam) {
+                    if (this._beam) this._beam(beam.dataset.call);
+                    return;
+                }
                 const tr = e.target.closest('tr');
                 if (!tr) return;
                 const hz = parseInt(tr.dataset.hz, 10);
-                if (hz) this._tune(hz);
+                if (!hz) return;
+                this._tune(hz);
+                if (tr.dataset.call) sendCallToLogger(tr.dataset.call);
             });
             this._rowClickWired = true;
         }

@@ -11,6 +11,11 @@ namespace RadioWebControl.Core.Services.VoiceKeyer;
 ///
 /// Icom (IC-7300/MkII, IC-705, IC-9700 and others): CI-V 28 00 0n plays Voice
 /// TX memory Tn (1-8), 28 00 00 stops.
+///
+/// Recording (Yaesu only): LM0n; starts or stops recording message n from the
+/// mic, LM00; stops. Recording does not transmit. The FT-710 lays LM out
+/// differently (LM0n; selects, LM11;/LM10; record), so it isn't offered there.
+/// Icom's CI-V has no command to record a voice TX memory.
 /// </summary>
 public static class VoiceKeyerCommands
 {
@@ -26,6 +31,16 @@ public static class VoiceKeyerCommands
 
     /// <summary>Stops a Yaesu message.</summary>
     public const string YaesuStop = "PB00;";
+
+    /// <summary>"LM01;" .. "LM05;": start (or stop) recording message n. Throws for a channel outside 1-5.</summary>
+    public static string YaesuRecord(int channel)
+    {
+        Check(channel, YaesuChannels);
+        return $"LM0{channel};";
+    }
+
+    /// <summary>Stops a Yaesu recording.</summary>
+    public const string YaesuRecordStop = "LM00;";
 
     /// <summary>CI-V body 28 00 0n (no FE FE / address / FD framing). Throws for a channel outside 1-8.</summary>
     public static byte[] IcomPlay(int channel)
