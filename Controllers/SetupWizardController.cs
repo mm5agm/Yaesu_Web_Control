@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Yaesu_Web_Control.Services;
+using Yaesu_Web_Control.Services.Audio;
 
 namespace Yaesu_Web_Control.Controllers
 {
@@ -11,6 +13,12 @@ namespace Yaesu_Web_Control.Controllers
     /// plan, nothing else, and only values the Settings page offers
     /// (SetupWizardOptions). The connection test is the existing Test
     /// Connection (POST api/cat/reinitialize), which only reads the radio's ID.
+    ///
+    /// The wizard's extra pages (About you, and one page per feature ticked)
+    /// save through POST you and POST extras/{id}. Each of those writes only
+    /// the fields its own page shows, by name, and nothing that keys the
+    /// radio. Every one of these settings is read live by its service, so no
+    /// restart is needed.
     /// </summary>
     [ApiController]
     [Route("api/setup-wizard")]
@@ -108,5 +116,159 @@ namespace Yaesu_Web_Control.Controllers
             _logger.LogInformation("Setup wizard saved BandPlan={BandPlan}", current.BandPlan);
             return Ok(new { saved = true });
         }
+
+        // ── The extra pages ────────────────────────────────────────────────
+
+        /// <summary>The extra pages' fields, by setting name, and the sound devices to choose from.</summary>
+        [HttpGet("extras")]
+        public async Task<IActionResult> Extras()
+        {
+            var s = await _settings.GetSettingsAsync();
+            return Ok(new
+            {
+                values = new Dictionary<string, object?>
+                {
+                    ["callsign"] = s.DxClusterLoginCallsign ?? "",
+                    [nameof(s.WsjtxIntegrationEnabled)] = s.WsjtxIntegrationEnabled,
+                    [nameof(s.DxClusterEnabled)] = s.DxClusterEnabled,
+                    [nameof(s.DxClusterHost)] = s.DxClusterHost ?? "",
+                    [nameof(s.DxClusterPort)] = s.DxClusterPort,
+                    [nameof(s.Log4omCallsignEnabled)] = s.Log4omCallsignEnabled,
+                    [nameof(s.N1mmCatServerEnabled)] = s.N1mmCatServerEnabled,
+                    [nameof(s.N1mmSpotFeedEnabled)] = s.N1mmSpotFeedEnabled,
+                    [nameof(s.AudioStreamingEnabled)] = s.AudioStreamingEnabled,
+                    [nameof(s.AudioRadioRxDevice)] = s.AudioRadioRxDevice ?? "",
+                    [nameof(s.AudioRadioTxDevice)] = s.AudioRadioTxDevice ?? "",
+                },
+                lists = new
+                {
+                    inputs = DeviceList(input: true),
+                    outputs = DeviceList(input: false),
+                },
+            });
+        }
+
+        // The radio's own USB sound device first, marked with a star, as on
+        // the CW reader pop-out. While Remote Audio holds the devices the
+        // enumerator may only have its cached list, which can be empty.
+        private object[] DeviceList(bool input)
+        {
+            try
+            {
+                var list = input ? AudioDeviceEnumerator.ListInputs() : AudioDeviceEnumerator.ListOutputs();
+                return list
+                    .Select(d => (d, radio: AudioDeviceEnumerator.LooksLikeRadioUsbCodec(d.Name)))
+                    .OrderByDescending(x => x.radio)
+                    .Select(x => (object)new { value = x.d.PersistenceKey, label = (x.radio ? "★ " : "") + x.d.DisplayName })
+                    .ToArray();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Setup wizard could not list the {Kind} devices", input ? "recording" : "playback");
+                return Array.Empty<object>();
+            }
+        }
+
+        public sealed record YouRequest(string? Callsign);
+
+        /// <summary>
+        /// Saves the operator's callsign as the DX cluster login, the one place
+        /// the app keeps it. The grid square stays in the browser, where the
+        /// Spot Map, Callsign Lookup and Rotator pages keep it.
+        /// </summary>
+        [HttpPost("you")]
+        public async Task<IActionResult> You([FromBody] YouRequest request)
+        {
+            var call = (request.Callsign ?? "").Trim().ToUpperInvariant();
+            if (!SetupWizardOptions.IsCallsign(call))
+                return BadRequest(new { error = "That doesn't look like a callsign." });
+            var s = await _settings.GetSettingsAsync();
+            s.DxClusterLoginCallsign = call;
+            await _settings.SaveSettingsAsync(s);
+            _logger.LogInformation("Setup wizard saved the callsign {Call}", call);
+            return Ok(new { saved = true });
+        }
+
+        /// <summary>
+        /// Saves one feature page. Only that page's fields are read from the
+        /// body; anything else in it is ignored.
+        /// </summary>
+        [HttpPost("extras/{id}")]
+        public async Task<IActionResult> SaveExtra(string id, [FromBody] Dictionary<string, JsonElement>? body)
+        {
+            body ??= new();
+            var s = await _settings.GetSettingsAsync();
+            string message;
+            switch (id)
+            {
+                case "ft8":
+                    s.WsjtxIntegrationEnabled = Bool(body, nameof(s.WsjtxIntegrationEnabled));
+                    message = s.WsjtxIntegrationEnabled
+                        ? "Reading WSJT-X's decodes is on. Set WSJT-X up as the steps say."
+                        : "Reading WSJT-X's decodes is off.";
+                    break;
+
+                case "spots":
+                {
+                    bool on = Bool(body, nameof(s.DxClusterEnabled));
+                    var host = Text(body, nameof(s.DxClusterHost));
+                    int port = Int(body, nameof(s.DxClusterPort));
+                    if (on)
+                    {
+                        if (host.Length == 0 || host.Length > 253 || host.Any(char.IsWhiteSpace))
+                            return Ok(new { success = false, error = "Enter the cluster's address, for example dxc.nc7j.com." });
+                        if (port <= 0 || port > 65535)
+                            return Ok(new { success = false, error = "Enter the cluster's port, usually 7300 or 7373." });
+                        if (string.IsNullOrWhiteSpace(s.DxClusterLoginCallsign))
+                            return Ok(new { success = false, error = "The cluster logs you in with your callsign: go Back to About you and enter it." });
+                    }
+                    s.DxClusterEnabled = on;
+                    s.DxClusterHost = host;
+                    s.DxClusterPort = port is > 0 and <= 65535 ? port : 7300;
+                    message = on ? "Saved. The cluster connects within about 15 seconds." : "The DX cluster is off.";
+                    break;
+                }
+
+                case "logger":
+                    s.Log4omCallsignEnabled = Bool(body, nameof(s.Log4omCallsignEnabled));
+                    s.N1mmCatServerEnabled = Bool(body, nameof(s.N1mmCatServerEnabled));
+                    s.N1mmSpotFeedEnabled = Bool(body, nameof(s.N1mmSpotFeedEnabled));
+                    message = "Saved. Log4OM and other programs use the rigctld port 4532"
+                        + (s.N1mmCatServerEnabled ? "; N1MM's CAT port 4535 starts within a few seconds" : "")
+                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "") + ".";
+                    break;
+
+                case "audio":
+                {
+                    bool on = Bool(body, nameof(s.AudioStreamingEnabled));
+                    var rx = Text(body, nameof(s.AudioRadioRxDevice));
+                    var tx = Text(body, nameof(s.AudioRadioTxDevice));
+                    if (on && (rx.Length == 0 || tx.Length == 0))
+                        return Ok(new { success = false, error = "Choose the radio's USB recording device and its USB playback device." });
+                    if (rx.Length > 300 || tx.Length > 300)
+                        return BadRequest(new { error = "That device name is too long." });
+                    s.AudioStreamingEnabled = on;
+                    if (rx.Length > 0) s.AudioRadioRxDevice = rx;
+                    if (tx.Length > 0) s.AudioRadioTxDevice = tx;
+                    message = on ? "Remote Audio is on. Press the speaker button on the Radio page to listen." : "Remote Audio is off.";
+                    break;
+                }
+
+                default:
+                    return NotFound(new { error = "There is no setup page called " + id + "." });
+            }
+            await _settings.SaveSettingsAsync(s);
+            _logger.LogInformation("Setup wizard saved the {Page} page", id);
+            return Ok(new { success = true, message });
+        }
+
+        private static bool Bool(Dictionary<string, JsonElement> body, string key) =>
+            body.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.True;
+
+        private static string Text(Dictionary<string, JsonElement> body, string key) =>
+            body.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
+
+        private static int Int(Dictionary<string, JsonElement> body, string key) =>
+            body.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : 0;
     }
 }

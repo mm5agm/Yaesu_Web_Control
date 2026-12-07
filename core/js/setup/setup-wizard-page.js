@@ -7,8 +7,15 @@
 // plan. The radio choices are saved when the test step is left (or the test
 // is run), the band plan when its step is left. Nothing here transmits: the
 // test is the app's own Test Connection, which only reads the radio's ID.
+//
+// An app that passes options.extras gets three more parts after the band
+// plan: About you (callsign and grid), a page of tick boxes (What else do you
+// want to use?), and one short page for each feature ticked. Each feature
+// page saves only its own fields, to the app's api/setup-wizard/extras/<id>,
+// which accepts only those. The Done page lists what was set up, with links.
 
-import { STEPS, STEP_TITLES, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf } from './setup-wizard-data.js';
+import { STEPS, STEP_TITLES, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf,
+    buildSteps, extraOf, cleanCallsign, cleanGrid } from './setup-wizard-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -40,7 +47,32 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.45 system-ui, "Seg
 .sw dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
 .sw dt { color: #aaa; }
 .sw dd { margin: 0; }
+.sw .field { margin: 10px 0; }
+.sw .field > label { display: block; margin-bottom: 4px; }
+.sw .field input[type=text], .sw .field input[type=number] { background: #1d1d1d; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 6px 8px; font: inherit; width: 100%; max-width: 360px; box-sizing: border-box; }
+.sw .field select { width: 100%; max-width: 520px; }
+.sw .field .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.sw .field .check input { margin-top: 4px; accent-color: #4a90e2; }
+.sw ol.how { margin: 8px 0; padding-left: 22px; }
+.sw ol.how li { margin: 3px 0; }
+.sw code { background: #222; padding: 1px 5px; border-radius: 4px; }
+.sw .links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; }
+.sw .links a { color: #8fc1ff; }
+.sw ul.done { list-style: none; padding: 0; margin: 8px 0; }
+.sw ul.done li { padding: 8px 0; border-top: 1px solid #2a2a2a; }
+.sw ul.done li small { display: block; color: #aaa; }
 `;
+
+// What the Spot Map, Callsign Lookup and Rotator pages remember about the
+// operator in this browser (core/js/spotmap, callsign, rotator).
+const STATION_KEY = 'spotmap.station';
+const HOME_KEY = 'callsign.home';
+function readStore(key, fallback) {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+}
+function writeStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: not remembered */ }
+}
 
 function el(tag, attrs = {}, ...kids) {
     const e = document.createElement(tag);
@@ -71,6 +103,17 @@ function el(tag, attrs = {}, ...kids) {
  * options.catRole / options.standardRole   port roles from portsApi details
  * options.findRadio    optional async () => { radioModel?, serialPort?, baudRate?, message }
  * options.doneHref     where Finish goes
+ * options.settingsHref the Settings page, for the Done page
+ * options.extras       optional [{ id, label, note, intro, fields, how, links, isOn }]:
+ *     fields  [{ key, label, type: 'checkbox'|'text'|'number'|'select', help,
+ *               options: [{ value, label }] or list: a name in the state's lists,
+ *               placeholder }] - saved by POST api/extras/<id>; none = links only
+ *     how     [text] numbered steps to do in the other program or the radio
+ *     links   [{ href, label }] shown on the page and on the Done page
+ *     isOn    (values) => true if the feature is already set up (pre-ticks it)
+ *   GET api/extras answers { values: { key: value }, lists: { name: [{ value, label }] } };
+ *   POST api/you { callsign } saves the callsign the app logs in with;
+ *   POST api/extras/<id> answers { success, message } or { success: false, error }.
  *
  * POST radio answers { saved, changed, restartNeeded, notReady? }: notReady is
  * shown as the test result, without testing, when the app won't open the port yet.
@@ -80,10 +123,18 @@ export function startSetupWizard(root, options = {}) {
         api: '/api/setup-wizard', portsApi: '/api/ports', testApi: '', appName: '',
         models: [], bauds: [], bandPlans: [], baudFor: {}, baudFallback: 0,
         baudNote: () => '', portHelp: '', catRole: '', standardRole: '', findRadio: null, doneHref: '/',
+        settingsHref: '/Settings', extras: [],
     }, options);
+    const extras = Array.isArray(o.extras) ? o.extras.filter(x => x && x.id) : [];
     document.head.append(el('style', { text: CSS }));
 
-    const choice = { radioModel: '', serialPort: '', baudRate: 0, bandPlan: '' };
+    const choice = { radioModel: '', serialPort: '', baudRate: 0, bandPlan: '', callsign: '', grid: '' };
+    const ticked = new Set();    // extras ticked on the extras step
+    let values = {};             // the extras' field values, from GET api/extras then as typed
+    let lists = {};              // option lists for select fields, from GET api/extras
+    const results = {};          // id -> { success, message } once a feature page is saved
+    let steps = buildSteps(extras, []);
+    const refreshSteps = () => { steps = buildSteps(extras, [...ticked]); };
     let saved = { radioModel: '', serialPort: '', baudRate: 0, bandPlan: '', firstRun: false };
     let step = 'radio';
     let radioSaved = false;      // the current radio/port/baud are on disk
@@ -158,18 +209,126 @@ export function startSetupWizard(root, options = {}) {
         try {
             if (dir > 0 && step === 'test') await saveRadio();
             if (dir > 0 && step === 'band') await post(`${o.api}/band-plan`, { bandPlan: choice.bandPlan });
+            if (dir > 0 && step === 'you') await saveYou();
+            const x = extraOf(step, extras);
+            if (dir > 0 && x && (x.fields || []).length) {
+                const r = await post(`${o.api}/extras/${encodeURIComponent(x.id)}`, fieldValues(x));
+                if (r && r.success === false) throw new Error(r.error || 'Not saved.');
+                results[x.id] = { success: true, message: r?.message || 'Saved.' };
+            } else if (dir > 0 && x) {
+                results[x.id] = { success: true, message: '' };
+            }
         } catch (e) {
             if (err) err.textContent = e.message;
             return;
         }
-        step = nextStep(step, dir);
+        step = nextStep(step, dir, steps);
         if (step === 'port') await loadPorts();
         render();
         wrap.querySelector('input:checked, input, select, button.primary')?.focus();
     }
 
+    // About you: the callsign and grid go where the Spot Map, Callsign Lookup
+    // and Rotator pages look for them in this browser, and the callsign to the
+    // app, which logs in to the DX cluster with it.
+    async function saveYou() {
+        const call = cleanCallsign(choice.callsign);
+        const grid = cleanGrid(choice.grid);
+        if (call) writeStore(STATION_KEY, { call, grid });
+        if (grid) writeStore(HOME_KEY, grid);
+        if (call) await post(`${o.api}/you`, { callsign: call });
+    }
+
+    function fieldValues(x) {
+        const out = {};
+        for (const f of x.fields || []) {
+            const v = values[f.key];
+            out[f.key] = f.type === 'checkbox' ? !!v : f.type === 'number' ? Number(v) || 0 : String(v ?? '');
+        }
+        return out;
+    }
+
+    function field(x, f) {
+        const id = `sw_${x.id}_${f.key}`;
+        const help = f.help ? el('small', { class: 'help', style: 'display:block; margin:2px 0 0', text: f.help }) : null;
+        if (f.type === 'checkbox') {
+            const input = el('input', { type: 'checkbox', id, checked: !!values[f.key] });
+            input.addEventListener('change', () => { values[f.key] = input.checked; });
+            return el('div', { class: 'field' }, el('label', { class: 'check', for: id }, input, el('span', {}, f.label, help)));
+        }
+        let input;
+        if (f.type === 'select') {
+            const opts = Array.isArray(f.options) ? f.options : (lists[f.list] || []);
+            const cur = String(values[f.key] ?? '');
+            input = el('select', { id },
+                el('option', { value: '', text: opts.length ? '(choose one)' : '(none found)' }),
+                ...opts.map(op => el('option', { value: op.value, selected: String(op.value) === cur, text: op.label })));
+            if (cur && !opts.some(op => String(op.value) === cur)) input.append(el('option', { value: cur, selected: true, text: cur + ' (not plugged in?)' }));
+            input.addEventListener('change', () => { values[f.key] = input.value; });
+        } else {
+            input = el('input', { type: f.type === 'number' ? 'number' : 'text', id, value: String(values[f.key] ?? ''),
+                placeholder: f.placeholder || null, autocomplete: 'off', spellcheck: 'false' });
+            input.addEventListener('input', () => { values[f.key] = input.value; });
+        }
+        return el('div', { class: 'field' }, el('label', { for: id, text: f.label }), input, help);
+    }
+
+    const linkRow = links => (links || []).length
+        ? el('div', { class: 'links' }, ...links.map(l => el('a', { href: l.href, target: l.href.startsWith('http') ? '_blank' : null, rel: l.href.startsWith('http') ? 'noopener' : null, text: l.label })))
+        : null;
+
+    function extraPage(x) {
+        return [
+            x.intro ? el('p', { text: x.intro }) : null,
+            ...(x.fields || []).map(f => field(x, f)),
+            (x.how || []).length ? el('ol', { class: 'how' }, ...x.how.map(t => el('li', { text: t }))) : null,
+            linkRow(x.links),
+        ];
+    }
+
+    function doneExtras() {
+        const done = extras.filter(x => ticked.has(x.id));
+        if (!done.length) return [];
+        return [el('ul', { class: 'done' }, ...done.map(x => el('li', {},
+            el('strong', { text: x.label }),
+            results[x.id]?.message ? el('small', { text: results[x.id].message }) : null,
+            linkRow(x.links))))];
+    }
+
     function body() {
+        const x = extraOf(step, extras);
+        if (x) return extraPage(x);
         switch (step) {
+            case 'you': {
+                const call = el('input', { type: 'text', id: 'setupCallsign', value: choice.callsign, maxlength: '15', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. G4ABC', style: 'text-transform:uppercase' });
+                const grid = el('input', { type: 'text', id: 'setupGrid', value: choice.grid, maxlength: '6', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. IO85', style: 'text-transform:uppercase' });
+                const sync = () => { const n = wrap.querySelector('#setupNext'); if (n) n.disabled = !canAdvance(step, choice); };
+                call.addEventListener('input', () => { choice.callsign = call.value; sync(); });
+                grid.addEventListener('input', () => { choice.grid = grid.value; sync(); });
+                return [
+                    el('p', { text: 'Both are optional. The DX cluster logs you in with your callsign; the Spot Map, Callsign Lookup and Rotator pages use your grid square for distances and beam headings.' }),
+                    el('div', { class: 'field' }, el('label', { for: 'setupCallsign', text: 'Your callsign' }), call),
+                    el('div', { class: 'field' }, el('label', { for: 'setupGrid', text: 'Your grid square (4 or 6 characters)' }), grid),
+                ];
+            }
+            case 'extras':
+                return [
+                    el('p', { text: 'Tick what you want, and the wizard shows a short page for each. Leave them all unticked to finish now. You can come back any time from the Setup wizard tab on Settings.' }),
+                    el('div', { class: 'opts' }, ...extras.map(e => {
+                        const id = `setupExtra_${e.id}`;
+                        const input = el('input', { type: 'checkbox', id, checked: ticked.has(e.id) });
+                        input.addEventListener('change', () => {
+                            if (input.checked) {
+                                ticked.add(e.id);
+                                // Ticking a feature means "I want it": its own on/off box starts ticked.
+                                const first = (e.fields || [])[0];
+                                if (first && first.type === 'checkbox' && !values[first.key]) values[first.key] = true;
+                            } else ticked.delete(e.id);
+                            refreshSteps(); render(); wrap.querySelector('#' + id)?.focus();
+                        });
+                        return el('label', { class: 'opt', for: id }, input, el('span', {}, e.label, e.note ? el('small', { text: e.note }) : null));
+                    })),
+                ];
             case 'radio':
                 return [el('p', { text: `Answer a few questions and ${o.appName} will be ready to use. You can change any of this later in Settings.` }),
                     choices('radio', o.models, choice.radioModel, v => set('radioModel', v))];
@@ -239,14 +398,15 @@ export function startSetupWizard(root, options = {}) {
                         el('dt', { text: 'Port' }), el('dd', { text: `${choice.serialPort} at ${choice.baudRate}` }),
                         el('dt', { text: 'Band plan' }), el('dd', { text: labelOf(o.bandPlans, choice.bandPlan) })),
                     restartNeeded ? el('p', { class: 'hint', text: `You changed the radio model: close ${o.appName} from its tray icon and start it again so every page uses the new radio.` }) : null,
-                    el('p', { class: 'help', text: 'Everything else, such as audio, the DX cluster and the band scope, is in Settings.' }),
+                    ...doneExtras(),
+                    el('p', { class: 'help' }, 'Everything else is in ', el('a', { href: o.settingsHref, style: 'color:#8fc1ff', text: 'Settings' }), '.'),
                 ];
         }
         return [];
     }
 
     function render() {
-        const i = STEPS.indexOf(step);
+        const i = steps.indexOf(step);
         const back = el('button', { type: 'button', class: 'plain', id: 'setupBack', text: 'Back', disabled: i === 0 || step === 'done' });
         back.addEventListener('click', () => go(-1));
         let next;
@@ -259,8 +419,8 @@ export function startSetupWizard(root, options = {}) {
         }
         wrap.replaceChildren(
             el('h1', { text: `Set up ${o.appName}` }),
-            el('div', { class: 'steps', text: step === 'done' ? 'Done' : `Step ${i + 1} of ${STEPS.length - 1}` }),
-            el('div', { class: 'card' }, el('h2', { text: STEP_TITLES[step] }), ...body()),
+            el('div', { class: 'steps', text: step === 'done' ? 'Done' : `Step ${i + 1} of ${steps.length - 1}` }),
+            el('div', { class: 'card' }, el('h2', { text: extraOf(step, extras)?.label || STEP_TITLES[step] }), ...body()),
             el('div', { class: 'err', role: 'alert', style: 'color:#ffcc33; margin-top:8px; min-height:1.2em' }),
             el('div', { class: 'nav' }, back, next));
     }
@@ -273,6 +433,20 @@ export function startSetupWizard(root, options = {}) {
         choice.serialPort = saved.serialPort || '';
         choice.baudRate = Number(saved.baudRate) || suggestedBaud(choice.radioModel, { baudFor: o.baudFor, fallback: o.baudFallback });
         choice.bandPlan = saved.bandPlan || (o.bandPlans[0]?.value ?? '');
+        if (extras.length) {
+            try {
+                const st = await json(`${o.api}/extras`);
+                values = Object.assign({}, st.values || {});
+                lists = st.lists || {};
+            } catch { /* the fields start empty */ }
+            const station = readStore(STATION_KEY, {}) || {};
+            choice.callsign = cleanCallsign(station.call) || cleanCallsign(values.callsign) || '';
+            choice.grid = cleanGrid(station.grid) || cleanGrid(readStore(HOME_KEY, '')) || '';
+            for (const x of extras) {
+                try { if (typeof x.isOn === 'function' && x.isOn(values)) ticked.add(x.id); } catch { /* not ticked */ }
+            }
+            refreshSteps();
+        }
         render();
     })();
 }

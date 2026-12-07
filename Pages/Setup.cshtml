@@ -53,7 +53,100 @@
                 ? `Set the same rate in the radio's CAT RATE (${rateMenu[m]}); 4800 is its default.`
                 : 'Set the same rate in the radio’s CAT RATE menu.',
             doneHref: '/radio',
+            settingsHref: '/Settings',
+            extras: extras(),
         }));
+
+        // The features the wizard offers after the band plan. Each page's
+        // fields are the only ones POST api/setup-wizard/extras/<id> accepts
+        // (SetupWizardController.SaveExtra).
+        function extras() {
+            const manual = a => 'https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/USER_MANUAL.md#' + a;
+            return [
+                {
+                    id: 'ft8', label: 'FT8 and other data modes with WSJT-X',
+                    note: 'WSJT-X (or WSJT-Z, JTDX) shares the radio through YWC.',
+                    intro: 'WSJT-X talks to the radio through YWC, so both can run at once. YWC also reads WSJT-X’s decodes for the FT8 Tiles and the Spot Map.',
+                    fields: [{ key: 'WsjtxIntegrationEnabled', type: 'checkbox', label: 'Read WSJT-X’s decodes (FT8 Tiles, Spot Map)' }],
+                    how: [
+                        'In WSJT-X, File, Settings, Radio: Rig Hamlib NET rigctl, Network Server localhost:4532, PTT Method CAT, Split Operation Fake It. Press Test CAT.',
+                        'Audio: Input the radio’s USB CODEC, Output the radio’s USB CODEC, channel Both.',
+                        'Reporting: UDP Server 239.255.0.1, port 2237, tick Accept UDP requests.',
+                        'On the radio: set the data source menu to USB (DATA MOD SOURCE and REAR SELECT on the FTdx101 and FT-710, MOD SOURCE / DATA on the FTdx10, DATA IN SELECT on the FTDX3000). Without it the radio keys up with no power.',
+                    ],
+                    links: [
+                        { href: manual('91-wsjt-x'), label: 'Manual: WSJT-X' },
+                        { href: manual('151-wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode'), label: 'Data menus for each radio' },
+                        { href: '/ft8-tiles', label: 'FT8 Tiles' },
+                    ],
+                },
+                {
+                    id: 'spots', label: 'DX spots from a DX cluster',
+                    note: 'Spots on the spectrum, a spot list and a watch list.',
+                    isOn: v => !!v.DxClusterEnabled,
+                    intro: 'YWC logs in to a DX cluster with your callsign and shows its spots. Pick a cluster near you; any DX Spider or AR-Cluster node works.',
+                    fields: [
+                        { key: 'DxClusterEnabled', type: 'checkbox', label: 'Connect to a DX cluster' },
+                        { key: 'DxClusterHost', type: 'text', label: 'Cluster address', placeholder: 'e.g. dxc.nc7j.com' },
+                        { key: 'DxClusterPort', type: 'number', label: 'Port', help: 'Usually 7300, 7373 or 8000. The cluster’s web page says which.' },
+                    ],
+                    links: [{ href: manual('66-dx-cluster'), label: 'Manual: DX cluster' }, { href: '/spot-map', label: 'Spot Map' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
+                },
+                {
+                    id: 'logger', label: 'A logging program',
+                    note: 'Log4OM, N1MM Logger+ or any program that speaks Hamlib rigctld.',
+                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmCatServerEnabled || v.N1mmSpotFeedEnabled),
+                    intro: 'Loggers share the radio through YWC. Log4OM and most others use YWC’s Hamlib rigctld port 4532, which is always on. N1MM Logger+ needs a CAT port of its own.',
+                    fields: [
+                        { key: 'Log4omCallsignEnabled', type: 'checkbox', label: 'Log4OM: a spot I click puts its call in Log4OM' },
+                        { key: 'N1mmCatServerEnabled', type: 'checkbox', label: 'N1MM Logger+: turn on its CAT port (TCP 4535)' },
+                        { key: 'N1mmSpotFeedEnabled', type: 'checkbox', label: 'N1MM Logger+: a call I click in the CW Reader goes to its band map (port 7373)' },
+                    ],
+                    how: [
+                        'Log4OM: in Hardware Configuration, CAT interface, set CAT Engine to Hamlib, then on the Hamlib tab RIG Model Hamlib NET rigctl Stable, tick Network connected radio, address 127.0.0.1, port 4532. Don’t use Omni-Rig.',
+                        'Log4OM, for the clicked-spot call: in its Connections, Remote Control tab, tick Enable remote control, port 2241.',
+                        'N1MM: in Configure Ports set the radio line to Port TCP, your radio model, IP Addr:Port 127.0.0.1:4535. Start YWC first, then N1MM.',
+                    ],
+                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('95-n1mm-logger'), label: 'Manual: N1MM Logger+' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
+                },
+                {
+                    id: 'audio', label: 'Remote Audio',
+                    note: 'Hear the radio in the browser on a tablet or another PC, and talk through it.',
+                    isOn: v => !!v.AudioStreamingEnabled,
+                    intro: 'Choose the radio’s own USB sound devices (marked ★), not the PC’s speakers or microphone.',
+                    fields: [
+                        { key: 'AudioStreamingEnabled', type: 'checkbox', label: 'Turn on Remote Audio' },
+                        { key: 'AudioRadioRxDevice', type: 'select', list: 'inputs', label: 'Radio’s USB recording device (what you hear)' },
+                        { key: 'AudioRadioTxDevice', type: 'select', list: 'outputs', label: 'Radio’s USB playback device (your voice to the radio)' },
+                    ],
+                    links: [{ href: manual('18-remote-audio'), label: 'Manual: Remote Audio' }, { href: '/Settings#tab-audio', label: 'Settings: Audio & SDR' }],
+                },
+                {
+                    id: 'spectrum', label: 'A spectrum and waterfall',
+                    note: 'An SDR on the radio’s IF output, the FT-710’s own scope, or the ACC board on an FTdx101.',
+                    intro: 'Each way needs its own hardware, so this one is set up in Settings. Read the SDR safety warning before you connect an SDR: a wrong connection can destroy it.',
+                    links: [{ href: 'https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/README.md#sdr-safety', label: 'SDR safety' }, { href: manual('63-sdr-spectrum-display'), label: 'Manual: SDR spectrum' }, { href: '/Settings#tab-audio', label: 'Settings: Audio & SDR' }],
+                },
+                {
+                    id: 'cw', label: 'CW',
+                    note: 'Read CW, send it from the keyboard, or key with your own paddle.',
+                    intro: 'The CW Reader decodes the radio’s audio. CW Send and CW Paddle key the radio on its second (Standard) COM port; set the radio’s PC KEYING menu to match.',
+                    links: [{ href: '/CwPaddle', label: 'CW Paddle' }, { href: '/Settings#tab-cw', label: 'Settings: CW & RTTY' }],
+                },
+                {
+                    id: 'voice', label: 'Voice control',
+                    note: 'Speak commands such as “twenty metres” or “mode USB”.',
+                    intro: 'Voice control listens on a PC microphone. Voice Setup lets you try your words before you use them.',
+                    links: [{ href: '/voice-setup', label: 'Voice Setup' }, { href: manual('17-voice-control'), label: 'Manual: Voice control' }, { href: '/Settings#tab-voice', label: 'Settings: Voice & Accessibility' }],
+                },
+                {
+                    id: 'rotator', label: 'Rotator',
+                    note: 'See where the beam points and turn it from the browser.',
+                    intro: 'The rotator needs its own serial port and protocol, chosen in Settings. Your grid square from About you gives the beam headings.',
+                    links: [{ href: '/Settings#tab-rotator', label: 'Settings: Rotator' }, { href: '/rotator', label: 'Rotator page' }, { href: manual('910-rotator'), label: 'Manual: Rotator' }],
+                },
+            ];
+        }
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>

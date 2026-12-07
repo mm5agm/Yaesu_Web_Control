@@ -44,6 +44,14 @@ namespace Yaesu_Web_Control.Services
         public static bool IsModel(string? v) => Models.Any(m => m.Value == v);
         public static bool IsBaud(int v) => Bauds.Contains(v);
         public static bool IsBandPlan(string? v) => BandPlans.Any(b => b.Value == v);
+
+        /// <summary>
+        /// Looks like a callsign: letters, digits and '/', 3 to 15 long, with a
+        /// digit and a letter (the wizard's cleanCallsign, core/js/setup).
+        /// </summary>
+        public static bool IsCallsign(string? v) =>
+            v != null && System.Text.RegularExpressions.Regex.IsMatch(v, "^[A-Z0-9/]{3,15}$")
+            && v.Any(char.IsDigit) && v.Any(char.IsLetter);
     }
 
     /// <summary>

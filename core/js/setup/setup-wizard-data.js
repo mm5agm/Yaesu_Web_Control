@@ -3,24 +3,67 @@
 // each app's wwwroot at build time - see js/README.md. Edit it here, in the
 // core, never in a wwwroot copy.
 
-/** The wizard's steps, in order. */
+/** The wizard's steps, in order, before any extra features are ticked. */
 export const STEPS = ['radio', 'port', 'baud', 'test', 'band', 'done'];
 
-/** Heading for each step. */
+/** Heading for each step. An extra feature's page uses the feature's label. */
 export const STEP_TITLES = {
     radio: 'Which radio?',
     port: 'Which port?',
     baud: 'Which baud rate?',
     test: 'Test the connection',
     band: 'Which band plan?',
+    you: 'About you',
+    extras: 'What else do you want to use?',
     done: 'All set',
 };
 
+/** The steps every wizard with extra features has before the features' own pages. */
+export const BASE_STEPS = ['radio', 'port', 'baud', 'test', 'band', 'you', 'extras'];
+
+/**
+ * The steps for a wizard that offers extras (options.extras), with the
+ * ticked ones in the order the app lists them. With no extras offered the
+ * wizard is the plain STEPS.
+ */
+export function buildSteps(extras = [], ticked = []) {
+    const list = Array.isArray(extras) ? extras : [];
+    if (!list.length) return STEPS.slice();
+    const on = new Set(Array.isArray(ticked) ? ticked : []);
+    return [...BASE_STEPS, ...list.filter(x => x && on.has(x.id)).map(x => 'x:' + x.id), 'done'];
+}
+
+/** The extra feature a step is the page of ('x:spots' is spots), or null. */
+export function extraOf(step, extras = []) {
+    if (typeof step !== 'string' || !step.startsWith('x:')) return null;
+    const id = step.slice(2);
+    return (Array.isArray(extras) ? extras : []).find(x => x && x.id === id) || null;
+}
+
+/**
+ * A callsign as typed, tidied: upper case, no spaces. '' if it doesn't look
+ * like one. The same rule as the Spot Map's (letters, digits and '/', 3 to
+ * 15 long), plus at least one digit and one letter.
+ */
+export function cleanCallsign(text) {
+    const c = String(text ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    return /^[A-Z0-9/]{3,15}$/.test(c) && /[0-9]/.test(c) && /[A-Z]/.test(c) ? c : '';
+}
+
+/**
+ * A Maidenhead grid square as typed, tidied to upper case the way the Spot
+ * Map and Callsign Lookup store it (IO85 or IO85CX). '' if it isn't one.
+ */
+export function cleanGrid(text) {
+    const g = String(text ?? '').trim().toUpperCase();
+    return /^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(g) ? g : '';
+}
+
 /** The step after (or before, with dir -1) this one; stays put at either end. */
-export function nextStep(step, dir = 1) {
-    const i = STEPS.indexOf(step);
-    if (i < 0) return STEPS[0];
-    return STEPS[Math.min(STEPS.length - 1, Math.max(0, i + dir))];
+export function nextStep(step, dir = 1, steps = STEPS) {
+    const i = steps.indexOf(step);
+    if (i < 0) return steps[0];
+    return steps[Math.min(steps.length - 1, Math.max(0, i + dir))];
 }
 
 /** Whether Next can be pressed on this step with these choices. */
@@ -30,6 +73,8 @@ export function canAdvance(step, choice = {}) {
         case 'port': return !!choice.serialPort;
         case 'baud': return Number(choice.baudRate) > 0;
         case 'band': return !!choice.bandPlan;
+        case 'you': return (!String(choice.callsign ?? '').trim() || !!cleanCallsign(choice.callsign))
+            && (!String(choice.grid ?? '').trim() || !!cleanGrid(choice.grid));
         default: return true;
     }
 }
