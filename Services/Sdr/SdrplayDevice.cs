@@ -100,11 +100,15 @@ namespace Yaesu_Web_Control.Services.Sdr
 
         // Overload guard (see OnPowerOverload). Values from sdrplay_api.h and
         // sdrplay_api_callback.h.
+        private const int    EventGainChange          = 0;           // sdrplay_api_GainChange
         private const int    EventPowerOverloadChange = 1;           // sdrplay_api_PowerOverloadChange
         private const int    OverloadDetected         = 0;           // sdrplay_api_Overload_Detected
         private const int    UpdateTunerGr            = 0x00008000;  // sdrplay_api_Update_Tuner_Gr
         private const int    UpdateCtrlOverloadMsgAck = 0x04000000;  // sdrplay_api_Update_Ctrl_OverloadMsgAck
         private const int    UpdateExt1None           = 0;
+        private const int    UpdateTunerDcOffset      = 0x00100000;  // sdrplay_api_Update_Tuner_DcOffset
+        private const int    UpdateCtrlDcIq           = 0x00400000;  // sdrplay_api_Update_Ctrl_DCoffsetIQimbalance
+        private const int    DcCalOffset              = 56;          // tunerParams.dcOffsetTuner.dcCal (uchar), speedUp @ 57
         private const int    RecoveryTickMs           = 5000;        // how often OverloadGainPolicy.OnTick runs
         private const int    OverloadSettleMs         = 300;         // wait after each step for Corrected
 
@@ -487,7 +491,39 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// bandwidth — around 32 MB/s per device — and is the reason the span list
         /// stops at 2 MHz rather than going wider.
         /// </remarks>
-        internal static TunePlan PlanFor(double requestedRateHz) => requestedRateHz switch
+        internal static TunePlan PlanFor(double requestedRateHz, SdrTuneOverride? tune = null)
+        {
+            if (tune is null) return LowIfPlanFor(requestedRateHz);
+            if (tune.Error() is { } error) throw new InvalidOperationException(error);
+            var plan = tune.IfMode switch
+            {
+                "zif" => ZeroIfPlanFor(requestedRateHz),
+                "lif" => LowIfPlanFor(requestedRateHz),
+                _     => new TunePlan(tune.FsHz, tune.Decimation, tune.BwKHz, tune.IfKHz),
+            };
+            if (tune.IfMode == "lif" && plan.IfType == IF_ZERO)
+                throw new InvalidOperationException($"No low-IF setting delivers {requestedRateHz:0} S/s (span above 2 MHz).");
+            if (plan.AchievedRateHz < requestedRateHz)
+                throw new InvalidOperationException($"These settings deliver {plan.AchievedRateHz:0} S/s; this span needs {requestedRateHz:0} S/s.");
+            return plan;
+        }
+
+        /// <summary>Zero-IF rows; the only ones above 2 MHz.</summary>
+        internal static TunePlan ZeroIfPlanFor(double requestedRateHz) => requestedRateHz switch
+        {
+            //                      fsHz      dec  bwType     ifType     → span
+            <=    31_250 => new(2_000_000, 64, BW_0_200, IF_ZERO), //  31.25  kHz
+            <=    62_500 => new(2_000_000, 32, BW_0_200, IF_ZERO), //  62.5   kHz
+            <=   125_000 => new(2_000_000, 16, BW_0_200, IF_ZERO), // 125     kHz
+            <=   250_000 => new(2_000_000,  8, BW_0_300, IF_ZERO), // 250     kHz
+            <=   500_000 => new(2_000_000,  4, BW_0_600, IF_ZERO), // 500     kHz
+            <= 1_000_000 => new(2_000_000,  2, BW_1_536, IF_ZERO), //   1     MHz
+            <= 2_000_000 => new(2_000_000,  1, BW_5_000, IF_ZERO), //   2     MHz
+            <= 6_000_000 => new(6_000_000,  1, BW_5_000, IF_ZERO), //   6     MHz (a 5 MHz span is cropped out of it)
+            _            => new(10_000_000, 1, BW_8_000, IF_ZERO), //  10     MHz
+        };
+
+        private static TunePlan LowIfPlanFor(double requestedRateHz) => requestedRateHz switch
         {
             //                      fsHz      ÷   bwType     ifType     → span
             //                     (÷4 by LIF before this column applies; ÷2 with BW_0_600)
@@ -508,6 +544,68 @@ namespace Yaesu_Web_Control.Services.Sdr
 
         /// <inheritdoc/>
         public double ActualSampleRateHz { get; private set; }
+
+        /// <summary>Investigation override of the receiver settings; set before <see cref="Configure"/>.</summary>
+        public SdrTuneOverride? Tune { get; set; }
+
+        private TunePlan? _plan;
+        private byte    _hwVer;
+        private double  _rfHz;
+
+        // Reported by the API's gain event; -1 until the first one.
+        private volatile int _reportedGrDb = -1;
+        private int     _reportedLnaGrDb;
+        private double  _reportedGainDb;
+        private long    _samples;          // received since _sampleClock started
+        private readonly System.Diagnostics.Stopwatch _sampleClock = new();
+        private string? _updateError;      // last gain update the guard could not make
+
+        /// <inheritdoc/>
+        public string? DescribeState()
+        {
+            if (_plan is not { } plan) return null;
+            lock (_gainLock)
+            {
+                bool open = _rxChannelPtr != IntPtr.Zero;
+                double seconds = _sampleClock.Elapsed.TotalSeconds;
+                return System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    device = Label,
+                    // Settings the API took without an error.
+                    accepted = new
+                    {
+                        fsHz       = plan.HardwareRateHz,
+                        adcBits    = SdrplayLimits.AdcBits(_hwVer, plan.HardwareRateHz),
+                        ifKHz      = plan.IfType,
+                        bwKHz      = plan.BwType,
+                        decim      = plan.DecimationFactor * plan.LifDecimation,
+                        nominalHz  = plan.AchievedRateHz,
+                        overridden = Tune is not null,
+                        gainMode   = _gainMode.ToString().ToLowerInvariant(),
+                        grDb       = _gain.GrDb,
+                        lnaState   = open ? Marshal.ReadByte(_rxChannelPtr, LnaStateOffset) : 0,
+                        dcEnable   = open && Marshal.ReadByte(_rxChannelPtr, DcEnableOffset) != 0,
+                        iqEnable   = open && Marshal.ReadByte(_rxChannelPtr, IqEnableOffset) != 0,
+                    },
+                    lnaMax = SdrplayLimits.MaxLnaState(_hwVer, _rfHz),
+                    // What the API reports back.
+                    reported = new
+                    {
+                        grDb       = _reportedGrDb < 0 ? (int?)null : _reportedGrDb,
+                        lnaGrDb    = _reportedGrDb < 0 ? (int?)null : _reportedLnaGrDb,
+                        gainDb     = _reportedGrDb < 0 ? (double?)null : Math.Round(_reportedGainDb, 1),
+                        overloaded = _overloaded,
+                    },
+                    // Counted here.
+                    measured = new
+                    {
+                        rateHz  = seconds < 1 ? (double?)null : Math.Round(Interlocked.Read(ref _samples) / seconds / 100) * 100,
+                        dropped = Interlocked.Read(ref _droppedFrames),
+                    },
+                    error = _updateError,
+                });
+            }
+        }
 
         /// <inheritdoc/>
         public void Configure(long centreFrequencyHz, double sampleRateHz, int fftSize)
@@ -547,6 +645,8 @@ namespace Yaesu_Web_Control.Services.Sdr
 
                 // Update Label now that we know the hardware version.
                 byte hwVer = Marshal.ReadByte(matchPtr, HwVerOffset);
+                _hwVer = hwVer;
+                _rfHz  = centreFrequencyHz;
                 Label = LabelFor(hwVer, serial, tuner);
 
                 // Copy the struct to our own buffer before freeing the array.
@@ -599,7 +699,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             // Sample rate, decimation, analogue bandwidth and IF mode — one
             // decision, because the API only enables low-IF down-conversion for
             // certain combinations of the four. See TunePlan.
-            TunePlan plan = PlanFor(sampleRateHz);
+            TunePlan plan = PlanFor(sampleRateHz, Tune);
 
             // Diagnostic escape hatch: YWC_SDR_FORCE_IF_ZERO=1 runs the
             // identical plan with the IF forced back to zero. Whether low-IF
@@ -615,6 +715,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             // browser draws its frequency scale from whatever we report. Record
             // what the hardware will really produce, not what was asked for.
             ActualSampleRateHz = plan.AchievedRateHz;
+            _plan = plan;
 
             WriteDouble(devParams, FsHzOffset, plan.HardwareRateHz);
 
@@ -657,9 +758,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             // Gain — gRdB 40 (moderate IF gain reduction, safe for strong IF inputs),
             // LNAstate 0 (minimum LNA attenuation = maximum LNA sensitivity).
             // RSP1 valid ranges: gRdB 20–59, LNAstate 0–3.
-            lock (_gainLock) _gain.Reset();
-            Marshal.WriteInt32(rxChannel, GrDbOffset,     OverloadGainPolicy.StartGrDb);
-            Marshal.WriteInt32(rxChannel, LnaStateOffset,  0);
+            lock (_gainLock) WriteGainLocked(GainSettingsPayload.Default);
 
             // AGC off, so the gain stays at the fixed values above. The API's
             // default is on (50 Hz, set point -60 dBFS), and on a busy band it
@@ -680,7 +779,75 @@ namespace Yaesu_Web_Control.Services.Sdr
             // sensitivity: after the guard raised gRdB from 40 to 55 (RSP1)
             // and 46 (RSP1B), the 20 m floor fell 14.6 and 5.8 dB, the same as
             // the gain, so the radio's IF noise still sets the floor.
-            Marshal.WriteInt32(rxChannel, AgcEnableOffset, 0);
+        }
+
+
+        private const int UpdateCtrlAgc     = 0x01000000;  // sdrplay_api_Update_Ctrl_Agc
+        private const int AgcDisabled       = 0;           // sdrplay_api_AGC_DISABLE
+        private const int Agc50Hz           = 2;           // sdrplay_api_AGC_50HZ (the API default)
+
+        private GainMode _gainMode = GainMode.Guard;       // guarded by _gainLock
+
+        /// <inheritdoc/>
+        public string? ApplyGain(GainSettingsPayload gain)
+        {
+            if (_disposed || _rxChannelPtr == IntPtr.Zero) return "The SDR is not open.";
+            if (!gain.IsValid) return "Gain values out of range.";
+            int lnaMax = SdrplayLimits.MaxLnaState(_hwVer, _rfHz);
+            if (gain.LnaState > lnaMax)
+                return $"LNA state {gain.LnaState} does not exist on this receiver at {_rfHz / 1e6:0.###} MHz (0 to {lnaMax}).";
+            int err = 0;
+            lock (_gainLock)
+            {
+                var previous = new GainSettingsPayload(_gainMode, _gain.BaseGrDb, Marshal.ReadByte(_rxChannelPtr, LnaStateOffset));
+                WriteGainLocked(gain);
+                if (_streaming) err = sdrplay_api_Update(_devHandle, _tunerSelect, UpdateTunerGr | UpdateCtrlAgc, UpdateExt1None);
+                if (err != 0) WriteGainLocked(previous);   // keep the parameters what the device runs
+                else _updateError = null;
+            }
+            Console.Error.WriteLine(
+                $"[SdrplayDevice] {Label}: gain {gain.Mode} gRdB={gain.GrDb} LNAstate={gain.LnaState}" +
+                (err != 0 ? $" refused (error {err})" : ""));
+            return err == 0 ? null : $"The SDRplay API refused the gain settings (error {err}).";
+        }
+
+        // Caller holds _gainLock. LNAstate is one byte; the next byte (syncUpdate) must stay 0.
+        private void WriteGainLocked(GainSettingsPayload gain)
+        {
+            _gainMode = gain.Mode;
+            _gain.Reset(gain.GrDb);
+            Marshal.WriteInt32(_rxChannelPtr, GrDbOffset, gain.GrDb);
+            Marshal.WriteByte(_rxChannelPtr, LnaStateOffset, (byte)gain.LnaState);
+            Marshal.WriteInt32(_rxChannelPtr, AgcSetPointOffset, SdrplayLimits.AgcSetPointDbfs(_plan?.HardwareRateHz ?? 0));
+            Marshal.WriteInt32(_rxChannelPtr, AgcEnableOffset, gain.Mode == GainMode.Agc ? Agc50Hz : AgcDisabled);
+        }
+
+        /// <inheritdoc/>
+        public string? ApplyCorrection(CorrectionSettingsPayload c)
+        {
+            if (_disposed || _rxChannelPtr == IntPtr.Zero) return "The SDR is not open.";
+            if (!c.IsValid) return "Correction values out of range.";
+            int err = 0;
+            lock (_gainLock)
+            {
+                var previous = (Marshal.ReadByte(_rxChannelPtr, DcEnableOffset), Marshal.ReadByte(_rxChannelPtr, IqEnableOffset),
+                                Marshal.ReadByte(_rxChannelPtr, DcCalOffset));
+                Write((c.DcEnable ? (byte)1 : (byte)0, c.IqEnable ? (byte)1 : (byte)0, (byte)c.DcCal));
+                if (_streaming)
+                    err = sdrplay_api_Update(_devHandle, _tunerSelect, UpdateTunerDcOffset | UpdateCtrlDcIq, UpdateExt1None);
+                if (err != 0) Write(previous);
+            }
+            Console.Error.WriteLine(
+                $"[SdrplayDevice] {Label}: correction DCenable={(c.DcEnable ? 1 : 0)} IQenable={(c.IqEnable ? 1 : 0)} dcCal={c.DcCal}" +
+                (err != 0 ? $" refused (error {err})" : ""));
+            return err == 0 ? null : $"The SDRplay API refused the correction settings (error {err}).";
+
+            void Write((byte Dc, byte Iq, byte Cal) v)
+            {
+                Marshal.WriteByte(_rxChannelPtr, DcEnableOffset, v.Dc);
+                Marshal.WriteByte(_rxChannelPtr, IqEnableOffset, v.Iq);
+                Marshal.WriteByte(_rxChannelPtr, DcCalOffset, v.Cal);
+            }
         }
 
         /// <inheritdoc/>
@@ -832,6 +999,9 @@ namespace Yaesu_Web_Control.Services.Sdr
             uint numSamples, uint reset,
             IntPtr _cbContext)
         {
+            if (!_sampleClock.IsRunning) _sampleClock.Start();   // the first block only starts the clock
+            else Interlocked.Add(ref _samples, numSamples);
+
             if (reset != 0)
             {
                 _accumOffset = 0;
@@ -880,7 +1050,15 @@ namespace Yaesu_Web_Control.Services.Sdr
         private void EventCallback(
             int eventId, int _tuner, IntPtr eventParams, IntPtr _cbContext)
         {
-            if (eventId != EventPowerOverloadChange || eventParams == IntPtr.Zero || !_streaming) return;
+            if (eventParams == IntPtr.Zero) return;
+            if (eventId == EventGainChange)   // sdrplay_api_GainCbParamT: gRdB, lnaGRdB, currGain
+            {
+                _reportedLnaGrDb = Marshal.ReadInt32(eventParams, 4);
+                _reportedGainDb  = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(eventParams, 8));
+                _reportedGrDb    = Marshal.ReadInt32(eventParams, 0);
+                return;
+            }
+            if (eventId != EventPowerOverloadChange || !_streaming) return;
             int change = Marshal.ReadInt32(eventParams); // powerOverloadParams.powerOverloadChangeType
             // The API sends no further overload events until this one is acknowledged.
             // The API's own example acknowledges from inside the event callback.
@@ -926,6 +1104,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             {
                 lock (_gainLock)
                 {
+                    if (_gainMode != GainMode.Guard) return true;
                     if (_gain.OnOverload(DateTime.UtcNow) is not int next)
                     {
                         Console.Error.WriteLine($"[SdrplayDevice] {Label}: overload, gain reduction already at the maximum gRdB={_gain.GrDb}");
@@ -954,6 +1133,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             if (!_streaming || _rxChannelPtr == IntPtr.Zero) return;
             Marshal.WriteInt32(_rxChannelPtr, GrDbOffset, grDb);
             int err = sdrplay_api_Update(_devHandle, _tunerSelect, UpdateTunerGr, UpdateExt1None);
+            _updateError = err == 0 ? null : $"The overload guard could not set GR {grDb} dB (error {err}).";
             Console.Error.WriteLine($"[SdrplayDevice] {Label}: {why} to gRdB={grDb}" + (err != 0 ? $" (update error {err})" : ""));
         }
 

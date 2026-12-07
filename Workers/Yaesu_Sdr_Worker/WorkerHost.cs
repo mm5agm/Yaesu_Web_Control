@@ -43,6 +43,39 @@ internal sealed class WorkerHost
     // survives the thinning.
     private const int MaxWireBins = 65536;
 
+    // May arrive before the device is open; kept and applied after Configure.
+    private readonly object _gainLock = new();
+    private GainSettingsPayload? _gain;
+    private ISdrDevice? _gainDevice;
+
+    private void OnGainReceived(GainSettingsPayload g)
+    {
+        ISdrDevice? dev;
+        lock (_gainLock) { _gain = g; dev = _gainDevice; }
+        if (dev is not null) Report("gain", dev.ApplyGain(g));
+    }
+
+    private Action<string, string?> _report = (_, _) => { };
+    private void Report(string kind, string? error) => _report(kind, error);
+
+    private void AttachGainDevice(ISdrDevice device)
+    {
+        GainSettingsPayload? g;
+        CorrectionSettingsPayload? c;
+        lock (_gainLock) { _gainDevice = device; g = _gain; c = _correction; }
+        if (g is { } v) Report("gain", device.ApplyGain(v));
+        if (c is { } w) Report("correction", device.ApplyCorrection(w));
+    }
+
+    private CorrectionSettingsPayload? _correction;
+
+    private void OnCorrectionReceived(CorrectionSettingsPayload c)
+    {
+        ISdrDevice? dev;
+        lock (_gainLock) { _correction = c; dev = _gainDevice; }
+        if (dev is not null) Report("correction", dev.ApplyCorrection(c));
+    }
+
     public WorkerHost(WorkerOptions opts) => _opts = opts;
 
     public async Task<int> RunAsync(CancellationToken stoppingToken)
@@ -99,6 +132,10 @@ internal sealed class WorkerHost
             _processor.DbFloor    = s.DbFloor;
             _processor.DbCeiling  = s.DbCeiling;
         };
+        _report = (kind, error) => _ = writer.WriteApplyResultAsync(kind, error, stoppingToken)
+            .ContinueWith(t => Log($"apply result not sent: {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
+        controlReader.GainSettingsReceived += OnGainReceived;
+        controlReader.CorrectionSettingsReceived += OnCorrectionReceived;
         controlReader.FftSettingsReceived += f =>
         {
             var nextWindow = (SpectrumWindowKind)f.Window;
@@ -141,6 +178,7 @@ internal sealed class WorkerHost
             await writer.WriteStatusAsync("connecting", stoppingToken).ConfigureAwait(false);
 
             device = CreateDevice(_opts.DeviceKey);
+            if (device is SdrplayDevice sdrplay) sdrplay.Tune = SdrTuneOverride.Parse(_opts.Tune);
             // The device delivers one hop of samples per read; the FFT runs
             // over a sliding window of FftSize samples that each hop advances.
             // With hop == FftSize this is exactly the old one-FFT-per-frame
@@ -150,9 +188,23 @@ internal sealed class WorkerHost
             // crystal error, and every frame is still labelled nominal.
             device.Configure(_opts.IfFrequencyHz + _opts.TrimHz, _opts.SampleRateHz, _opts.HopSize);
             device.StartStreaming();
+            // After the start, so a value the API refuses is reported and does not stop the stream.
+            AttachGainDevice(device);
 
             await writer.WriteStatusAsync("streaming", stoppingToken).ConfigureAwait(false);
             Log($"streaming '{device.Label}'");
+
+            // Reported on start and on change (the overload guard moves the gain).
+            string? lastInfo = null;
+            var     infoClock = System.Diagnostics.Stopwatch.StartNew();
+            async Task ReportDeviceAsync()
+            {
+                string? now = device.DescribeState();
+                if (now is null || now == lastInfo) return;
+                lastInfo = now;
+                await writer.WriteDeviceInfoAsync(now, stoppingToken).ConfigureAwait(false);
+            }
+            await ReportDeviceAsync().ConfigureAwait(false);
 
             float[] iqBuffer = new float[_opts.HopSize * 2];
             var     window   = new SpectrumZoom.OverlapBuffer(_opts.FftSize);
@@ -205,6 +257,11 @@ internal sealed class WorkerHost
 
             while (!stoppingToken.IsCancellationRequested && !sender.IsCompleted)
             {
+                if (infoClock.ElapsedMilliseconds >= 1000)
+                {
+                    infoClock.Restart();
+                    await ReportDeviceAsync().ConfigureAwait(false);
+                }
                 bool got = await device.TryReadIqFrameAsync(iqBuffer, frameTimeoutMs, stoppingToken)
                     .ConfigureAwait(false);
                 if (!got) continue;
@@ -276,6 +333,7 @@ internal sealed class WorkerHost
         }
         finally
         {
+            lock (_gainLock) _gainDevice = null;   // no live gain writes into a closing device
             try { device?.Stop(); } catch { }
             device?.Dispose();
             try { stream.Dispose(); } catch { }
@@ -452,4 +510,5 @@ internal sealed record WorkerOptions(
     int    FftSize,
     int    HopSize,        // samples read per FFT; == FftSize means no overlap
     long   ViewCentreHz,   // initial crop window; 0/0 sends the whole span
-    long   ViewSpanHz);
+    long   ViewSpanHz,
+    string Tune = "");      // SDRplay only: investigation override (SdrTuneOverride.ToArg)

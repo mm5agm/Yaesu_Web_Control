@@ -264,16 +264,7 @@ namespace Yaesu_Web_Control.Pages
                 // restart its worker(s) when any SDR-related setting changes.
                 // This makes adding/removing a VFO B SDR take effect immediately
                 // instead of needing a full app restart.
-                var oldSdrA       = current.SdrDeviceKeyA ?? string.Empty;
-                var oldSdrB       = current.SdrDeviceKeyB ?? string.Empty;
-                var oldSdrIfHzA   = current.SdrIfFrequencyHzA;
-                var oldSdrIfHzB   = current.SdrIfFrequencyHzB;
-                var oldSdrTrimA   = current.SdrFrequencyTrimHzA;
-                var oldSdrTrimB   = current.SdrFrequencyTrimHzB;
-                var oldSdrSrHzA   = current.SdrSampleRateHzA;
-                var oldSdrSrHzB   = current.SdrSampleRateHzB;
-                var oldSdrFft     = current.SdrFftSize;
-                var oldIfOffsets  = current.IfModeOffsets?.Copy() ?? new IfModeOffsets();
+                var oldSdr        = SdrSettingsSnapshot.Capture(current);
 
                 current.RadioModel        = Settings.RadioModel;
                 // HttpPort is bound from a number input; clamp to a sane range.
@@ -433,22 +424,35 @@ namespace Yaesu_Web_Control.Pages
                 // Without this, adding/removing/changing an SDR would silently
                 // require a full app restart — the SdrManager loop only re-reads
                 // settings when its CancellationToken fires.
-                bool sdrChanged =
-                       !string.Equals(oldSdrA,  current.SdrDeviceKeyA ?? string.Empty, StringComparison.Ordinal)
-                    || !string.Equals(oldSdrB,  current.SdrDeviceKeyB ?? string.Empty, StringComparison.Ordinal)
-                    || oldSdrIfHzA  != current.SdrIfFrequencyHzA
-                    || oldSdrIfHzB  != current.SdrIfFrequencyHzB
-                    || oldSdrTrimA  != current.SdrFrequencyTrimHzA
-                    || oldSdrTrimB  != current.SdrFrequencyTrimHzB
-                    || oldSdrSrHzA  != current.SdrSampleRateHzA
-                    || oldSdrSrHzB  != current.SdrSampleRateHzB
-                    || oldSdrFft    != current.SdrFftSize
-                    || !oldIfOffsets.SameAs(current.IfModeOffsets);
-                if (sdrChanged)
+                bool sdrCommonChanged =
+                       oldSdr.FftSize != current.SdrFftSize
+                    || !oldSdr.IfModeOffsets.SameAs(current.IfModeOffsets);
+                bool sdrChangedA = sdrCommonChanged
+                    || !string.Equals(oldSdr.DeviceKeyA, current.SdrDeviceKeyA ?? string.Empty, StringComparison.Ordinal)
+                    || oldSdr.IfHzA         != current.SdrIfFrequencyHzA
+                    || oldSdr.TrimA         != current.SdrFrequencyTrimHzA
+                    || oldSdr.SampleRateHzA != current.SdrSampleRateHzA;
+                bool sdrChangedB = sdrCommonChanged
+                    || !string.Equals(oldSdr.DeviceKeyB, current.SdrDeviceKeyB ?? string.Empty, StringComparison.Ordinal)
+                    || oldSdr.IfHzB         != current.SdrIfFrequencyHzB
+                    || oldSdr.TrimB         != current.SdrFrequencyTrimHzB
+                    || oldSdr.SampleRateHzB != current.SdrSampleRateHzB;
+                if (sdrChangedA || sdrChangedB)
                 {
 #if WINDOWS
                     _logger.LogInformation("Settings: SDR settings changed — restarting SdrManager workers");
-                    _sdrManager.RequestRestart();
+                    string? sdrError = await ApplySdrRestartOrRollbackAsync(
+                        _sdrManager, _settingsService, current, oldSdr, sdrChangedA, sdrChangedB);
+                    if (sdrError is not null)
+                    {
+                        oldSdr.Restore(Settings);
+                        Settings.SdrSampleRateHz = Settings.SdrSampleRateHzA;
+                        StatusMessage = $"❌ SDR settings were not applied: {sdrError} Previous SDR settings restored.";
+                        ModelState.AddModelError(string.Empty, $"SDR settings were not applied: {sdrError}");
+                        DetectedSdrplayInstallPath = SdrplayDllResolver.DetectInstallDir();
+                        NetworkAddresses = GetLocalIPAddresses();
+                        return Page();
+                    }
 #else
                     _logger.LogInformation("Settings: SDR settings changed — ignored on this host (SDR not available)");
 #endif
@@ -609,6 +613,57 @@ namespace Yaesu_Web_Control.Pages
         /// and browsers treat whitespace-only input values as empty). Persist the
         /// KeyboardEvent.code token instead; migrate any legacy " " on save.
         /// </summary>
+        internal readonly record struct SdrSettingsSnapshot(
+            string DeviceKeyA, string DeviceKeyB,
+            long IfHzA, long IfHzB,
+            int TrimA, int TrimB,
+            double SampleRateHzA, double SampleRateHzB,
+            int FftSize, IfModeOffsets IfModeOffsets)
+        {
+            public static SdrSettingsSnapshot Capture(ApplicationSettings s) => new(
+                s.SdrDeviceKeyA ?? string.Empty, s.SdrDeviceKeyB ?? string.Empty,
+                s.SdrIfFrequencyHzA, s.SdrIfFrequencyHzB,
+                s.SdrFrequencyTrimHzA, s.SdrFrequencyTrimHzB,
+                s.SdrSampleRateHzA, s.SdrSampleRateHzB,
+                s.SdrFftSize, s.IfModeOffsets?.Copy() ?? new IfModeOffsets());
+
+            public void Restore(ApplicationSettings s)
+            {
+                s.SdrDeviceKeyA       = DeviceKeyA;
+                s.SdrDeviceKeyB       = DeviceKeyB;
+                s.SdrIfFrequencyHzA   = IfHzA;
+                s.SdrIfFrequencyHzB   = IfHzB;
+                s.SdrFrequencyTrimHzA = TrimA;
+                s.SdrFrequencyTrimHzB = TrimB;
+                s.SdrSampleRateHzA    = SampleRateHzA;
+                s.SdrSampleRateHzB    = SampleRateHzB;
+                s.SdrFftSize          = FftSize;
+                s.IfModeOffsets       = IfModeOffsets.Copy();
+            }
+        }
+
+        internal static async Task<string?> ApplySdrRestartOrRollbackAsync(
+            Yaesu_Web_Control.Services.Sdr.SdrManager sdrManager,
+            ISettingsService settingsService,
+            ApplicationSettings saved,
+            SdrSettingsSnapshot previous,
+            bool changedA,
+            bool changedB)
+        {
+            var tasks = new List<Task<string?>>(2);
+            if (changedA) tasks.Add(sdrManager.RestartAndWaitAsync("A"));
+            if (changedB) tasks.Add(sdrManager.RestartAndWaitAsync("B"));
+            var outcomes = await Task.WhenAll(tasks);
+            string? error = outcomes.FirstOrDefault(e => e is not null);
+            if (error is null) return null;
+
+            previous.Restore(saved);
+            await settingsService.SaveSettingsAsync(saved);
+            if (changedA) sdrManager.RequestRestart("A");
+            if (changedB) sdrManager.RequestRestart("B");
+            return error;
+        }
+
         private static string NormalizeTxToggleKey(string? key)
         {
             if (string.IsNullOrEmpty(key)) return string.Empty;

@@ -184,6 +184,7 @@ internal static class Program
         int  trimHz     = dict.TryGetValue("trim-hz",     out var t)  ? int.Parse(t)   : 0;
         long viewCentre = dict.TryGetValue("view-centre", out var vc) ? long.Parse(vc) : 0;
         long viewSpan   = dict.TryGetValue("view-span",   out var vs) ? long.Parse(vs) : 0;
+        string tune     = dict.TryGetValue("tune",        out var tn) ? tn : "";
 
         if (port <= 0 || port > 65535)  throw new ArgumentException("--port out of range");
         if (ifHz <= 0)                  throw new ArgumentException("--if-hz must be positive");
@@ -195,7 +196,9 @@ internal static class Program
         if (viewSpan < 0 || viewCentre < 0)
             throw new ArgumentException("--view-span and --view-centre must not be negative");
 
-        return new WorkerOptions(deviceKey, vfo, port, ifHz, trimHz, sr, fft, hop, viewCentre, viewSpan);
+        Yaesu_Web_Control.Services.Sdr.SdrTuneOverride.Parse(tune);   // throws on a bad value
+
+        return new WorkerOptions(deviceKey, vfo, port, ifHz, trimHz, sr, fft, hop, viewCentre, viewSpan, tune);
     }
 
     private static void PrintUsage(string? error)
@@ -228,6 +231,7 @@ internal static class Program
             "  --sample-rate  Sample rate in Hz (typically 2000000).\n" +
             "  --fft-size     FFT size — must be a power of two.\n" +
             "  --hop          Samples between successive FFTs (default: fft-size).\n" +
+            "  --tune         SDRplay investigation override: lif, zif or fsHz,ifKHz,bwKHz,decimation.\n" +
             "                 Smaller than fft-size overlaps FFTs for a faster display.\n" +
             "  --view-centre  With --view-span: crop each FFT to this window before\n" +
             "  --view-span    sending, so a narrow span costs no hardware retune.\n" +

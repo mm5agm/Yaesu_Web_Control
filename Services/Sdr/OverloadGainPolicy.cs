@@ -8,8 +8,8 @@
 //
 //   - while the API says the ADC is overloaded, raise the gain reduction a
 //     step at a time;
-//   - after a quiet spell, lower it again a step at a time, back to the start
-//     value, because the worker is never told when the radio changes band and
+//   - after a quiet spell, lower it again a step at a time, back to the
+//     base value (BaseGrDb: 40 unless the operator set another), because the worker is never told when the radio changes band and
 //     a gain lowered for 160 m would otherwise stay low on 20 m;
 //   - if lowering it brings the overload straight back, hold that level for a
 //     while before trying again, so the floor doesn't keep jumping.
@@ -33,11 +33,15 @@ internal sealed class OverloadGainPolicy
     private DateTime _lastStepDown = DateTime.MinValue;
     private DateTime _holdUntil    = DateTime.MinValue;
 
+    /// <summary>The gain reduction the guard starts from and steps back down to.</summary>
+    public int BaseGrDb { get; private set; } = StartGrDb;
+
     public int GrDb { get; private set; } = StartGrDb;
 
-    public void Reset()
+    public void Reset(int baseGrDb = StartGrDb)
     {
-        GrDb = StartGrDb;
+        BaseGrDb = Math.Clamp(baseGrDb, GainSettingsPayload.MinGrDb, MaxGrDb);
+        GrDb = BaseGrDb;
         _lastOverload = _lastStepDown = _holdUntil = DateTime.MinValue;
     }
 
@@ -60,9 +64,9 @@ internal sealed class OverloadGainPolicy
     /// </summary>
     public int? OnTick(DateTime now, bool overloaded)
     {
-        if (overloaded || GrDb <= StartGrDb) return null;
+        if (overloaded || GrDb <= BaseGrDb) return null;
         if (now - _lastOverload < QuietBeforeStepDown || now < _holdUntil) return null;
-        GrDb = Math.Max(StartGrDb, GrDb - StepDb);
+        GrDb = Math.Max(BaseGrDb, GrDb - StepDb);
         _lastStepDown = now;
         return GrDb;
     }
