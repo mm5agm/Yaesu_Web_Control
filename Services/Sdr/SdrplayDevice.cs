@@ -501,7 +501,7 @@ namespace Yaesu_Web_Control.Services.Sdr
 
             <= 2_000_000 => new(8_000_000, 1, BW_5_000, IF_2_048), //    2   MHz
 
-            // API v3.15 3.15 has no low-IF row above 2 MHz.
+            // API v3.15 has no low-IF row above 2 MHz.
             <= 6_000_000 => new(6_000_000,  1, BW_5_000, IF_ZERO), //    6   MHz (a 5 MHz span is cropped out of it)
             _            => new(8_000_000,  1, BW_8_000, IF_ZERO), //    8   MHz
         };
