@@ -31,7 +31,7 @@ Start YWC from its desktop shortcut. The first time, the browser opens on the se
 4. **Test the connection.** Press **Save and test**. Nothing is transmitted.
 5. **Which band plan?** Region 1 (Europe, Africa), Region 2 (the Americas), Region 3 (Asia-Pacific) or Japan.
 
-If the test fails, press **Back** and try the other port. You can run the wizard again later from **Settings, Radio Connection**.
+If the test fails, press **Back** and try the other port. You can run the wizard again later from the green **Setup wizard** tab on **Settings**. If YWC can't open the radio's port when it starts, it opens the wizard for you.
 
 *The wizard is new in v2.5.7-pre5. On older versions, set the radio, port, baud rate and band plan in **Settings** and press **Test Connection** ([manual §3.2](USER_MANUAL.md#32-setting-up-by-hand)).*
 

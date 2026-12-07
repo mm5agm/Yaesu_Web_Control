@@ -45,5 +45,11 @@ namespace Yaesu_Web_Control.Services
         public static string FirstRunAt(string url) =>
             (Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.GetLeftPart(UriPartial.Authority) : url.TrimEnd('/'))
             + FirstRunPath;
+
+        /// <summary>
+        /// The setup wizard on this host. Used when YWC can't open the radio's
+        /// COM port at start-up, and by the tray's Setup wizard item.
+        /// </summary>
+        public static string SetupAt(string rootUrl) => FirstRunAt(rootUrl);
     }
 }

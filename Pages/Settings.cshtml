@@ -63,25 +63,38 @@
         border: 1px solid #dee2e6; border-radius: .5rem; background: var(--bs-tertiary-bg, #f8f9fa); color: var(--bs-body-color, #212529); font-weight: 600; }
     .settings-link-tile i { font-size: 1.5rem; }
     .settings-link-tile:hover { background: rgba(13,110,253,.12); }
+    /* Setup wizard: a link shaped like a tab, before the tab row, so it's
+       the first thing on Settings. Not inside the tab list: it opens a page. */
+    .settings-tabs-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .15rem;
+        border-bottom: 1px solid var(--bs-border-color, #dee2e6); margin-bottom: 1rem; }
+    .settings-tabs-row .settings-tabs { flex: 1 1 auto; border-bottom: 0; margin-bottom: 0; }
+    .settings-wizard-tab { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem;
+        border-radius: .375rem .375rem 0 0; background: #198754; color: #fff !important; font-weight: 700;
+        line-height: 1.2; white-space: nowrap; text-decoration: none; }
+    .settings-wizard-tab:hover { background: #157347; }
+    .settings-wizard-tab:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
 </style>
 
 <div class="@(settingsWindow ? "mt-0" : "mt-4")">
     @* Settings tabs: each section below says which tab it's under with
        data-tab; core/js/settings/settings-tabs.js does the rest. Hidden until
        that script runs, so without it the page is the long one. *@
-    <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
-        <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
-        <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
-        <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
-        <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
-        <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
-        <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
-        <button type="button" class="settings-tab" data-show-tab="rotator"><i class="bi bi-compass" aria-hidden="true"></i><span>Rotator</span></button>
-        <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
-        <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
-        <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
-        <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
-    </nav>
+    <div class="settings-tabs-row">
+        <a href="/setup" id="settingsSetupWizardTab" class="settings-wizard-tab" title="Choose the radio, port, baud rate and band plan one step at a time, and test the connection"><i class="bi bi-magic" aria-hidden="true"></i><span>Setup wizard</span></a>
+        <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
+            <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
+            <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
+            <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
+            <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
+            <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
+            <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+            <button type="button" class="settings-tab" data-show-tab="rotator"><i class="bi bi-compass" aria-hidden="true"></i><span>Rotator</span></button>
+            <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
+            <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
+            <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
+            <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
+        </nav>
+    </div>
 
     <div id="settingsSearch"></div>
 

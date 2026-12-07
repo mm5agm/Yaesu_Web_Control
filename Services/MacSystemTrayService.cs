@@ -1,4 +1,4 @@
-// macOS menu-bar status item for the CAT-only (net10.0) host.
+﻿// macOS menu-bar status item for the CAT-only (net10.0) host.
 // Mirrors Services/SystemTrayService.cs (Windows WinForms NotifyIcon):
 //   Open browser · About · Open user data folder · Exit
 //
@@ -69,6 +69,10 @@ public sealed class MacSystemTrayService : IDisposable
             var openItem = new NativeMenuItem("Open Yaesu Web Control");
             openItem.Click += (_, _) => OpenBrowser();
             menu.Add(openItem);
+
+            var setupItem = new NativeMenuItem("Setup wizard");
+            setupItem.Click += (_, _) => OpenSetupWizard();
+            menu.Add(setupItem);
 
             menu.Add(new NativeMenuItemSeparator());
 
@@ -163,6 +167,19 @@ public sealed class MacSystemTrayService : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to open browser from macOS tray");
+        }
+    }
+
+    // Choose the radio, port, baud rate and band plan one step at a time.
+    private void OpenSetupWizard()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(LaunchPage.SetupAt(_portInfo.RootUrl)) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to open the setup wizard from macOS tray");
         }
     }
 
