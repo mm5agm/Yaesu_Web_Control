@@ -91,7 +91,7 @@ namespace Yaesu_Web_Control.Services
                     return false;
                 }
 
-                if (ip.Equals(IPAddress.Any))
+                if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any))
                 {
                     result = Any;
                     return true;
@@ -151,6 +151,37 @@ namespace Yaesu_Web_Control.Services
                 return false;
             }
         }
+
+        /// <summary>
+        /// Resolves the address actually used at startup. A specific IP that no interface on this
+        /// machine holds (DHCP lease changed, adapter removed, VPN down) would make Kestrel fail and
+        /// leave the tray app unreachable, with no way to open Settings; it falls back to loopback
+        /// for this run and returns a warning. The saved setting is not changed.
+        /// </summary>
+        public WebBindAddress ResolveForStartup(out string? warning, IEnumerable<IPAddress>? localAddresses = null)
+        {
+            warning = null;
+            if (Mode != WebBindMode.SpecificIp || Address is null || IPAddress.IsLoopback(Address))
+                return this;
+
+            IEnumerable<IPAddress> local;
+            try { local = localAddresses ?? LocalInterfaceAddresses(); }
+            catch { return this; } // cannot enumerate: let Kestrel report the real error
+
+            var target = Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address;
+            if (local.Any(a => (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).Equals(target)))
+                return this;
+
+            warning = $"WebAddress {ConfiguredValue} is not assigned to any network interface on this PC; " +
+                      "listening on localhost only for this run. Open Settings and choose a current address.";
+            return Localhost;
+        }
+
+        private static List<IPAddress> LocalInterfaceAddresses() =>
+            NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(ni => ni.GetIPProperties().UnicastAddresses)
+                .Select(ua => ua.Address)
+                .ToList();
 
         /// <summary>Configures a Kestrel listener for this bind address.</summary>
         public void ConfigureListener(KestrelServerOptions options, int port, Action<ListenOptions>? configure = null)

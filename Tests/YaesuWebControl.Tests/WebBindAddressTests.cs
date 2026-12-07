@@ -51,6 +51,40 @@ public class WebBindAddressTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
+    [Theory]
+    [InlineData("::")]
+    [InlineData("[::]")]
+    public void TryParse_IPv6Unspecified_IsAny(string input)
+    {
+        Assert.True(WebBindAddress.TryParse(input, out var parsed, out _));
+        Assert.Equal(WebBindMode.Any, parsed!.Mode);
+    }
+
+    [Fact]
+    public void ResolveForStartup_UnassignedSpecificIp_FallsBackToLocalhostWithWarning()
+    {
+        Assert.True(WebBindAddress.TryParse("192.168.77.5", out var bind, out _));
+        var local = new[] { IPAddress.Parse("192.168.1.10") };
+
+        var resolved = bind!.ResolveForStartup(out var warning, local);
+
+        Assert.Equal(WebBindMode.Localhost, resolved.Mode);
+        Assert.Contains("192.168.77.5", warning);
+    }
+
+    [Fact]
+    public void ResolveForStartup_AssignedLoopbackAnyAndLocalhost_AreKept()
+    {
+        var local = new[] { IPAddress.Parse("192.168.1.10") };
+        foreach (var raw in new[] { "192.168.1.10", "127.0.0.1", "0.0.0.0", "localhost" })
+        {
+            Assert.True(WebBindAddress.TryParse(raw, out var bind, out _));
+            var resolved = bind!.ResolveForStartup(out var warning, local);
+            Assert.Same(bind, resolved);
+            Assert.Null(warning);
+        }
+    }
+
     [Fact]
     public void TryLoadFromFile_MissingFile_DefaultsToAny()
     {
