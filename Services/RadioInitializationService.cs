@@ -73,17 +73,17 @@ namespace Yaesu_Web_Control.Services
                 radioStateService.IsSingleReceiver = RadioCapabilities.IsSingleReceiver(settings.RadioModel);
                 radioStateService.RadioModel = settings.RadioModel;
 
-                // Check if COM port is configured - if not, redirect to Settings
+                // Check if COM port is configured - if not, open the setup wizard
                 // (The stub radio needs no COM port.)
                 if (!StubRadio.Enabled && (string.IsNullOrWhiteSpace(settings.SerialPort) || settings.SerialPort == "Not Set"))
                 {
-                    logger.LogWarning("[RadioInitializationService] No COM port configured - redirecting to Settings");
+                    logger.LogWarning("[RadioInitializationService] No COM port configured - opening the setup wizard");
                     AppStatus.InitializationStatus = "error";
                     await _hubContext.Clients.All.SendAsync("ShowSettingsPage");
                     if (!Debugger.IsAttached &&
                         string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
                     {
-                        _browserLauncher.OpenOnce($"{_portInfo.RootUrl}/Settings");
+                        _browserLauncher.OpenOnce(LaunchPage.SetupAt(_portInfo.RootUrl));
                     }
                     return;
                 }
@@ -96,14 +96,14 @@ namespace Yaesu_Web_Control.Services
                 }
                 catch (Exception connEx)
                 {
-                    // COM port error (wrong port, port in use, etc.) - go to Settings
-                    logger.LogError(connEx, "[RadioInitializationService] Failed to open COM port {SerialPort} - redirecting to Settings", settings.SerialPort);
+                    // COM port error (wrong port, port in use, etc.) - open the setup wizard
+                    logger.LogError(connEx, "[RadioInitializationService] Failed to open COM port {SerialPort} - opening the setup wizard", settings.SerialPort);
                     AppStatus.InitializationStatus = "error";
                     await _hubContext.Clients.All.SendAsync("ShowSettingsPage");
                     if (!Debugger.IsAttached &&
                         string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
                     {
-                        _browserLauncher.OpenOnce($"{_portInfo.RootUrl}/Settings");
+                        _browserLauncher.OpenOnce(LaunchPage.SetupAt(_portInfo.RootUrl));
                     }
                     return;
                 }
@@ -130,7 +130,7 @@ namespace Yaesu_Web_Control.Services
                         AppStatus.InitializationStatus = "radio_off";
                         await _hubContext.Clients.All.SendAsync("InitializationStatus", "radio_off");
 
-                        // Open Settings page if radio is off
+                        // Open Settings page if radio is off (the port works, so the wizard would not help)
                         if (!Debugger.IsAttached && 
                             string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
                         {
@@ -623,11 +623,11 @@ namespace Yaesu_Web_Control.Services
                 await _hubContext.Clients.All.SendAsync("InitializationStatus", "error");
                 await _hubContext.Clients.All.SendAsync("ShowSettingsPage");
 
-                // On failure, open settings page only in Production and not under debugger
+                // On failure, open the setup wizard only in Production and not under debugger
                 if (!Debugger.IsAttached &&
                     string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
                 {
-                    _browserLauncher.OpenOnce($"{_portInfo.RootUrl}/Settings");
+                    _browserLauncher.OpenOnce(LaunchPage.SetupAt(_portInfo.RootUrl));
                 }
             }
         }
@@ -644,10 +644,10 @@ namespace Yaesu_Web_Control.Services
                 Console.WriteLine($"[RadioInitializationService] Fatal error: {ex.Message}");
                 AppStatus.InitializationStatus = "error";
 
-                // Try to open Settings page even if initialization completely failed
+                // Try to open the setup wizard even if initialization completely failed
                 try
                 {
-                    _browserLauncher.OpenOnce($"{_portInfo.RootUrl}/Settings");
+                    _browserLauncher.OpenOnce(LaunchPage.SetupAt(_portInfo.RootUrl));
                 }
                 catch { /* Ignore browser launch errors */ }
             }

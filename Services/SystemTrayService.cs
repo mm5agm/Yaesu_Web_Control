@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.AspNetCore.SignalR;
@@ -107,6 +107,7 @@ namespace Yaesu_Web_Control.Services
 
                 var menu = new ContextMenuStrip();
                 menu.Items.Add(new ToolStripMenuItem("Open Yaesu Web Control", null, OnOpenBrowser));
+                menu.Items.Add(new ToolStripMenuItem("Setup wizard", null, OnOpenSetupWizard));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(new ToolStripMenuItem("About — version " + AppVersion.Display, null, OnAbout));
                 menu.Items.Add(new ToolStripMenuItem("Open user data folder", null, OnOpenAppDataFolder));
@@ -167,6 +168,19 @@ namespace Yaesu_Web_Control.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to open browser from tray");
+            }
+        }
+
+        // Choose the radio, port, baud rate and band plan one step at a time.
+        private void OnOpenSetupWizard(object? sender, EventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(LaunchPage.SetupAt(_portInfo.RootUrl)) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to open the setup wizard from tray");
             }
         }
 
