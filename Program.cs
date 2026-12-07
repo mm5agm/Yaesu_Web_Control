@@ -150,36 +150,6 @@ static string? GetPortOwner(int port)
     return null;
 }
 
-// Probe a TCP port to see if YWC can bind to it. Uses Socket.Bind on
-// IPAddress.Any so we catch the full set of "port unavailable" cases:
-//   - port already in use by another listener
-//   - port in a Windows excluded range (WSL / Hyper-V / Docker)
-//   - "socket access permissions" denial (some antivirus winsock hooks)
-// All of these surface as a SocketException at bind time. We open and
-// immediately close — there's a small race between this probe and Kestrel's
-// real bind a few milliseconds later, but in practice that race window is
-// short enough not to matter.
-static bool IsPortFree(int port)
-{
-    // Enumerate every TCP port currently in LISTENING state on the system.
-    // Way more reliable than trying to Bind() a probe socket: on Windows,
-    // a second `Bind` to a port that another process is already listening
-    // on can silently succeed (both end up in LISTENING; only one actually
-    // receives traffic — the other "shadows" the first). SO_EXCLUSIVEADDRUSE
-    // is supposed to prevent this but its semantics depend on flags both
-    // sockets were created with, so we don't trust it. The active-listeners
-    // enumeration sees the OS truth directly.
-    var listeners = System.Net.NetworkInformation.IPGlobalProperties
-        .GetIPGlobalProperties()
-        .GetActiveTcpListeners();
-    foreach (var endpoint in listeners)
-    {
-        if (endpoint.Port == port)
-            return false;
-    }
-    return true;
-}
-
 // Pre-startup helper: read the user's configured HTTP port from
 // appsettings.user.json (if it exists) without spinning up the full DI
 // container. Falls back to 8080. Bounded to a sane range. We only need
@@ -715,7 +685,35 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
     o => o.MaxModelBindingCollectionSize = Yaesu_Web_Control.WebFormLimits.ModelBindingCollectionSize);
 
-// ── HTTP port resolution ────────────────────────────────────────────────────
+// ── Web bind address & HTTP port resolution ─────────────────────────────────
+// Honour the user's configured WebAddress (default "0.0.0.0", or "localhost",
+// or a specific IPv4/IPv6 interface address). Reject invalid values rather than
+// silently falling back to 0.0.0.0.
+var userSettingsPath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+if (!WebBindAddress.TryLoadFromFile(userSettingsPath, out var bindAddress, out var bindError) || bindAddress is null)
+{
+    var bindMsg =
+        $"Yaesu Web Control could not start because the configured WebAddress is invalid.\n\n" +
+        $"{bindError}\n\n" +
+        $"Fix \"WebAddress\" in {userSettingsPath} (use \"localhost\", \"0.0.0.0\", or a valid local IP address), then restart.";
+    Log.Fatal("Invalid WebAddress configuration: {Error}", bindError);
+#if WINDOWS
+#pragma warning disable CA1416
+    MessageBox.Show(bindMsg, "Invalid WebAddress configuration", MessageBoxButtons.OK, MessageBoxIcon.Error);
+#pragma warning restore CA1416
+#else
+    Console.Error.WriteLine(bindMsg);
+#endif
+    return;
+}
+
+if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
+{
+    Log.Warning("WebAddress is set to \"localhost\" inside a container; published container ports will not be reachable from the host");
+}
+
 // Pick the port BEFORE Kestrel binds, so we can fall back gracefully if the
 // user's configured port (default 8080) is held by another program. We try
 // the configured port plus the nine above it; whichever is free first wins.
@@ -727,7 +725,7 @@ var triedPorts = new List<int>();
 for (int candidate = basePort; candidate < basePort + 10 && candidate <= 65535; candidate++)
 {
     triedPorts.Add(candidate);
-    if (IsPortFree(candidate))
+    if (bindAddress.IsPortFree(candidate))
     {
         chosenPort = candidate;
         break;
@@ -752,8 +750,8 @@ if (chosenPort < 0)
     return;
 }
 
-// Force the web host to use the chosen port on all interfaces.
-// Optional HTTPS (self-signed) dual-binds when enabled and a cert exists.
+// Bind the web host to the configured WebAddress and chosen port.
+// Optional HTTPS (self-signed) dual-binds on the same WebAddress when enabled and a cert exists.
 var (httpsWanted, httpsPortCfg) = LoadConfiguredHttps();
 bool httpsActive = false;
 int? httpsListenPort = null;
@@ -761,7 +759,7 @@ if (httpsWanted)
 {
     if (Yaesu_Web_Control.Services.Audio.HttpsCertificateService.CertificateExists)
     {
-        if (IsPortFree(httpsPortCfg) || httpsPortCfg == chosenPort)
+        if (bindAddress.IsPortFree(httpsPortCfg) || httpsPortCfg == chosenPort)
         {
             httpsActive = true;
             httpsListenPort = httpsPortCfg;
@@ -781,20 +779,21 @@ if (httpsWanted)
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(chosenPort);
+    bindAddress.ConfigureListener(options, chosenPort);
+    Log.Information("HTTP listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, chosenPort);
     if (httpsActive && httpsListenPort is int hp)
     {
-        options.ListenAnyIP(hp, listen =>
+        bindAddress.ConfigureListener(options, hp, listen =>
         {
             listen.UseHttps(Yaesu_Web_Control.Services.Audio.HttpsCertificateService.CertificatePath,
                 Yaesu_Web_Control.Services.Audio.HttpsCertificateService.PfxPassword);
         });
-        Log.Information("HTTPS listening on 0.0.0.0:{Port}", hp);
+        Log.Information("HTTPS listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, hp);
     }
 });
 
-// Publish the chosen port so every consumer reads from one source of truth.
-builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, httpsActive));
+// Publish the chosen port and bind host so every consumer reads from one source of truth.
+builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, httpsActive, bindAddress.UrlHost));
 
 builder.Services.AddSingleton<BrowserLauncher>();
 #if WINDOWS

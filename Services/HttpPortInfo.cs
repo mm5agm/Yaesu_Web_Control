@@ -9,22 +9,24 @@ namespace Yaesu_Web_Control.Services
         public int Port { get; }
         public int? HttpsPort { get; }
         public bool HttpsActive { get; }
+        public string Host { get; }
 
         /// <summary>Preferred local URL — HTTPS when active, else HTTP.</summary>
         public string RootUrl => HttpsActive && HttpsPort is int hp
-            ? $"https://localhost:{hp}"
-            : $"http://localhost:{Port}";
+            ? $"https://{Host}:{hp}"
+            : $"http://{Host}:{Port}";
 
-        public string HttpRootUrl => $"http://localhost:{Port}";
+        public string HttpRootUrl => $"http://{Host}:{Port}";
         public string? HttpsRootUrl => HttpsActive && HttpsPort is int hp
-            ? $"https://localhost:{hp}"
+            ? $"https://{Host}:{hp}"
             : null;
 
-        public HttpPortInfo(int port, int? httpsPort = null, bool httpsActive = false)
+        public HttpPortInfo(int port, int? httpsPort = null, bool httpsActive = false, string host = "localhost")
         {
             Port = port;
             HttpsPort = httpsPort;
             HttpsActive = httpsActive;
+            Host = string.IsNullOrWhiteSpace(host) ? "localhost" : host;
         }
     }
 }
