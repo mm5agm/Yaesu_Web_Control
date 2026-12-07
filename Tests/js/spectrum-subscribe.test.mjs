@@ -87,3 +87,32 @@ test('shown is false for a hidden tab and for an element with no layout', () => 
     assert.equal(shown(el), false);
     document.hidden = false;
 });
+
+test('a socket that never opens backs off, then SignalR takes over until the socket opens', t => {
+    FakeWebSocket.all.length = 0;
+    mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    const invoked = [];
+    const conn = { state: 'Connected', connectionId: 'c1', invoke: (name, ids) => { invoked.push([name, ids]); return Promise.resolve(); } };
+    const stop = subscribeSpectrum(conn, () => ['A'], () => {});
+
+    FakeWebSocket.all.at(-1).drop();        // failure 1 -> retry after 1 s
+    mock.timers.tick(999);
+    assert.equal(FakeWebSocket.all.length, 1);
+    mock.timers.tick(1);
+    assert.equal(FakeWebSocket.all.length, 2);
+    FakeWebSocket.all.at(-1).drop();        // failure 2 -> retry after 2 s
+    mock.timers.tick(2000);
+    assert.equal(FakeWebSocket.all.length, 3);
+    mock.timers.tick(1000);                 // no SignalR subscription yet
+    assert.deepEqual(invoked, []);
+    FakeWebSocket.all.at(-1).drop();        // failure 3 -> fallback starts, retry after 4 s
+    mock.timers.tick(250);
+    assert.deepEqual(invoked.at(-1), ['SubscribeSpectrum', ['A']]);
+
+    mock.timers.tick(4000);
+    assert.equal(FakeWebSocket.all.length, 4);
+    FakeWebSocket.all.at(-1).open();        // socket works: SignalR groups are released
+    assert.deepEqual(invoked.at(-1), ['SubscribeSpectrum', []]);
+    assert.deepEqual(FakeWebSocket.all.at(-1).sent, ['A']);
+    stop(); mock.timers.reset();
+});
