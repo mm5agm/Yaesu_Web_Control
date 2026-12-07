@@ -148,19 +148,15 @@ namespace Yaesu_Web_Control.Controllers
             });
         }
 
-        // The radio's own USB sound device first, marked with a star, as on
-        // the CW reader pop-out. While Remote Audio holds the devices the
-        // enumerator may only have its cached list, which can be empty.
+        // The radio's own USB sound device first, marked with a star. While
+        // Remote Audio holds the devices the enumerator may only have its
+        // cached list, which can be empty.
         private object[] DeviceList(bool input)
         {
             try
             {
                 var list = input ? AudioDeviceEnumerator.ListInputs() : AudioDeviceEnumerator.ListOutputs();
-                return list
-                    .Select(d => (d, radio: AudioDeviceEnumerator.LooksLikeRadioUsbCodec(d.Name)))
-                    .OrderByDescending(x => x.radio)
-                    .Select(x => (object)new { value = x.d.PersistenceKey, label = (x.radio ? "★ " : "") + x.d.DisplayName })
-                    .ToArray();
+                return StarRadio(list, input, RadioAudioDevices.Find());
             }
             catch (Exception ex)
             {
@@ -260,6 +256,23 @@ namespace Yaesu_Web_Control.Controllers
             await _settings.SaveSettingsAsync(s);
             _logger.LogInformation("Setup wizard saved the {Page} page", id);
             return Ok(new { success = true, message });
+        }
+
+        /// <summary>
+        /// The devices, the radio's own first with a star. The radio's are the
+        /// ones on the same USB hub as a plugged-in Yaesu's COM ports, as on
+        /// the Settings page, so another radio's USB sound card (an Icom's
+        /// "USB Audio Device", say) gets no star. Only when no Yaesu is found
+        /// that way (not Windows, or not plugged in) does the name decide.
+        /// </summary>
+        internal static object[] StarRadio(IEnumerable<AudioDeviceInfo> list, bool input, RadioAudioDevices.Found found)
+        {
+            bool byHub = found.Inputs.Count + found.Outputs.Count > 0;
+            return list
+                .Select(d => (d, radio: byHub ? found.IsRadio(d.Name, input) : AudioDeviceEnumerator.LooksLikeRadioUsbCodec(d.Name)))
+                .OrderByDescending(x => x.radio)
+                .Select(x => (object)new { value = x.d.PersistenceKey, label = (x.radio ? "★ " : "") + x.d.DisplayName })
+                .ToArray();
         }
 
         private static bool Bool(Dictionary<string, JsonElement> body, string key) =>
