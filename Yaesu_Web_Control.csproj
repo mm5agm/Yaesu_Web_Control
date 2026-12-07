@@ -99,6 +99,7 @@
        for the subtree commands. -->
   <ItemGroup>
     <ProjectReference Include="core\RadioWebControl.Core.csproj" />
+    <EmbeddedResource Include="Services\Sdr\SpurProfiles\*.json" />
   </ItemGroup>
 
   <ItemGroup>

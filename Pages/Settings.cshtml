@@ -2707,6 +2707,131 @@
                             you see the offset.
                         </div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Spur suppression profiles (display only)</label>
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <div class="small fw-semibold text-muted mb-1">VFO A — SDR profiles</div>
+                                @foreach (var p in Model.AvailableSdrSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurSdrProfilesA.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurSdrProfilesA" value="@p.Id" id="spurSdrA_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurSdrA_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                                <div class="small fw-semibold text-muted mt-2 mb-1">VFO A — Radio profiles</div>
+                                @foreach (var p in Model.AvailableRadioSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurRadioProfilesA.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurRadioProfilesA" value="@p.Id" id="spurRadioA_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurRadioA_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="small fw-semibold text-muted mb-1">VFO B — SDR profiles</div>
+                                @foreach (var p in Model.AvailableSdrSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurSdrProfilesB.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurSdrProfilesB" value="@p.Id" id="spurSdrB_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurSdrB_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                                <div class="small fw-semibold text-muted mt-2 mb-1">VFO B — Radio profiles</div>
+                                @foreach (var p in Model.AvailableRadioSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurRadioProfilesB.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurRadioProfilesB" value="@p.Id" id="spurRadioB_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurRadioB_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                            <label class="btn btn-sm btn-outline-secondary mb-0">
+                                Import profile JSON
+                                <input type="file" accept=".json,application/json" class="d-none" id="spurProfileImportInput" />
+                            </label>
+                            @foreach (var p in Model.AvailableSdrSpurProfiles.Concat(Model.AvailableRadioSpurProfiles))
+                            {
+                                <a class="btn btn-sm btn-outline-secondary" href="/api/sdr/spur-profiles/@p.Id/export">Export @p.Id</a>
+                                @if (!p.IsBuiltIn)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger spur-profile-delete-btn" data-profile-id="@p.Id">Delete @p.Id</button>
+                                }
+                            }
+                            <span class="small text-muted" id="spurProfileActionStatus"></span>
+                        </div>
+                        @if (Model.InvalidSpurProfiles.Count > 0)
+                        {
+                            <div class="alert alert-warning mt-2 mb-0 py-2 small" role="alert">
+                                <strong>Skipped invalid custom spur profile(s):</strong>
+                                <ul class="mb-0 ps-3">
+                                    @foreach (var inv in Model.InvalidSpurProfiles)
+                                    {
+                                        <li><code>@inv.FileName</code>: @inv.Error</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        <div class="form-text">
+                            Removes known internal spurs from the displayed spectrum (raw IQ is untouched).
+                            Built-in profiles cover RSP1B (72 MHz clock, IQ image, ZIF/LIF tuning-dependent lines) and FT-991A (69 MHz 2nd LO and VFO-tracking 1st LO).
+                            Export a built-in JSON as a template to add custom profiles for other SDRs or transceivers.
+                        </div>
+                        <script>
+                            (function () {
+                                const input = document.getElementById('spurProfileImportInput');
+                                const status = document.getElementById('spurProfileActionStatus');
+                                if (input) {
+                                    input.addEventListener('change', async () => {
+                                        const f = input.files && input.files[0];
+                                        if (!f) return;
+                                        try {
+                                            const text = await f.text();
+                                            const r = await fetch('/api/sdr/spur-profiles/import', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ json: text })
+                                            });
+                                            const data = await r.json().catch(() => ({}));
+                                            if (!r.ok) {
+                                                if (status) status.textContent = data.error || 'Import failed.';
+                                                return;
+                                            }
+                                            location.reload();
+                                        } catch (e) {
+                                            if (status) status.textContent = 'Import error.';
+                                        }
+                                    });
+                                }
+                                document.querySelectorAll('.spur-profile-delete-btn').forEach(btn => {
+                                    btn.addEventListener('click', async () => {
+                                        const id = btn.getAttribute('data-profile-id');
+                                        if (!id) return;
+                                        const r = await fetch('/api/sdr/spur-profiles/' + encodeURIComponent(id), { method: 'DELETE' });
+                                        if (r.ok) location.reload();
+                                    });
+                                });
+                            })();
+                        </script>
+                    </div>
                     <div class="mb-3 form-check form-switch">
                         <input class="form-check-input" type="checkbox" asp-for="Settings.ReleaseSdrWhenBrowsersClose" />
                         <label class="form-check-label" asp-for="Settings.ReleaseSdrWhenBrowsersClose">

@@ -545,6 +545,12 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// <inheritdoc/>
         public double ActualSampleRateHz { get; private set; }
 
+        /// <summary>Active IF frequency in kHz (0 = zero-IF, 450 or 2048 = low-IF) after <see cref="Configure"/>.</summary>
+        public int ActiveIfKHz => _plan?.IfType ?? 0;
+
+        /// <summary>Active hardware ADC sample rate in Hz after <see cref="Configure"/>.</summary>
+        public double ActiveHardwareRateHz => _plan?.HardwareRateHz ?? 0;
+
         /// <summary>Investigation override of the receiver settings; set before <see cref="Configure"/>.</summary>
         public SdrTuneOverride? Tune { get; set; }
 

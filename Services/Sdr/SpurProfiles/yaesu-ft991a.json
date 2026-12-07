@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "yaesu-ft991a",
+  "name": "Yaesu FT-991A 69.450 MHz IF OUT (Built-in)",
+  "scope": "radio",
+  "description": "Measured on FT-991A PAT-70M IF OUT tap: fixed 69.000 MHz FM 2nd LO and VFO-tracking 1st LO leakage across all 11 measured modes.",
+  "match": {
+    "radioModels": ["FT-991A"],
+    "requireIfOutTap": true
+  },
+  "rules": [
+    {
+      "id": "fm-lo2-69m",
+      "type": "rfFixed",
+      "freqHz": 69000000,
+      "kind": "tone"
+    },
+    {
+      "id": "lo1-leakage",
+      "type": "radioLo",
+      "loFormula": "dialIfPlusVfo",
+      "requireKnownMenuOffsets": true,
+      "kind": "tone",
+      "when": {
+        "modes": ["USB", "LSB", "DATA-U", "DATA-L", "CW-U", "CW-L", "RTTY-L", "RTTY-U", "AM", "FM", "C4FM"]
+      }
+    }
+  ]
+}

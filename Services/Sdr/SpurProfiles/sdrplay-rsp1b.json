@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "sdrplay-rsp1b",
+  "name": "SDRplay RSP1B (Built-in)",
+  "scope": "sdr",
+  "description": "Measured on RSP1B (direct 50-ohm termination and 69.450 MHz IF tap): 72 MHz clock 3rd harmonic, IQ image, ZIF 66.3 MHz mix line, and LIF (2048/450 kHz) tuning-dependent lines.",
+  "match": {
+    "deviceLabelContains": "RSP1B"
+  },
+  "rules": [
+    {
+      "id": "clock-72m",
+      "type": "rfFixed",
+      "freqHz": 72000000,
+      "kind": "tone",
+      "when": {
+        "effectiveSampleRatesHz": [1000000, 2000000, 6000000, 8000000, 10000000]
+      }
+    },
+    {
+      "id": "clock-72m-image",
+      "type": "iqImage",
+      "sourceRfHz": 72000000,
+      "kind": "replace",
+      "when": {
+        "effectiveSampleRatesHz": [1000000, 2000000, 6000000, 8000000, 10000000]
+      }
+    },
+    {
+      "id": "zif-mix-8fc",
+      "type": "linearMix",
+      "a": 8.0,
+      "bHz": -464000000,
+      "kind": "tone",
+      "when": {
+        "effectiveSampleRatesHz": [1000000, 2000000],
+        "tuneMinHz": 66240000,
+        "tuneMaxHz": 66360000
+      }
+    },
+    {
+      "id": "lif2048-4fc",
+      "type": "linearMix",
+      "a": 4.0,
+      "bHz": -208000000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [2048],
+        "tuneMinHz": 68500000,
+        "tuneMaxHz": 70500000
+      }
+    },
+    {
+      "id": "lif2048-3fc",
+      "type": "linearMix",
+      "a": 3.0,
+      "bHz": -138000000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [2048],
+        "tuneMinHz": 68500000,
+        "tuneMaxHz": 70500000
+      }
+    },
+    {
+      "id": "lif450-4fc",
+      "type": "linearMix",
+      "a": 4.0,
+      "bHz": -208200000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [450],
+        "tuneMinHz": 68500000,
+        "tuneMaxHz": 70500000
+      }
+    }
+  ]
+}

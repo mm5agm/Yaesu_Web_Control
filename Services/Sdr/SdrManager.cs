@@ -172,6 +172,14 @@ public sealed class SdrManager : BackgroundService
 
     private void OnRadioStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is "FrequencyA" or "ModeA" or "IfShiftA") _ = PushSpurIfFollowingRadioAsync("A");
+        else if (e.PropertyName is "FrequencyB" or "ModeB" or "IfShiftB") _ = PushSpurIfFollowingRadioAsync("B");
+        else if (e.PropertyName is "RttyShiftHz" or "DataOffsetHz" or "RttyShiftKnown" or "DataOffsetKnown")
+        {
+            _ = PushSpurIfFollowingRadioAsync("A");
+            _ = PushSpurIfFollowingRadioAsync("B");
+        }
+
         switch (e.PropertyName)
         {
             case "ModeA" or "IfWidthA" or "IfShiftA": _ = RecentreViewAsync("A"); break;
@@ -507,6 +515,20 @@ public sealed class SdrManager : BackgroundService
                 _logger.LogWarning(ex, "SDR {Vfo}: initial FFT settings push failed — worker will run with the defaults", vfo);
             }
 
+            // FT-991A lines depend on radio state, so they are computed here, not in the worker.
+            var spurCfg = MakeSpurConfig(vfo, config, plan);
+            var spurNow = BuildSpurSettings(vfo, spurCfg);
+            try
+            {
+                await writer.WriteSpurSettingsAsync(spurNow, stoppingToken).ConfigureAwait(false);
+                _spurCfg[SpurIndex(vfo)]  = spurCfg;
+                _spurSent[SpurIndex(vfo)] = spurNow;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SDR {Vfo}: initial spur settings push failed — worker will run without spur suppression", vfo);
+            }
+
             // Now safe to expose the writer to the controller. The per-slot
             // semaphore serialises any subsequent slider POSTs.
             var writeLock = new SemaphoreSlim(1, 1);
@@ -672,6 +694,8 @@ public sealed class SdrManager : BackgroundService
                     if (key.Vfo == vfo) waiting.TrySetResult("The SDR stopped before answering.");
                 _activeDeviceKeys.Remove(vfo);
                 _deviceInfo.Remove(vfo);
+                _spurCfg[SpurIndex(vfo)]  = null;
+                _spurSent[SpurIndex(vfo)] = null;
                 if (_writers.Remove(vfo, out var slot)) removedSlot = slot;
             }
             removedSlot?.Lock.Dispose();
@@ -841,6 +865,130 @@ public sealed class SdrManager : BackgroundService
         finally { ScopeCatGate.Instance.Release(); }
     }
 
+    // ── Spur suppression (see SpurModel, Ft991aSpurs) ───────────────────────
+
+    /// <summary>Built-in (embedded JSON) and user custom spur profiles.</summary>
+    public SpurProfileStore SpurProfiles { get; } = new();
+
+    private sealed record SpurConfig(
+        string[] SdrProfileIds, string[] RadioProfileIds,
+        string? Model, long IfSetHz, double TuneHz, double RateHz);
+
+    // Last config per VFO (A = 0, B = 1), so a retune needs no settings read.
+    private readonly SpurConfig?[]          _spurCfg  = new SpurConfig?[2];
+    private readonly SpurSettingsPayload?[] _spurSent = new SpurSettingsPayload?[2];
+
+    private static int SpurIndex(string vfo) => vfo == "B" ? 1 : 0;
+
+    private static SpurConfig MakeSpurConfig(string vfo, ApplicationSettings c, SpectrumSpanPlan.Plan plan)
+    {
+        bool b = vfo == "B";
+        long set = b ? c.SdrIfFrequencyHzB : c.SdrIfFrequencyHzA;
+        int  trim = b ? c.SdrFrequencyTrimHzB : c.SdrFrequencyTrimHzA;
+        var sdrIds   = (b ? c.SdrSpurSdrProfilesB   : c.SdrSpurSdrProfilesA)?.Where(SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? Array.Empty<string>();
+        var radioIds = (b ? c.SdrSpurRadioProfilesB : c.SdrSpurRadioProfilesA)?.Where(SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? Array.Empty<string>();
+        return new SpurConfig(sdrIds, radioIds, c.RadioModel, set, set + trim, plan.HardwareRateHz);
+    }
+
+    private SpurSettingsPayload BuildSpurSettings(string vfo, SpurConfig cfg)
+    {
+        var lines = Array.Empty<SpurModel.RfLine>();
+        if (cfg.RadioProfileIds.Length > 0)
+        {
+            var profiles = cfg.RadioProfileIds
+                .Select(id => SpurProfiles.TryGet(id))
+                .OfType<SpurProfileDefinition>()
+                .ToArray();
+            if (profiles.Length > 0)
+            {
+                bool b = vfo == "B";
+                long vfoHz = b ? _state.FrequencyB : _state.FrequencyA;
+                string? mode = b ? _state.ModeB : _state.ModeA;
+                int ifShift = b ? _state.IfShiftB : _state.IfShiftA;
+                bool tapInUse = YaesuIfOutOffset.IfOutTapInUse(cfg.Model, vfo, cfg.IfSetHz);
+                var radioCtx = new SpurRadioContext(
+                    cfg.Model, vfo, tapInUse, vfoHz, mode, ifShift,
+                    _state.RttyShiftHz, _state.DataOffsetHz,
+                    _state.DataOffsetKnown, _state.RttyShiftKnown,
+                    () => YaesuIfOutOffset.DialIfHz(cfg.Model ?? string.Empty, vfo, mode, null, ifShift, 0,
+                        rttyShiftHz: _state.RttyShiftHz, dataOffsetHz: _state.DataOffsetHz));
+                double half = 0.45 * cfg.RateHz;
+                lines = SpurProfileEvaluator.EvaluateRadioProfiles(profiles, radioCtx)
+                    .Where(l => Math.Abs(l.Hz - cfg.TuneHz) <= half)
+                    .ToArray();
+            }
+        }
+        return new SpurSettingsPayload(cfg.SdrProfileIds, lines);
+    }
+
+    private static bool SameSpur(SpurSettingsPayload a, SpurSettingsPayload b) =>
+        a.SdrProfileIds.AsSpan().SequenceEqual(b.SdrProfileIds) && a.Lines.AsSpan().SequenceEqual(b.Lines);
+
+    private async Task PushSpurAsync(string vfo, SpurConfig cfg, CancellationToken ct = default, bool force = false)
+    {
+        var payload = BuildSpurSettings(vfo, cfg);
+        int i = SpurIndex(vfo);
+        if (!force && _spurSent[i] is { } last && SameSpur(last, payload)) return;
+
+        WriterSlot? slot;
+        lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+        if (slot == null) return;
+        try { await slot.Lock.WaitAsync(ct).ConfigureAwait(false); }
+        catch (ObjectDisposedException) { return; }
+        try
+        {
+            await slot.Writer.WriteSpurSettingsAsync(payload, ct).ConfigureAwait(false);
+            _spurSent[i] = payload;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: failed to push spur settings — {Message}", vfo, ex.Message);
+        }
+        finally
+        {
+            try { slot.Lock.Release(); } catch (ObjectDisposedException) { /* session ended mid-write */ }
+        }
+    }
+
+    private async Task PushSpurIfFollowingRadioAsync(string vfo)
+    {
+        try
+        {
+            if (_spurCfg[SpurIndex(vfo)] is { RadioProfileIds.Length: > 0 } cfg)
+            {
+                var profiles = cfg.RadioProfileIds.Select(id => SpurProfiles.TryGet(id)).OfType<SpurProfileDefinition>();
+                if (SpurProfileEvaluator.HasRadioLoRules(profiles))
+                    await PushSpurAsync(vfo, cfg).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: spur update failed — {Message}", vfo, ex.Message);
+        }
+    }
+
+    /// <summary>Reload spur profiles from disk and push the selections to running workers; no restart.</summary>
+    public async Task RefreshSpurSettingsAsync(bool forcePush = false)
+    {
+        try
+        {
+            SpurProfiles.Reload();
+            var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
+            foreach (string vfo in new[] { "A", "B" })
+            {
+                WriterSlot? slot;
+                lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+                if (slot == null) continue;
+                var cfg = MakeSpurConfig(vfo, config, slot.Plan);
+                _spurCfg[SpurIndex(vfo)] = cfg;
+                await PushSpurAsync(vfo, cfg, force: forcePush).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR: could not refresh spur settings — {Message}", ex.Message);
+        }
+    }
     /// <summary>
     /// Push a live DSP-knob update (gain + dB clamp) to the worker holding
     /// the given VFO. Returns false if no worker is currently connected for

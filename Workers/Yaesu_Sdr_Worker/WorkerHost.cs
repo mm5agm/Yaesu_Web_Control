@@ -76,6 +76,40 @@ internal sealed class WorkerHost
         if (dev is not null) Report("correction", dev.ApplyCorrection(c));
     }
 
+    // Settings may arrive before the device is open; rebuilt when either side changes.
+    // SDR profiles are evaluated synchronously in the worker against the live device
+    // tune/rate/IF state so span, IF mode, or reconnect never applies a stale frequency model.
+    private readonly object _spurLock = new();
+    private readonly SpurProfileStore _spurStore = new();
+    private string[] _spurSdrProfileIds = Array.Empty<string>();
+    private SpurModel.RfLine[] _spurExternal = Array.Empty<SpurModel.RfLine>();
+    private SpurFilter? _spurs;
+    private string _deviceLabel = string.Empty;
+    private int    _activeIfKHz;
+    private double _activeHardwareRateHz;
+    private double _tuneHz;
+
+    private void RebuildSpurs(bool reloadStore = false)
+    {
+        lock (_spurLock)
+        {
+            var spurs = _spurs;
+            if (spurs is null) return;
+            if (reloadStore) _spurStore.Reload();
+            var sdrProfiles = _spurSdrProfileIds
+                .Select(id => _spurStore.TryGet(id))
+                .OfType<SpurProfileDefinition>()
+                .ToArray();
+            var sdrCtx = new SpurSdrContext(
+                _deviceLabel, _opts.DeviceKey, _tuneHz,
+                spurs.SampleRateHz, _activeHardwareRateHz, _activeIfKHz);
+            var sdrLines = SpurProfileEvaluator.EvaluateSdrProfiles(sdrProfiles, sdrCtx);
+            var extLines = SpurModel.ToBaseband(_spurExternal, _tuneHz);
+            spurs.SetLines(sdrLines.Concat(extLines));
+            Log($"spur filter: {spurs.Lines.Count} line(s) in band (sdrProfiles={sdrProfiles.Length}, if={_activeIfKHz}kHz, external={_spurExternal.Length})");
+        }
+    }
+
     public WorkerHost(WorkerOptions opts) => _opts = opts;
 
     public async Task<int> RunAsync(CancellationToken stoppingToken)
@@ -147,6 +181,11 @@ internal sealed class WorkerHost
             _processor.AverageSeconds = f.AverageMs / 1000.0;
             Log($"fft settings -> window {nextWindow}, average {f.AverageMs} ms");
         };
+        controlReader.SpurSettingsReceived += s =>
+        {
+            lock (_spurLock) { _spurSdrProfileIds = s.SdrProfileIds; _spurExternal = s.Lines; }
+            RebuildSpurs(reloadStore: true);
+        };
         controlReader.ViewWindowReceived += v =>
         {
             // Span 0 means "the whole stream". The crop is applied per frame
@@ -191,6 +230,17 @@ internal sealed class WorkerHost
             // After the start, so a value the API refuses is reported and does not stop the stream.
             AttachGainDevice(device);
 
+            lock (_spurLock)
+            {
+                _tuneHz               = _opts.IfFrequencyHz + _opts.TrimHz;
+                _deviceLabel          = device.Label;
+                _activeIfKHz          = device is SdrplayDevice sdrDev ? sdrDev.ActiveIfKHz : 0;
+                _activeHardwareRateHz = device is SdrplayDevice sdrDev2 ? sdrDev2.ActiveHardwareRateHz : device.ActualSampleRateHz;
+                _spurs                = new SpurFilter(device.ActualSampleRateHz);
+                _processor.Spurs      = _spurs;
+            }
+            RebuildSpurs();
+
             await writer.WriteStatusAsync("streaming", stoppingToken).ConfigureAwait(false);
             Log($"streaming '{device.Label}'");
 
@@ -207,6 +257,7 @@ internal sealed class WorkerHost
             await ReportDeviceAsync().ConfigureAwait(false);
 
             float[] iqBuffer = new float[_opts.HopSize * 2];
+            long    samplesPushed = 0;   // stream position, for the spur tone trackers
             var     window   = new SpectrumZoom.OverlapBuffer(_opts.FftSize);
             double  hzPerBin = device.ActualSampleRateHz / _opts.FftSize;
 
@@ -267,9 +318,16 @@ internal sealed class WorkerHost
                 if (!got) continue;
 
                 window.Push(iqBuffer);
+                samplesPushed += _opts.HopSize;
                 if (!window.IsFull) continue;
 
-                _processor.AddFrame(window.Window, _opts.FftSize, frameSeconds);
+                // Screen edges as offsets from the tuned centre, to skip invisible spurs.
+                var    shown = _view;
+                double hzHalf = device.ActualSampleRateHz / 2;
+                double visLo = shown is { } vw ? vw.CentreHz - _opts.IfFrequencyHz - vw.SpanHz / 2.0 : -hzHalf;
+                double visHi = shown is { } vw2 ? vw2.CentreHz - _opts.IfFrequencyHz + vw2.SpanHz / 2.0 : hzHalf;
+
+                _processor.AddFrame(window.Window, _opts.FftSize, frameSeconds, samplesPushed - _opts.FftSize, visLo, visHi);
 
                 // After AddFrame, so the probe subtracts the same DC
                 // estimate the display just used and therefore measures the
@@ -299,6 +357,8 @@ internal sealed class WorkerHost
                         ? SpectrumZoom.FullView(bins, hzPerBin, tuneHz, fullSpan)
                         : SpectrumZoom.Crop(bins, hzPerBin, tuneHz, tuneHz, fullSpan, MaxWireBins);
 
+                // Quantise into a pooled int16 tenths-of-dB buffer (exact 0.1 dB wire
+                // precision, zero per-frame LOH allocation, half the IPC bandwidth).
                 int nBins = cut.Bins.Length;
                 short[] wire = ArrayPool<short>.Shared.Rent(nBins);
                 for (int i = 0; i < nBins; i++)

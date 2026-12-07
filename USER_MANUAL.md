@@ -1913,6 +1913,15 @@ Each spectrum drawn from an SDR has an **RX** button, in every view. It opens a 
 
 A setting the SDRplay API refuses is not saved: the panel shows the error and goes back to the value in use.
 
+#### Spur suppression
+
+Receivers and radios put a few lines of their own into the spectrum. **Settings → Spur suppression (display only)** removes some known ones, with two switches for each SDR, both off by default. Only the picture changes.
+
+- **RSP1B spurs** — the RSP1B's 72 MHz clock harmonic and its image at the 1M, 2M and 10M spans, and one further line at the 1M and 2M spans when the SDR is tuned between 66.24 and 66.36 MHz. Measured on an RSP1B; leave it off for other receivers.
+- **FT-991A LO leakage** — for an FT-991A with the SDR on its 69.450 MHz IF: the FM second local oscillator (69.000 MHz, present in every mode), and the first local oscillator, which moves with the VFO and is on screen only when the VFO is below about half the span. The second of these is removed in USB, LSB, DATA-U, CW, AM, FM and C4FM. Its position follows the radio's mode, IF SHIFT and menu 064; the **IF OUT offsets** in Settings correct the display and do not move it.
+
+A real signal exactly on one of these lines is removed with it. A strong line may be reduced rather than gone: on an FT-991A with an RSP1B, in DATA-U and LSB, the first-oscillator line fell by 35 to 41 dB and could still be seen. After you retune or change mode a line can show again for a moment while it is found.
+
 #### Free the SDR when the last browser closes
 
 YWC normally keeps the SDR open for as long as YWC itself is running, whether or not a browser is showing the spectrum. That suits most stations, but it means no other SDR program can open the device while YWC is up. Tick **Free the SDR when the last browser closes** (Settings, SDR section; off by default) and YWC lets go of the SDR 3 seconds after the last browser tab or pop-out closes, then opens it again as soon as a browser comes back. The 3 seconds is there so that moving between YWC's own pages doesn't restart the SDR. The panel takes a few seconds to come back when you reopen the browser, just as it does at startup.

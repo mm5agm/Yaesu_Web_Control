@@ -261,6 +261,13 @@
         public int SdrFrequencyTrimHzA { get; set; } = 0;
         public int SdrFrequencyTrimHzB { get; set; } = 0;
 
+        // Display-only spur suppression: selected built-in or custom profile IDs per VFO
+        // (empty = off by default). SDR and radio profiles are applied independently.
+        public List<string> SdrSpurSdrProfilesA   { get; set; } = new();
+        public List<string> SdrSpurSdrProfilesB   { get; set; } = new();
+        public List<string> SdrSpurRadioProfilesA { get; set; } = new();
+        public List<string> SdrSpurRadioProfilesB { get; set; } = new();
+
         // Per-mode IF OUT offsets, operator-set (FT-991A on a 69.450 MHz tap).
         // Null fields use the built-in default; see IfModeOffsets.
         public IfModeOffsets IfModeOffsets { get; set; } = new();
