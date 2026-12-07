@@ -236,6 +236,22 @@ public class SpectrumStreamServiceTests
         Assert.Equal(0, svc.ClientCount);
     }
 
+    [Theory]
+    [InlineData("same-origin", "https://radio.example.com", true)]   // proxy on another host hid the scheme
+    [InlineData("cross-site", "http://localhost:8080", false)]
+    [InlineData("same-site", "http://localhost:8080", false)]
+    [InlineData("", "https://radio.example.com", false)]            // no Sec-Fetch-Site: Origin is compared
+    [InlineData("", "http://localhost:8080", true)]
+    public void SameOrigin_prefers_Sec_Fetch_Site(string sfs, string origin, bool expected)
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Scheme = "http";
+        ctx.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost:8080");
+        ctx.Request.Headers.Origin = origin;
+        if (sfs.Length > 0) ctx.Request.Headers["Sec-Fetch-Site"] = sfs;
+        Assert.Equal(expected, SpectrumStreamService.SameOrigin(ctx.Request));
+    }
+
     [Fact]
     public async Task A_page_on_the_same_origin_is_served()
     {
