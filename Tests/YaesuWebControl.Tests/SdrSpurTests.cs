@@ -22,7 +22,7 @@ public sealed class SdrSpurTests
     [InlineData(1_000_000)]
     public void Rsp1b_ClockHarmonicAndItsMirrorAreOfferedAtTheMeasuredRates(double fs)
     {
-        var l = SpurModel.Rsp1b(69_200_000, fs).ToArray();
+        var l = Rsp1bSpurs.Lines(69_200_000, fs).ToArray();
         Assert.Contains(new SpurModel.RfLine(72_000_000, SpurKind.Tone), l);
         Assert.Contains(new SpurModel.RfLine(66_400_000, SpurKind.Replace), l);   // 2 f_c - 72 MHz
     }
@@ -32,28 +32,28 @@ public sealed class SdrSpurTests
     [InlineData(250_000)]
     [InlineData(500_000)]
     public void Rsp1b_NothingAtRatesItWasNotMeasuredAt(double fs)
-        => Assert.Empty(SpurModel.Rsp1b(66_300_000, fs));
+        => Assert.Empty(Rsp1bSpurs.Lines(66_300_000, fs));
 
     [Fact]
     public void Rsp1b_LowIf2048_OffersVerifiedTuningDependentLinesOnlyInLowIf()
     {
         // f_c = 69.450 MHz -> 4*fc - 208 MHz = 69.800 MHz, 3*fc - 138 MHz = 70.350 MHz
-        var lif = SpurModel.Rsp1b(69_450_000, 2_000_000, ifKHz: 2048).ToArray();
+        var lif = Rsp1bSpurs.Lines(69_450_000, 2_000_000, ifKHz: 2048).ToArray();
         Assert.Contains(new SpurModel.RfLine(69_800_000, SpurKind.Tone), lif);
         Assert.Contains(new SpurModel.RfLine(70_350_000, SpurKind.Tone), lif);
 
         // Moves 4x and 3x with tuning: f_c = 69.350 -> 69.400 MHz and 70.050 MHz
-        var shifted = SpurModel.Rsp1b(69_350_000, 2_000_000, ifKHz: 2048).ToArray();
+        var shifted = Rsp1bSpurs.Lines(69_350_000, 2_000_000, ifKHz: 2048).ToArray();
         Assert.Contains(new SpurModel.RfLine(69_400_000, SpurKind.Tone), shifted);
         Assert.Contains(new SpurModel.RfLine(70_050_000, SpurKind.Tone), shifted);
 
         // Absent in zero-IF (ifKHz = 0), even at 8 MHz hardware sample rate
-        var zif8 = SpurModel.Rsp1b(69_450_000, 8_000_000, ifKHz: 0).ToArray();
+        var zif8 = Rsp1bSpurs.Lines(69_450_000, 8_000_000, ifKHz: 0).ToArray();
         Assert.DoesNotContain(69_800_000L, Hz(zif8));
         Assert.DoesNotContain(70_350_000L, Hz(zif8));
 
         // Absent outside the measured IF neighbourhood
-        var outOfRange = SpurModel.Rsp1b(66_300_000, 2_000_000, ifKHz: 2048).ToArray();
+        var outOfRange = Rsp1bSpurs.Lines(66_300_000, 2_000_000, ifKHz: 2048).ToArray();
         Assert.DoesNotContain(4 * 66_300_000L - 208_000_000, Hz(outOfRange));
     }
 
@@ -61,28 +61,28 @@ public sealed class SdrSpurTests
     public void Rsp1b_LowIf450_OffersVerifiedTuningDependentLineOnlyInLowIf450()
     {
         // f_c = 69.450 MHz -> 4*fc - 208.2 MHz = 69.600 MHz; f_c = 69.350 -> 69.200 MHz
-        Assert.Contains(new SpurModel.RfLine(69_600_000, SpurKind.Tone), SpurModel.Rsp1b(69_450_000, 500_000, ifKHz: 450));
-        Assert.Contains(new SpurModel.RfLine(69_200_000, SpurKind.Tone), SpurModel.Rsp1b(69_350_000, 500_000, ifKHz: 450));
-        Assert.DoesNotContain(69_600_000L, Hz(SpurModel.Rsp1b(69_450_000, 500_000, ifKHz: 0)));
+        Assert.Contains(new SpurModel.RfLine(69_600_000, SpurKind.Tone), Rsp1bSpurs.Lines(69_450_000, 500_000, ifKHz: 450));
+        Assert.Contains(new SpurModel.RfLine(69_200_000, SpurKind.Tone), Rsp1bSpurs.Lines(69_350_000, 500_000, ifKHz: 450));
+        Assert.DoesNotContain(69_600_000L, Hz(Rsp1bSpurs.Lines(69_450_000, 500_000, ifKHz: 0)));
     }
 
     [Fact]
     public void Rsp1b_MixingLine_FollowsTheTuning_InsideTheMeasuredWindowOnly()
     {
         // 8 f_c - 464 MHz: f_c = 66.300 gives 66.400, and the line moves 8 Hz per Hz of tuning.
-        Assert.Contains(66_400_000L, Hz(SpurModel.Rsp1b(66_300_000, 2_000_000)));
-        Assert.Contains(66_800_000L, Hz(SpurModel.Rsp1b(66_350_000, 1_000_000)));
+        Assert.Contains(66_400_000L, Hz(Rsp1bSpurs.Lines(66_300_000, 2_000_000)));
+        Assert.Contains(66_800_000L, Hz(Rsp1bSpurs.Lines(66_350_000, 1_000_000)));
 
-        Assert.DoesNotContain(8 * 66_100_000L - 464_000_000, Hz(SpurModel.Rsp1b(66_100_000, 2_000_000)));   // tuned outside 66.24-66.36
-        Assert.DoesNotContain(8 * 66_300_000L - 464_000_000, Hz(SpurModel.Rsp1b(66_300_000, 10_000_000)));  // 10 Msps: not measured
-        Assert.DoesNotContain(8 * 69_450_000L - 464_000_000, Hz(SpurModel.Rsp1b(69_450_000, 2_000_000)));   // the FT-991A tap
+        Assert.DoesNotContain(8 * 66_100_000L - 464_000_000, Hz(Rsp1bSpurs.Lines(66_100_000, 2_000_000)));   // tuned outside 66.24-66.36
+        Assert.DoesNotContain(8 * 66_300_000L - 464_000_000, Hz(Rsp1bSpurs.Lines(66_300_000, 10_000_000)));  // 10 Msps: not measured
+        Assert.DoesNotContain(8 * 69_450_000L - 464_000_000, Hz(Rsp1bSpurs.Lines(69_450_000, 2_000_000)));   // the FT-991A tap
     }
 
     [Fact]
     public void Rsp1b_MirrorMovesTwiceAsFastAsTheTuning()
     {
-        long m1 = SpurModel.Rsp1b(69_000_000, 10_000_000).Single(x => x.Kind == SpurKind.Replace).Hz;
-        long m2 = SpurModel.Rsp1b(69_100_000, 10_000_000).Single(x => x.Kind == SpurKind.Replace).Hz;
+        long m1 = Rsp1bSpurs.Lines(69_000_000, 10_000_000).Single(x => x.Kind == SpurKind.Replace).Hz;
+        long m2 = Rsp1bSpurs.Lines(69_100_000, 10_000_000).Single(x => x.Kind == SpurKind.Replace).Hz;
         Assert.Equal(200_000, m2 - m1);
     }
 
@@ -309,7 +309,7 @@ public sealed class SdrSpurTests
     {
         var store = new SpurProfileStore(Path.Combine(Path.GetTempPath(), $"ywc-spur-eq-{Guid.NewGuid():N}"));
         var profile = store.TryGet("sdrplay-rsp1b")!;
-        var expected = SpurModel.ToBaseband(SpurModel.Rsp1b(tuneHz, rateHz, ifKHz), tuneHz).ToArray();
+        var expected = SpurModel.ToBaseband(Rsp1bSpurs.Lines(tuneHz, rateHz, ifKHz), tuneHz).ToArray();
         var actual = SpurProfileEvaluator.EvaluateSdrProfiles(
             new[] { profile },
             new SpurSdrContext("SDRplay RSP1B (240521A260)", "sdrplay:hw6-240521A260", tuneHz, rateHz, rateHz, ifKHz)).ToArray();
@@ -336,6 +336,67 @@ public sealed class SdrSpurTests
             () => YaesuIfOutOffset.DialIfHz("FT-991A", "A", mode, null, ifShift, 0, rttyShiftHz: rttyShift, dataOffsetHz: dataOffset));
         var actual = SpurProfileEvaluator.EvaluateRadioProfiles(new[] { profile }, ctx).ToArray();
         Assert.Equal(expected, actual);
+    }
+
+    private const string OneRule = """{"type":"rfFixed","freqHz":70000000,"kind":"tone"}""";
+
+    private static string ProfileJson(string id, string extra = "") =>
+        $$"""{"schemaVersion":1,"id":"{{id}}","name":"P {{id}}","scope":"sdr",{{extra}}"rules":[{{OneRule}}]}""";
+
+    [Fact]
+    public void ProfileId_WithATrailingNewline_IsInvalid()
+    {
+        Assert.True(SpurProfileValidator.IsValidId("shack-psu"));
+        Assert.False(SpurProfileValidator.IsValidId("shack-psu\n"));
+        Assert.False(SpurProfileValidator.IsValidId("shack psu"));
+    }
+
+    [Fact]
+    public void ProfileJson_WithAnUnknownMember_IsRejected()
+    {
+        Assert.True(SpurProfileValidator.TryParseAndValidate(ProfileJson("ok"), false, out _, out _));
+        Assert.False(SpurProfileValidator.TryParseAndValidate(ProfileJson("typo", "\"descripton\":\"x\","), false, out _, out var err));
+        Assert.Contains("descripton", err);
+    }
+
+    [Fact]
+    public void SpurProfileStore_DeletesTheFileThatHoldsTheId_AndWritesAtomically()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-spur-map-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "my-copy.json"), ProfileJson("hand-made"));   // file name != id
+            var store = new SpurProfileStore(dir);
+            Assert.NotNull(store.TryGet("hand-made"));
+
+            // Importing the same id replaces that file instead of creating a second one with the same id.
+            Assert.True(store.TryImportCustom(ProfileJson("hand-made"), out _, out var err), err);
+            Assert.Equal(new[] { "my-copy.json" }, Directory.GetFiles(dir).Select(Path.GetFileName).ToArray());
+            Assert.Empty(store.GetInvalid());
+
+            Assert.True(store.TryDeleteCustom("hand-made", out err), err);
+            Assert.Empty(Directory.GetFiles(dir));
+            Assert.Null(store.TryGet("hand-made"));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void SpurProfileStore_ReloadIfChanged_RereadsOnlyAfterTheFolderChanged()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-spur-stamp-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SpurProfileStore(dir);
+            Assert.False(store.ReloadIfChanged());
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "late.json"), ProfileJson("late"));
+            Assert.True(store.ReloadIfChanged());
+            Assert.NotNull(store.TryGet("late"));
+            Assert.False(store.ReloadIfChanged());
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
     [Fact]

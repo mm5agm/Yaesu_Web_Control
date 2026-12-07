@@ -70,6 +70,68 @@ namespace RadioWebControl.Core.Tests.Spectrum
             return 10.0 * Math.Log10(Math.Max(pk, 1e-30) / Math.Max(flr[flr.Length / 2], 1e-30));
         }
 
+        // Pure noise (no spur) must not be touched, however many bins the +/-80 Hz search spans:
+        // the peak of K noise bins grows with K, so the presence gate has to grow with it.
+        [Theory]
+        [InlineData(125_000, 65536, 1.9)]   // zoom FFT: 85 search bins
+        [InlineData(125_000, 16384, 7.6)]
+        [InlineData(2_000_000, 4096, 488.3)]
+        public void NoiseOnly_IsLeftAlone_ForAnySearchWidth(double fs, int n, double binHz)
+        {
+            Assert.Equal(fs / n, binHz, 1);
+            var rng = new Random(12345);
+            var f = new SpurFilter(fs);
+            f.SetLines(new[] { new SpurLine(20_000, SpurKind.Tone) });
+
+            int touched = 0;
+            const int frames = 400;
+            for (int fr = 0; fr < frames; fr++)
+            {
+                var re = new float[n]; var im = new float[n];
+                for (int i = 0; i < n; i++) { re[i] = (float)Gauss(rng); im[i] = (float)Gauss(rng); }
+                var re0 = (float[])re.Clone(); var im0 = (float[])im.Clone();
+                f.SuppressSpectrum(re, im, n, SpectrumWindowKind.Hann);
+                if (!re.AsSpan().SequenceEqual(re0) || !im.AsSpan().SequenceEqual(im0)) touched++;
+            }
+            Assert.True(touched <= frames / 50, $"noise was modified in {touched} of {frames} frames");
+        }
+
+        // The scaled gate must still pass a real spur on a long FFT (65536 points, 125 kS/s).
+        [Fact]
+        public void Tone_IsStillRemoved_OnTheLongestFft()
+        {
+            const double fs = 125_000; const int n = 65536; const double toneHz = 20_000.7;
+            var rng = new Random(7);
+            var fft = new FloatFft(n);
+            var win = SpectrumWindow.Create(SpectrumWindowKind.Hann, n);
+            var f = new SpurFilter(fs);
+            f.SetLines(new[] { new SpurLine(20_000, SpurKind.Tone) });
+
+            double before = 0, after = 0;
+            for (int fr = 0; fr < 6; fr++)
+            {
+                var re = new float[n]; var im = new float[n];
+                double ph = rng.NextDouble() * 2 * Math.PI;
+                for (int i = 0; i < n; i++)
+                {
+                    double a = 2 * Math.PI * toneHz * i / fs + ph;
+                    int j = fft.BitReverse[i];
+                    re[j] = (float)((0.2 * Math.Cos(a) + 0.05 * Gauss(rng)) * win[i]);
+                    im[j] = (float)((0.2 * Math.Sin(a) + 0.05 * Gauss(rng)) * win[i]);
+                }
+                fft.ForwardPermuted(re, im);
+                int k0 = (int)Math.Round(20_000 / (fs / n));
+                double Peak() { double p = 0; for (int d = -45; d <= 45; d++) { int b = (k0 + d) % n; p = Math.Max(p, (double)re[b] * re[b] + (double)im[b] * im[b]); } return p; }
+                before = Peak();
+                f.SuppressSpectrum(re, im, n, SpectrumWindowKind.Hann);
+                after = Peak();
+            }
+            Assert.True(10 * Math.Log10(before / after) > 15, $"only {10 * Math.Log10(before / after):F1} dB removed");
+        }
+
+        private static double Gauss(Random rng)
+            => Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
+
         [Fact]
         public void SetLines_DropsOutOfBandAndDeduplicates()
         {

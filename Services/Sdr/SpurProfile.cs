@@ -156,7 +156,8 @@ namespace Yaesu_Web_Control.Services.Sdr
         public const int MaxActiveRulesPerVfo = 128;
         public const double MaxReasonableFreqHz = 1e11; // 100 GHz upper sanity bound
 
-        [GeneratedRegex(@"^[a-z0-9][a-z0-9\-_]{0,63}$", RegexOptions.CultureInvariant)]
+        // \z, not $: "$" also matches before a trailing newline, so "abc\n" would pass as an id.
+        [GeneratedRegex(@"^[a-z0-9][a-z0-9\-_]{0,63}\z", RegexOptions.CultureInvariant)]
         private static partial Regex IdPattern();
 
         public static bool IsValidId(string? id) => !string.IsNullOrEmpty(id) && IdPattern().IsMatch(id);
@@ -187,6 +188,8 @@ namespace Yaesu_Web_Control.Services.Sdr
                 parsed = JsonSerializer.Deserialize<SpurProfileDefinition>(json, new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true,
+                    // A misspelt member ("basebandHz" for "basebandOffsetHz") must be an error, not a silently ignored rule field.
+                    UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
                     ReadCommentHandling = JsonCommentHandling.Skip,
                     AllowTrailingCommas = true,
                 });
@@ -331,7 +334,12 @@ namespace Yaesu_Web_Control.Services.Sdr
     {
         private readonly string _customDir;
         private readonly object _lock = new();
+        // Serialises disk access (Reload / import / delete) so a reader never sees a half-finished change
+        // and two imports cannot both pass the profile-count check.
+        private readonly object _ioLock = new();
         private Dictionary<string, SpurProfileDefinition> _profiles = new(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, string> _paths = new(StringComparer.OrdinalIgnoreCase);   // custom profile id -> file
+        private string _stamp = "";
         private List<InvalidSpurProfile> _invalid = new();
         private readonly IReadOnlyList<SpurProfileDefinition> _builtIns;
 
@@ -365,9 +373,41 @@ namespace Yaesu_Web_Control.Services.Sdr
             lock (_lock) return _profiles.TryGetValue(id, out var p) ? p : null;
         }
 
+        /// <summary>Name, size and time of every custom profile file: changes when one is added, edited or removed.</summary>
+        private string DirectoryStamp()
+        {
+            if (!Directory.Exists(_customDir)) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (var f in Directory.EnumerateFiles(_customDir, "*.json", SearchOption.TopDirectoryOnly)
+                         .OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            {
+                var fi = new FileInfo(f);
+                sb.Append(fi.Name).Append('|').Append(fi.Length).Append('|').Append(fi.LastWriteTimeUtc.Ticks).Append(';');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Reloads only when a custom profile file was added, edited or removed; returns whether it did.</summary>
+        public bool ReloadIfChanged()
+        {
+            lock (_ioLock)
+            {
+                string stamp;
+                try { stamp = DirectoryStamp(); } catch (IOException) { return false; }
+                if (stamp == _stamp) return false;
+                Reload();
+                return true;
+            }
+        }
+
         public void Reload()
         {
+          lock (_ioLock)
+          {
+            string stamp;
+            try { stamp = DirectoryStamp(); } catch (IOException) { stamp = ""; }
             var next = new Dictionary<string, SpurProfileDefinition>(StringComparer.OrdinalIgnoreCase);
+            var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var invalid = new List<InvalidSpurProfile>();
 
             foreach (var b in _builtIns)
@@ -408,6 +448,7 @@ namespace Yaesu_Web_Control.Services.Sdr
                             continue;
                         }
                         next[def.Id] = def;
+                        paths[def.Id] = file;
                         loadedCustom++;
                     }
                     catch (Exception ex)
@@ -420,8 +461,11 @@ namespace Yaesu_Web_Control.Services.Sdr
             lock (_lock)
             {
                 _profiles = next;
+                _paths = paths;
                 _invalid = invalid;
+                _stamp = stamp;
             }
+          }
         }
 
         public bool TryImportCustom(string json, out SpurProfileDefinition? imported, out string? error)
@@ -436,30 +480,55 @@ namespace Yaesu_Web_Control.Services.Sdr
                 return false;
             }
 
-            Directory.CreateDirectory(_customDir);
-            string fullDir = Path.GetFullPath(_customDir);
-            string targetPath = Path.GetFullPath(Path.Combine(fullDir, def.Id + ".json"));
-            if (!targetPath.StartsWith(fullDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            lock (_ioLock)
             {
-                error = "Invalid profile path.";
-                return false;
-            }
-
-            // Enforce total custom profile count cap when creating a new file
-            if (!File.Exists(targetPath))
-            {
-                int existingCustom = Directory.EnumerateFiles(fullDir, "*.json", SearchOption.TopDirectoryOnly).Count();
-                if (existingCustom >= SpurProfileValidator.MaxCustomProfiles)
+                try
                 {
-                    error = $"Maximum of {SpurProfileValidator.MaxCustomProfiles} custom profiles reached.";
+                    Directory.CreateDirectory(_customDir);
+                    string fullDir = Path.GetFullPath(_customDir);
+                    // Replace the file that already holds this id (it may not be named <id>.json).
+                    string targetPath = _paths.TryGetValue(def.Id, out var existing)
+                        ? Path.GetFullPath(existing)
+                        : Path.GetFullPath(Path.Combine(fullDir, def.Id + ".json"));
+                    if (!targetPath.StartsWith(fullDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "Invalid profile path.";
+                        return false;
+                    }
+
+                    // Enforce total custom profile count cap when creating a new file
+                    if (!File.Exists(targetPath))
+                    {
+                        int existingCustom = Directory.EnumerateFiles(fullDir, "*.json", SearchOption.TopDirectoryOnly).Count();
+                        if (existingCustom >= SpurProfileValidator.MaxCustomProfiles)
+                        {
+                            error = $"Maximum of {SpurProfileValidator.MaxCustomProfiles} custom profiles reached.";
+                            return false;
+                        }
+                    }
+
+                    // Write beside, then move over: a crash or a concurrent reader never sees a half-written profile.
+                    string tmp = targetPath + ".tmp";
+                    try
+                    {
+                        File.WriteAllText(tmp, json);
+                        File.Move(tmp, targetPath, overwrite: true);
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    error = $"Could not write the profile: {ex.Message}";
                     return false;
                 }
-            }
 
-            File.WriteAllText(targetPath, json);
-            Reload();
-            imported = TryGet(def.Id);
-            return imported is not null;
+                Reload();
+                imported = TryGet(def.Id);
+                return imported is not null;
+            }
         }
 
         public bool TryDeleteCustom(string id, out string? error)
@@ -476,22 +545,33 @@ namespace Yaesu_Web_Control.Services.Sdr
                 return false;
             }
 
-            string fullDir = Path.GetFullPath(_customDir);
-            string targetPath = Path.GetFullPath(Path.Combine(fullDir, id + ".json"));
-            if (!targetPath.StartsWith(fullDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            lock (_ioLock)
             {
-                error = "Invalid profile path.";
-                return false;
-            }
-            if (!File.Exists(targetPath))
-            {
-                error = "Custom profile not found.";
-                return false;
-            }
+                string fullDir = Path.GetFullPath(_customDir);
+                // The file that holds the id, wherever it is named (a profile dropped in by hand need not be <id>.json).
+                string? mapped;
+                lock (_lock) _paths.TryGetValue(id, out mapped);
+                if (mapped is null)
+                {
+                    error = "Custom profile not found.";
+                    return false;
+                }
+                string targetPath = Path.GetFullPath(mapped);
+                if (!targetPath.StartsWith(fullDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "Invalid profile path.";
+                    return false;
+                }
 
-            File.Delete(targetPath);
-            Reload();
-            return true;
+                try { File.Delete(targetPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    error = $"Could not delete the profile: {ex.Message}";
+                    return false;
+                }
+                Reload();
+                return true;
+            }
         }
 
         private static IReadOnlyList<SpurProfileDefinition> LoadBuiltIns()

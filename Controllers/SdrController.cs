@@ -396,9 +396,11 @@ namespace Yaesu_Web_Control.Controllers
         }
 
         [HttpGet("spur-profiles")]
-        public IActionResult GetSpurProfiles()
+        public async Task<IActionResult> GetSpurProfiles()
         {
-            _sdrManager.SpurProfiles.Reload();
+            // Re-read the folder only when a file changed (the list page polls this); running workers follow.
+            if (_sdrManager.SpurProfiles.ReloadIfChanged())
+                await _sdrManager.RefreshSpurSettingsAsync(forcePush: true);
             var profiles = _sdrManager.SpurProfiles.GetAll().Select(p => new
             {
                 id = p.Id,
@@ -418,6 +420,7 @@ namespace Yaesu_Web_Control.Controllers
         }
 
         [HttpPost("spur-profiles/import")]
+        [RequestSizeLimit(2 * SpurProfileValidator.MaxFileBytes)]   // the JSON is a string inside the body: room for escaping
         public async Task<IActionResult> ImportSpurProfile([FromBody] ImportSpurProfileRequest req)
         {
             if (req == null || string.IsNullOrWhiteSpace(req.Json))

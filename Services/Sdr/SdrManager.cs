@@ -865,7 +865,7 @@ public sealed class SdrManager : BackgroundService
         finally { ScopeCatGate.Instance.Release(); }
     }
 
-    // ── Spur suppression (see SpurModel, Ft991aSpurs) ───────────────────────
+    // ── Spur suppression (profiles: SpurProfile.cs; embedded JSON under Services/Sdr/SpurProfiles) ───
 
     /// <summary>Built-in (embedded JSON) and user custom spur profiles.</summary>
     public SpurProfileStore SpurProfiles { get; } = new();
@@ -926,10 +926,7 @@ public sealed class SdrManager : BackgroundService
 
     private async Task PushSpurAsync(string vfo, SpurConfig cfg, CancellationToken ct = default, bool force = false)
     {
-        var payload = BuildSpurSettings(vfo, cfg);
         int i = SpurIndex(vfo);
-        if (!force && _spurSent[i] is { } last && SameSpur(last, payload)) return;
-
         WriterSlot? slot;
         lock (_activeLock) _writers.TryGetValue(vfo, out slot);
         if (slot == null) return;
@@ -937,6 +934,10 @@ public sealed class SdrManager : BackgroundService
         catch (ObjectDisposedException) { return; }
         try
         {
+            // Built under the lock, from the newest config: pushes triggered by a retune and by a
+            // profile edit can overlap, and the one that writes last must carry the latest state.
+            var payload = BuildSpurSettings(vfo, _spurCfg[i] ?? cfg);
+            if (!force && _spurSent[i] is { } last && SameSpur(last, payload)) return;
             await slot.Writer.WriteSpurSettingsAsync(payload, ct).ConfigureAwait(false);
             _spurSent[i] = payload;
         }
@@ -967,12 +968,15 @@ public sealed class SdrManager : BackgroundService
         }
     }
 
-    /// <summary>Reload spur profiles from disk and push the selections to running workers; no restart.</summary>
-    public async Task RefreshSpurSettingsAsync(bool forcePush = false)
+    /// <summary>
+    /// Push the selected spur profiles to running workers; no restart. The profile store is
+    /// re-read only when <paramref name="reloadProfiles"/> is set (import and delete have already reloaded it).
+    /// </summary>
+    public async Task RefreshSpurSettingsAsync(bool forcePush = false, bool reloadProfiles = false)
     {
         try
         {
-            SpurProfiles.Reload();
+            if (reloadProfiles) SpurProfiles.Reload();
             var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
             foreach (string vfo in new[] { "A", "B" })
             {

@@ -61,6 +61,8 @@ namespace RadioWebControl.Core.Services.Spectrum
 
         // EMA presence gate thresholds (linear power ratio vs quieter-side median floor;
         // pure Rayleigh noise has E[max(3 bins)] / min(medL, medR) ~ 3.1, so 5.0 / 4.0 avoids false dips).
+        // The Tone ratio is for a 3-bin search; the peak of K noise bins grows like the harmonic number
+        // H(K), so ToneThreshold scales it with the number of bins actually searched.
         private const double TonePresenceRatio    = 5.0;
         private const double ReplacePresenceRatio = 4.0;
         private const double PresenceAlpha        = 0.25;
@@ -138,6 +140,13 @@ namespace RadioWebControl.Core.Services.Spectrum
             }
         }
 
+        /// <summary>Tone presence ratio for a search of <paramref name="searchBins"/> bins either side of the nominal bin.</summary>
+        internal static double ToneThreshold(int searchBins)
+        {
+            static double Harmonic(int k) => Math.Log(k) + 0.5772156649 + 0.5 / k;   // H(k), k >= 3
+            return TonePresenceRatio * Math.Max(1.0, Harmonic(2 * searchBins + 1) / Harmonic(3));
+        }
+
         private static void SuppressTone(float[] re, float[] im, int n, double binHz, double basebandHz,
                                          SpectrumWindowKind windowKind, LineState state)
         {
@@ -176,7 +185,7 @@ namespace RadioWebControl.Core.Services.Spectrum
             state.EmaPeak  += alpha * (bestP  - state.EmaPeak);
             state.EmaFloor += alpha * (flrMin - state.EmaFloor);
 
-            if (state.EmaFloor <= 0 || state.EmaPeak < state.EmaFloor * TonePresenceRatio) return;
+            if (state.EmaFloor <= 0 || state.EmaPeak < state.EmaFloor * ToneThreshold(search)) return;
 
             // Matched-filter objective over +/-2 bins around bestK.
             double Eval(double delta, out double aRe, out double aIm, out double r2)
