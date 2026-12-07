@@ -371,6 +371,37 @@ namespace Yaesu_Web_Control.Controllers
             public float DbCeiling  { get; set; } = WideDbCeiling;
         }
 
+        // GET/POST /api/sdr/fft   { averageMs: 0-5000 }; applies live.
+
+        public class FftRequest
+        {
+            public int AverageMs { get; set; } = FftSettingsPayload.Default.AverageMs;
+        }
+
+        [HttpGet("fft")]
+        public async Task<IActionResult> GetFft()
+        {
+            var s = await _settings.GetSettingsAsync();
+            var f = SdrManager.FftFor(s);
+            return Ok(new { averageMs = f.AverageMs });
+        }
+
+        [HttpPost("fft")]
+        public async Task<IActionResult> SetFft([FromBody] FftRequest req)
+        {
+            if (req == null) return BadRequest(new { error = "missing body" });
+            var fft = new FftSettingsPayload(0, req.AverageMs);
+            if (!fft.IsValid)
+                return BadRequest(new { error = $"averageMs must be 0-{FftSettingsPayload.MaxAverageMs}" });
+            var settings = await _settings.GetSettingsAsync();
+            settings.SdrAverageMs = fft.AverageMs;
+            await _settings.SaveSettingsAsync(settings);
+
+            bool applied = await _sdrManager.TrySendFftSettingsAsync("A", fft);
+            applied     |= await _sdrManager.TrySendFftSettingsAsync("B", fft);
+            return Ok(new { applied, averageMs = fft.AverageMs });
+        }
+
         [HttpPost("dsp/{vfo}")]
         public async Task<IActionResult> SetDspSettings(string vfo, [FromBody] DspSettingsRequest req)
         {

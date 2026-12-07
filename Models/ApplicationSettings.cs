@@ -279,6 +279,10 @@
         //             this are pinned. Default -120 = full SDR range.
         //   HighDb  — display clamp upper bound (SDR Console "High"). Default
         //             0 = full SDR range.
+        // Window: 0 Hann, 1 Hamming, 2 Blackman-Harris. Average time constant 0-5000 ms.
+        public int SdrFftWindow  { get; set; } = 0;
+        public int SdrAverageMs  { get; set; } = 100;
+
         public float SdrSpectrumGainA   { get; set; } = 1.0f;
         public float SdrSpectrumGainB   { get; set; } = 1.0f;
         public float SdrSpectrumLowDbA  { get; set; } = -120f;
