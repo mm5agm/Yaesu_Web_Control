@@ -1,7 +1,8 @@
 // node --test tests/js/setup-wizard-data.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf } from '../../js/setup/setup-wizard-data.js';
+import { STEPS, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf,
+    BASE_STEPS, buildSteps, extraOf, cleanCallsign, cleanGrid } from '../../js/setup/setup-wizard-data.js';
 
 test('the steps run radio, port, baud, test, band plan, done', () => {
     assert.deepEqual(STEPS, ['radio', 'port', 'baud', 'test', 'band', 'done']);
@@ -70,4 +71,64 @@ test('labelOf finds an option\'s label', () => {
     assert.equal(labelOf(opts, 'Region1'), 'IARU Region 1');
     assert.equal(labelOf(opts, 'Japan'), 'Japan');
     assert.equal(labelOf(null, 4800), '4800');
+});
+
+const EXTRAS = [{ id: 'ft8', label: 'FT8' }, { id: 'spots', label: 'DX spots' }, { id: 'audio', label: 'Remote Audio' }];
+
+test('with no extras offered the wizard is the plain steps', () => {
+    assert.deepEqual(buildSteps([], ['spots']), STEPS);
+    assert.deepEqual(buildSteps(undefined), STEPS);
+});
+
+test('with extras: About you and the tick boxes after the band plan, then a page per ticked feature in the app\'s order', () => {
+    assert.deepEqual(buildSteps(EXTRAS, []), [...BASE_STEPS, 'done']);
+    assert.deepEqual(BASE_STEPS.slice(-3), ['band', 'you', 'extras']);
+    const steps = buildSteps(EXTRAS, ['audio', 'ft8', 'nonsense']);
+    assert.deepEqual(steps.slice(-4), ['extras', 'x:ft8', 'x:audio', 'done']);
+    assert.equal(nextStep('band', 1, steps), 'you');
+    assert.equal(nextStep('extras', 1, steps), 'x:ft8');
+    assert.equal(nextStep('x:audio', 1, steps), 'done');
+    assert.equal(nextStep('x:ft8', -1, steps), 'extras');
+});
+
+test('extraOf finds the feature a page belongs to', () => {
+    assert.equal(extraOf('x:spots', EXTRAS).label, 'DX spots');
+    assert.equal(extraOf('spots', EXTRAS), null);
+    assert.equal(extraOf('x:gone', EXTRAS), null);
+    assert.equal(extraOf(undefined, EXTRAS), null);
+});
+
+test('callsigns are tidied and checked the Spot Map\'s way', () => {
+    assert.equal(cleanCallsign(' mm5agm '), 'MM5AGM');
+    assert.equal(cleanCallsign('ea8/g4abc/p'), 'EA8/G4ABC/P');
+    assert.equal(cleanCallsign('G 4ABC'), 'G4ABC');
+    assert.equal(cleanCallsign('ABCDEF'), '');
+    assert.equal(cleanCallsign('12'), '');
+    assert.equal(cleanCallsign('G4<b>'), '');
+});
+
+test('grid squares are 4 or 6 characters, stored upper case', () => {
+    assert.equal(cleanGrid('io85'), 'IO85');
+    assert.equal(cleanGrid('IO85cx'), 'IO85CX');
+    assert.equal(cleanGrid('IO8'), '');
+    assert.equal(cleanGrid('ZZ85'), '');
+    assert.equal(cleanGrid('IO85zz'), '');
+});
+
+test('About you can be left empty, but not half right', () => {
+    assert.equal(canAdvance('you', {}), true);
+    assert.equal(canAdvance('you', { callsign: 'G4ABC', grid: 'IO85' }), true);
+    assert.equal(canAdvance('you', { callsign: 'nonsense!' }), false);
+    assert.equal(canAdvance('you', { grid: 'IO8' }), false);
+});
+
+test('every name the page imports from the data module is exported', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(new URL('../../js/setup/setup-wizard-page.js', import.meta.url), 'utf8');
+    const m = page.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/setup-wizard-data\.js'/);
+    assert.ok(m, 'page imports the data module');
+    const data = await import('../../js/setup/setup-wizard-data.js');
+    for (const name of m[1].split(',').map(s => s.trim()).filter(Boolean)) {
+        assert.ok(name in data, `setup-wizard-data.js exports ${name}`);
+    }
 });
