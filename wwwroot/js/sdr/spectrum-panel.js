@@ -906,8 +906,10 @@ export class SpectrumPanel {
         // bin 0 — the most negative IF frequency — carries the HIGHEST radio
         // frequency in the span. Flipping the frame here, once, is what lets
         // every mapping below stay in its natural form. After the flip the
-        // panel's own leftHz + ((i + 0.5) / N) * span expands to exactly the
-        // measured vfo + hzPerBin * (i - (N-1)/2), so the axis, band plan,
+        // panel's own leftHz + ((i + 0.5) / N) * span puts bin i at
+        // centreHz + hzPerBin * (i - (N-1)/2), and the worker sends centreHz
+        // as the midpoint of the bin array (SpectrumZoom.FullView / Crop:
+        // half a bin from the dial frequency), so the axis, band plan,
         // DX spots, crosshair and click-to-tune all become correct without
         // touching any of them.
         //
