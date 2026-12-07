@@ -2696,7 +2696,7 @@
         import { axisOffsetHz }         from "/js/sdr/if-out-offset.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FilterScopePanel }    from "/js/ui/filter-scope-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import "/js/ui/if-width-tables.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz, autoModeForSpot } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { attachSliderWheel }    from "/js/controls/slider-wheel.js?v=@Yaesu_Web_Control.AppVersion.Current";
@@ -3219,7 +3219,7 @@
             // The shared panel doesn't import the band plan itself (a second
             // URL would load a second copy of it), so the gated lookup is
             // handed in: off in Settings means no mode change on a spot click.
-            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz });
+            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz, autoModeForSpot });
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
             // A compass button per spot once a rotator is set up (opens the Rotator page).

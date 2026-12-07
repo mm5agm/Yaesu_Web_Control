@@ -35,6 +35,7 @@
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
     <script>window.ywcAutoModeChangeOnTune = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AutoModeChangeOnTune));</script>
+    <script>window.bandPlan = '@Model.BandPlan';</script>
     @if (voiceEnabled)
     {
         @* The VOICE window's mic keys: voice-control.js binds them once the

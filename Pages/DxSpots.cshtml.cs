@@ -24,10 +24,17 @@ namespace Yaesu_Web_Control.Pages
 
         public bool AutoModeChangeOnTune { get; private set; } = true;
 
+        // Region1/2/3/Japan, as Index renders it for band-plan.js.
+        public string BandPlan { get; private set; } = "Region1";
+
+        private static string RegionOf(string? bandPlan) =>
+            bandPlan switch { "UK" => "Region1", "USA" => "Region2", null or "" => "Region1", var v => v };
+
         public async Task OnGetAsync()
         {
             var settings = await _settings.GetSettingsAsync();
             AutoModeChangeOnTune = settings.AutoModeChangeOnTune;
+            BandPlan = RegionOf(settings.BandPlan);
         }
 
         // GET /DxSpots?handler=AutoMode. The window can stay open on a second
@@ -37,7 +44,7 @@ namespace Yaesu_Web_Control.Pages
         public async Task<IActionResult> OnGetAutoModeAsync()
         {
             var settings = await _settings.GetSettingsAsync();
-            return new JsonResult(new { autoModeChangeOnTune = settings.AutoModeChangeOnTune });
+            return new JsonResult(new { autoModeChangeOnTune = settings.AutoModeChangeOnTune, bandPlan = RegionOf(settings.BandPlan) });
         }
     }
 }
