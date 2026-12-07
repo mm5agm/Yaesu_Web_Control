@@ -371,12 +371,16 @@ namespace Yaesu_Web_Control.Controllers
             public float DbCeiling  { get; set; } = WideDbCeiling;
         }
 
-        // GET/POST /api/sdr/fft   { window: "hann"|"hamming"|"blackmanharris", averageMs: 0-5000 }; applies live.
+        // GET/POST /api/sdr/fft   { window: "hann"|"hamming"|"blackmanharris", averageMs: 0-5000, zoomFftSize: 4096-65536 }
+        // zoomFftSize restarts the workers; the rest applies live.
 
         public class FftRequest
         {
             public string? Window      { get; set; }
             public int     AverageMs   { get; set; } = FftSettingsPayload.Default.AverageMs;
+            public int     ZoomFftSize { get; set; } = SpectrumSpanPlan.ZoomFftSize;
+            /// <summary>FFT length of the spans above 100 kHz; 0 leaves it as it is.</summary>
+            public int     WideFftSize { get; set; } = 0;
         }
 
         private static string WindowName(int w) => ((RadioWebControl.Core.Services.Spectrum.SpectrumWindowKind)w).ToString().ToLowerInvariant();
@@ -386,7 +390,7 @@ namespace Yaesu_Web_Control.Controllers
         {
             var s = await _settings.GetSettingsAsync();
             var f = SdrManager.FftFor(s);
-            return Ok(new { window = WindowName(f.Window), averageMs = f.AverageMs });
+            return Ok(new { window = WindowName(f.Window), averageMs = f.AverageMs, zoomFftSize = SdrManager.ZoomFftSizeFor(s), wideFftSize = s.SdrFftSize });
         }
 
         [HttpPost("fft")]
@@ -399,14 +403,25 @@ namespace Yaesu_Web_Control.Controllers
             var fft = new FftSettingsPayload((int)kind, req.AverageMs);
             if (!fft.IsValid)
                 return BadRequest(new { error = $"averageMs must be 0-{FftSettingsPayload.MaxAverageMs}" });
-            var settings = await _settings.GetSettingsAsync();
+            if (!SpectrumSpanPlan.IsValidZoomFftSize(req.ZoomFftSize))
+                return BadRequest(new { error = "zoomFftSize must be a power of two from 4096 to 65536" });
+
+            if (req.WideFftSize != 0 && !SpectrumSpanPlan.IsValidWideFftSize(req.WideFftSize))
+                return BadRequest(new { error = "wideFftSize must be a power of two from 512 to 65536" });
+
+            var settings   = await _settings.GetSettingsAsync();
+            bool zoomMoved = SdrManager.ZoomFftSizeFor(settings) != req.ZoomFftSize;
+            bool wideMoved = req.WideFftSize != 0 && settings.SdrFftSize != req.WideFftSize;
+            if (wideMoved) settings.SdrFftSize = req.WideFftSize;
             settings.SdrFftWindow   = fft.Window;
             settings.SdrAverageMs   = fft.AverageMs;
+            settings.SdrZoomFftSize = req.ZoomFftSize;
             await _settings.SaveSettingsAsync(settings);
 
+            if (zoomMoved || wideMoved) _sdrManager.RequestRestart();   // the new length comes with the new workers
             bool applied = await _sdrManager.TrySendFftSettingsAsync("A", fft);
             applied     |= await _sdrManager.TrySendFftSettingsAsync("B", fft);
-            return Ok(new { applied, window = WindowName(fft.Window), averageMs = fft.AverageMs });
+            return Ok(new { applied, restarted = zoomMoved || wideMoved, wideFftSize = settings.SdrFftSize, window = WindowName(fft.Window), averageMs = fft.AverageMs, zoomFftSize = req.ZoomFftSize });
         }
 
         [HttpPost("dsp/{vfo}")]

@@ -1060,6 +1060,8 @@
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 500_000 ? "active" : "")" data-hz="500000" data-vfo="A" data-a11y-key="spectrum.spanA500k" aria-label="VFO A span 500 kHz" title="VFO A span 500 kHz">500k</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 1_000_000 ? "active" : "")" data-hz="1000000" data-vfo="A" data-a11y-key="spectrum.spanA1m" aria-label="VFO A span 1 MHz" title="VFO A span 1 MHz">1M</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 2_000_000 ? "active" : "")" data-hz="2000000" data-vfo="A" data-a11y-key="spectrum.spanA2m" aria-label="VFO A span 2 MHz" title="VFO A span 2 MHz">2M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 5_000_000 ? "active" : "")" data-hz="5000000" data-vfo="A" data-a11y-key="spectrum.spanA5m" aria-label="VFO A span 5 MHz" title="VFO A span 5 MHz">5M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 8_000_000 ? "active" : "")" data-hz="8000000" data-vfo="A" data-a11y-key="spectrum.spanA8m" aria-label="VFO A span 8 MHz" title="VFO A span 8 MHz">8M</button>
                             </div>
                             <button type="button" class="btn btn-outline-light btn-sm spectrum-hold-btn" data-vfo="A" title="Freeze this spectrum at the current frame so you can study it. Click again to resume live streaming.">Hold</button>
                             <span id="spectrumStatusBadgeA" class="badge bg-secondary small">—</span>
@@ -1099,7 +1101,7 @@
                             <option value="10000">10 kHz</option>
                             <option value="100000">100 kHz</option>
                             <option value="1000000">1 MHz</option>
-                            <option value="10000000">10 MHz</option>
+                            <option value="8000000">8 MHz</option>
                         </select>
                         <div class="form-check form-check-inline mb-0 ms-2 text-nowrap" title="Shades the slice of RF the receiver is actually listening to, from the current IF Width, IF Shift and roofing filter. The dial is at the edge of that band, not in the middle of it, so this shows where a signal has to sit to be heard - and in CW and RTTY, why click-to-tune lands beside the signal rather than on it.">
                             <input class="form-check-input spectrum-passband-toggle" type="checkbox" data-vfo="A" id="spectrumPassbandToggleA" checked
@@ -1156,6 +1158,8 @@
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 500_000 ? "active" : "")" data-hz="500000" data-vfo="B" data-a11y-key="spectrum.spanB500k" aria-label="VFO B span 500 kHz" title="VFO B span 500 kHz">500k</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 1_000_000 ? "active" : "")" data-hz="1000000" data-vfo="B" data-a11y-key="spectrum.spanB1m" aria-label="VFO B span 1 MHz" title="VFO B span 1 MHz">1M</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 2_000_000 ? "active" : "")" data-hz="2000000" data-vfo="B" data-a11y-key="spectrum.spanB2m" aria-label="VFO B span 2 MHz" title="VFO B span 2 MHz">2M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 5_000_000 ? "active" : "")" data-hz="5000000" data-vfo="B" data-a11y-key="spectrum.spanB5m" aria-label="VFO B span 5 MHz" title="VFO B span 5 MHz">5M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 8_000_000 ? "active" : "")" data-hz="8000000" data-vfo="B" data-a11y-key="spectrum.spanB8m" aria-label="VFO B span 8 MHz" title="VFO B span 8 MHz">8M</button>
                             </div>
                             <button type="button" class="btn btn-outline-light btn-sm spectrum-hold-btn" data-vfo="B" title="Freeze this spectrum at the current frame so you can study it. Click again to resume live streaming.">Hold</button>
                             <span id="spectrumStatusBadgeB" class="badge bg-secondary small">—</span>
@@ -1195,7 +1199,7 @@
                             <option value="10000">10 kHz</option>
                             <option value="100000">100 kHz</option>
                             <option value="1000000">1 MHz</option>
-                            <option value="10000000">10 MHz</option>
+                            <option value="8000000">8 MHz</option>
                         </select>
                         <div class="form-check form-check-inline mb-0 ms-2 text-nowrap" title="Shades the slice of RF the receiver is actually listening to, from the current IF Width, IF Shift and roofing filter. The dial is at the edge of that band, not in the middle of it, so this shows where a signal has to sit to be heard - and in CW and RTTY, why click-to-tune lands beside the signal rather than on it.">
                             <input class="form-check-input spectrum-passband-toggle" type="checkbox" data-vfo="B" id="spectrumPassbandToggleB" checked

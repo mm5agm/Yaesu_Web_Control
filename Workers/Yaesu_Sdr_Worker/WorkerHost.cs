@@ -41,7 +41,7 @@ internal sealed class WorkerHost
     // message to every client, so a 16k-point FFT must be thinned before it
     // leaves here. SpectrumZoom keeps the peak of each group, so a CW carrier
     // survives the thinning.
-    private const int MaxWireBins = 2048;
+    private const int MaxWireBins = 65536;
 
     public WorkerHost(WorkerOptions opts) => _opts = opts;
 

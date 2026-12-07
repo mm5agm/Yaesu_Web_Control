@@ -252,7 +252,7 @@ The application was written for operators who want a large, clean, touchscreen-f
 - CW keyer with speed, break-in, delay, **sidetone pitch**, and five programmable memory messages
 - TX monitor on/off toggle and level control
 - Radio memory channels — recall saved frequencies and modes at a click; save and load named memory banks for different operating scenarios (e.g. Daily, Contest)
-- Optional real-time spectrum display and waterfall (**Windows host only** — requires an SDR connected to the 9 MHz IF output), with the radio's own span list from 2 MHz down to 1 kHz and the receiver's IF passband drawn over the trace
+- Optional real-time spectrum display and waterfall (**Windows host only** — requires an SDR connected to the 9 MHz IF output), with spans from 8 MHz down to 1 kHz and the receiver's IF passband drawn over the trace
 - **CW Reader** — decodes the Morse the radio is receiving into text, with a one-click Reader Mode, transcripts and ADIF logging (see §20)
 - **Radio Display** — the radio's own screen, captured from its DVI-D output and shown in the browser (Fabio Valente's work — see §19)
 - **Remote Audio** — receive audio to the browser and your microphone back to the radio over the network (Fabio Valente's work — see §18)
@@ -682,7 +682,7 @@ The spectrum display is only visible if an SDR device has been configured in Set
 
 This panel is drawn by YWC from your SDR. It is not the radio's own scope, and nothing here changes what the radio is displaying. To drive the radio's screen instead — its span, waterfall or 3DSS, reference level — see §5.20. That needs no SDR at all, though seeing the radio's screen in the browser rather than looking at the rig needs the Radio Display capture hardware (§19).
 
-**Span buttons** — Click **1k**, **2k**, **5k**, **10k**, **20k**, **50k**, **100k**, **200k**, **500k**, **1M** or **2M** to change the visible bandwidth. These are the FTdx101's own scope spans plus 2 MHz, so the browser and the front panel speak the same language. The display recentres on the VFO. From **100k** down the change is instant — the SDR keeps running and only the slice it sends changes (see §6.3 for how); from **200k** up the SDR is retuned, which pauses that panel for a few seconds. For CW, **20k** shows a whole sub-band with each station a few pixels wide and easy to click; **1k** and **2k** show one station as a broad hump, which is what the radio's own scope shows at those spans too — a keyed carrier is not a needle at 7.6 Hz per bin.
+**Span buttons** — Click **1k**, **2k**, **5k**, **10k**, **20k**, **50k**, **100k**, **200k**, **500k**, **1M**, **2M**, **5M** or **8M** to change the visible bandwidth. These are the FTdx101's own scope spans plus 2, 5 and 8 MHz, so the browser and the front panel speak the same language. The display recentres on the VFO. From **100k** down the change is instant — the SDR keeps running and only the slice it sends changes (see §6.3 for how); from **200k** up the SDR is retuned, which pauses that panel for a few seconds. For CW, **20k** shows a whole sub-band with each station a few pixels wide and easy to click; **1k** and **2k** show one station as a broad hump, which is what the radio's own scope shows at those spans too — a keyed carrier is not a needle at 7.6 Hz per bin.
 
 **Passband** — tick the **Passband** box (beside the span buttons) to draw the receiver's IF passband as a shaded band on the trace, with the amber dial marker inside it. Its width and position follow the radio's IF Width and IF Shift, so it shows exactly which slice of the band you are listening to, and it moves as you change either control. On the FTdx101 the marker sits at the station's true frequency — see the note on where signals are drawn in §6.3. In **DATA-L** and **DATA-U** the radio centres its filter on the **DATA SHIFT (SSB)** menu (FUNC → RADIO SETTING → MODE PSK/DATA, 1500 Hz by default) rather than on 1500 Hz, so on the FTdx101 YWC reads that menu from the radio each time a VFO goes into DATA-L or DATA-U, and the trace, the shaded passband and the Filter Function Display follow it. If you change DATA SHIFT while you are in a DATA mode, switch mode away and back to pick it up. The setting is remembered per VFO across browser reloads.
 
@@ -1806,7 +1806,7 @@ I measured all of this on my own FTdx101MP. Other models are drawn dial-at-centr
 3. Detected devices appear in the dropdown. Select your device.
 4. Set the **SDR centre frequency** — `9000000` for the VFO A SDR on IF OUT (MAIN), and `8895000` for a VFO B SDR on IF OUT (SUB). Both sit 5 kHz below the actual IF so the SDR's centre notch stays off the dial.
 5. **Sample Rate**: 2M (2,000,000 Hz) is recommended and gives a 2 MHz span. This is only the starting span — the buttons on each panel change it.
-6. **FFT Size**: 1024 is recommended.
+6. **FFT Size**: 1024 is recommended. This applies to the spans above 100 kHz; at the 5M and 8M spans a larger size such as 16384 gives finer bins.
 7. Click **Save Settings**.
 
 The spectrum panel appears on the main page when a device is saved. If you want to remove the spectrum display, click **Disable/Clear** in the SDR settings section.
@@ -1876,15 +1876,31 @@ To remove the cursor, **Shift-click on or near it** (within ~10 pixels). Each pa
 
 #### Independent span per VFO
 
-Each spectrum panel header has its own **1k / 2k / 5k / 10k / 20k / 50k / 100k / 200k / 500k / 1M / 2M** span buttons — the FTdx101's own scope list plus 2 MHz. Set VFO A to **2M** for a wide overview of the calling band and VFO B to **20k** zoomed in on the QSO you're working — both at the same time, independently. A change on one panel never touches the other.
+Each spectrum panel header has its own **1k / 2k / 5k / 10k / 20k / 50k / 100k / 200k / 500k / 1M / 2M / 5M / 8M** span buttons — the FTdx101's own scope list plus 2, 5 and 8 MHz. Set VFO A to **2M** for a wide overview of the calling band and VFO B to **20k** zoomed in on the QSO you're working — both at the same time, independently. A change on one panel never touches the other.
 
 The Settings page Sample Rate dropdown still exists but now acts as a "reset both VFOs to this default" control. Use it to set a starting point; use the per-panel buttons to diverge from there. It only acts when you change it: saving Settings with it left alone keeps each VFO's own rate.
 
-**How the narrow spans work.** An RSP cannot be run at 1 kHz, and it should not be: the narrower the hardware rate, the slower the display. So from **100k** down the SDR stays at a fixed 125 kHz and the worker runs a 16,384-point FFT — 7.6 Hz per bin — over it, then sends the browser only the bins under the span you asked for. Stepping between 1k and 100k is therefore instant: nothing is retuned, the trace never blanks, and the frame rate stays the same at every span. Above 100k the SDR is retuned to the tightest rate that covers the span (250 kHz for 200k; 500k, 1M and 2M are the stream itself) and that VFO's panel pauses for a few seconds — see below.
+**How the narrow spans work.** An RSP cannot be run at 1 kHz, and it should not be: the narrower the hardware rate, the slower the display. So from **100k** down the SDR stays at a fixed 125 kHz and the worker runs a 16,384-point FFT (the default) — 7.6 Hz per bin — over it, then sends the browser only the bins under the span you asked for. Stepping between 1k and 100k is therefore instant: nothing is retuned, the trace never blanks, and the frame rate stays the same at every span. Above 100k the SDR is retuned to the tightest rate that covers the span (250 kHz for 200k and 6 MHz for 5M; 500k, 1M, 2M and 10M are the stream itself) and that VFO's panel pauses for a few seconds — see below.
 
 **The window is cut around the dial, not around the SDR's centre.** On the FTdx101 the dial sits at the IF OUT frequency plus a slide the radio applies for the current mode, IF width, IF shift and CW pitch — 1.4 kHz for CW with a 3.5 kHz filter and a 700 Hz pitch. At a 1 kHz span, ignoring that would leave the dial off the screen entirely, so the worker centres its window on the slid frequency and moves it the moment you change the filter, shift or pitch. The FTdx10 and FT-710 have no measured slide and are cut around the IF OUT itself.
 
 **At 1k and 2k a CW station is a hump, not a needle.** A keyed carrier has keying sidebands, and at 7.6 Hz per bin they spread across tens of pixels. The radio's own scope at its 1k span shows exactly the same shape. If you want to see individual stations as clickable lines, **20k** is the span for that.
+
+#### The 5 MHz and 8 MHz spans
+
+**5M** and **8M** show a much wider stretch than the other spans. The SDRplay API has no low-IF setting this wide, so they always run in **zero-IF**: the tuner's own DC offset sits at the centre of the span. At 8M the edges of the span are the edges of the SDR's 8 MHz analogue filter, so levels there read low.
+
+| Span | ADC rate | ADC resolution (RSP1A/1B) | IF | Analogue filter | IQ rate to the FFT |
+|---|---|---|---|---|---|
+| 1k - 100k | 2 MS/s | 14 bit | 450 kHz | 200 kHz | 125 kS/s |
+| 200k | 2 MS/s | 14 bit | 450 kHz | 300 kHz | 250 kS/s |
+| 500k | 2 MS/s | 14 bit | 450 kHz | 600 kHz | 500 kS/s |
+| 1M | 8 MS/s | 12 bit | 2.048 MHz | 5 MHz | 1 MS/s |
+| 2M | 8 MS/s | 12 bit | 2.048 MHz | 5 MHz | 2 MS/s |
+| 5M | 6 MS/s | 14 bit | zero | 5 MHz | 6 MS/s |
+| 8M | 8 MS/s | 12 bit | zero | 8 MHz | 8 MS/s |
+
+The span is what is shown; the filter sets how much of it is received at full level.
 
 #### Free the SDR when the last browser closes
 
@@ -1900,7 +1916,7 @@ To check yours: tune to a steady carrier — a broadcast station or a beacon —
 
 #### Two SDRs at 1 MHz and above: use separate USB ports
 
-At 1M and 2M the RSP1 runs its converter at 8 MHz and moves about 24 MB/s over USB; at 500k and below it is about 6 MB/s. Two RSPs at 1 MHz or above, plus the radio's own USB (CAT and the USB AUDIO CODEC that Remote Audio and the CW Reader listen to), all on **one** USB hub is more than a USB 2.0 link carries, and the first thing to suffer is the audio — it stutters. I measured this on 2026-09-12: two RSPs at 1M on a shared hub stuttered the radio's audio at 8–12 % CPU; the same two at 1M on separate ports on the PC were clean. If the audio breaks up when you pick a wide span, that is the cause. Put each SDR on its own PC port, or at least keep the radio's USB cable off the hub the SDRs share.
+At 1M and 2M the RSP1 runs its converter at 8 MHz and moves about 24 MB/s over USB; at 500k and below it is about 6 MB/s. Two RSPs at 1 MHz or above, plus the radio's own USB (CAT and the USB AUDIO CODEC that Remote Audio and the CW Reader listen to), all on **one** USB hub is more than a USB 2.0 link carries, and the first thing to suffer is the audio — it stutters. I measured this on 2026-09-12: two RSPs at 1M on a shared hub stuttered the radio's audio at 8–12 % CPU; the same two at 1M on separate ports on the PC were clean. The 5M and 8M spans run the converter at 6 and 8 MHz and send every sample over USB; two SDRs at those spans have not been tried. If the audio breaks up when you pick a wide span, that is the cause. Put each SDR on its own PC port, or at least keep the radio's USB cable off the hub the SDRs share.
 
 #### Why two SDRs — and why two RSP1Bs rather than one RSPduo
 
@@ -1908,7 +1924,7 @@ YWC's dual-SDR support is designed for two completely separate receivers — typ
 
 You might assume an SDRplay **RSPduo** (two tuners in one box) would be the natural pick. In practice I run two separate **RSP1Bs**, and recommend that for new YWC dual-SDR setups, for three reasons:
 
-1. **Bandwidth.** The RSPduo in dual-tuner mode is limited to roughly **2 MHz total** shared between its two tuners. Two separate RSP1Bs each give you the full chip bandwidth — currently we use 2 MHz spans per side, but the headroom is there if YWC adds wider spans later.
+1. **Bandwidth.** The RSPduo in dual-tuner mode is limited to roughly **2 MHz total** shared between its two tuners. Two separate RSP1Bs each give you the full chip bandwidth, up to the 10M span.
 2. **Cost.** Two RSP1Bs at typical retail prices are only marginally more expensive than one RSPduo.
 3. **Independence.** If one RSP misbehaves, YWC's worker for that side restarts independently. With an RSPduo a glitch can take both tuners out at once.
 
@@ -3881,7 +3897,7 @@ To restore all labels to their factory defaults, click **Reset to Defaults** at 
 | VFO Controls | Frequency displays, up/down buttons, mode selector |
 | Radio Controls | AGC, IPO/AMP, ATT, NR, NB, Notch, Roofing filter, AF gain, IF width, IF shift, TX power, Mic gain |
 | Frequency Keyboard | On-screen frequency keyboard — all buttons including digits 0–9 |
-| Spectrum Display | Spectrum canvas and the span buttons (1k to 2M) for each VFO |
+| Spectrum Display | Spectrum canvas and the span buttons (1k to 8M) for each VFO |
 | Navigation | Application name / home link |
 
 ---

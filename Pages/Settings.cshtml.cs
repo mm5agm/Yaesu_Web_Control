@@ -318,7 +318,7 @@ namespace Yaesu_Web_Control.Pages
                 (current.SdrSampleRateHzA, current.SdrSampleRateHzB) = SampleRatesAfterSave(
                     Settings.SdrSampleRateHz, current.SdrSampleRateHzA, current.SdrSampleRateHzB);
                 current.SdrSampleRateHz   = 0;             // legacy field — kept zero in v2.3.0+ files
-                current.SdrFftSize        = Settings.SdrFftSize;
+                current.SdrFftSize        = Yaesu_Web_Control.Services.Sdr.SpectrumSpanPlan.IsValidWideFftSize(Settings.SdrFftSize) ? Settings.SdrFftSize : current.SdrFftSize;
                 current.BandPlan          = Settings.BandPlan;
                 current.AutoModeChangeOnTune = Settings.AutoModeChangeOnTune;
                 // MP comes fully loaded; the others have standard filters plus

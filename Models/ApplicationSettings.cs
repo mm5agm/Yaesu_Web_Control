@@ -282,6 +282,8 @@
         // Window: 0 Hann, 1 Hamming, 2 Blackman-Harris. Average time constant 0-5000 ms.
         public int SdrFftWindow  { get; set; } = 0;
         public int SdrAverageMs  { get; set; } = 100;
+        // FFT length for spans of 100 kHz and below (4096-65536, power of two).
+        public int SdrZoomFftSize { get; set; } = 16384;
 
         public float SdrSpectrumGainA   { get; set; } = 1.0f;
         public float SdrSpectrumGainB   { get; set; } = 1.0f;
