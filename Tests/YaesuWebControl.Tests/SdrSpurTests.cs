@@ -294,25 +294,34 @@ public sealed class SdrSpurTests
         Assert.Equal(SpurProfileScope.Radio, ft991a.ParsedScope);
     }
 
+    // hwHz is the ADC rate: the effective rate times the decimation of the tune plan (ZIF 1 and 2 Msps run at 2 MHz, LIF 1 and 2 Msps at 8 MHz, LIF 500 kHz at 2 MHz).
     [Theory]
-    [InlineData(69_200_000, 10_000_000, 0)]
-    [InlineData(69_450_000,  8_000_000, 0)]
-    [InlineData(69_450_000,  6_000_000, 0)]
-    [InlineData(69_450_000,  2_000_000, 2048)]
-    [InlineData(69_350_000,  2_000_000, 2048)]
-    [InlineData(69_450_000,  1_000_000, 2048)]
-    [InlineData(69_450_000,    500_000, 450)]
-    [InlineData(69_350_000,    500_000, 450)]
-    [InlineData(66_300_000,  2_000_000, 0)]
-    [InlineData(66_350_000,  1_000_000, 0)]
-    public void BuiltInRsp1bJsonProfile_MatchesSpurModelOneToOne(double tuneHz, double rateHz, int ifKHz)
+    [InlineData(69_200_000, 10_000_000, 10_000_000, 0)]
+    [InlineData(69_450_000,  8_000_000,  8_000_000, 0)]
+    [InlineData(69_450_000,  6_000_000,  6_000_000, 0)]
+    [InlineData(69_450_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_350_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_550_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_450_000,  1_000_000,  8_000_000, 2048)]
+    [InlineData(69_450_000,    500_000,  2_000_000, 450)]
+    [InlineData(69_350_000,    500_000,  2_000_000, 450)]
+    [InlineData(66_300_000,  2_000_000,  2_000_000, 0)]
+    [InlineData(66_350_000,  1_000_000,  2_000_000, 0)]
+    // Outside the measured conditions: tuned beyond 69.35-69.55 MHz, the ZIF mixing line in low-IF, a low-IF line at the wrong ADC rate.
+    [InlineData(69_300_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_600_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_300_000,    500_000,  2_000_000, 450)]
+    [InlineData(66_300_000,  2_000_000,  8_000_000, 2048)]
+    [InlineData(69_450_000,  2_000_000,  2_000_000, 2048)]
+    [InlineData(69_450_000,    500_000,  8_000_000, 450)]
+    public void BuiltInRsp1bJsonProfile_MatchesSpurModelOneToOne(double tuneHz, double rateHz, double hwHz, int ifKHz)
     {
         var store = new SpurProfileStore(Path.Combine(Path.GetTempPath(), $"ywc-spur-eq-{Guid.NewGuid():N}"));
         var profile = store.TryGet("sdrplay-rsp1b")!;
-        var expected = SpurModel.ToBaseband(Rsp1bSpurs.Lines(tuneHz, rateHz, ifKHz), tuneHz).ToArray();
+        var expected = SpurModel.ToBaseband(Rsp1bSpurs.Lines(tuneHz, rateHz, ifKHz, hwHz), tuneHz).ToArray();
         var actual = SpurProfileEvaluator.EvaluateSdrProfiles(
             new[] { profile },
-            new SpurSdrContext("SDRplay RSP1B (240521A260)", "sdrplay:hw6-240521A260", tuneHz, rateHz, rateHz, ifKHz)).ToArray();
+            new SpurSdrContext("SDRplay RSP1B (240521A260)", "sdrplay:hw6-240521A260", tuneHz, rateHz, hwHz, ifKHz)).ToArray();
         Assert.Equal(expected, actual);
     }
 
