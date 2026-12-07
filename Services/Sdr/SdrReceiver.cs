@@ -37,9 +37,18 @@ public sealed record SdrTuneOverride(string? IfMode, double FsHz = 0, int IfKHz 
     {
         if (string.IsNullOrEmpty(arg)) return null;
         var p = arg.Split(',');
-        var o = p.Length == 4
-            ? new SdrTuneOverride(null, double.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1]), int.Parse(p[2]), int.Parse(p[3]))
-            : new SdrTuneOverride(arg);
+        SdrTuneOverride o;
+        if (p.Length == 4)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            if (!double.TryParse(p[0], NumberStyles.Float, inv, out var fs)
+                || !int.TryParse(p[1], NumberStyles.Integer, inv, out var ifKHz)
+                || !int.TryParse(p[2], NumberStyles.Integer, inv, out var bwKHz)
+                || !int.TryParse(p[3], NumberStyles.Integer, inv, out var dec))
+                throw new ArgumentException("tune must be fsHz,ifKHz,bwKHz,decimation or 'lif' / 'zif'.");
+            o = new SdrTuneOverride(null, fs, ifKHz, bwKHz, dec);
+        }
+        else o = new SdrTuneOverride(arg);
         return o.Error() is { } e ? throw new ArgumentException(e) : o;
     }
 }

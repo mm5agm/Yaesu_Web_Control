@@ -516,7 +516,14 @@ namespace Yaesu_Web_Control.Controllers
             var corr = SdrManager.CorrectionFor(v, s);
             object? device = null;
             if (_sdrManager.DeviceInfo(v) is string json)
-                try { device = System.Text.Json.JsonDocument.Parse(json).RootElement.Clone(); } catch { }
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    device = doc.RootElement.Clone();
+                }
+                catch (System.Text.Json.JsonException) { /* the worker's report is not JSON: show no device */ }
+            }
             return Ok(new
             {
                 vfo = v,

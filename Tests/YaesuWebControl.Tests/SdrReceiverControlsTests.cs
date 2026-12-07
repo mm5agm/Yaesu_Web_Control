@@ -26,6 +26,8 @@ public sealed class SdrTuneOverrideTests
     [InlineData("8000000,0,200,64")]    // the API refuses above 32
     [InlineData("6000000,450,600,1")]   // not a low-IF setting
     [InlineData("6000000,1620,1536,1")] // output rate not measured
+    [InlineData("abc,0,5000,1")]        // not a number: an error, not a FormatException
+    [InlineData("2000000,x,5000,1")]
     public void Unsupported_IsAnError(string arg)
         => Assert.Throws<ArgumentException>(() => SdrTuneOverride.Parse(arg));
 
