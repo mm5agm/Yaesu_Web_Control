@@ -36,6 +36,7 @@
         import { MeterPanel }           from "/js/flexui/app/guages/meter-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FTdx101Meters }        from "/js/orchestrators/FTdx101Meters.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { shown } from "/js/sdr/spectrum-subscribe.js";
         import { SpectrumPanel }        from "/js/flexui/app/sdr/spectrum-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { axisOffsetHz }         from "/js/sdr/if-out-offset.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FilterScopePanel }    from "/js/flexui/app/ui/filter-scope-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
@@ -923,7 +924,7 @@
                 })
                 .catch(() => { /* ignore */ });
 
-            spectrumPipeline.connect();
+            spectrumPipeline.connect(() => ['A', 'B'].filter(v => shown(document.getElementById('spectrumContainer' + v))));
             // Drop the spectrum SignalR connection the instant we navigate away or
             // get frozen into the bfcache. If we don't, the frozen page's socket
             // stays half-open and the server still treats it as a live client; when

@@ -104,6 +104,33 @@ namespace Yaesu_Web_Control.Hubs
             return await _filterSpectrum.SubscribeAsync(Context.ConnectionId);
         }
 
+        private static readonly ConcurrentDictionary<string, byte> _spectrumSubsA = new();
+        private static readonly ConcurrentDictionary<string, byte> _spectrumSubsB = new();
+
+        public static string SpectrumGroup(string sdrId) => "spectrum-" + sdrId;
+
+        public static bool HasSpectrumSubscribers(string sdrId) =>
+            sdrId == "B" ? !_spectrumSubsB.IsEmpty : !_spectrumSubsA.IsEmpty;
+
+        /// <summary>The SDR streams this connection draws: SpectrumUpdate goes to these only.</summary>
+        public async Task SubscribeSpectrum(string[] sdrIds)
+        {
+            foreach (var id in new[] { "A", "B" })
+            {
+                var set = id == "B" ? _spectrumSubsB : _spectrumSubsA;
+                if (sdrIds.Contains(id))
+                {
+                    set.TryAdd(Context.ConnectionId, 0);
+                    await Groups.AddToGroupAsync(Context.ConnectionId, SpectrumGroup(id));
+                }
+                else
+                {
+                    set.TryRemove(Context.ConnectionId, out _);
+                    await Groups.RemoveFromGroupAsync(Context.ConnectionId, SpectrumGroup(id));
+                }
+            }
+        }
+
         /// <summary>
         /// Ask for the FTdx101's audio scope from the ACC board (the MULTI
         /// group's AF-FFT and oscilloscope). Returns null when frames will
@@ -185,6 +212,8 @@ namespace Yaesu_Web_Control.Hubs
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
             _connections.TryRemove(Context.ConnectionId, out _);
+            _spectrumSubsA.TryRemove(Context.ConnectionId, out _);
+            _spectrumSubsB.TryRemove(Context.ConnectionId, out _);
             _filterSpectrum.Unsubscribe(Context.ConnectionId);
             _accAudio?.Unsubscribe(Context.ConnectionId);
             _audioWaterfall?.Unsubscribe(Context.ConnectionId);

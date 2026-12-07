@@ -11,6 +11,7 @@
 // SdrSpectrumPipeline so the display is always centred on the current band.
 
 // ?v=1 is a one-time cache-buster, not a number to bump — see gaugeFactory.js.
+import { columnsOf, copyBins } from '/js/sdr/spectrum-bins.js';
 import { autoModeForHz } from '/js/flexui/app/ui/band-plan.js?v=1';
 import { tuningStep } from '/js/ui/tuning-step.js?v=1';
 import { formatTuningStep } from '/js/tuning/tuning-step-store.js?v=1';
@@ -778,11 +779,14 @@ export class SpectrumPanel {
      */
     _updateAutoFloor(bins) {
         if (!this._autoFloor || !bins || !bins.length) return;
-        // Float32Array.sort() is numeric by default (unlike Array.prototype.sort).
-        const sorted = Float32Array.from(bins).sort();
-        const idx = Math.min(sorted.length - 1,
-            Math.max(0, Math.floor(sorted.length * SpectrumPanel.AUTOFLOOR_PERCENTILE)));
-        const measured = sorted[idx];
+        // A percentile of every k-th bin is enough, and 65536 bins are too many to sort each frame.
+        const k = Math.ceil(bins.length / 4096);
+        const m = Math.ceil(bins.length / k);
+        let buf = this._floorScratch;
+        if (!buf || buf.length !== m) buf = this._floorScratch = new Float32Array(m);
+        for (let i = 0, p = 0; i < m; i++, p += k) buf[i] = bins[p];
+        const idx = Math.min(m - 1, Math.max(0, Math.floor(m * SpectrumPanel.AUTOFLOOR_PERCENTILE)));
+        const measured = quickselect(buf, idx);
         if (this._autoFloorDb == null) this._autoFloorDb = measured;
         else this._autoFloorDb += SpectrumPanel.AUTOFLOOR_SMOOTH * (measured - this._autoFloorDb);
         this._applyAutoFloorWindow();
@@ -812,8 +816,14 @@ export class SpectrumPanel {
      */
     _applyAveraging(bins) {
         const a = this._specAvgWeight;
-        if (a >= 1 || !this._avgBins || this._avgBins.length !== bins.length) {
-            this._avgBins = Float32Array.from(bins);
+        if (a >= 1) {
+            if (!this._avgBins || this._avgBins.length !== bins.length) this._avgBins = new Float32Array(bins.length);
+            this._avgBins.set(bins);
+            return this._avgBins;
+        }
+        if (!this._avgBins || this._avgBins.length !== bins.length) {
+            this._avgBins = new Float32Array(bins.length);
+            this._avgBins.set(bins);
             return this._avgBins;
         }
         const avg = this._avgBins;
@@ -873,11 +883,12 @@ export class SpectrumPanel {
         if (!n || r <= 0) return src;
         let out = this._smoothOut;
         if (!out || out.length !== n) out = this._smoothOut = new Float32Array(n);
+        let sum = 0, lo = 0, hi = -1;
         for (let i = 0; i < n; i++) {
-            const lo = i - r < 0 ? 0 : i - r;
-            const hi = i + r >= n ? n - 1 : i + r;
-            let sum = 0;
-            for (let j = lo; j <= hi; j++) sum += src[j];
+            const a = i - r < 0 ? 0 : i - r;
+            const b = i + r >= n ? n - 1 : i + r;
+            while (hi < b) sum += src[++hi];
+            while (lo < a) sum -= src[lo++];
             out[i] = sum / (hi - lo + 1);
         }
         return out;
@@ -916,9 +927,7 @@ export class SpectrumPanel {
         // from the radio over USB, arrives LOW to HIGH frequency already, and
         // centred on the dial rather than on an IF (see Ft710ScopeFrame.cs).
         this._rfOrdered = !!rfOrdered;
-        bins = this._rfOrdered
-            ? Array.prototype.slice.call(bins)
-            : Array.prototype.slice.call(bins).reverse();
+        bins = this._workBins = copyBins(bins, !this._rfOrdered, this._workBins);
 
         // A span change (span buttons restart the worker at a new sample rate) or
         // a bin-count change means the previous band/scale no longer applies —
@@ -949,7 +958,19 @@ export class SpectrumPanel {
         const shouldScrollWaterfall = (this._waterfallFrameCounter % this._waterfallSpeed) === 0;
         this._waterfallFrameCounter++;
 
-        this._render(shouldScrollWaterfall);
+        this._scheduleRender(shouldScrollWaterfall);
+    }
+
+    _scheduleRender(scrollWaterfall) {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        this._pendingScroll = !!(this._pendingScroll || scrollWaterfall);
+        if (this._rafId) return;
+        this._rafId = requestAnimationFrame(() => {
+            this._rafId = 0;
+            const scroll = this._pendingScroll;
+            this._pendingScroll = false;
+            this._render(scroll);
+        });
     }
 
     /**
@@ -1754,14 +1775,17 @@ export class SpectrumPanel {
         const centreHz    = this._lastCentreHz;
         const spanHz      = this._lastSpanHz;
 
-        this._drawSpectrum(ctx, bins, W, specH);
+        const cols = columnsOf(bins, W, this._colsReuse);
+        if (cols) this._colsReuse = cols;
+
+        this._drawSpectrum(ctx, bins, W, specH, cols);
         this._drawPassband(ctx, W, specH);
         this._drawFrequencyAxis(ctx, bins, W, specH, centreHz, spanHz);
         this._drawBandEdges(ctx, W, specH);
         this._drawBandMarkers(ctx, W, specH);
         this._drawSpots(ctx, W, specH);
         this._drawDxBadge(ctx, W);
-        if (scrollWaterfall || !this._waterfallData) this._scrollWaterfall(ctx, bins, W, specH, wfH);
+        if (scrollWaterfall || !this._waterfallData) this._scrollWaterfall(ctx, bins, W, specH, wfH, cols);
         this._drawPinnedCursor(ctx, W, specH);
         this._drawCrosshair(ctx, W, specH, spanHz);
         this._drawHoldOverlay(ctx, W, specH);
@@ -2209,7 +2233,7 @@ export class SpectrumPanel {
 
     // ── Spectrum trace ───────────────────────────────────────────────────────
 
-    _drawSpectrum(ctx, bins, W, specH) {
+    _drawSpectrum(ctx, bins, W, specH, cols = null) {
         const N      = bins.length;
         const dbMin  = this._dbMin;
         const dbMax  = this._dbMax;
@@ -2240,11 +2264,17 @@ export class SpectrumPanel {
             ctx.stroke();
         }
 
+        // With more bins than pixels the line keeps each column's peak and the fill its mean
+        // power, so carriers stay visible and the noise floor is not read from the maxima.
+        if (cols === null) cols = columnsOf(bins, W, this._colsReuse);
+        const peak = cols ? cols.peak : bins, fill = cols ? cols.mean : bins;
+        const M = peak.length;
+
         // Build the trace path
         ctx.beginPath();
-        for (let i = 0; i < N; i++) {
-            const x = (i / N) * W;
-            const y = H - Math.max(0, Math.min(1, (bins[i] - dbMin) / range)) * H;
+        for (let i = 0; i < M; i++) {
+            const x = (i / M) * W;
+            const y = H - Math.max(0, Math.min(1, (fill[i] - dbMin) / range)) * H;
             if (i === 0) ctx.moveTo(x, y);
             else         ctx.lineTo(x, y);
         }
@@ -2262,9 +2292,9 @@ export class SpectrumPanel {
 
         // Redraw the outline on top of the fill
         ctx.beginPath();
-        for (let i = 0; i < N; i++) {
-            const x = (i / N) * W;
-            const y = H - Math.max(0, Math.min(1, (bins[i] - dbMin) / range)) * H;
+        for (let i = 0; i < M; i++) {
+            const x = (i / M) * W;
+            const y = H - Math.max(0, Math.min(1, (peak[i] - dbMin) / range)) * H;
             if (i === 0) ctx.moveTo(x, y);
             else         ctx.lineTo(x, y);
         }
@@ -2388,7 +2418,7 @@ export class SpectrumPanel {
 
         // Choose a "nice" tick interval that gives roughly 6–12 ticks across the span.
         // Candidate steps in Hz: 100, 200, 250, 500, 1k, 2k, 5k, 10k, 20k, 25k,
-        // 50k, 100k, 200k, 250k, 500k, 1M, 2M, 5M, 10M. The list used to start at
+        // 50k, 100k, 200k, 250k, 500k, 1M, 2M, 5M, 8M. The list used to start at
         // 50k, which gave a 62.5 kHz span a single tick; the sub-kHz steps are
         // for the 2.5 and 5 kHz software-zoom spans.
         const steps = [100, 200, 250, 500, 1e3, 2e3, 5e3, 10e3, 20e3, 25e3, 50e3, 100e3, 200e3, 250e3, 500e3, 1e6, 2e6, 5e6, 10e6];
@@ -2488,37 +2518,64 @@ export class SpectrumPanel {
 
     // ── Waterfall ────────────────────────────────────────────────────────────
 
-    _scrollWaterfall(ctx, bins, W, specH, wfH) {
-        // Lazily allocate or reallocate when the canvas size changes.
+    _scrollWaterfall(ctx, bins, W, specH, wfH, cols = null) {
+        // Offscreen waterfall canvas: shift existing pixels on the GPU with drawImage
+        // and upload only a single 1-px row (~7.5 KB instead of ~2.26 MB per frame).
         if (!this._waterfallData || this._waterfallCols !== W || this._waterfallRows !== wfH) {
             this._waterfallCols = W;
             this._waterfallRows = wfH;
-            this._waterfallData = ctx.createImageData(W, wfH);
-            // Initialise to black.
-            this._waterfallData.data.fill(0);
-            for (let p = 3; p < this._waterfallData.data.length; p += 4)
-                this._waterfallData.data[p] = 255;   // alpha = 255
+            const doc = ctx.canvas?.ownerDocument ?? document;
+            const wfCanvas = doc.createElement('canvas');
+            wfCanvas.width = W;
+            wfCanvas.height = wfH;
+            const wfCtx = wfCanvas.getContext('2d');
+            wfCtx.fillStyle = '#000000';
+            wfCtx.fillRect(0, 0, W, wfH);
+            this._waterfallData = wfCanvas;
+            this._wfCtx = wfCtx;
+            this._wfRow = wfCtx.createImageData(W, 1);
+            const row = this._wfRow.data;
+            for (let p = 3; p < row.length; p += 4) row[p] = 255;
         }
 
-        const data = this._waterfallData.data;
-        const N    = bins.length;
+        const wfCanvas = this._waterfallData;
+        const wfCtx = this._wfCtx;
+        const rowData = this._wfRow.data;
+        const N = bins.length;
+        const peak = (cols ?? columnsOf(bins, W, this._colsReuse))?.peak;
 
-        // Shift all existing rows down by one pixel (4 bytes per pixel, W pixels per row).
-        const rowBytes = W * 4;
-        data.copyWithin(rowBytes, 0, data.length - rowBytes);
+        if (wfH > 1) wfCtx.drawImage(wfCanvas, 0, 0, W, wfH - 1, 0, 1, W, wfH - 1);
 
-        // Draw new row at the top.
-        for (let x = 0; x < W; x++) {
-            const binIdx = Math.floor((x / W) * N);
-            const [r, g, b] = this._dbToColor(bins[binIdx]);
-            const p = x * 4;
-            data[p + 0] = r;
-            data[p + 1] = g;
-            data[p + 2] = b;
-            data[p + 3] = 255;
+        const audio = this._look === 'audio';
+        const lut = audio ? SpectrumPanel._AUDIO_PALETTE : SpectrumPanel._CLASSIC_PALETTE;
+        const base = audio ? this._dbMin : (this._autoFloorDb != null ? this._autoFloorDb : -120);
+        const span = audio ? Math.max(1, this._dbMax - this._dbMin) : SpectrumPanel.WATERFALL_COLOR_SPAN_DB;
+        const scale = 255 / span;
+        const offset = this._wfBrightDb - base;
+
+        if (peak) {
+            for (let x = 0; x < W; x++) {
+                const raw = (peak[x] + offset) * scale;
+                const idx = raw <= 0 ? 0 : raw >= 255 ? 255 : (raw + 0.5) | 0;
+                const c = idx * 3, p = x * 4;
+                rowData[p]     = lut[c];
+                rowData[p + 1] = lut[c + 1];
+                rowData[p + 2] = lut[c + 2];
+            }
+        } else {
+            const step = N / W;
+            for (let x = 0; x < W; x++) {
+                const raw = (bins[(x * step) | 0] + offset) * scale;
+                const idx = raw <= 0 ? 0 : raw >= 255 ? 255 : (raw + 0.5) | 0;
+                const c = idx * 3, p = x * 4;
+                rowData[p]     = lut[c];
+                rowData[p + 1] = lut[c + 1];
+                rowData[p + 2] = lut[c + 2];
+            }
         }
 
-        ctx.putImageData(this._waterfallData, 0, specH);
+        wfCtx.putImageData(this._wfRow, 0, 0);
+        ctx.drawImage(wfCanvas, 0, specH);
     }
 
     // ── Status overlay ───────────────────────────────────────────────────────
@@ -2664,6 +2721,51 @@ SpectrumPanel.audioColour = (v) => {
     const ch = (c, k) => (c >> k) & 255;
     return [16, 8, 0].map(k => Math.round(ch(c0, k) + (ch(c1, k) - ch(c0, k)) * f));
 };
+
+// Precomputed 256x3 RGB lookup tables for zero-allocation waterfall row painting.
+SpectrumPanel._AUDIO_PALETTE = (() => {
+    const lut = new Uint8Array(256 * 3);
+    for (let v = 0; v < 256; v++) {
+        const [r, g, b] = SpectrumPanel.audioColour(v);
+        lut[v * 3] = r; lut[v * 3 + 1] = g; lut[v * 3 + 2] = b;
+    }
+    return lut;
+})();
+SpectrumPanel._CLASSIC_PALETTE = (() => {
+    const lut = new Uint8Array(256 * 3);
+    for (let v = 0; v < 256; v++) {
+        const t = v / 255;
+        let r, g, b;
+        if (t < 0.2)      { r = 0; g = 0; b = Math.round(t * 5 * 180); }
+        else if (t < 0.4) { r = 0; g = Math.round((t - 0.2) * 5 * 200); b = 180; }
+        else if (t < 0.6) { r = 0; g = 200; b = Math.round(180 - (t - 0.4) * 5 * 180); }
+        else if (t < 0.8) { r = Math.round((t - 0.6) * 5 * 255); g = 200; b = 0; }
+        else              { r = 255; g = Math.round(200 - (t - 0.8) * 5 * 200); b = 0; }
+        lut[v * 3] = r; lut[v * 3 + 1] = g; lut[v * 3 + 2] = b;
+    }
+    return lut;
+})();
+
+// In-place Hoare quickselect on a Float32Array: O(n) exact k-th order statistic.
+function quickselect(arr, k) {
+    let left = 0, right = arr.length - 1;
+    while (left < right) {
+        const pivot = arr[(left + right) >> 1];
+        let i = left, j = right;
+        while (i <= j) {
+            while (arr[i] < pivot) i++;
+            while (arr[j] > pivot) j--;
+            if (i <= j) {
+                const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+                i++; j--;
+            }
+        }
+        if (k <= j) right = j;
+        else if (k >= i) left = i;
+        else break;
+    }
+    return arr[k];
+}
 
 // Amateur band envelopes in Hz — the broadest worldwide limits, used to draw
 // red guard-rail lines at the edges of each band on the spectrum. These are

@@ -31,9 +31,12 @@ import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSe
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
 import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
+import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
+import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
+import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
 import { RadioDisplayHotspots } from '/js/video/radio-display-hotspots.js';
 import { PopoutHost } from '/js/popout/popout.js';
 import { txTimeoutBeep, txTimeoutWarning } from '/js/radio-panel/tx-timeout.js';
@@ -199,7 +202,7 @@ export function startYaesuRadioPanel(root, cfg) {
             ? [{ id: 'A', tab: 'Main', name: 'MAIN · SDR A' }, { id: 'B', tab: 'Sub', name: 'SUB · SDR B' }]
             : [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SDR A' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SDR B' }],
         // The SDR's spans (SpectrumSpanPlan.ValidSpans).
-        spectrumSpans: [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6].map(hz => ({ hz })),
+        spectrumSpans: [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6, 5e6, 8e6].map(hz => ({ hz })),
         screenViews: [{ id: 'tft', label: 'Radio screen' }],
         // VOICE only when voice control is on (Settings > Voice Control).
         windows: cfg.voice ? [...YAESU_WINDOWS, voiceWindow(dual)] : YAESU_WINDOWS,
@@ -232,6 +235,7 @@ export function startYaesuRadioPanel(root, cfg) {
     }).start();
     // REFINE beside SPAN on a pane showing the FTdx101's ACC scope (spectrum-refine.js).
     for (const id of ['A', 'B']) addRefineTo(panel.spectrumTools(id), id, 'rp-select rp-spec-span', '.rp-spec-hold');
+    for (const id of ['A', 'B']) addReceiverTo(panel.spectrumTools(id), id, 'rp-wkey', '.rp-spec-hold');
     // The ACC scope has only the radio's spans: the list drops the SDR's 15, 30, 40 kHz and 2 MHz.
     for (const id of ['A', 'B']) limitSpansToSource(panel.spectrumTools(id)?.querySelector('select.rp-spec-span:not(.rwc-refine)'), id);
     // "MAIN · ACC SCOPE" in place of "MAIN · SDR A" on a pane showing the radio's own scope.
@@ -1088,7 +1092,8 @@ export function startYaesuRadioPanel(root, cfg) {
             const span = num(v.spanHz);
             if (sdrState[vfo] !== 'streaming') { sdrState[vfo] = 'streaming'; refreshSdrLamp(); }
             panel.setSpectrumSource({ label: sourceText[vfo], spanHz: span, status: null }, vfo);
-            let bins = v.rfOrdered ? v.bins : Array.prototype.slice.call(v.bins).reverse();
+            const raw = decodeBins(v.bins);
+            let bins = v.rfOrdered ? raw : copyBins(raw, true);
             if (r.freq[vfo] > 0) {
                 const view = viewFor(vfo, v);
                 panel.setViewOffset(vfo, view);
@@ -1119,6 +1124,7 @@ export function startYaesuRadioPanel(root, cfg) {
     conn.onreconnecting(() => panel.setLamp('cat', 'warn'));
     conn.onclose(() => panel.setLamp('cat', 'bad'));
     panel.setLamp('cat', 'warn');
+    subscribeSpectrum(conn, () => ['A', 'B'].filter(v => !specAway && shown(panel.spectrumTools(v))), handlers.SpectrumUpdate);
     conn.start().catch(() => panel.setLamp('cat', 'bad'));
 
     return panel;
