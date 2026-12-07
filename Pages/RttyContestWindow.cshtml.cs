@@ -11,6 +11,9 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class RttyContestWindowModel : RttyContestModel
     {
+        // A pop-out window, not a view: not remembered for start-up.
+        protected override string? ViewKey => null;
+
         private static readonly string[] Parts = { "spectrum", "waterfall", "both", "wheel" };
 
         [BindProperty(SupportsGet = true, Name = "p")]

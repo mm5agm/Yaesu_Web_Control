@@ -39,7 +39,7 @@ If the test fails, press **Back** and try the other port. You can run the wizard
 
 When the wizard finishes, it opens the **Radio** page. **Start there.** It looks like the front of a radio: the meter and keys on the left, the VFOs and spectrum in the middle, the dial on the right and the knobs along the bottom. Click a key or turn a knob and the radio follows.
 
-Bookmark it: **http://localhost:8080/radio** (if 8080 was taken, hover over the tray icon to see the port YWC chose). YWC itself opens on the Classic page; **Radio** in its top bar brings you back.
+Bookmark it: **http://localhost:8080/radio** (if 8080 was taken, hover over the tray icon to see the port YWC chose). Next time, YWC opens on the page you used last.
 
 YWC has other pages. You don't need them to start:
 

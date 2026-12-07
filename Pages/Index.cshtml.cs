@@ -143,6 +143,11 @@ namespace Yaesu_Web_Control.Pages
 
         public RadioStateViewModel State { get; set; } = new RadioStateViewModel();
 
+        // The view this page is, saved as ApplicationSettings.LastView when it
+        // loads so the next start-up opens it (see /start). Null on the
+        // pop-out windows that share this model.
+        protected virtual string? ViewKey => Models.AppViews.Classic;
+
         public async Task<IActionResult> OnGetAsync()
         {
             // Deliberately no server-side redirect to Settings on
@@ -159,6 +164,13 @@ namespace Yaesu_Web_Control.Pages
 
             // Load app button visibility and names
             var settings = await _settingsService.GetSettingsAsync();
+
+            // Remember this view so the next start-up opens it (see /start).
+            if (ViewKey is { } view && settings.LastView != view)
+            {
+                settings.LastView = view;
+                await _settingsService.SaveSettingsAsync(settings);
+            }
 #if WINDOWS
             VoiceEnabled = settings.VoiceControlEnabled;
 #endif

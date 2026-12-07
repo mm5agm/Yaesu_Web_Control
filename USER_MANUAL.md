@@ -509,7 +509,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ### Windows
 
-Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. Once your settings are saved, YWC opens on its usual page from then on.
+Double-click the **Yaesu Web Control** shortcut on your desktop. The app starts in the background and — with **Open browser automatically on startup** enabled (the default) — your default browser opens to whichever port YWC managed to bind (usually `http://localhost:8080`, but YWC will fall back to 8081–8089 if 8080 was already in use). If you turned that setting off, use the tray icon’s **Open** action (or browse to the URL yourself). The very first time YWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. After that, YWC opens on the page you used last: Classic, Experimental, Radio or RTTY Contest. Classic until you open another. Pop-out windows don't count. A page named on the shortcut ([§5.24](#524-rtty-contest)) still wins. *New in v2.5.7-pre10.*
 
 A small **YWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -519,7 +519,7 @@ A small **YWC tray icon** appears in the Windows system tray (down by the clock,
 
 | Menu item | What it does |
 |---|---|
-| Open Yaesu Web Control | Opens YWC in your default browser. |
+| Open Yaesu Web Control | Opens YWC in your default browser, on the page you used last. |
 | About — version vX.Y.Z | Shows version, release date, and licence. The browser About page (top nav bar) has full details and a Copy diagnostics button. |
 | Open user data folder | Opens `%APPDATA%\MM5AGM\Yaesu Web Control\` in File Explorer — handy for grabbing the backup zip after export, or inspecting/editing JSON files. |
 | Exit Yaesu Web Control | Confirms then shuts the app down cleanly. If a front panel setting changed since your last save of the radio menu, it offers to save first. WSJT-X / Log4OM / JTAlert / GridTracker / Fldigi lose their CAT connection until you restart YWC. |
@@ -1486,7 +1486,7 @@ A panel on the main page can be dragged around and resized, but it can't leave t
 
 ### 5.22 Experimental UI
 
-**Experimental UI** in the top bar opens a second way of working the radio, at `http://localhost:8080/flexui`. It was written by Fabio Valente (CR7CDC). The Classic page described in the rest of §5 is unchanged and is still where YWC opens; you can go back to it with **Classic Home** in the Experimental UI's top bar, and both can be open in different tabs at once.
+**Experimental UI** in the top bar opens a second way of working the radio, at `http://localhost:8080/flexui`. It was written by Fabio Valente (CR7CDC). The Classic page described in the rest of §5 is unchanged; you can go back to it with **Classic Home** in the Experimental UI's top bar, and both can be open in different tabs at once.
 
 The Experimental UI is a dark workspace made of panels: **VFO A**, **VFO B**, **VFO Actions**, **Buttons**, **Levels**, **Linear Meters**, **Clarifier**, **Spectrum A**, **Spectrum B**, **Radio Display**, **Radio Scope** and **Remote Audio**. They control the radio exactly as the Classic page does; what is different is how they are laid out.
 
