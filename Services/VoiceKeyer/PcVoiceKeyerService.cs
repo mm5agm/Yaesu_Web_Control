@@ -442,10 +442,19 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
         /// <summary>YWC is closing: never leave the radio keyed, and put the MOD source back.</summary>
         async Task IHostedService.StopAsync(CancellationToken cancellationToken)
         {
-            if (Recording) await StopRecordingAsync(null);
-            await _gate.WaitAsync(cancellationToken);
+            // The host gives every service 2 s and then cancels the token. A
+            // cancelled token must never skip the unkey (and used to throw
+            // "A task was canceled", shown as a Startup Error), so wait on the
+            // gate with our own short timeout and unkey regardless.
+            if (Recording)
+            {
+                try { await StopRecordingAsync(null); }
+                catch (Exception ex) { _logger.LogWarning(ex, "PC voice keyer: stopping the recording on close failed"); }
+            }
+            bool held = await _gate.WaitAsync(TimeSpan.FromSeconds(1));
             try { await UnkeyLockedAsync("YWC closing"); }
-            finally { _gate.Release(); }
+            catch (Exception ex) { _logger.LogWarning(ex, "PC voice keyer: unkey on close failed"); }
+            finally { if (held) _gate.Release(); }
         }
     }
 }
