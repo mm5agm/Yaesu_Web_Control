@@ -239,6 +239,13 @@ export function startSetupWizard(root, options = {}) {
         if (call) await post(`${o.api}/you`, { callsign: call });
     }
 
+    // An error from the last Next goes as soon as the person changes a field,
+    // so it never sits under choices that have put it right.
+    function clearError() {
+        const err = wrap.querySelector('.err');
+        if (err) err.textContent = '';
+    }
+
     function fieldValues(x) {
         const out = {};
         for (const f of x.fields || []) {
@@ -253,7 +260,7 @@ export function startSetupWizard(root, options = {}) {
         const help = f.help ? el('small', { class: 'help', style: 'display:block; margin:2px 0 0', text: f.help }) : null;
         if (f.type === 'checkbox') {
             const input = el('input', { type: 'checkbox', id, checked: !!values[f.key] });
-            input.addEventListener('change', () => { values[f.key] = input.checked; });
+            input.addEventListener('change', () => { values[f.key] = input.checked; clearError(); });
             return el('div', { class: 'field' }, el('label', { class: 'check', for: id }, input, el('span', {}, f.label, help)));
         }
         let input;
@@ -264,11 +271,11 @@ export function startSetupWizard(root, options = {}) {
                 el('option', { value: '', text: opts.length ? '(choose one)' : '(none found)' }),
                 ...opts.map(op => el('option', { value: op.value, selected: String(op.value) === cur, text: op.label })));
             if (cur && !opts.some(op => String(op.value) === cur)) input.append(el('option', { value: cur, selected: true, text: cur + ' (not plugged in?)' }));
-            input.addEventListener('change', () => { values[f.key] = input.value; });
+            input.addEventListener('change', () => { values[f.key] = input.value; clearError(); });
         } else {
             input = el('input', { type: f.type === 'number' ? 'number' : 'text', id, value: String(values[f.key] ?? ''),
                 placeholder: f.placeholder || null, autocomplete: 'off', spellcheck: 'false' });
-            input.addEventListener('input', () => { values[f.key] = input.value; });
+            input.addEventListener('input', () => { values[f.key] = input.value; clearError(); });
         }
         return el('div', { class: 'field' }, el('label', { for: id, text: f.label }), input, help);
     }
@@ -303,8 +310,8 @@ export function startSetupWizard(root, options = {}) {
                 const call = el('input', { type: 'text', id: 'setupCallsign', value: choice.callsign, maxlength: '15', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. G4ABC', style: 'text-transform:uppercase' });
                 const grid = el('input', { type: 'text', id: 'setupGrid', value: choice.grid, maxlength: '6', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. IO85', style: 'text-transform:uppercase' });
                 const sync = () => { const n = wrap.querySelector('#setupNext'); if (n) n.disabled = !canAdvance(step, choice); };
-                call.addEventListener('input', () => { choice.callsign = call.value; sync(); });
-                grid.addEventListener('input', () => { choice.grid = grid.value; sync(); });
+                call.addEventListener('input', () => { choice.callsign = call.value; clearError(); sync(); });
+                grid.addEventListener('input', () => { choice.grid = grid.value; clearError(); sync(); });
                 return [
                     el('p', { text: 'Both are optional. The DX cluster logs you in with your callsign; the Spot Map, Callsign Lookup and Rotator pages use your grid square for distances and beam headings.' }),
                     el('div', { class: 'field' }, el('label', { for: 'setupCallsign', text: 'Your callsign' }), call),
