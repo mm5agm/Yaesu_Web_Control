@@ -31,7 +31,7 @@ const MAX_RENDERED = 20000;   // characters kept in the pane
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
 import { renderInto } from './cw-tokens.js';
-import { sendCallToLogger, loggerCallsignEnabled } from '/js/loggers/logger-callsign.js';
+import { sendCallToLogger, loggerCallsignEnabled } from '../loggers/logger-callsign.js';
 
 export class CwReaderPanel {
     constructor() {
