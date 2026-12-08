@@ -419,6 +419,26 @@ namespace Yaesu_Web_Control.Pages
                     _ = _radioInitializationService.InitializeRadioAsync();
                 }
 
+                // Decide whether a restart is needed BEFORE handling any SDR
+                // worker restart failure so a simultaneous radio-model, address,
+                // or port change still surfaces the restart-required banner even
+                // if the SDR restart fails or rolls back.
+                var reasons = new List<string>();
+                if (!string.Equals(oldRadioModel, current.RadioModel, StringComparison.Ordinal))
+                    reasons.Add($"radio model ({oldRadioModel} → {current.RadioModel})");
+                if (!string.Equals(oldWebAddress, current.WebAddress, StringComparison.Ordinal))
+                    reasons.Add($"web server address ({oldWebAddress} → {current.WebAddress})");
+                if (oldHttpPort != current.HttpPort)
+                    reasons.Add($"HTTP port ({oldHttpPort} → {current.HttpPort})");
+                if (oldHttpsEnabled != current.HttpsEnabled || oldHttpsPort != current.HttpsPort)
+                    reasons.Add("HTTPS settings");
+                if (reasons.Count > 0)
+                {
+                    RestartRequiredReason = string.Join(" and ", reasons);
+                }
+
+                StatusMessage = "✓ Settings saved successfully.";
+
                 // If any SDR-related setting changed, ask SdrManager to restart its
                 // worker(s) so the new configuration takes effect immediately.
                 // Without this, adding/removing/changing an SDR would silently
@@ -441,43 +461,28 @@ namespace Yaesu_Web_Control.Pages
                 {
 #if WINDOWS
                     _logger.LogInformation("Settings: SDR settings changed — restarting SdrManager workers");
-                    string? sdrError = await ApplySdrRestartOrRollbackAsync(
+                    var sdrOutcome = await ApplySdrRestartOrRollbackAsync(
                         _sdrManager, _settingsService, current, oldSdr, sdrChangedA, sdrChangedB);
-                    if (sdrError is not null)
+                    if (sdrOutcome.Error is not null)
                     {
-                        oldSdr.Restore(Settings);
-                        Settings.SdrSampleRateHz = Settings.SdrSampleRateHzA;
-                        StatusMessage = $"❌ SDR settings were not applied: {sdrError} Previous SDR settings restored.";
-                        ModelState.AddModelError(string.Empty, $"SDR settings were not applied: {sdrError}");
-                        DetectedSdrplayInstallPath = SdrplayDllResolver.DetectInstallDir();
-                        NetworkAddresses = GetLocalIPAddresses();
-                        return Page();
+                        if (sdrOutcome.RolledBack)
+                        {
+                            oldSdr.Restore(Settings);
+                            Settings.SdrSampleRateHz = Settings.SdrSampleRateHzA;
+                            StatusMessage = $"❌ SDR settings were not applied: {sdrOutcome.Error} Previous SDR settings restored.";
+                            ModelState.AddModelError(string.Empty, $"SDR settings were not applied: {sdrOutcome.Error}");
+                            DetectedSdrplayInstallPath = SdrplayDllResolver.DetectInstallDir();
+                            NetworkAddresses = GetLocalIPAddresses();
+                            return Page();
+                        }
+
+                        // Device is unplugged or the SDR service is not running: keep the saved
+                        // selection so the worker can start automatically once it appears.
+                        StatusMessage = $"⚠️ Settings saved, but the SDR could not start right now: {sdrOutcome.Error} It will start automatically when the device is connected.";
                     }
 #else
                     _logger.LogInformation("Settings: SDR settings changed — ignored on this host (SDR not available)");
 #endif
-                }
-
-                StatusMessage = "✓ Settings saved successfully.";
-
-                // Decide whether a restart is needed. Backend services re-read
-                // settings from disk on each request, so most field changes
-                // are picked up immediately — but a radio-model change can
-                // leave stale state in any browser tab opened before the
-                // change, and a WebAddress change requires Kestrel to rebind.
-                // A full app restart resets everything unambiguously.
-                var reasons = new List<string>();
-                if (!string.Equals(oldRadioModel, current.RadioModel, StringComparison.Ordinal))
-                    reasons.Add($"radio model ({oldRadioModel} → {current.RadioModel})");
-                if (!string.Equals(oldWebAddress, current.WebAddress, StringComparison.Ordinal))
-                    reasons.Add($"web server address ({oldWebAddress} → {current.WebAddress})");
-                if (oldHttpPort != current.HttpPort)
-                    reasons.Add($"HTTP port ({oldHttpPort} → {current.HttpPort})");
-                if (oldHttpsEnabled != current.HttpsEnabled || oldHttpsPort != current.HttpsPort)
-                    reasons.Add("HTTPS settings");
-                if (reasons.Count > 0)
-                {
-                    RestartRequiredReason = string.Join(" and ", reasons);
                 }
 
                 _logger.LogInformation(
@@ -642,7 +647,24 @@ namespace Yaesu_Web_Control.Pages
             }
         }
 
-        internal static async Task<string?> ApplySdrRestartOrRollbackAsync(
+        internal readonly record struct SdrApplyOutcome(string? Error, bool RolledBack);
+
+        /// <summary>
+        /// True when a worker startup failure is because the SDR hardware is unplugged
+        /// or the SDRplay API service is stopped, rather than an invalid setting.
+        /// In that case Settings keeps the saved choice with a warning so the worker
+        /// starts automatically once the device appears.
+        /// </summary>
+        internal static bool IsMissingDeviceError(string error) =>
+               error.Contains("not found", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("Check it is connected", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("sdrplay_api_Open", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("could not open device", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("not installed", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("not running", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("no devices", StringComparison.OrdinalIgnoreCase);
+
+        internal static async Task<SdrApplyOutcome> ApplySdrRestartOrRollbackAsync(
             Yaesu_Web_Control.Services.Sdr.SdrManager sdrManager,
             ISettingsService settingsService,
             ApplicationSettings saved,
@@ -655,13 +677,16 @@ namespace Yaesu_Web_Control.Pages
             if (changedB) tasks.Add(sdrManager.RestartAndWaitAsync("B"));
             var outcomes = await Task.WhenAll(tasks);
             string? error = outcomes.FirstOrDefault(e => e is not null);
-            if (error is null) return null;
+            if (error is null) return new SdrApplyOutcome(null, RolledBack: false);
+
+            if (IsMissingDeviceError(error))
+                return new SdrApplyOutcome(error, RolledBack: false);
 
             previous.Restore(saved);
             await settingsService.SaveSettingsAsync(saved);
             if (changedA) sdrManager.RequestRestart("A");
             if (changedB) sdrManager.RequestRestart("B");
-            return error;
+            return new SdrApplyOutcome(error, RolledBack: true);
         }
 
         private static string NormalizeTxToggleKey(string? key)
