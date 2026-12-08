@@ -16,7 +16,7 @@
 
 import { SpectrumView } from './spectrum-view.js';
 import { axisLabels, dialPercent, formatFrequency, holdView, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt } from './panel-math.js';
-import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
+import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 function h(tag, cls, text) {
     const el = document.createElement(tag);
