@@ -26,8 +26,8 @@ import {
 import { mountPanelWindows } from './panel-windows.js';
 import { freqDigits, wheelDigits } from './freq-digits.js';
 import { turnable } from './turnable.js';
-import { PopoutHost } from '/js/popout/popout.js';
-import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
+import { PopoutHost } from '../popout/popout.js';
+import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 const DESIGN_WIDTH = 1600;
 const SIZES = ['fit', '50', '67', '75', '90', '100', '110', '125', '150'];

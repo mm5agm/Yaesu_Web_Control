@@ -15,7 +15,7 @@
 // app's own and is passed in too. A row click also sends the spot's call to
 // the logger (Log4OM's callsign box) when the app has that switched on.
 
-import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
+import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 const LS_KEY     = 'dxSpotsPanel';
 const AGE_MAX_MS = 15 * 60 * 1000;   // matches DxSpotAgeMinutes default
