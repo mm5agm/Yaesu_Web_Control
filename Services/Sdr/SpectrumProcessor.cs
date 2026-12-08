@@ -60,6 +60,9 @@ namespace Yaesu_Web_Control.Services.Sdr
         private SpectrumWindowKind _windowFor;
         private int _windowSize;
 
+        /// <summary>Spurs removed from the displayed spectrum; the caller's IQ is not edited.</summary>
+        public SpurFilter? Spurs { get; set; }
+
         /// <summary>
         /// Run one IQ window through DC blocker, window and FFT, and add its
         /// power to the average.
@@ -67,7 +70,11 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// <param name="iqSamples">(I, Q) interleaved floats, length ≥ fftSize × 2.</param>
         /// <param name="fftSize">Power of two.</param>
         /// <param name="dtSeconds">How far this frame advances the stream: the hop, divided by the sample rate.</param>
-        public void AddFrame(float[] iqSamples, int fftSize, double dtSeconds)
+        /// <param name="startSample">Index in the stream of the frame's first sample (reserved).</param>
+        /// <param name="visibleLoHz">Lower edge of what is shown, from the tuned centre (spur filtering only).</param>
+        /// <param name="visibleHiHz">Upper edge.</param>
+        public void AddFrame(float[] iqSamples, int fftSize, double dtSeconds, long startSample = 0,
+                             double visibleLoHz = double.NegativeInfinity, double visibleHiHz = double.PositiveInfinity)
         {
             var kind = _windowKind;
             if (_window is null || _windowSize != fftSize || _windowFor != kind)
@@ -166,6 +173,10 @@ namespace Yaesu_Web_Control.Services.Sdr
 
             fft.ForwardPermuted(re, im);
 
+            var spurs = Spurs;
+            if (spurs is { Active: true })
+                spurs.SuppressSpectrum(re, im, fftSize, kind, visibleLoHz, visibleHiHz);
+
             // FFT-shifted power.
             float invN2 = 1.0f / ((float)fftSize * fftSize);
             int half = fftSize / 2;
@@ -241,6 +252,5 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// <summary>Drop the average. Call after a settings change that moves the
         /// scale so the old levels don't bleed into the new trace. Safe from any thread.</summary>
         public void ResetSmoothing() => _averager.Reset();
-
     }
 }

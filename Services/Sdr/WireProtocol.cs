@@ -56,6 +56,10 @@
 //   FftSettings (type 0x07)
 //     [int32] window (SpectrumWindowKind)   [int32] averageMs 0..5000             (BE)
 //
+//   SpurSettings (type 0x08)
+//     [uint16 BE] sdrProfileCount   sdrProfileCount x ([uint16 BE] utf8Len, utf8 profileId)
+//     [uint16 BE] lineCount         lineCount x ([int64] Hz at SDR input, [byte] SpurKind)
+//
 //   CorrectionSettings (type 0x0A)
 //     [byte] dcEnable   [byte] iqEnable   [byte] dcCal 0..3
 //
@@ -79,6 +83,7 @@ public enum MessageType : byte
     ViewWindow    = 0x05,
     GainSettings  = 0x06,
     FftSettings   = 0x07,
+    SpurSettings  = 0x08,
     DeviceInfo    = 0x09,   // worker -> main: what the device is doing, JSON
     CorrectionSettings = 0x0A,   // main -> worker: DC offset / IQ imbalance correction
     ApplyResult   = 0x0B,   // worker -> main: "gain|" or "correction|" followed by the refusal, if any
@@ -127,6 +132,8 @@ public readonly record struct CorrectionSettingsPayload(bool DcEnable, bool IqEn
 /// </summary>
 public readonly record struct DspSettingsPayload(float GainLinear, float DbFloor, float DbCeiling);
 
+public sealed record SpurSettingsPayload(string[] SdrProfileIds, SpurModel.RfLine[] Lines);
+
 /// <summary>Payload of a ViewWindow message: the slice of the stream to send.</summary>
 public readonly record struct ViewWindowPayload(long CentreHz, long SpanHz);
 
@@ -152,8 +159,8 @@ public sealed class FrameWriter
     }
 
     private readonly NetworkStream _stream;
-    private readonly byte[] _headerBuf = new byte[5];
-    // Reusable buffer for spectrum frames (zero per-frame LOH allocations).
+    // Reusable buffer for spectrum frames (resized only when bin count grows;
+    // accessed exclusively under _gate so zero per-frame LOH allocations occur).
     private byte[] _spectrumBuf = Array.Empty<byte>();
 
     // Several senders share the stream; serialise writes to keep the framing.
@@ -196,6 +203,10 @@ public sealed class FrameWriter
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// Compact spectrum frame: int16 LE tenths of a dB (half the IPC size of float32,
+    /// matching SignalR/WebSocket wire precision and avoiding per-frame LOH allocations).
+    /// </summary>
     public async Task WriteSpectrum16Async(
         ulong sequence, long centreHz, long spanHz, ReadOnlyMemory<short> binsTenthsDb, CancellationToken ct)
     {
@@ -298,6 +309,36 @@ public sealed class FrameWriter
         await SendAsync(buf, ct).ConfigureAwait(false);
     }
 
+    public async Task WriteSpurSettingsAsync(SpurSettingsPayload s, CancellationToken ct)
+    {
+        var ids = s.SdrProfileIds ?? Array.Empty<string>();
+        var idBytes = new byte[ids.Length][];
+        int idsPayloadLen = 2;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            idBytes[i] = Encoding.UTF8.GetBytes(ids[i] ?? string.Empty);
+            idsPayloadLen += 2 + idBytes[i].Length;
+        }
+        int payloadLen = idsPayloadLen + 2 + s.Lines.Length * 9;
+        var buf = new byte[5 + payloadLen];
+        BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(0, 4), (uint)payloadLen);
+        buf[4] = (byte)MessageType.SpurSettings;
+        int o = 5;
+        BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(o, 2), (ushort)ids.Length); o += 2;
+        for (int i = 0; i < idBytes.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(o, 2), (ushort)idBytes[i].Length); o += 2;
+            idBytes[i].CopyTo(buf, o); o += idBytes[i].Length;
+        }
+        BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(o, 2), (ushort)s.Lines.Length); o += 2;
+        foreach (var l in s.Lines)
+        {
+            BinaryPrimitives.WriteInt64BigEndian(buf.AsSpan(o, 8), l.Hz); o += 8;
+            buf[o++] = (byte)l.Kind;
+        }
+        await SendAsync(buf, ct).ConfigureAwait(false);
+    }
+
     private Task WriteStringMessageAsync(MessageType type, string text, CancellationToken ct)
     {
         byte[] payload = Encoding.UTF8.GetBytes(text);
@@ -334,6 +375,7 @@ public sealed class ControlReader
     public event Action<GainSettingsPayload>? GainSettingsReceived;
     public event Action<FftSettingsPayload>?  FftSettingsReceived;
     public event Action<CorrectionSettingsPayload>? CorrectionSettingsReceived;
+    public event Action<SpurSettingsPayload>? SpurSettingsReceived;
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -381,6 +423,36 @@ public sealed class ControlReader
                     Window:    BinaryPrimitives.ReadInt32BigEndian(payload.AsSpan(0, 4)),
                     AverageMs: BinaryPrimitives.ReadInt32BigEndian(payload.AsSpan(4, 4)));
                 if (f.IsValid) FftSettingsReceived?.Invoke(f);
+            }
+            else if (type == MessageType.SpurSettings && payloadLen >= 4)
+            {
+                int o = 0;
+                int idCount = BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(o, 2)); o += 2;
+                var ids = new string[idCount];
+                bool ok = true;
+                for (int i = 0; i < idCount; i++)
+                {
+                    if (o + 2 > payloadLen) { ok = false; break; }
+                    int len = BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(o, 2)); o += 2;
+                    if (o + len > payloadLen) { ok = false; break; }
+                    ids[i] = Encoding.UTF8.GetString(payload, o, len); o += len;
+                }
+                if (ok && o + 2 <= payloadLen)
+                {
+                    int n = BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(o, 2)); o += 2;
+                    if (o + n * 9 == payloadLen)
+                    {
+                        var lines = new SpurModel.RfLine[n];
+                        for (int i = 0; i < n; i++)
+                        {
+                            lines[i] = new SpurModel.RfLine(
+                                BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(o, 8)),
+                                (RadioWebControl.Core.Services.Spectrum.SpurKind)payload[o + 8]);
+                            o += 9;
+                        }
+                        SpurSettingsReceived?.Invoke(new SpurSettingsPayload(ids, lines));
+                    }
+                }
             }
             // Unknown types are silently dropped — the length prefix means we
             // already consumed the right number of payload bytes.

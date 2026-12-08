@@ -49,6 +49,22 @@ namespace Yaesu_Web_Control.Pages
         /// </summary>
         public int CurrentRunningPort => _portInfo.Port;
 
+        public IReadOnlyList<Yaesu_Web_Control.Services.Sdr.SpurProfileDefinition> AvailableSdrSpurProfiles { get; private set; }
+            = Array.Empty<Yaesu_Web_Control.Services.Sdr.SpurProfileDefinition>();
+        public IReadOnlyList<Yaesu_Web_Control.Services.Sdr.SpurProfileDefinition> AvailableRadioSpurProfiles { get; private set; }
+            = Array.Empty<Yaesu_Web_Control.Services.Sdr.SpurProfileDefinition>();
+        public IReadOnlyList<Yaesu_Web_Control.Services.Sdr.InvalidSpurProfile> InvalidSpurProfiles { get; private set; }
+            = Array.Empty<Yaesu_Web_Control.Services.Sdr.InvalidSpurProfile>();
+
+        private void LoadSpurProfileLists()
+        {
+            var store = new Yaesu_Web_Control.Services.Sdr.SpurProfileStore();
+            var all = store.GetAll();
+            AvailableSdrSpurProfiles   = all.Where(p => p.ParsedScope == Yaesu_Web_Control.Services.Sdr.SpurProfileScope.Sdr).ToList();
+            AvailableRadioSpurProfiles = all.Where(p => p.ParsedScope == Yaesu_Web_Control.Services.Sdr.SpurProfileScope.Radio).ToList();
+            InvalidSpurProfiles        = store.GetInvalid();
+        }
+
         [BindProperty]
         public ApplicationSettings Settings { get; set; } = new();
 
@@ -126,6 +142,7 @@ namespace Yaesu_Web_Control.Pages
 
         public async Task<IActionResult> OnGetAsync()
         {
+            LoadSpurProfileLists();
             Settings = await _settingsService.GetSettingsAsync();
             Settings.BandPlan = Settings.BandPlan switch { "UK" => "Region1", "USA" => "Region2", var v => v };
             Settings.TxToggleKey = NormalizeTxToggleKey(Settings.TxToggleKey);
@@ -154,6 +171,7 @@ namespace Yaesu_Web_Control.Pages
 
         public async Task<IActionResult> OnPostAsync()
         {
+            LoadSpurProfileLists();
             // SdrDeviceKeyA / SdrDeviceKeyB are intentionally allowed to be empty
             // (empty = no SDR configured for that VFO). Must be removed BEFORE
             // ModelState.IsValid is checked, because the implicit [Required] from
@@ -334,6 +352,10 @@ namespace Yaesu_Web_Control.Pages
                     Settings.SdrSampleRateHz, current.SdrSampleRateHzA, current.SdrSampleRateHzB);
                 current.SdrSampleRateHz   = 0;             // legacy field — kept zero in v2.3.0+ files
                 current.SdrFftSize        = Yaesu_Web_Control.Services.Sdr.SpectrumSpanPlan.IsValidWideFftSize(Settings.SdrFftSize) ? Settings.SdrFftSize : current.SdrFftSize;
+                current.SdrSpurSdrProfilesA   = (Settings.SdrSpurSdrProfilesA   ?? new()).Where(Yaesu_Web_Control.Services.Sdr.SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                current.SdrSpurSdrProfilesB   = (Settings.SdrSpurSdrProfilesB   ?? new()).Where(Yaesu_Web_Control.Services.Sdr.SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                current.SdrSpurRadioProfilesA = (Settings.SdrSpurRadioProfilesA ?? new()).Where(Yaesu_Web_Control.Services.Sdr.SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                current.SdrSpurRadioProfilesB = (Settings.SdrSpurRadioProfilesB ?? new()).Where(Yaesu_Web_Control.Services.Sdr.SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 current.BandPlan          = Settings.BandPlan;
                 current.AutoModeChangeOnTune = Settings.AutoModeChangeOnTune;
                 // MP comes fully loaded; the others have standard filters plus
@@ -509,6 +531,10 @@ namespace Yaesu_Web_Control.Pages
                     _logger.LogInformation("Settings: SDR settings changed — ignored on this host (SDR not available)");
 #endif
                 }
+
+#if WINDOWS
+                _ = _sdrManager.RefreshSpurSettingsAsync();
+#endif
 
                 _logger.LogInformation(
                     "Settings updated: RadioModel={RadioModel}, SerialPort={SerialPort}, BaudRate={BaudRate}, WebAddress={WebAddress}",

@@ -1919,6 +1919,19 @@ Each spectrum drawn from an SDR has an **RX** button, in every view. It opens a 
 
 A setting the SDRplay API refuses is not saved: the panel shows the error and goes back to the value in use.
 
+#### Spur suppression
+
+Receivers and radios put a few lines of their own into the spectrum. **Settings → Spur suppression profiles (display only)** removes known ones. Each VFO has a list of **SDR** profiles and a list of **Radio** profiles; tick the ones that match your equipment. None is ticked by default. Only the picture changes: the raw samples are untouched.
+
+Two profiles come with YWC:
+
+- **RSP1B (`sdrplay-rsp1b`)** — the RSP1B's 72 MHz clock harmonic and its image at the 1M, 2M, 6M, 8M and 10M spans. Three tuning-dependent lines (`4fc - 208 MHz` in low-IF at the 1M and 2M spans, `3fc - 138 MHz` in low-IF at the 2M span, and `4fc - 208.2 MHz` in low-IF at the 500k span only) are offered when the SDR is tuned between 69.35 and 69.55 MHz, and one in zero-IF (`8fc - 464 MHz`, 2 MHz ADC) at the 1M and 2M spans between 66.24 and 66.36 MHz. Measured on an RSP1B; leave it off for other receivers.
+- **FT-991A (`yaesu-ft991a`)** — for an FT-991A with the SDR on its 69.450 MHz IF: the FM second local oscillator (69.000 MHz, present in every mode), and the first local oscillator, which moves with the VFO and is on screen only when the VFO is below about half the span. The second of these is removed in USB, LSB, DATA-U, CW, AM, FM and C4FM. Its position follows the radio's mode, IF SHIFT and menu 064; the **IF OUT offsets** in Settings correct the display and do not move it.
+
+**Your own profiles.** A profile is a small JSON file that lists lines: a fixed RF or baseband frequency, a mixing product `a × tuned frequency + b`, an I/Q image, or a radio's local oscillator, each with the span, IF, tuned range or mode it applies to. **Export** a built-in profile to get a template, edit it, and use **Import profile JSON**. YWC keeps them in `%APPDATA%\MM5AGM\Yaesu Web Control\spur-profiles` (one file per profile, at most 64 profiles of 64 KB). A file with an error is skipped and the reason is listed under the profiles, an unknown field counts as an error so that a misspelt name is reported instead of ignored, and a change takes effect at once, without a restart.
+
+A line is removed only while it is there: where nothing stands out from the noise at the line, the picture is left alone, and on the longest FFTs, which search more bins, a line has to stand out further before it is taken out. A real signal exactly on one of these lines is removed with it. A strong line may be reduced rather than gone: on an FT-991A with an RSP1B, in DATA-U and LSB, the first-oscillator line fell by 35 to 41 dB and could still be seen. After you retune or change mode a line can show again for a moment while it is found.
+
 #### Free the SDR when the last browser closes
 
 YWC normally keeps the SDR open for as long as YWC itself is running, whether or not a browser is showing the spectrum. That suits most stations, but it means no other SDR program can open the device while YWC is up. Tick **Free the SDR when the last browser closes** (Settings, SDR section; off by default) and YWC lets go of the SDR 3 seconds after the last browser tab or pop-out closes, then opens it again as soon as a browser comes back. The 3 seconds is there so that moving between YWC's own pages doesn't restart the SDR. The panel takes a few seconds to come back when you reopen the browser, just as it does at startup.

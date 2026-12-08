@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "id": "sdrplay-rsp1b",
+  "name": "SDRplay RSP1B (Built-in)",
+  "scope": "sdr",
+  "description": "Measured on RSP1B (direct 50-ohm termination and 69.450 MHz IF tap): 72 MHz clock 3rd harmonic, IQ image, ZIF 66.3 MHz mix line (zero-IF at 2 MS/s ADC, 1/2 MS/s effective), and low-IF lines measured at tuning 69.35-69.55 MHz (IF 2048 kHz / 8 MS/s ADC at 1/2 MS/s for 4fc-208M and 2 MS/s for 3fc-138M; IF 450 kHz / 2 MS/s ADC at 500 kS/s only).",
+  "match": {
+    "deviceLabelContains": "RSP1B"
+  },
+  "rules": [
+    {
+      "id": "clock-72m",
+      "type": "rfFixed",
+      "freqHz": 72000000,
+      "kind": "tone",
+      "when": {
+        "effectiveSampleRatesHz": [1000000, 2000000, 6000000, 8000000, 10000000]
+      }
+    },
+    {
+      "id": "clock-72m-image",
+      "type": "iqImage",
+      "sourceRfHz": 72000000,
+      "kind": "replace",
+      "when": {
+        "effectiveSampleRatesHz": [1000000, 2000000, 6000000, 8000000, 10000000]
+      }
+    },
+    {
+      "id": "zif-mix-8fc",
+      "type": "linearMix",
+      "a": 8.0,
+      "bHz": -464000000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [0],
+        "hardwareAdcRatesHz": [2000000],
+        "effectiveSampleRatesHz": [1000000, 2000000],
+        "tuneMinHz": 66240000,
+        "tuneMaxHz": 66360000
+      }
+    },
+    {
+      "id": "lif2048-4fc",
+      "type": "linearMix",
+      "a": 4.0,
+      "bHz": -208000000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [2048],
+        "hardwareAdcRatesHz": [8000000],
+        "effectiveSampleRatesHz": [1000000, 2000000],
+        "tuneMinHz": 69350000,
+        "tuneMaxHz": 69550000
+      }
+    },
+    {
+      "id": "lif2048-3fc",
+      "type": "linearMix",
+      "a": 3.0,
+      "bHz": -138000000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [2048],
+        "hardwareAdcRatesHz": [8000000],
+        "effectiveSampleRatesHz": [2000000],
+        "tuneMinHz": 69350000,
+        "tuneMaxHz": 69550000
+      }
+    },
+    {
+      "id": "lif450-4fc",
+      "type": "linearMix",
+      "a": 4.0,
+      "bHz": -208200000,
+      "kind": "tone",
+      "when": {
+        "ifKHz": [450],
+        "hardwareAdcRatesHz": [2000000],
+        "effectiveSampleRatesHz": [500000],
+        "tuneMinHz": 69350000,
+        "tuneMaxHz": 69550000
+      }
+    }
+  ]
+}

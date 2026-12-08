@@ -341,6 +341,124 @@ namespace Yaesu_Web_Control.Controllers
             return tcs.Task;
         }
 
+        // GET  /api/sdr/spur
+        // POST /api/sdr/spur/{vfo}   { sdrProfiles?, radioProfiles? }   (omitted = unchanged)
+
+        public class SpurRequest
+        {
+            public List<string>? SdrProfiles   { get; set; }
+            public List<string>? RadioProfiles { get; set; }
+        }
+
+        [HttpGet("spur")]
+        public IActionResult GetSpur()
+        {
+            var s = _settings.GetCachedSettings();
+            return Ok(new
+            {
+                a = new { sdrProfiles = s.SdrSpurSdrProfilesA, radioProfiles = s.SdrSpurRadioProfilesA },
+                b = new { sdrProfiles = s.SdrSpurSdrProfilesB, radioProfiles = s.SdrSpurRadioProfilesB },
+            });
+        }
+
+        [HttpPost("spur/{vfo}")]
+        public async Task<IActionResult> SetSpur(string vfo, [FromBody] SpurRequest req)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            if (req == null)          return BadRequest(new { error = "missing body" });
+
+            static List<string> CleanIds(List<string>? ids) =>
+                (ids ?? new List<string>())
+                    .Where(SpurProfileValidator.IsValidId)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+            var s = await _settings.GetSettingsAsync();
+            if (v == "B")
+            {
+                if (req.SdrProfiles   is not null) s.SdrSpurSdrProfilesB   = CleanIds(req.SdrProfiles);
+                if (req.RadioProfiles is not null) s.SdrSpurRadioProfilesB = CleanIds(req.RadioProfiles);
+            }
+            else
+            {
+                if (req.SdrProfiles   is not null) s.SdrSpurSdrProfilesA   = CleanIds(req.SdrProfiles);
+                if (req.RadioProfiles is not null) s.SdrSpurRadioProfilesA = CleanIds(req.RadioProfiles);
+            }
+            await _settings.SaveSettingsAsync(s);
+            await _sdrManager.RefreshSpurSettingsAsync();
+
+            return Ok(new
+            {
+                sdrProfiles   = v == "B" ? s.SdrSpurSdrProfilesB   : s.SdrSpurSdrProfilesA,
+                radioProfiles = v == "B" ? s.SdrSpurRadioProfilesB : s.SdrSpurRadioProfilesA,
+            });
+        }
+
+        [HttpGet("spur-profiles")]
+        public async Task<IActionResult> GetSpurProfiles()
+        {
+            // Re-read the folder only when a file changed (the list page polls this); running workers follow.
+            if (_sdrManager.SpurProfiles.ReloadIfChanged())
+                await _sdrManager.RefreshSpurSettingsAsync(forcePush: true);
+            var profiles = _sdrManager.SpurProfiles.GetAll().Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                scope = p.Scope.ToLowerInvariant(),
+                description = p.Description,
+                isBuiltIn = p.IsBuiltIn,
+                ruleCount = p.Rules.Count,
+            });
+            var invalid = _sdrManager.SpurProfiles.GetInvalid().Select(i => new { fileName = i.FileName, error = i.Error });
+            return Ok(new { profiles, invalid, directory = _sdrManager.SpurProfiles.CustomDirectory });
+        }
+
+        public class ImportSpurProfileRequest
+        {
+            public string? Json { get; set; }
+        }
+
+        [HttpPost("spur-profiles/import")]
+        [RequestSizeLimit(2 * SpurProfileValidator.MaxFileBytes)]   // the JSON is a string inside the body: room for escaping
+        public async Task<IActionResult> ImportSpurProfile([FromBody] ImportSpurProfileRequest req)
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.Json))
+                return BadRequest(new { error = "Profile JSON is required." });
+
+            if (!_sdrManager.SpurProfiles.TryImportCustom(req.Json, out var imported, out var error) || imported is null)
+                return BadRequest(new { error = error ?? "Invalid spur profile." });
+
+            await _sdrManager.RefreshSpurSettingsAsync(forcePush: true);
+            return Ok(new { id = imported.Id, name = imported.Name, scope = imported.Scope.ToLowerInvariant(), ruleCount = imported.Rules.Count });
+        }
+
+        [HttpGet("spur-profiles/{id}/export")]
+        public IActionResult ExportSpurProfile(string id)
+        {
+            if (!SpurProfileValidator.IsValidId(id))
+                return BadRequest(new { error = "Invalid profile id." });
+            var profile = _sdrManager.SpurProfiles.TryGet(id);
+            if (profile is null)
+                return NotFound(new { error = "Profile not found." });
+            return File(System.Text.Encoding.UTF8.GetBytes(profile.RawJson), "application/json", $"{profile.Id}.json");
+        }
+
+        [HttpDelete("spur-profiles/{id}")]
+        public async Task<IActionResult> DeleteSpurProfile(string id)
+        {
+            if (!_sdrManager.SpurProfiles.TryDeleteCustom(id, out var error))
+                return BadRequest(new { error = error ?? "Could not delete profile." });
+
+            var s = await _settings.GetSettingsAsync();
+            s.SdrSpurSdrProfilesA.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+            s.SdrSpurSdrProfilesB.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+            s.SdrSpurRadioProfilesA.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+            s.SdrSpurRadioProfilesB.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+            await _settings.SaveSettingsAsync(s);
+            await _sdrManager.RefreshSpurSettingsAsync(forcePush: true);
+            return Ok(new { deleted = id });
+        }
         // ── Spectrum DSP knobs (Gain only, since the auto-floor port) ───────
         //
         // POST /api/sdr/dsp/{vfo}  body { gainLinear }
