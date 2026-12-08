@@ -57,6 +57,21 @@ public sealed class RigctldProtocolTests
         Assert.StartsWith("1800000.000000 30000000.000000 ", dump.Split('\n')[3]);
     }
 
+    // Hamlib mode bitmask must include PKTLSB (1<<10), PKTUSB (1<<11), and
+    // PKTFM (1<<12) so WSJT-X / Data-Pkt clients see packet modes in dump_caps.
+    [Fact]
+    public void DumpState_AdvertisesPacketModesInAllRxAndTxRanges()
+    {
+        const int pktMask = (1 << 10) | (1 << 11) | (1 << 12); // PKTLSB | PKTUSB | PKTFM
+        var lines = RigctldServer.GetDumpState().Split('\n');
+        foreach (int idx in new[] { 3, 4, 6, 7 })
+        {
+            var fields = lines[idx].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            int modeMask = Convert.ToInt32(fields[2], 16);
+            Assert.Equal(pktMask, modeMask & pktMask);
+        }
+    }
+
     [Fact]
     public void TakeLines_KeepsACommandSplitAcrossTwoReads()
     {
@@ -113,6 +128,9 @@ public sealed class RigctldProtocolTests
                 "get_vfo_info" => RigctldServer.VfoInfo(onB ? "14074000" : "7074000", "USB", false),
                 "get_split_vfo"=> "0\nVFOA",
                 "get_level"    => "-54",
+                "get_lock_mode"=> "0\nRPRT 0",
+                "set_lock_mode"=> "RPRT 0",
+                "chk_vfo"      => "0",
                 "set_freq"     => onB ? "RPRT -1" : "RPRT 0",
                 _              => "RPRT -1",
             });
@@ -133,6 +151,7 @@ public sealed class RigctldProtocolTests
     [InlineData(";s",                   "get_split_vfo:;Split: 0;TX VFO: VFOA;RPRT 0")]
     [InlineData(";l STRENGTH",          "get_level: STRENGTH;-54;RPRT 0")]
     [InlineData(";F 14074000",          "set_freq: 14074000;RPRT 0")]
+    [InlineData("+\\get_lock_mode",     "get_lock_mode:\nLocked: 0\nRPRT 0")]
     [InlineData(";t",                   "get_ptt:;RPRT -1")]
     [InlineData(";q",                   "RPRT 0")]
     public async Task ExtendedCommands_AreAnsweredInHamlibsFormat(string line, string expected)
@@ -143,6 +162,9 @@ public sealed class RigctldProtocolTests
     [InlineData("\\get_freq", "7074000")]
     [InlineData("V ?", "VFOA VFOB \nRPRT 0")]
     [InlineData("\\get_vfo_info VFOA", "7074000\nUSB\n0\n0\n0")]
+    [InlineData("\\get_lock_mode", "0\nRPRT 0")]
+    [InlineData("\\set_lock_mode 0", "RPRT 0")]
+    [InlineData("\\chk_vfo", "0")]
     [InlineData("s", "0\nVFOA")]
     public async Task PlainCommands_AreUnchanged(string line, string expected)
         => Assert.Equal(expected, await RigctldServer.AnswerLineAsync(line, FakeRig().Plain));
