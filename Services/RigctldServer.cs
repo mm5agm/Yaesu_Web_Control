@@ -350,6 +350,7 @@ namespace Yaesu_Web_Control.Services
             ["get_xit"]        = new[] { "XIT" },
             ["get_vfo_info"]   = new[] { "Freq", "Mode", "Width", "Split", "SatMode" },
             ["get_powerstat"]  = new[] { "Power Status" },
+            ["get_lock_mode"]  = new[] { "Locked" },
             ["get_info"]       = new[] { "Info" },
         };
 
@@ -459,7 +460,9 @@ namespace Yaesu_Web_Control.Services
                 "get_info"       => GetInfo(),
                 "set_band"       => Arg(0) is { } band ? await SetBandAsync(band, clientId) : "RPRT -1",
                 "get_powerstat"  => "1",
-                "chk_vfo"        => "CHKVFO 0",
+                "get_lock_mode"  => "0\nRPRT 0",
+                "set_lock_mode"  => "RPRT 0",
+                "chk_vfo"        => "0",
                 "dump_state"     => GetDumpState(),
                 _                => "RPRT -1"
             };
@@ -877,11 +880,12 @@ namespace Yaesu_Web_Control.Services
                 "0",            // protocol version
                 "2",            // rig model (2 = NET rigctl)
                 "0",            // ITU region
-                "1800000.000000 30000000.000000 0x1ff -1 -1 0x10000003 0x3",  // HF RX range
-                "50000000.000000 54000000.000000 0x1ff -1 -1 0x10000003 0x3", // 6m RX range
+                // Mode bitmask 0x1dff = 0x1ff (AM..RTTYR) | 0x400 (PKTLSB) | 0x800 (PKTUSB) | 0x1000 (PKTFM).
+                "1800000.000000 30000000.000000 0x1dff -1 -1 0x10000003 0x3",  // HF RX range
+                "50000000.000000 54000000.000000 0x1dff -1 -1 0x10000003 0x3", // 6m RX range
                 "0 0 0 0 0 0 0",  // end of RX ranges
-                "1800000.000000 30000000.000000 0x1ff 5 200 0x10000003 0x3",  // HF TX range
-                "50000000.000000 54000000.000000 0x1ff 5 100 0x10000003 0x3", // 6m TX range
+                "1800000.000000 30000000.000000 0x1dff 5 200 0x10000003 0x3",  // HF TX range
+                "50000000.000000 54000000.000000 0x1dff 5 100 0x10000003 0x3", // 6m TX range
                 "0 0 0 0 0 0 0",  // end of TX ranges
                 "0 0",          // end of tuning steps
                 "0 0",          // end of filters
