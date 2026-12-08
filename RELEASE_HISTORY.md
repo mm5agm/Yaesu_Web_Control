@@ -12,6 +12,25 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre16 (pre-release)
+
+*A faster, more accurate SDR spectrum with two wider spans, receiver settings and spur removal, contributed by krisfail. Everything in v2.5.7-pre15 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**SDR spectrum, for testing** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- **More accurate noise floor.** Averaging is now done on power, so the floor no longer reads about 2.5 dB low. **Average ms** (default 100) sets how much it is smoothed.
+- **Much lower CPU.** A faster FFT, with a choice of window: Hann (the default), Hamming or Blackman-Harris, which keeps a strong carrier from lifting the floor around it.
+- **Faster drawing.** The spectrum reaches the browser in a compact binary stream, and a page that is hidden gets no frames at all. Older browsers fall back to the previous route.
+- **5M and 8M spans** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#the-5-mhz-and-8-mhz-spans), and FFTs up to 65536 points (1.9 Hz per bin on the zoomed spans).
+- **RX button** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#receiver-settings--the-rx-button) on every SDR spectrum: gain mode (Guard, Fixed or AGC), IF gain reduction, LNA state and the SDRplay API's DC and IQ correction, plus the FFT window and length. A setting the receiver refuses is not saved and the panel goes back to the value in use.
+- **Spur suppression** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#spur-suppression) removes the receiver's and radio's own lines from the picture only. Profiles for the RSP1B and for an FT-991A on its IF come with YWC, ticked per VFO; none is ticked by default. You can add your own as JSON files.
+- Settings now keeps your SDR choice when the receiver is unplugged.
+- Please report how it looks on your receiver, and the CPU use before and after if you can.
+
+**Security:** Yaesu Web Control now refuses requests addressed to a host name it doesn't know, and requests from other web sites, to block DNS rebinding and cross-site attacks. Opening it by IP address, by this PC's name or by `localhost` works as before. If you use a DDNS name, a NAS name or a reverse proxy, add the name under **Settings, Network, Additional host names accepted** [§6.2](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#62-web-server-settings).
+
+**Fix:** closing Yaesu Web Control could show "Startup Error: A task was canceled". The voice keyer now always releases the radio on close, and a problem while closing is only logged.
+
 ## 2026-12-08 - v2.5.7-pre15 (pre-release)
 
 *N3FJP's Amateur Contact Log can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre14 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
