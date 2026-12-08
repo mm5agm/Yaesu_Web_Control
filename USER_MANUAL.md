@@ -3109,7 +3109,7 @@ HRD Logbook doesn't talk to the radio itself: it asks **HRD Rig Control**, throu
 
 **In Yaesu Web Control:** open **Settings**, then **Ham Radio Deluxe Logbook**. Tick **Turn on the port for HRD Logbook** and click **Save Settings**. The port is **7809**, Rig Control's own, unless you change it. It starts within a few seconds, with no restart. You can also tick it in the setup wizard, on the **A logging program** page.
 
-**In HRD:** close HRD Rig Control (it would take port 7809 first, and the YWC log then says the port is busy). Start Yaesu Web Control, then HRD Logbook. Logbook looks for Rig Control on this PC, at `localhost` port 7809, and finds Yaesu Web Control there.
+**In HRD:** close HRD Rig Control (it would take port 7809 first, and the YWC log then says the port is busy). Start Yaesu Web Control, then HRD Logbook. Logbook looks for Rig Control on this PC, at `localhost` port 7809, and finds Yaesu Web Control there. These are Logbook's defaults, on the **Connection** tab of its Radio pane settings (Address `localhost`, Port 7809, **Automatically connect** ticked). If Logbook doesn't connect, check those three.
 
 **What HRD Logbook can do through this port:**
 
