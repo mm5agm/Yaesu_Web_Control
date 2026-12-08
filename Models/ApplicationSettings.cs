@@ -282,6 +282,7 @@
         public long SdrIfFrequencyHzA { get; set; } = 0;
         public long SdrIfFrequencyHzB { get; set; } = 0;
 
+
         // Per-VFO frequency trim (added 2026-09-12). Added to where the SDR
         // is physically tuned and nowhere else: the frame centre, the zoom
         // crop and the browser axis all keep using the nominal frequency.
@@ -312,6 +313,22 @@
         //             this are pinned. Default -120 = full SDR range.
         //   HighDb  — display clamp upper bound (SDR Console "High"). Default
         //             0 = full SDR range.
+        // RSP gain per VFO: 0 guard, 1 fixed, 2 AGC (GainMode).
+        public int SdrGainModeA   { get; set; } = 0;
+        public int SdrGainModeB   { get; set; } = 0;
+        public int SdrGrDbA       { get; set; } = 40;
+        public int SdrGrDbB       { get; set; } = 40;
+        public int SdrLnaStateA   { get; set; } = 0;
+        public int SdrLnaStateB   { get; set; } = 0;
+
+        // SDRplay API DC / IQ correction and DC calibration mode per VFO.
+        public bool SdrDcEnableA  { get; set; } = true;
+        public bool SdrDcEnableB  { get; set; } = true;
+        public bool SdrIqEnableA  { get; set; } = true;
+        public bool SdrIqEnableB  { get; set; } = true;
+        public int  SdrDcCalA     { get; set; } = 3;
+        public int  SdrDcCalB     { get; set; } = 3;
+
         // Window: 0 Hann, 1 Hamming, 2 Blackman-Harris. Average time constant 0-5000 ms.
         public int SdrFftWindow  { get; set; } = 0;
         public int SdrAverageMs  { get; set; } = 100;

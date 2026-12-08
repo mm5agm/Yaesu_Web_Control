@@ -371,6 +371,177 @@ namespace Yaesu_Web_Control.Controllers
             public float DbCeiling  { get; set; } = WideDbCeiling;
         }
 
+        // GET/POST /api/sdr/gain/{vfo}   { mode: "guard"|"fixed"|"agc", grDb: 20-59, lnaState: 0-9 }
+
+        public class GainRequest
+        {
+            public string? Mode     { get; set; }
+            public int     GrDb     { get; set; } = GainSettingsPayload.Default.GrDb;
+            public int     LnaState { get; set; }
+        }
+
+        private static string ModeName(GainMode m) => m.ToString().ToLowerInvariant();
+
+        [HttpGet("gain/{vfo}")]
+        public async Task<IActionResult> GetGain(string vfo)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            var g = SdrManager.GainFor(v, await _settings.GetSettingsAsync());
+            return Ok(new { mode = ModeName(g.Mode), grDb = g.GrDb, lnaState = g.LnaState });
+        }
+
+        [HttpPost("gain/{vfo}")]
+        public async Task<IActionResult> SetGain(string vfo, [FromBody] GainRequest req)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            if (req == null)          return BadRequest(new { error = "missing body" });
+            if (!Enum.TryParse<GainMode>(req.Mode, ignoreCase: true, out var mode) || !Enum.IsDefined(mode))
+                return BadRequest(new { error = "mode must be 'guard', 'fixed' or 'agc'" });
+
+            var gain = new GainSettingsPayload(mode, req.GrDb, req.LnaState);
+            if (!gain.IsValid)
+                return BadRequest(new { error = $"grDb must be {GainSettingsPayload.MinGrDb}-{GainSettingsPayload.MaxGrDb} and lnaState 0-{GainSettingsPayload.MaxLnaState}" });
+
+            var settings = await _settings.GetSettingsAsync();
+            if (NotSdrplay(v, settings) is { } refusal) return refusal;
+            var (applied, error) = await _sdrManager.ApplyGainAsync(v, gain);
+            if (error != null) return Conflict(new { error });
+            return Ok(new { applied, mode = ModeName(mode), grDb = gain.GrDb, lnaState = gain.LnaState });
+        }
+
+        private IActionResult? NotSdrplay(string v, Models.ApplicationSettings s)
+        {
+            var key = v == "B" ? s.SdrDeviceKeyB : s.SdrDeviceKeyA;
+            return string.IsNullOrWhiteSpace(key) || SdrManager.IsSdrplay(key)
+                ? null : Conflict(new { error = "This setting is for SDRplay receivers only." });
+        }
+
+        // GET/POST /api/sdr/correction/{vfo}   { dcEnable, iqEnable, dcCal?: 0-3 }
+
+        public class CorrectionRequest
+        {
+            public bool DcEnable { get; set; } = true;
+            public bool IqEnable { get; set; } = true;
+            public int? DcCal    { get; set; }
+        }
+
+        [HttpGet("correction/{vfo}")]
+        public async Task<IActionResult> GetCorrection(string vfo)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            var c = SdrManager.CorrectionFor(v, await _settings.GetSettingsAsync());
+            return Ok(new { dcEnable = c.DcEnable, iqEnable = c.IqEnable, dcCal = c.DcCal });
+        }
+
+        [HttpPost("correction/{vfo}")]
+        public async Task<IActionResult> SetCorrection(string vfo, [FromBody] CorrectionRequest req)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            if (req == null)          return BadRequest(new { error = "missing body" });
+            var settings = await _settings.GetSettingsAsync();
+            var c = new CorrectionSettingsPayload(req.DcEnable, req.IqEnable, req.DcCal ?? SdrManager.CorrectionFor(v, settings).DcCal);
+            if (!c.IsValid) return BadRequest(new { error = $"dcCal must be 0-{CorrectionSettingsPayload.MaxDcCal}" });
+            if (NotSdrplay(v, settings) is { } refusal) return refusal;
+            var (applied, error) = await _sdrManager.ApplyCorrectionAsync(v, c);
+            if (error != null) return Conflict(new { error });
+            return Ok(new { applied, dcEnable = c.DcEnable, iqEnable = c.IqEnable, dcCal = c.DcCal });
+        }
+
+        // GET/POST/DELETE /api/sdr/tune/{vfo}   investigation override of the span's receiver settings,
+        // not saved: { ifMode: "lif"|"zif" } or { fsHz, ifKHz, bwKHz, decimation }.
+
+        public class TuneRequest
+        {
+            public string? IfMode     { get; set; }
+            public double  FsHz       { get; set; }
+            public int     IfKHz      { get; set; }
+            public int     BwKHz      { get; set; }
+            public int     Decimation { get; set; }
+        }
+
+        [HttpGet("tune/{vfo}")]
+        public IActionResult GetTune(string vfo)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            return Ok(new { tune = _sdrManager.TuneFor(v) });
+        }
+
+        [HttpPost("tune/{vfo}")]
+        public async Task<IActionResult> SetTune(string vfo, [FromBody] TuneRequest req)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            if (req == null)          return BadRequest(new { error = "missing body" });
+            var tune = new SdrTuneOverride(req.IfMode, req.FsHz, req.IfKHz, req.BwKHz, req.Decimation);
+            if (tune.Error() is { } invalid) return BadRequest(new { error = invalid });
+            var s = await _settings.GetSettingsAsync();
+            if (NotSdrplay(v, s) is { } refusal) return refusal;
+            double span = v == "B" ? s.SdrSampleRateHzB : s.SdrSampleRateHzA;
+            try { SdrplayDevice.PlanFor(SpectrumSpanPlan.For(span, s.SdrFftSize, 0).HardwareRateHz, tune); }
+            catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+            return await RetuneAsync(v, tune);
+        }
+
+        [HttpDelete("tune/{vfo}")]
+        public async Task<IActionResult> ClearTune(string vfo)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            return await RetuneAsync(v, null);
+        }
+
+        private async Task<IActionResult> RetuneAsync(string v, SdrTuneOverride? tune) =>
+            await _sdrManager.ApplyTuneAsync(v, tune) is { } error
+                ? Conflict(new { error })
+                : Ok(new { tune });
+
+        // GET /api/sdr/receiver/{vfo}   everything the receiver panel shows; device is null until the worker reports.
+
+        internal static bool HasReceiver(string? deviceKey) =>
+            !string.IsNullOrWhiteSpace(deviceKey) && !AccScope.IsAccKey(deviceKey) && !Ft710ScopeFrame.IsScopeKey(deviceKey);
+
+        [HttpGet("receiver/{vfo}")]
+        public async Task<IActionResult> GetReceiver(string vfo)
+        {
+            string v = (vfo ?? "").Trim().ToUpperInvariant();
+            if (v != "A" && v != "B") return BadRequest(new { error = "vfo must be 'a' or 'b'" });
+            var s = await _settings.GetSettingsAsync();
+            var g = SdrManager.GainFor(v, s);
+            var f = SdrManager.FftFor(s);
+            var corr = SdrManager.CorrectionFor(v, s);
+            object? device = null;
+            if (_sdrManager.DeviceInfo(v) is string json)
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    device = doc.RootElement.Clone();
+                }
+                catch (System.Text.Json.JsonException) { /* the worker's report is not JSON: show no device */ }
+            }
+            return Ok(new
+            {
+                vfo = v,
+                // No RX button for a VFO without an SDR.
+                sdr = v == "B" ? HasReceiver(s.SdrDeviceKeyB) : HasReceiver(s.SdrDeviceKeyA),
+                span = v == "B" ? s.SdrSampleRateHzB : s.SdrSampleRateHzA,
+                spans = SpectrumSpanPlan.ValidSpans,
+                // Gain, correction and device state exist for SDRplay receivers only.
+                sdrplay = SdrManager.IsSdrplay(v == "B" ? s.SdrDeviceKeyB : s.SdrDeviceKeyA),
+                refused = _sdrManager.Refusals(v),
+                tune = _sdrManager.TuneFor(v),
+                gain = new { mode = ModeName(g.Mode), grDb = g.GrDb, lnaState = g.LnaState },
+                correction = new { dcEnable = corr.DcEnable, iqEnable = corr.IqEnable, dcCal = corr.DcCal },
+                fft = new { window = WindowName(f.Window), averageMs = f.AverageMs, wideFftSize = s.SdrFftSize, zoomFftSize = SdrManager.ZoomFftSizeFor(s) },
+                device,
+            });
+        }
+
         // GET/POST /api/sdr/fft   { window: "hann"|"hamming"|"blackmanharris", averageMs: 0-5000, zoomFftSize: 4096-65536 }
         // zoomFftSize restarts the workers; the rest applies live.
 
@@ -409,19 +580,9 @@ namespace Yaesu_Web_Control.Controllers
             if (req.WideFftSize != 0 && !SpectrumSpanPlan.IsValidWideFftSize(req.WideFftSize))
                 return BadRequest(new { error = "wideFftSize must be a power of two from 512 to 65536" });
 
-            var settings   = await _settings.GetSettingsAsync();
-            bool zoomMoved = SdrManager.ZoomFftSizeFor(settings) != req.ZoomFftSize;
-            bool wideMoved = req.WideFftSize != 0 && settings.SdrFftSize != req.WideFftSize;
-            if (wideMoved) settings.SdrFftSize = req.WideFftSize;
-            settings.SdrFftWindow   = fft.Window;
-            settings.SdrAverageMs   = fft.AverageMs;
-            settings.SdrZoomFftSize = req.ZoomFftSize;
-            await _settings.SaveSettingsAsync(settings);
-
-            if (zoomMoved || wideMoved) _sdrManager.RequestRestart();   // the new length comes with the new workers
-            bool applied = await _sdrManager.TrySendFftSettingsAsync("A", fft);
-            applied     |= await _sdrManager.TrySendFftSettingsAsync("B", fft);
-            return Ok(new { applied, restarted = zoomMoved || wideMoved, wideFftSize = settings.SdrFftSize, window = WindowName(fft.Window), averageMs = fft.AverageMs, zoomFftSize = req.ZoomFftSize });
+            var (applied, restarted, wideFftSize, error) = await _sdrManager.ApplyFftAsync(fft, req.ZoomFftSize, req.WideFftSize);
+            if (error != null) return Conflict(new { error });
+            return Ok(new { applied, restarted, wideFftSize, window = WindowName(fft.Window), averageMs = fft.AverageMs, zoomFftSize = req.ZoomFftSize });
         }
 
         [HttpPost("dsp/{vfo}")]

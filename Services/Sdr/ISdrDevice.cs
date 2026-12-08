@@ -52,6 +52,18 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// <returns><c>true</c> if a frame was written; <c>false</c> on timeout or cancellation.</returns>
         ValueTask<bool> TryReadIqFrameAsync(float[] buffer, int timeoutMs, CancellationToken ct = default);
 
+        /// <summary>
+        /// Set the receiver gain, after <see cref="Configure"/>. Returns null when the device took it,
+        /// otherwise why not.
+        /// </summary>
+        string? ApplyGain(GainSettingsPayload gain) => "This SDR has no gain control in YWC.";
+
+        /// <summary>The API's DC / IQ corrections (SDRplay only); returns as <see cref="ApplyGain"/>.</summary>
+        string? ApplyCorrection(CorrectionSettingsPayload correction) => "This SDR has no correction control in YWC.";
+
+        /// <summary>Current device state as JSON, or null.</summary>
+        string? DescribeState() => null;
+
         /// <summary>Stop streaming and release hardware resources.  Safe to call multiple times.</summary>
         void Stop();
     }

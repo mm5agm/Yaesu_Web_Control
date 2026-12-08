@@ -1108,16 +1108,31 @@ try
                 : Results.Problem("Couldn't set the radio's scope span: the radio isn't connected or is busy.", statusCode: 503);
         }
 
+        var previousSpan = target == "A" ? s.SdrSampleRateHzA : s.SdrSampleRateHzB;
+
+        // Between two software-zoom spans the running worker is retasked
+        // in place without restarting or saving first; anything else changes
+        // the hardware rate and needs this VFO's worker respawned.
+        if (await sdr.TrySetSpanAsync(target, hz))
+        {
+            if (target == "A") s.SdrSampleRateHzA = hz;
+            else               s.SdrSampleRateHzB = hz;
+            await settings.SaveSettingsAsync(s);
+            return Results.Ok();
+        }
+
         if (target == "A") s.SdrSampleRateHzA = hz;
         else               s.SdrSampleRateHzB = hz;
         await settings.SaveSettingsAsync(s);
 
-        // Between two software-zoom spans the running worker is retasked
-        // in place; anything else changes the hardware rate and needs this
-        // VFO's worker respawned. The other VFO's worker is left alone.
-        if (!await sdr.TrySetSpanAsync(target, hz))
-            sdr.RequestRestart(target);
-        return Results.Ok();
+        if (await sdr.RestartAndWaitAsync(target) is not { } error)
+            return Results.Ok();
+        s = await settings.GetSettingsAsync();
+        if (target == "A") s.SdrSampleRateHzA = previousSpan;
+        else               s.SdrSampleRateHzB = previousSpan;
+        await settings.SaveSettingsAsync(s);
+        sdr.RequestRestart(target);
+        return Results.Conflict(error);
     });
 
     // The Refine slider on a panel showing the FTdx101's ACC scope: how much

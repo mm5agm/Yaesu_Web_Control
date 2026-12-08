@@ -687,7 +687,7 @@ The spectrum display is only visible if an SDR device has been configured in Set
 
 This panel is drawn by YWC from your SDR. It is not the radio's own scope, and nothing here changes what the radio is displaying. To drive the radio's screen instead — its span, waterfall or 3DSS, reference level — see §5.20. That needs no SDR at all, though seeing the radio's screen in the browser rather than looking at the rig needs the Radio Display capture hardware (§19).
 
-**Span buttons** — Click **1k**, **2k**, **5k**, **10k**, **20k**, **50k**, **100k**, **200k**, **500k**, **1M**, **2M**, **5M** or **8M** to change the visible bandwidth. These are the FTdx101's own scope spans plus 2, 5 and 8 MHz, so the browser and the front panel speak the same language. The display recentres on the VFO. From **100k** down the change is instant — the SDR keeps running and only the slice it sends changes (see §6.3 for how); from **200k** up the SDR is retuned, which pauses that panel for a few seconds. For CW, **20k** shows a whole sub-band with each station a few pixels wide and easy to click; **1k** and **2k** show one station as a broad hump, which is what the radio's own scope shows at those spans too — a keyed carrier is not a needle at 7.6 Hz per bin.
+**Span buttons** — Click **1k**, **2k**, **5k**, **10k**, **20k**, **50k**, **100k**, **200k**, **500k**, **1M**, **2M**, **5M** or **8M** to change the visible bandwidth. These are the FTdx101's own scope spans plus 2, 5 and 8 MHz, so the browser and the front panel speak the same language. The display recentres on the VFO. From **100k** down the change is instant — the SDR keeps running and only the slice it sends changes (see §6.3 for how); from **200k** up the SDR is retuned, which pauses that panel for a few seconds. For CW, **20k** shows a whole sub-band with each station a few pixels wide and easy to click; **1k** and **2k** show one station as a broad hump, which is what the radio's own scope shows at those spans too — a keyed carrier is not a needle at 7.6 Hz per bin. The **RX** button on the panel opens the SDR's receiver settings (see [§6.3](#63-sdr-spectrum-display)).
 
 **Passband** — tick the **Passband** box (beside the span buttons) to draw the receiver's IF passband as a shaded band on the trace, with the amber dial marker inside it. Its width and position follow the radio's IF Width and IF Shift, so it shows exactly which slice of the band you are listening to, and it moves as you change either control. On the FTdx101 the marker sits at the station's true frequency — see the note on where signals are drawn in §6.3. In **DATA-L** and **DATA-U** the radio centres its filter on the **DATA SHIFT (SSB)** menu (FUNC → RADIO SETTING → MODE PSK/DATA, 1500 Hz by default) rather than on 1500 Hz, so on the FTdx101 YWC reads that menu from the radio each time a VFO goes into DATA-L or DATA-U, and the trace, the shaded passband and the Filter Function Display follow it. If you change DATA SHIFT while you are in a DATA mode, switch mode away and back to pick it up. The setting is remembered per VFO across browser reloads.
 
@@ -1907,6 +1907,17 @@ The Settings page Sample Rate dropdown still exists but now acts as a "reset bot
 | 8M | 8 MS/s | 12 bit | zero | 8 MHz | 8 MS/s |
 
 The span is what is shown; the filter sets how much of it is received at full level.
+
+#### Receiver settings — the RX button
+
+Each spectrum drawn from an SDR has an **RX** button, in every view. It opens a small panel for that SDR. An ACC scope or FT-710 scope panel has no RX button. **Gain**, **Correction** and **Device** appear for SDRplay receivers only; the **FFT** settings work with any SDR. The IF mode is chosen from the span (table above).
+
+- **Gain** — **Mode**: **Guard** (the default) holds the gain and reduces it while the SDR reports an overload, then brings it back; **Fixed** never moves it; **AGC** hands the IF gain to the SDRplay API. **GR dB** is the IF gain reduction, 20 to 59 (default 40); in AGC it is where the AGC starts. **LNA state** is the front-end step, a number and not decibels (default 0); the highest state depends on the receiver and the frequency, and the slider stops there.
+- **Correction (API)** — the SDRplay API's own **DC offset** and **IQ imbalance** correction, both on by default.
+- **FFT (both SDRs)** — **Window** (Hann, the default; Hamming; Blackman-Harris, which keeps a strong carrier from lifting the floor around it) and **Average ms** (0 to 5000, default 100) apply at once. **Length >100k** is the same setting as **FFT Size** in Settings, and **Length ≤100k** is the FFT of the zoomed spans (default 16384, 7.6 Hz per bin; 65536 gives 1.9 Hz). Changing either length restarts the SDRs.
+- **Device** — **Accepted** lines are settings the SDRplay API took without an error; **Reported** is what the API itself reports (gain reductions, overload); **Measured** is counted by YWC (the sample rate arriving and the blocks dropped).
+
+A setting the SDRplay API refuses is not saved: the panel shows the error and goes back to the value in use.
 
 #### Free the SDR when the last browser closes
 

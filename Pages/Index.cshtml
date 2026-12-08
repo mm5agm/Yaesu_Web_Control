@@ -3881,6 +3881,12 @@
                 }));
                 ['A', 'B'].forEach(vfo => addSourceTo(document.querySelector(`.spectrum-title[data-vfo="${vfo}"]`), vfo));
             }).catch(err => console.warn('Refine:', err));
+            import('/js/sdr/sdr-receiver-controls.js').then(({ receiverButton }) => {
+                ['A', 'B'].forEach(vfo => {
+                    const hold = document.querySelector(`.spectrum-hold-btn[data-vfo="${vfo}"]`);
+                    if (hold) hold.parentNode.insertBefore(receiverButton(vfo, 'btn btn-outline-light btn-sm'), hold);
+                });
+            }).catch(err => console.warn('Receiver controls:', err));
 
             // Tuning step — how far one mouse-wheel notch on the spectrum moves
             // the dial (Bruce VK2RT, discussion #168: the old 1 kHz was hard-coded,

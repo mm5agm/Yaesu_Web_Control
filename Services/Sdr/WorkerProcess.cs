@@ -35,7 +35,8 @@ internal sealed class WorkerProcess : IDisposable
         int     fftSize,
         int     hopSize,
         long    viewCentreHz,
-        long    viewSpanHz)
+        long    viewSpanHz,
+        string  tune = "")
     {
         string exePath = LocateWorkerExe()
             ?? throw new FileNotFoundException(
@@ -63,6 +64,7 @@ internal sealed class WorkerProcess : IDisposable
         psi.ArgumentList.Add("--sample-rate");  psi.ArgumentList.Add(sampleRateHz.ToString(System.Globalization.CultureInfo.InvariantCulture));
         psi.ArgumentList.Add("--fft-size");     psi.ArgumentList.Add(fftSize.ToString());
         psi.ArgumentList.Add("--hop");          psi.ArgumentList.Add(hopSize.ToString());
+        if (tune.Length > 0) { psi.ArgumentList.Add("--tune"); psi.ArgumentList.Add(tune); }
         if (viewSpanHz > 0)
         {
             // Software-zoom span: the worker crops each FFT to this window

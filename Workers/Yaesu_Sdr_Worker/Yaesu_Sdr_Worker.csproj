@@ -37,6 +37,7 @@
   <ItemGroup>
     <Compile Include="..\..\Services\Sdr\ISdrDevice.cs"        Link="LinkedSdr\ISdrDevice.cs"        />
     <Compile Include="..\..\Services\Sdr\SdrDeviceInfo.cs"     Link="LinkedSdr\SdrDeviceInfo.cs"     />
+    <Compile Include="..\..\Services\Sdr\SdrReceiver.cs"       Link="LinkedSdr\SdrReceiver.cs"       />
     <Compile Include="..\..\Services\Sdr\SdrplayDevice.cs"     Link="LinkedSdr\SdrplayDevice.cs"     />
     <Compile Include="..\..\Services\Sdr\SdrplayDllResolver.cs" Link="LinkedSdr\SdrplayDllResolver.cs" />
     <Compile Include="..\..\Services\Sdr\OverloadGainPolicy.cs" Link="LinkedSdr\OverloadGainPolicy.cs" />
