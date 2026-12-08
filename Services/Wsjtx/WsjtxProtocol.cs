@@ -73,6 +73,7 @@ namespace Yaesu_Web_Control.Services.Wsjtx
         public const uint TypeQsoLogged = 5;
         public const uint TypeClose = 6;
         public const uint TypeHaltTx = 8;
+        public const uint TypeLoggedAdif = 12;
         public const uint TypeConfigure = 15;
 
         // "No change" values for Configure's numeric fields (quint32 max).
@@ -185,6 +186,25 @@ namespace Yaesu_Web_Control.Services.Wsjtx
                 string rcvd = ReadUtf8(span, ref offset) ?? "";
                 if (call.Length == 0) return null;
                 return new WsjtxQsoLogged(h.Id, call, grid, freq, mode, sent, rcvd);
+            }
+            catch (ArgumentOutOfRangeException) { return null; }
+            catch (IndexOutOfRangeException) { return null; }
+        }
+
+        /// <summary>
+        /// Logged ADIF (type 12): the QSO WSJT-X just logged, as ADIF text
+        /// (a short header, &lt;EOH&gt;, then the record ending &lt;EOR&gt;).
+        /// Sent with QSO Logged (type 5). Null if it isn't one, or is empty.
+        /// </summary>
+        public static string? TryParseLoggedAdif(byte[] data)
+        {
+            if (!TryReadHeader(data, out var h) || h.Type != TypeLoggedAdif) return null;
+            try
+            {
+                var span = data.AsSpan();
+                int offset = h.BodyOffset;
+                var adif = ReadUtf8(span, ref offset);
+                return string.IsNullOrWhiteSpace(adif) ? null : adif;
             }
             catch (ArgumentOutOfRangeException) { return null; }
             catch (IndexOutOfRangeException) { return null; }

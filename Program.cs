@@ -528,11 +528,13 @@ builder.Services.AddSingleton(_ =>
 // Rotator (core, GS-232): its COM port and baud rate in a file of their own.
 // Made on the first /api/rotator request, so no port is opened until the
 // Rotator page or a Turn rotator button asks. Disposed (port closed) at exit.
-builder.Services.AddSingleton(_ =>
+builder.Services.AddSingleton(sp =>
 {
     var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "rotator.json"));
-    var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Yaesu_Web_Control.Services.Rotator.SerialRotatorPort.Open);
+    var rotatorLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Yaesu_Web_Control.Rotator");
+    var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Yaesu_Web_Control.Services.Rotator.SerialRotatorPort.Open,
+        log: line => rotatorLog.LogInformation("{Line}", line));
     rotator.Start();
     return rotator;
 });
@@ -821,6 +823,9 @@ builder.Services.AddSingleton<MacSystemTrayService>();
 builder.Services.AddSingleton<AppExitService>();
 
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
+// Each QSO WSJT-X logs, passed on to loggers that can't hear WSJT-X
+// themselves because YWC holds its UDP port (the N3FJP link).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Wsjtx.WsjtxLoggedQsoFeed>();
 builder.Services.AddSingleton<WsjtxUdpService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WsjtxUdpService>());
 

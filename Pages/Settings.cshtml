@@ -2309,11 +2309,19 @@
                 Interface, TCP API Enabled</strong>, and leave N3FJP's own rig interface off (it would want the COM port).
             </p>
             <p class="form-text">
-                Frequency and mode only. Nothing from N3FJP can transmit: YWC only takes a frequency from it.
+                Nothing from N3FJP can transmit: YWC only takes a frequency from it.
             </p>
             <div class="mb-3 form-check form-switch">
                 <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogEnabled" />
                 <label class="form-check-label" asp-for="Settings.AcLogEnabled">Connect to N3FJP</label>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogSendWsjtxQsos" />
+                <label class="form-check-label" asp-for="Settings.AcLogSendWsjtxQsos">Send WSJT-X QSOs to N3FJP</label>
+                <div class="form-text">
+                    Each QSO WSJT-X logs goes into N3FJP's log too. YWC listens to WSJT-X, so N3FJP can't hear it itself.
+                    Untick it if JTAlert or GridTracker already logs your WSJT-X QSOs to N3FJP, or they'll go in twice.
+                </div>
             </div>
             <div class="mb-3">
                 <label asp-for="Settings.AcLogHost" class="form-label">N3FJP's address</label>

@@ -39,6 +39,10 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
+        // Keeps WSJT-X's set_mode PKTUSB from undoing the operator's CW/SSB
+        // after they tune away. See RigctldDataModeGuard.
+        private readonly RigctldDataModeGuard _dataModeGuard = new();
+
         // State for advanced commands
         private bool _splitEnabled = false;
         private long _splitFrequency = 0;
@@ -276,6 +280,7 @@ namespace Yaesu_Web_Control.Services
                 // Safety net: never leave the radio keyed because a client that
                 // held PTT went away without releasing it.
                 await ReleasePttIfClientHeldAsync(clientId);
+                _dataModeGuard.Forget(clientId);
 
                 client.Close();
                 _logger.LogInformation("[{ClientId}] Client disconnected", clientId);
@@ -554,6 +559,7 @@ namespace Yaesu_Web_Control.Services
                 return "RPRT -1";
             }
 
+            _dataModeGuard.NoteSetFrequency(clientId, freq, _radioStateService.FrequencyA);
             var command = CatCommands.FormatFrequencyA(freq);
             await _multiplexer.SendCommandAsync(command, clientId);
 
@@ -610,6 +616,18 @@ namespace Yaesu_Web_Control.Services
             var hamlibMode = mode.ToUpper();
             if (!SupportedModes.Contains(hamlibMode))
                 return "RPRT -1 // E_MODE: Unsupported mode for this rig.";
+
+            // The operator has tuned well away from where this client last put
+            // the radio (chasing a CW spot, say). Keep their mode. RPRT 0, not
+            // an error: WSJT-X shows a rig-control error dialog on RPRT -1.
+            if (_dataModeGuard.ShouldIgnoreMode(clientId, hamlibMode, _radioStateService.FrequencyA))
+            {
+                _logger.LogInformation(
+                    "Rigctld set_mode {Mode} ignored: the radio is on {Freq} Hz, more than {Away} Hz from {Home} Hz where this client last tuned it, so the operator's mode is kept (client: {ClientId})",
+                    hamlibMode, _radioStateService.FrequencyA, RigctldDataModeGuard.AwayHz,
+                    _dataModeGuard.HomeOf(clientId), clientId);
+                return "RPRT 0";
+            }
 
             // Translate Hamlib mode names to Yaesu names where they differ
             // (PKTUSB → DATA-U, CW → CW-U, etc.). Sending raw Hamlib names to

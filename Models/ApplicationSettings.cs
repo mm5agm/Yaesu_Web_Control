@@ -81,6 +81,13 @@
         public bool AcLogEnabled { get; set; } = false;
         public string AcLogHost { get; set; } = "127.0.0.1";
         public int AcLogPort { get; set; } = 1100;
+        /// <summary>
+        /// Each QSO WSJT-X logs goes to N3FJP too (ADDADIFRECORD), while the
+        /// N3FJP link is on. On by default: YWC holds WSJT-X's UDP port, so
+        /// N3FJP can't hear WSJT-X itself. Untick if another program (JTAlert,
+        /// GridTracker) already logs them to N3FJP, or they'll go in twice.
+        /// </summary>
+        public bool AcLogSendWsjtxQsos { get; set; } = true;
 
         /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):

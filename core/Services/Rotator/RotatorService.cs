@@ -42,6 +42,7 @@ public sealed class RotatorService : IDisposable
     private readonly RotatorSettingsStore _store;
     private readonly RotatorPortOpener _open;
     private readonly Func<DateTime> _now;
+    private readonly Action<string>? _log;
     private readonly object _lock = new();
     private readonly AutoResetEvent _wake = new(false);
     private Thread? _thread;
@@ -57,12 +58,21 @@ public sealed class RotatorService : IDisposable
     private string? _error;
     private int _silentPolls;
 
-    public RotatorService(RotatorSettingsStore store, RotatorPortOpener open, Func<DateTime>? now = null)
+    /// <param name="log">
+    /// Where a change of state goes in the app's log: an error, or the
+    /// controller answering again. Once per change, not every poll, so a
+    /// tester's log says why the rotator stopped (Rick W2JAZ, 2026-12-08).
+    /// </param>
+    public RotatorService(RotatorSettingsStore store, RotatorPortOpener open, Func<DateTime>? now = null, Action<string>? log = null)
     {
         _store = store;
         _open = open;
         _now = now ?? (() => DateTime.UtcNow);
+        _log = log;
     }
+
+    // What was last written to the log: an error, "ok" (answering) or null (nothing yet).
+    private string? _logged;
 
     public RotatorSettings Settings => _store.Load();
 
@@ -138,6 +148,35 @@ public sealed class RotatorService : IDisposable
     /// ask for the heading.
     /// </summary>
     public void PollOnce()
+    {
+        try { PollOnceCore(); }
+        finally { LogChange(); }
+    }
+
+    private void LogChange()
+    {
+        if (_log is null) return;
+        string? line = null;
+        lock (_lock)
+        {
+            if (_error is { } e && e != _logged)
+            {
+                _logged = e;
+                line = "Rotator: " + e;
+            }
+            else if (_error is null && _heading is int h && _logged != "ok")
+            {
+                _logged = "ok";
+                line = $"Rotator: controller answering on {_openPort} at {_openBaud} baud, heading {h}°";
+            }
+        }
+        if (line is not null)
+        {
+            try { _log(line); } catch { /* logging must never stop the rotator */ }
+        }
+    }
+
+    private void PollOnceCore()
     {
         var s = _store.Load();
         IRotatorPort? port;

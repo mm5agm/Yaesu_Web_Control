@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services;
 using Yaesu_Web_Control.Services.AcLog;
+using Yaesu_Web_Control.Services.Wsjtx;
 
 namespace YaesuWebControl.Tests;
 
@@ -213,6 +214,71 @@ public sealed class AcLogClientTests
         finally
         {
             await client.StopAsync(default);
+        }
+    }
+
+    // ---- WSJT-X QSOs into the N3FJP log (Rick W2JAZ, 2026-12-08) ----
+
+    private const string WsjtxAdif =
+        "WSJT-X ADIF Export<eoh>\n<call:6>KA3SEQ <gridsquare:4>FN20 <mode:3>FT8 <rst_sent:3>-10 " +
+        "<rst_rcvd:3>-12 <qso_date:8>20261208 <time_on:6>153015 <band:3>20m <freq:9>14.075512 <eor>\n";
+
+    [Fact]
+    public void A_WSJT_X_QSO_becomes_one_ADDADIFRECORD_line()
+    {
+        var line = AcLogProtocol.AddAdifRecord(WsjtxAdif);
+        Assert.Equal("<CMD><ADDADIFRECORD><VALUE><call:6>KA3SEQ <gridsquare:4>FN20 <mode:3>FT8 <rst_sent:3>-10 " +
+            "<rst_rcvd:3>-12 <qso_date:8>20261208 <time_on:6>153015 <band:3>20m <freq:9>14.075512<EOR></VALUE></CMD>\r\n", line);
+        Assert.Equal("KA3SEQ", AcLogProtocol.AdifCall(WsjtxAdif));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("WSJT-X ADIF Export<eoh>")]
+    [InlineData("<call:6>KA3SEQ")]
+    [InlineData("<EOH> <EOR>")]
+    public void No_record_no_message(string adif) => Assert.Null(AcLogProtocol.AddAdifRecord(adif));
+
+    [Fact]
+    public void Sending_WSJT_X_QSOs_is_on_by_default() => Assert.True(new ApplicationSettings().AcLogSendWsjtxQsos);
+
+    [Fact]
+    public async Task Passes_a_WSJT_X_QSO_to_N3FJP_unless_turned_off()
+    {
+        int port = FreePort();
+        var n3fjp = new TcpListener(IPAddress.Loopback, port);
+        n3fjp.Start();
+        var feed = new WsjtxLoggedQsoFeed();
+        var settings = new ApplicationSettings { AcLogEnabled = true, AcLogHost = "127.0.0.1", AcLogPort = port };
+        using var client = new AcLogClient(new FakeRadio(), new FakeSettings(settings), NullLogger<AcLogClient>.Instance, null, feed);
+        await client.StartAsync(default);
+        try
+        {
+            using var conn = await n3fjp.AcceptTcpClientAsync(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
+            var s = conn.GetStream();
+            var seen = new StringBuilder();
+            await ReadUntil(s, "</CMD>", seen, TimeSpan.FromSeconds(5));
+
+            feed.Publish(WsjtxAdif);
+            Assert.Contains("<CMD><ADDADIFRECORD><VALUE><call:6>KA3SEQ",
+                await ReadUntil(s, "ADDADIFRECORD", seen, TimeSpan.FromSeconds(5)));
+
+            // Ticked off (JTAlert logs them already): nothing goes.
+            settings.AcLogSendWsjtxQsos = false;
+            feed.Publish(WsjtxAdif.Replace("KA3SEQ", "G4ABCD"));
+            await Task.Delay(1500);
+            await WaitFor(() => conn.Available > 0, TimeSpan.FromMilliseconds(200));
+            if (conn.Available > 0)
+            {
+                var buf = new byte[8192];
+                seen.Append(Encoding.ASCII.GetString(buf, 0, await s.ReadAsync(buf)));
+            }
+            Assert.DoesNotContain("G4ABCD", seen.ToString());
+        }
+        finally
+        {
+            await client.StopAsync(default);
+            n3fjp.Stop();
         }
     }
 }
