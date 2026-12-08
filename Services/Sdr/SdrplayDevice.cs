@@ -181,13 +181,24 @@ namespace Yaesu_Web_Control.Services.Sdr
         public string Label { get; private set; }
 
         // Replaced in Configure with one sized to the sample rate.
-        private Channel<float[]> _channel = NewChannel(4);
+        private Channel<float[]> _channel;
 
-        private static Channel<float[]> NewChannel(int capacity) =>
+        private Channel<float[]> NewChannel(int capacity) =>
             Channel.CreateBounded<float[]>(new BoundedChannelOptions(capacity)
             {
                 FullMode = BoundedChannelFullMode.DropOldest
+            }, dropped =>
+            {
+                Interlocked.Increment(ref _droppedFrames);
+                _pool.Enqueue(dropped);
             });
+
+        // Recycled: about 10,000 frames a second at 10 MS/s.
+        private readonly System.Collections.Concurrent.ConcurrentQueue<float[]> _pool = new();
+        private long _droppedFrames;   // frames the consumer was too slow to take; logged by Stop
+
+        private short[] _iBuf = [];
+        private short[] _qBuf = [];
 
         // Config (set in Configure, read in callback)
         private int     _fftSize;
@@ -241,6 +252,7 @@ namespace Yaesu_Web_Control.Services.Sdr
 
             Key   = key;
             Label = key;   // Placeholder; updated to the full model name in Configure().
+            _channel = NewChannel(4);   // replaced in Configure with one sized to the sample rate
         }
 
         /// <summary>
@@ -723,23 +735,38 @@ namespace Yaesu_Web_Control.Services.Sdr
         public async ValueTask<bool> TryReadIqFrameAsync(
             float[] buffer, int timeoutMs, CancellationToken ct = default)
         {
+            // Fast path: skips the linked token source and timer.
+            if (_channel.Reader.TryRead(out var ready))
+            {
+                CopyAndRecycle(ready, buffer);
+                return true;
+            }
             using var linkedCts =
                 CancellationTokenSource.CreateLinkedTokenSource(ct);
             linkedCts.CancelAfter(timeoutMs);
             try
             {
                 var frame = await _channel.Reader.ReadAsync(linkedCts.Token).ConfigureAwait(false);
-                Array.Copy(frame, buffer, Math.Min(frame.Length, buffer.Length));
+                CopyAndRecycle(frame, buffer);
                 return true;
             }
             catch (OperationCanceledException) { return false; }
             catch (ChannelClosedException)     { return false; }
         }
 
+        private void CopyAndRecycle(float[] frame, float[] buffer)
+        {
+            Array.Copy(frame, buffer, Math.Min(frame.Length, buffer.Length));
+            _pool.Enqueue(frame);
+        }
+
         /// <inheritdoc/>
         public void Stop()
         {
             if (!_streaming) return;
+            long dropped = Interlocked.Read(ref _droppedFrames);
+            if (dropped > 0)
+                Console.Error.WriteLine($"[SdrplayDevice] {Label}: {dropped} frames dropped (the reader was too slow)");
             _streaming = false;
             _recoveryTimer?.Dispose();
             _recoveryTimer = null;
@@ -816,12 +843,17 @@ namespace Yaesu_Web_Control.Services.Sdr
                 int space  = fftSize - _accumOffset;
                 int toCopy = Math.Min(available - srcIdx, space);
 
+                // Bulk copy: per-sample Marshal.ReadInt16 is too slow at 10 MS/s.
+                var si = _iBuf; var sq = _qBuf;
+                if (si.Length < toCopy) _iBuf = si = new short[toCopy];
+                if (sq.Length < toCopy) _qBuf = sq = new short[toCopy];
+                Marshal.Copy(xi + srcIdx * 2, si, 0, toCopy);
+                Marshal.Copy(xq + srcIdx * 2, sq, 0, toCopy);
+                int o = _accumOffset * 2;
                 for (int i = 0; i < toCopy; i++)
                 {
-                    accum[(_accumOffset + i) * 2]     =
-                        Marshal.ReadInt16(xi, (srcIdx + i) * 2) / 32768f;
-                    accum[(_accumOffset + i) * 2 + 1] =
-                        Marshal.ReadInt16(xq, (srcIdx + i) * 2) / 32768f;
+                    accum[o++] = si[i] / 32768f;
+                    accum[o++] = sq[i] / 32768f;
                 }
 
                 _accumOffset += toCopy;
@@ -829,7 +861,8 @@ namespace Yaesu_Web_Control.Services.Sdr
 
                 if (_accumOffset >= fftSize)
                 {
-                    var frame = new float[fftSize * 2];
+                    if (!_pool.TryDequeue(out var frame) || frame.Length != fftSize * 2)
+                        frame = new float[fftSize * 2];
                     Array.Copy(accum, frame, fftSize * 2);
                     _channel.Writer.TryWrite(frame);
                     _accumOffset = 0;

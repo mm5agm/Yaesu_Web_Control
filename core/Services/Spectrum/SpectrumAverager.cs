@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace RadioWebControl.Core.Services.Spectrum
 {
@@ -31,8 +32,26 @@ namespace RadioWebControl.Core.Services.Spectrum
             double wTime = tau <= 0 ? 1.0 : 1.0 - Math.Exp(-dtSeconds / tau);
             float w = (float)Math.Max(wTime, 1.0 / (_frames + 1));
             var avg = _avg;
-            if (_frames == 0) Array.Copy(power, avg, power.Length);
-            else for (int i = 0; i < avg.Length; i++) avg[i] += w * (power[i] - avg[i]);
+            if (_frames == 0)
+            {
+                Array.Copy(power, avg, power.Length);
+            }
+            else
+            {
+                int i = 0, len = avg.Length;
+                if (Vector.IsHardwareAccelerated && len >= Vector<float>.Count)
+                {
+                    int vCount = Vector<float>.Count;
+                    var vW = new Vector<float>(w);
+                    for (; i <= len - vCount; i += vCount)
+                    {
+                        var vAvg = new Vector<float>(avg, i);
+                        var vPow = new Vector<float>(power, i);
+                        (vAvg + vW * (vPow - vAvg)).CopyTo(avg, i);
+                    }
+                }
+                for (; i < len; i++) avg[i] += w * (power[i] - avg[i]);
+            }
             _frames++;
         }
 

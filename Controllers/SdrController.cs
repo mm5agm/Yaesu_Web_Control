@@ -371,35 +371,42 @@ namespace Yaesu_Web_Control.Controllers
             public float DbCeiling  { get; set; } = WideDbCeiling;
         }
 
-        // GET/POST /api/sdr/fft   { averageMs: 0-5000 }; applies live.
+        // GET/POST /api/sdr/fft   { window: "hann"|"hamming"|"blackmanharris", averageMs: 0-5000 }; applies live.
 
         public class FftRequest
         {
-            public int AverageMs { get; set; } = FftSettingsPayload.Default.AverageMs;
+            public string? Window      { get; set; }
+            public int     AverageMs   { get; set; } = FftSettingsPayload.Default.AverageMs;
         }
+
+        private static string WindowName(int w) => ((RadioWebControl.Core.Services.Spectrum.SpectrumWindowKind)w).ToString().ToLowerInvariant();
 
         [HttpGet("fft")]
         public async Task<IActionResult> GetFft()
         {
             var s = await _settings.GetSettingsAsync();
             var f = SdrManager.FftFor(s);
-            return Ok(new { averageMs = f.AverageMs });
+            return Ok(new { window = WindowName(f.Window), averageMs = f.AverageMs });
         }
 
         [HttpPost("fft")]
         public async Task<IActionResult> SetFft([FromBody] FftRequest req)
         {
             if (req == null) return BadRequest(new { error = "missing body" });
-            var fft = new FftSettingsPayload(0, req.AverageMs);
+            if (!Enum.TryParse<RadioWebControl.Core.Services.Spectrum.SpectrumWindowKind>(req.Window, ignoreCase: true, out var kind)
+                || !Enum.IsDefined(kind))
+                return BadRequest(new { error = "window must be 'hann', 'hamming' or 'blackmanharris'" });
+            var fft = new FftSettingsPayload((int)kind, req.AverageMs);
             if (!fft.IsValid)
                 return BadRequest(new { error = $"averageMs must be 0-{FftSettingsPayload.MaxAverageMs}" });
             var settings = await _settings.GetSettingsAsync();
-            settings.SdrAverageMs = fft.AverageMs;
+            settings.SdrFftWindow   = fft.Window;
+            settings.SdrAverageMs   = fft.AverageMs;
             await _settings.SaveSettingsAsync(settings);
 
             bool applied = await _sdrManager.TrySendFftSettingsAsync("A", fft);
             applied     |= await _sdrManager.TrySendFftSettingsAsync("B", fft);
-            return Ok(new { applied, averageMs = fft.AverageMs });
+            return Ok(new { applied, window = WindowName(fft.Window), averageMs = fft.AverageMs });
         }
 
         [HttpPost("dsp/{vfo}")]

@@ -537,6 +537,16 @@ public sealed class SdrManager : BackgroundService
                         }
                         break;
 
+                    case SpectrumFrame16Msg sf16:
+                        Dispatch(BroadcastFrame16(vfo, sf16, stoppingToken), vfo);
+
+                        if (++heartbeatCounter >= StatusHeartbeatFrames)
+                        {
+                            heartbeatCounter = 0;
+                            Dispatch(BroadcastStatus(vfo, "streaming", stoppingToken), vfo);
+                        }
+                        break;
+
                     case SpectrumFrameMsg sf:
                         Dispatch(BroadcastFrame(vfo, sf, stoppingToken), vfo);
 
@@ -1018,6 +1028,33 @@ public sealed class SdrManager : BackgroundService
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
+    }
+
+    private async Task BroadcastFrame16(string vfo, SpectrumFrame16Msg sf, CancellationToken ct)
+    {
+        try
+        {
+            var floats = new float[sf.BinCount];
+            for (int i = 0; i < sf.BinCount; i++)
+                floats[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(sf.PackedBins.AsSpan(i * 2)) / 10f;
+            await _hub.Clients.All.SendAsync(
+                "RadioStateUpdate",
+                new
+                {
+                    property = "SpectrumUpdate",
+                    value    = new { sdrId = vfo, bins = floats, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered = false },
+                },
+                ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "SDR {Vfo}: spectrum frame broadcast dropped", vfo);
+        }
+        finally
+        {
+            sf.ReturnToPool();
+        }
     }
 
     private async Task BroadcastFrame(string vfo, SpectrumFrameMsg sf, CancellationToken ct, bool rfOrdered = false)

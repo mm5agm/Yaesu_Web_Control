@@ -13,6 +13,7 @@
 // a non-zero code; YWC's SdrManager (step 2 of the dual-SDR work) supervises
 // and restarts. Keeping the worker dumb keeps the supervisor sensible.
 
+using System.Buffers;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -100,8 +101,14 @@ internal sealed class WorkerHost
         };
         controlReader.FftSettingsReceived += f =>
         {
+            var nextWindow = (SpectrumWindowKind)f.Window;
+            if (_processor.Window != nextWindow)
+            {
+                _processor.Window = nextWindow;
+                _processor.ResetSmoothing();
+            }
             _processor.AverageSeconds = f.AverageMs / 1000.0;
-            Log($"fft settings -> average {f.AverageMs} ms");
+            Log($"fft settings -> window {nextWindow}, average {f.AverageMs} ms");
         };
         controlReader.ViewWindowReceived += v =>
         {
@@ -184,14 +191,17 @@ internal sealed class WorkerHost
             double frameSeconds   = _opts.HopSize / device.ActualSampleRateHz;
             long samplesPerSend   = Math.Max(1L, (long)(device.ActualSampleRateHz / maxSendsPerSecond));
             long samplesSinceSend = samplesPerSend;
-            var  outbox = Channel.CreateBounded<SpectrumZoom.View>(new BoundedChannelOptions(3)
-            {
-                FullMode     = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-                SingleWriter = true,
-            });
+            var  outbox = Channel.CreateBounded<QueuedFrame>(
+                new BoundedChannelOptions(3)
+                {
+                    FullMode     = BoundedChannelFullMode.DropOldest,
+                    SingleReader = true,
+                    SingleWriter = true,
+                },
+                static dropped => ArrayPool<short>.Shared.Return(dropped.Bins));
             using var sendStop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             Task sender = SendSpacedAsync(writer, outbox.Reader, sendStop.Token);
+            float[]? snapBuf = null;
 
             while (!stoppingToken.IsCancellationRequested && !sender.IsCompleted)
             {
@@ -216,7 +226,7 @@ internal sealed class WorkerHost
                 if (samplesSinceSend < samplesPerSend) continue;
                 samplesSinceSend = Math.Min(samplesSinceSend - samplesPerSend, samplesPerSend);
 
-                float[]? bins = _processor.SnapshotDb();
+                float[]? bins = _processor.SnapshotDb(ref snapBuf);
                 if (bins is null) continue;
 
                 // Cut the wanted window out of the full spectrum, or thin the
@@ -232,14 +242,13 @@ internal sealed class WorkerHost
                         ? SpectrumZoom.FullView(bins, hzPerBin, tuneHz, fullSpan)
                         : SpectrumZoom.Crop(bins, hzPerBin, tuneHz, tuneHz, fullSpan, MaxWireBins);
 
-                // A copy, because the frame now waits in the queue while the
-                // next FFT is computed. Rounded to 1 dp (same precision as the
-                // SignalR path, keeps frames small).
-                float[] wire = new float[cut.Bins.Length];
-                for (int i = 0; i < wire.Length; i++)
-                    wire[i] = MathF.Round(cut.Bins[i], 1);
+                int nBins = cut.Bins.Length;
+                short[] wire = ArrayPool<short>.Shared.Rent(nBins);
+                for (int i = 0; i < nBins; i++)
+                    wire[i] = FrameWriter.QuantizeDbToTenths(cut.Bins[i]);
 
-                outbox.Writer.TryWrite(cut with { Bins = wire });
+                if (!outbox.Writer.TryWrite(new QueuedFrame(wire, nBins, cut.CentreHz, cut.SpanHz)))
+                    ArrayPool<short>.Shared.Return(wire);
             }
 
             outbox.Writer.TryComplete();
@@ -300,7 +309,9 @@ internal sealed class WorkerHost
     /// The schedule (not "38 ms after the last send") keeps the average right
     /// even though Task.Delay on Windows can overshoot by up to ~15 ms.
     /// </summary>
-    private static async Task SendSpacedAsync(FrameWriter writer, ChannelReader<SpectrumZoom.View> frames, CancellationToken ct)
+    private readonly record struct QueuedFrame(short[] Bins, int Count, long CentreHz, long SpanHz);
+
+    private static async Task SendSpacedAsync(FrameWriter writer, ChannelReader<QueuedFrame> frames, CancellationToken ct)
     {
         long  spacing  = Stopwatch.Frequency * 38 / 1000;
         long  slack    = Stopwatch.Frequency * 16 / 1000;
@@ -309,13 +320,20 @@ internal sealed class WorkerHost
         ulong sequence = 0;
         await foreach (var cut in frames.ReadAllAsync(ct).ConfigureAwait(false))
         {
-            long now = clock.ElapsedTicks;
-            if (next > now)
-                await Task.Delay(TimeSpan.FromSeconds((double)(next - now) / Stopwatch.Frequency), ct).ConfigureAwait(false);
-            // Never closer than spacing less the timer's overshoot, so a bunch
-            // can't go out together, and never drifting late on overshoot.
-            next = Math.Max(next + spacing, clock.ElapsedTicks + spacing - slack);
-            await writer.WriteSpectrumAsync(++sequence, cut.CentreHz, cut.SpanHz, cut.Bins, ct).ConfigureAwait(false);
+            try
+            {
+                long now = clock.ElapsedTicks;
+                if (next > now)
+                    await Task.Delay(TimeSpan.FromSeconds((double)(next - now) / Stopwatch.Frequency), ct).ConfigureAwait(false);
+                // Never closer than spacing less the timer's overshoot, so a bunch
+                // can't go out together, and never drifting late on overshoot.
+                next = Math.Max(next + spacing, clock.ElapsedTicks + spacing - slack);
+                await writer.WriteSpectrum16Async(++sequence, cut.CentreHz, cut.SpanHz, cut.Bins.AsMemory(0, cut.Count), ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                ArrayPool<short>.Shared.Return(cut.Bins);
+            }
         }
     }
 
