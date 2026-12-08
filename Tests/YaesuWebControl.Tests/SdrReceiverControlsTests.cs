@@ -301,12 +301,35 @@ public sealed class SdrApplyAndRollbackTests
         updated.SdrFftSize = 4096;
         await env.Settings.SaveSettingsAsync(updated);
 
-        string? error = await Yaesu_Web_Control.Pages.SettingsModel.ApplySdrRestartOrRollbackAsync(
+        var outcome = await Yaesu_Web_Control.Pages.SettingsModel.ApplySdrRestartOrRollbackAsync(
             env.Manager, env.Settings, updated, previous, changedA: true, changedB: false);
 
-        Assert.Equal("Device unavailable", error);
+        Assert.Equal("Device unavailable", outcome.Error);
+        Assert.True(outcome.RolledBack);
         Assert.Equal(2_000_000, env.Settings.Current.SdrSampleRateHzA);
         Assert.Equal(1024, env.Settings.Current.SdrFftSize);
+    }
+
+    [Theory]
+    [InlineData("SDRplay device '2405242660' (hwVer 6) not found. Check it is connected.")]
+    [InlineData("sdrplay_api_Open failed (error 2). Is the SDRplay API service running?")]
+    [InlineData("SoapySDR: could not open device 'driver=rtlsdr'")]
+    public async Task Missing_device_on_settings_save_keeps_new_settings_without_rollback(string missingError)
+    {
+        await using var env = await FakeWorkerEnv.StartAsync(failOnStartCount: n => n >= 2 ? missingError : null);
+        var previous = Yaesu_Web_Control.Pages.SettingsModel.SdrSettingsSnapshot.Capture(env.Settings.Current);
+        var updated = env.Settings.Current;
+        updated.SdrDeviceKeyA = "sdrplay:hw6-2405242660";
+        updated.SdrSampleRateHzA = 8_000_000;
+        await env.Settings.SaveSettingsAsync(updated);
+
+        var outcome = await Yaesu_Web_Control.Pages.SettingsModel.ApplySdrRestartOrRollbackAsync(
+            env.Manager, env.Settings, updated, previous, changedA: true, changedB: false);
+
+        Assert.Equal(missingError, outcome.Error);
+        Assert.False(outcome.RolledBack);
+        Assert.Equal("sdrplay:hw6-2405242660", env.Settings.Current.SdrDeviceKeyA);
+        Assert.Equal(8_000_000, env.Settings.Current.SdrSampleRateHzA);
     }
 
     private sealed class FakeWorkerEnv : IAsyncDisposable
