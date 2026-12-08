@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre13 (pre-release)
+
+*Radio Display starts reliably on slower capture boxes, and on the Radio panel one press of a lit key closes all its windows. Everything in v2.5.7-pre12 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display** [§19.6](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/USER_MANUAL.md#196-troubleshooting)
+
+- Some capture boxes take about a second to send their first picture. YWC allowed 0.75 s, so it took the slow start for an unplug and showed **Disconnected** straight after **Start**. It now ignores the first picture's timing and only gives the device up after 4 late pictures in a row. Thanks to Rick W2JAZ for the log.
+
+**Radio panel: window keys close everything at once** [§5.23](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/USER_MANUAL.md#523-radio-panel)
+
+- The keys under the meter (**CW**, **RTTY**, **MEMORIES** and the rest) stay lit while anything they opened is showing, torn-off parts included. Press a lit key to close all of them at once, instead of closing each part with **×**. Press it again and they come back as you left them, torn-off parts still torn off. A window opened in a browser window of its own with **⇱** stays open. Suggested by Rick W2JAZ.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/RELEASE_HISTORY.md).
+
 ## 2026-12-07 - v2.5.7-pre12 (pre-release)
 
 *Setup wizard fixes from the first-install test. Everything in v2.5.7-pre11 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
