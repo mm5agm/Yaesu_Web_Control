@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre20 (pre-release)
+
+*Security fix for the DX cluster password. Everything in v2.5.7-pre19 is included. Install it over v2.5.6 or any pre-release; your settings are kept. If you use a DX cluster password, please update.*
+
+**DX cluster password kept private** [advisory GHSA-f8r6-3c46-5jmh](https://github.com/mm5agm/Yaesu_Web_Control/security/advisories/GHSA-f8r6-3c46-5jmh)
+
+- Before this version, a saved DX cluster password could be read by anyone who could reach YWC's web page: in the settings export, in full backups, in the Settings page itself, and in detailed logs.
+- The password now lives in its own file, like the QRZ.com and HamQTH passwords. It is never sent back to the browser, and is left out of settings exports, full backups and logs.
+- Your saved password moves over by itself the first time this version starts. Importing an older backup won't overwrite it.
+- The Settings box stays empty and shows **Saved**. Leave it blank to keep the password, type a new one to replace it, or tick **Clear saved password**.
+- If you've shared a backup, a settings export or a detailed log with anyone, change your cluster password.
+- Found and fixed by krisfail (JL1LYE).
+
+---
+
 ## 2026-12-08 - v2.5.7-pre19 (pre-release)
 
 *WSJT-X QSOs into DXLab's DXKeeper. Everything in v2.5.7-pre18 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
