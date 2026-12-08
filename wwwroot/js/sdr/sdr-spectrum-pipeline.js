@@ -155,6 +155,27 @@ export class SdrSpectrumPipeline {
         });
     }
 
+    onDataOffsetHz(handler) {
+        this._pipeline.register('DataOffsetHz', (value) => {
+            const n = Number(value);
+            if (Number.isFinite(n)) handler(n);
+        });
+    }
+
+    onDataShiftHz(handler) {
+        this._pipeline.register('DataShiftHz', (value) => {
+            const n = Number(value);
+            if (Number.isFinite(n)) handler(n);
+        });
+    }
+
+    onRttyShiftHz(handler) {
+        this._pipeline.register('RttyShiftHz', (value) => {
+            const n = Number(value);
+            if (Number.isFinite(n) && n > 0) handler(n);
+        });
+    }
+
     /**
      * Register a handler for VFO A's mode string, e.g. "CW-U" / "USB".
      * @param {function(string)} handler
