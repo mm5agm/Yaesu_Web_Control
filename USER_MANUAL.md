@@ -2664,6 +2664,8 @@ The app integrates with WSJT-X in two ways:
 1. **CAT control via rigctld** — the app runs a rigctld-compatible server on TCP port 4532. WSJT-X connects to this to control the radio (frequency, mode, PTT). If another program has port 4532 when YWC starts, YWC tries again every 2 seconds, and the log names the program holding the port. **Settings → WSJT-X and loggers (rigctld)** shows whether YWC is listening and how many programs are connected *(new in v2.5.6-pre46)*. If WSJT-X says **Rig failure** or "connection refused", look there first.
 2. **UDP status sync** — WSJT-X sends status packets (frequency, mode, TX state) to the app via UDP. The app uses these to keep VFO A in sync.
 
+**Chasing CW or SSB with WSJT-X open** *(new in v2.5.7-pre18)*: tune away as you like, with a spot click, a band button or the knob. You don't need to close WSJT-X or set its Mode to None. YWC copies WSJT-X's frequency to the radio only when you change it in WSJT-X, not while WSJT-X is still catching up with the radio. When WSJT-X asks for a data mode (PKTUSB) while the radio is more than 5 kHz from where WSJT-X last tuned it, YWC keeps your mode, and the log says so. Change band in WSJT-X, or tune back near its frequency, and the data mode comes back as before. Other programs on the rigctld port, such as Log4OM setting CW for a spot, are not affected.
+
 **Configuring WSJT-X for use with this app:**
 
 The default command line (`--rig-name=WebApp`) causes WSJT-X to use a separate configuration profile called "WebApp". You must configure this profile once:
@@ -3139,6 +3141,7 @@ Once a rotator is set up:
 
 - YWC sends only three GS-232 commands: **C** (read the heading), **M** (turn to a heading) and **S** (stop).
 - The port and baud rate are kept in rotator.json in YWC's settings folder. Choose **None** to turn rotator control off and free the port.
+- *(New in v2.5.7-pre18)* YWC's log says when the controller stops answering or the port can't be opened, and when it answers again. If the Rotator page stops showing a heading, look there: usually another program (ACL's rotor control, HRD Rotator, PSTRotator) has taken the COM port.
 - If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
 - On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.
 - Another page can open the Rotator page for a station with `/rotator?call=G4ABC`. It shows the headings; it never turns by itself.
@@ -3187,6 +3190,7 @@ N3FJP's Amateur Contact Log (ACL) talks to a radio only through a COM port, whic
 
 - To ACL: VFO A's frequency and mode, at once when either changes, and again every 10 seconds. Modes go as ACL names them: USB, LSB, CW, AM, FM, RTTY, and DIG for the DATA modes and PSK.
 - From ACL: a frequency, when you click a spot or type a frequency. Yaesu Web Control tunes VFO A there. The mode isn't changed.
+- To ACL's log: each QSO you log in WSJT-X *(new in v2.5.7-pre18)*. WSJT-X sends its logged QSOs to YWC over UDP (the Reporting tab settings in [§9.1](#91-wsjt-x)), and YWC adds each one to ACL's log, which shows it in the recent contacts. On by default: untick **Send WSJT-X QSOs to N3FJP** if JTAlert, GridTracker or another program already logs them, or each QSO goes in twice. The log says "sent the WSJT-X QSO with ..." for each one.
 
 That's all. Nothing from ACL can transmit or change any other setting. Everything else ACL sends is written to the log, once of each kind, so if something you expect doesn't work, send the log.
 

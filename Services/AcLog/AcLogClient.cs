@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Text;
 using Yaesu_Web_Control.Services.Hrd;
+using Yaesu_Web_Control.Services.Wsjtx;
 
 namespace Yaesu_Web_Control.Services.AcLog
 {
@@ -25,7 +27,14 @@ namespace Yaesu_Web_Control.Services.AcLog
     /// in N3FJP comes back as CHANGEFREQ and tunes the radio.
     ///
     /// N3FJP is the server; YWC connects to it and tries again every few
-    /// seconds while it isn't running. Frequency only from N3FJP: no mode
+    /// seconds while it isn't running.
+    ///
+    /// A QSO WSJT-X logs is passed on too (ADDADIFRECORD), when "Send WSJT-X
+    /// QSOs" is ticked: YWC holds WSJT-X's UDP port, so N3FJP's own WSJT-X
+    /// listener can't hear it (Rick W2JAZ, 2026-12-08). Logged while N3FJP
+    /// is closed, a QSO waits (up to 50) and goes when it connects.
+    ///
+    /// Frequency only from N3FJP: no mode
     /// setting, no transmit, nothing else. Off by default. Settings are read
     /// every two seconds, so turning it on takes effect without a restart.
     /// </summary>
@@ -46,25 +55,50 @@ namespace Yaesu_Web_Control.Services.AcLog
         // pull the VFO back while it's being turned.
         private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(3);
         private const long EchoToleranceHz = 10;
+        private const int QsosWaiting = 50;
 
         private readonly IAcLogRadio _radio;
         private readonly ISettingsService _settings;
         private readonly ILogger<AcLogClient> _logger;
         private readonly CatClientPresence? _presence;
+        private readonly ConcurrentQueue<string> _qsos = new();
 
         private volatile string? _connectedTo;
         private string? _lastFailure;
 
         public AcLogClient(CatMultiplexerService mux, RadioStateService state, FrequencyRejectionNotifier rejection,
-            ISettingsService settings, ILogger<AcLogClient> logger, CatClientPresence? presence = null)
-            : this(new YwcAcLogRadio(state, new YwcHrdRadio(mux, state, rejection, "ACL", "N3FJP")), settings, logger, presence) { }
+            ISettingsService settings, ILogger<AcLogClient> logger, CatClientPresence? presence = null,
+            WsjtxLoggedQsoFeed? loggedQsos = null)
+            : this(new YwcAcLogRadio(state, new YwcHrdRadio(mux, state, rejection, "ACL", "N3FJP")), settings, logger, presence, loggedQsos) { }
 
-        internal AcLogClient(IAcLogRadio radio, ISettingsService settings, ILogger<AcLogClient> logger, CatClientPresence? presence)
+        internal AcLogClient(IAcLogRadio radio, ISettingsService settings, ILogger<AcLogClient> logger, CatClientPresence? presence,
+            WsjtxLoggedQsoFeed? loggedQsos = null)
         {
             _radio = radio;
             _settings = settings;
             _logger = logger;
             _presence = presence;
+            if (loggedQsos is not null) loggedQsos.Logged += OnWsjtxQso;
+        }
+
+        // On WSJT-X's UDP thread: queue it for the session loop to send.
+        private void OnWsjtxQso(string adif)
+        {
+            try
+            {
+                var s = _settings.GetCachedSettings();
+                if (!s.AcLogEnabled || !s.AcLogSendWsjtxQsos) return;
+            }
+            catch { return; }
+            var call = AcLogProtocol.AdifCall(adif);
+            if (_qsos.Count >= QsosWaiting)
+            {
+                _logger.LogWarning("N3FJP link: {Waiting} WSJT-X QSOs already waiting for N3FJP; {Call} not passed on. Log it in N3FJP by hand.", QsosWaiting, call);
+                return;
+            }
+            _qsos.Enqueue(adif);
+            if (_connectedTo is null)
+                _logger.LogInformation("N3FJP link: WSJT-X logged {Call}; it goes to N3FJP when YWC connects", call);
         }
 
         /// <summary>For the Settings page: connected to "127.0.0.1:1100", or null and why not.</summary>
@@ -133,7 +167,7 @@ namespace Yaesu_Web_Control.Services.AcLog
             _connectedTo = who;
             _presence?.AcLogConnected();
             _logger.LogInformation("N3FJP link: connected to {Who}", who);
-            int polls = 0, tunes = 0;
+            int polls = 0, tunes = 0, qsos = 0;
             var recent = new List<(long Hz, DateTime At)>();
             var sendLock = new SemaphoreSlim(1, 1);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
@@ -159,6 +193,19 @@ namespace Yaesu_Web_Control.Services.AcLog
                     while (!cts.IsCancellationRequested && !reading.IsCompleted)
                     {
                         if (Wanted() != target) break;
+                        while (_qsos.TryPeek(out var adif))
+                        {
+                            var add = AcLogProtocol.AddAdifRecord(adif);
+                            if (add is not null)
+                            {
+                                await Send(add);
+                                qsos++;
+                                _logger.LogInformation("N3FJP link: sent the WSJT-X QSO with {Call} to N3FJP", AcLogProtocol.AdifCall(adif));
+                            }
+                            else
+                                _logger.LogWarning("N3FJP link: WSJT-X sent a QSO with no ADIF record; not passed on");
+                            _qsos.TryDequeue(out _);
+                        }
                         long hz = _radio.FrequencyA;
                         string mode = _radio.ModeA ?? "";
                         var now = DateTime.UtcNow;
@@ -192,7 +239,7 @@ namespace Yaesu_Web_Control.Services.AcLog
             {
                 _connectedTo = null;
                 _presence?.AcLogDisconnected();
-                _logger.LogInformation("N3FJP link: disconnected from {Who} ({Polls} updates sent, {Tunes} tunes from N3FJP)", who, polls, tunes);
+                _logger.LogInformation("N3FJP link: disconnected from {Who} ({Polls} updates sent, {Tunes} tunes from N3FJP, {Qsos} WSJT-X QSOs passed on)", who, polls, tunes, qsos);
             }
         }
 

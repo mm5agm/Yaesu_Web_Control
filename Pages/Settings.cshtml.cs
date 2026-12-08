@@ -328,6 +328,7 @@ namespace Yaesu_Web_Control.Pages
                 current.AcLogEnabled              = Settings.AcLogEnabled;
                 current.AcLogHost                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
                 current.AcLogPort                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
+                current.AcLogSendWsjtxQsos        = Settings.AcLogSendWsjtxQsos;
                 current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
                 current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
                 current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;

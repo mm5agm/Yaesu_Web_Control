@@ -12,6 +12,27 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre18 (pre-release)
+
+*Chase CW with WSJT-X still open, WSJT-X QSOs into N3FJP's log, and rotator problems in the log. Everything in v2.5.7-pre17 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Chase CW and SSB with WSJT-X open** [§9.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#91-wsjt-x)
+
+- Tuning away from FT8 (a spot click, a band button, the knob) no longer jumps back. YWC used to copy WSJT-X's frequency to the radio while WSJT-X was still catching up with the radio. Now it copies only when you change the frequency in WSJT-X.
+- WSJT-X no longer turns the radio to DATA-U behind you. When the radio is more than 5 kHz from where WSJT-X last tuned it, YWC keeps your mode, and the log says so. Change band in WSJT-X, or go back near its frequency, and it works as before.
+- No need to close WSJT-X or set its Mode to None. Reported by Rick W2JAZ.
+
+**WSJT-X QSOs into N3FJP's log** [§9.12](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#912-n3fjp-amateur-contact-log)
+
+- Each QSO you log in WSJT-X goes into N3FJP's Amateur Contact Log through its TCP API.
+- On by default. Untick **Send WSJT-X QSOs to N3FJP** in Settings if JTAlert or GridTracker already logs them.
+
+**Rotator problems in the log** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#910-rotator)
+
+- The log now says when the rotator controller stops answering or its COM port can't be opened, and when it comes back.
+
+---
+
 ## 2026-12-08 - v2.5.7-pre17 (pre-release)
 
 *WSJT-X built on Hamlib 4.7 no longer stalls on mode changes, contributed by krisfail. Everything in v2.5.7-pre16 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*

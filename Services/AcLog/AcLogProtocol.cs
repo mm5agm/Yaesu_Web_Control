@@ -41,6 +41,34 @@ namespace Yaesu_Web_Control.Services.AcLog
             return m.Length == 0 ? "USB" : m;
         }
 
+        /// <summary>
+        /// ADDADIFRECORD (API 2.0): N3FJP adds the record straight to its log
+        /// file and shows it in the recent contacts. WSJT-X's ADIF text comes
+        /// with a header; only the record after &lt;EOH&gt; goes. Line breaks
+        /// become spaces, as one message is one line. Null if there's no
+        /// record (no &lt;EOR&gt;).
+        /// </summary>
+        public static string? AddAdifRecord(string adif)
+        {
+            var text = adif ?? "";
+            int eoh = text.IndexOf("<EOH>", StringComparison.OrdinalIgnoreCase);
+            if (eoh >= 0) text = text[(eoh + 5)..];
+            int eor = text.IndexOf("<EOR>", StringComparison.OrdinalIgnoreCase);
+            if (eor < 0) return null;
+            var record = text[..eor].Replace("\r", " ").Replace("\n", " ").Trim();
+            if (record.Length == 0) return null;
+            return "<CMD><ADDADIFRECORD><VALUE>" + record + "<EOR></VALUE></CMD>\r\n";
+        }
+
+        /// <summary>The CALL field of an ADIF record, for the log, or "".</summary>
+        public static string AdifCall(string adif)
+        {
+            var m = Regex.Match(adif ?? "", @"<CALL:(\d+)(?::[A-Z])?>", RegexOptions.IgnoreCase);
+            if (!m.Success || !int.TryParse(m.Groups[1].Value, out var n)) return "";
+            int start = m.Index + m.Length;
+            return start + n <= adif!.Length ? adif.Substring(start, n) : "";
+        }
+
         /// <summary>The message's id: "CHANGEFREQ" for &lt;CMD&gt;&lt;CHANGEFREQ&gt;..., or "" if it has none.</summary>
         public static string MessageId(string message)
         {
