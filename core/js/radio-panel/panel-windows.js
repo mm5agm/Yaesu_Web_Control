@@ -7,6 +7,12 @@
 // closed (x) or torn off into a window of its own, and a torn-off panel can be
 // put back ("INTO <key>"). The launcher key reopens its group and brings back
 // anything closed in it; torn-off panels stay where the operator put them.
+// While anything of a group is on the board - its window or a torn-off panel -
+// its launcher key is lit, and pressing it again closes the lot in one go
+// (Rick W2JAZ, 2026-12-07: closing the CW pieces one at a time was a chore).
+// Torn-off panels closed that way come back torn off, in the same places,
+// the next time the key opens the group. Browser windows of their own (⇱)
+// are left alone: they may be on another screen, and have their own close.
 // Windows are dragged by their title bar and resized from the corner, and
 // where each one was, and which were open, is remembered across reloads.
 //
@@ -67,15 +73,17 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
     const defs = Object.fromEntries(groups.map(g => [g.id, g]));
     const saved = load();
     // open: group window showing; shut: panels closed inside it;
-    // det: panels torn off into their own windows; geom: where each window is.
+    // det: panels torn off into their own windows; away: torn-off panels
+    // the launcher key closed, to come back torn off; geom: where each window is.
     const st = {
-        open: {}, shut: {}, det: {}, geom: saved.geom ?? {},
+        open: {}, shut: {}, det: {}, away: {}, geom: saved.geom ?? {},
     };
     for (const g of groups) {
         const ids = g.panels.map(p => p.id);
         st.open[g.id] = !!saved.open?.[g.id];
         st.shut[g.id] = (saved.shut?.[g.id] ?? []).filter(id => ids.includes(id));
         st.det[g.id] = (saved.det?.[g.id] ?? []).filter(id => ids.includes(id));
+        st.away[g.id] = (saved.away?.[g.id] ?? []).filter(id => ids.includes(id) && !st.det[g.id].includes(id));
     }
 
     let z = 10;
@@ -98,7 +106,10 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         const led = h('span', 'rp-led'), sub = h('span', 'rp-sub', '');
         b.append(led, h('span', 'rp-skey-label', g.key), sub);
         b.title = g.tip ?? `Open or close the ${g.title} window`;
-        b.addEventListener('click', () => { if (!onLaunch?.(g.id)) open(g.id); });
+        b.addEventListener('click', () => {
+            if (onBoard(g.id)) { closeAll(g.id); return; }
+            if (!onLaunch?.(g.id)) open(g.id);
+        });
         grid.append(b);
         keys[g.id] = { b, led, sub };
     }
@@ -218,11 +229,28 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         const wasOpen = st.open[gid] && visible(gid).length;
         st.open[gid] = true;
         st.shut[gid] = [];
+        if (st.away[gid].length) {
+            st.det[gid] = [...st.det[gid], ...st.away[gid].filter(p => !st.det[gid].includes(p))];
+            st.away[gid] = [];
+        }
         render();
         if (wasOpen || wins[gid]) raise(wins[gid].frame);
     }
     function close(gid) {
         if (!defs[gid]) return;
+        st.open[gid] = false;
+        render();
+    }
+    // Anything of the group on the board: its window, or a torn-off panel.
+    function onBoard(gid) {
+        return !!defs[gid] && ((st.open[gid] && visible(gid).length > 0) || st.det[gid].length > 0);
+    }
+    // The launcher key pressed while the group is on the board: close its
+    // window and its torn-off panels together, remembering which were torn off.
+    function closeAll(gid) {
+        if (!defs[gid]) return;
+        st.away[gid] = [...st.det[gid]];
+        st.det[gid] = [];
         st.open[gid] = false;
         render();
     }
@@ -241,6 +269,7 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
     function showPanel(gid, pid) {
         if (!defs[gid]) return;
         st.shut[gid] = st.shut[gid].filter(p => p !== pid);
+        st.away[gid] = st.away[gid].filter(p => p !== pid);
         if (!st.det[gid].includes(pid)) st.open[gid] = true;
         render();
         const w = wins[st.det[gid].includes(pid) ? gid + '/' + pid : gid];
@@ -327,6 +356,8 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
                 k.led.classList.toggle('on', showing > 0);
                 k.b.classList.toggle('on', showing > 0);
                 k.sub.textContent = !showing ? '⧉' : showing < total ? showing + ' of ' + total : 'OPEN';
+                k.b.title = (g.tip ?? `Open or close the ${g.title} window`)
+                    + (showing ? ' - press again to close all its windows' : '');
             }
         }
         save();
@@ -341,7 +372,7 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         try { return JSON.parse(store.get(prefix + SAVE_KEY, '{}') || '{}') ?? {}; } catch { return {}; }
     }
     function save() {
-        store.set(prefix + SAVE_KEY, JSON.stringify({ open: st.open, shut: st.shut, det: st.det, geom: st.geom }));
+        store.set(prefix + SAVE_KEY, JSON.stringify({ open: st.open, shut: st.shut, det: st.det, away: st.away, geom: st.geom }));
     }
 
     render();
@@ -350,6 +381,8 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         /** The body element of a panel; the app fills it. */
         slot(gid, pid) { return panels[gid + '/' + pid]?.body ?? null; },
         open, close,
+        /** Close a group's window and its torn-off panels, as its launcher key does when lit. */
+        closeAll,
         /** Close one panel, as its × does; nothing if it is not showing. */
         closePanel(gid, pid) { if (shownNow[gid + '/' + pid]) closePanel(gid, pid); },
         /** Show one panel again, in its group window or its own torn-off one. */
@@ -367,7 +400,7 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         setSuits(gid, on) { keys[gid]?.b.classList.toggle('suits', !!on); },
         /** Put every window back where it starts, and close them all. */
         reset() {
-            for (const g of groups) { st.open[g.id] = false; st.shut[g.id] = []; st.det[g.id] = []; }
+            for (const g of groups) { st.open[g.id] = false; st.shut[g.id] = []; st.det[g.id] = []; st.away[g.id] = []; }
             st.geom = {};
             render();
             for (const [wkey, w] of Object.entries(wins)) {
