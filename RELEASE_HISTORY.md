@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre14 (pre-release)
+
+*HRD Logbook can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre13 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Ham Radio Deluxe Logbook, for testing** [§9.11](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre14/USER_MANUAL.md#911-ham-radio-deluxe-logbook)
+
+- HRD Logbook gets the radio from HRD Rig Control, which needs the COM port. Yaesu Web Control can now answer on Rig Control's port (7809) instead, so Logbook shows the radio's frequency and mode, and a spot double-clicked in its DX cluster pane tunes the radio. Close Rig Control; no splitter is needed.
+- Off unless you tick it in **Settings, Ham Radio Deluxe Logbook**, or on the setup wizard's **A logging program** page.
+- Frequency and mode only: the port never transmits and presses no buttons. Anything else HRD asks for is written to the log, so please send the log if something doesn't work.
+- The manual also shows how WSJT-X contacts can go straight to HRD Logbook over UDP port 2333.
+
 ## 2026-12-08 - v2.5.7-pre13 (pre-release)
 
 *Radio Display starts reliably on slower capture boxes, and on the Radio panel one press of a lit key closes all its windows. Everything in v2.5.7-pre12 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*

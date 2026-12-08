@@ -117,6 +117,16 @@ public class SetupWizardExtrasTests
     }
 
     [Fact]
+    public async Task Logger_turns_on_the_HRD_port()
+    {
+        var (c, s) = New(new ApplicationSettings());
+        Ok(await c.SaveExtra("logger", Body(new { HrdServerEnabled = true })));
+        Assert.True(s.Saved!.HrdServerEnabled);
+        Assert.Equal(7809, s.Saved.HrdServerPort);
+        Assert.False(s.Saved.HrdServerAllowNetwork);
+    }
+
+    [Fact]
     public async Task Remote_audio_needs_both_devices_and_a_blank_one_keeps_the_saved_one()
     {
         var (c, s) = New(new ApplicationSettings { AudioRadioRxDevice = "", AudioRadioTxDevice = "" });

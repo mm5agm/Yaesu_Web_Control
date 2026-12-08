@@ -63,6 +63,16 @@
         public bool N1mmCatServerAllowNetwork { get; set; } = false;
 
         /// <summary>
+        /// The port for HRD Logbook (Services/Hrd/HrdServer): YWC answers as
+        /// HRD Rig Control's IP server, frequency and mode only, never
+        /// transmit. Off by default. 7809 is Rig Control's own port.
+        /// AllowNetwork listens on every interface instead of this PC only.
+        /// </summary>
+        public bool HrdServerEnabled { get; set; } = false;
+        public int HrdServerPort { get; set; } = 7809;
+        public bool HrdServerAllowNetwork { get; set; } = false;
+
+        /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
         /// calls clicked in the CW Reader, and the DX cluster's spots when
         /// RelayCluster is on, land in N1MM's band map. Off by default. Uses

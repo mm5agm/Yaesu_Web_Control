@@ -496,6 +496,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<RigctldServer>());
 // TCP CAT port for N1MM Logger+ (off until turned on in Settings).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>());
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Hrd.HrdServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.Hrd.HrdServer>());
 // Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());

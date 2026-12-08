@@ -2256,6 +2256,48 @@
         </div>
     </details>
 
+    <!-- HRD Logbook: YWC answers as HRD Rig Control's IP server (Rick W2JAZ, 2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="hrdSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-bookmark" aria-hidden="true"></i>&nbsp;Ham Radio Deluxe Logbook</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Lets HRD Logbook show the radio's frequency and mode, and tune the radio when you click a spot in
+                its DX cluster pane, while Yaesu Web Control has the COM port. YWC answers in place of HRD Rig
+                Control, so don't run Rig Control. HRD Logbook looks for Rig Control on this PC
+                (<code>localhost</code>) at the port below.
+            </p>
+            <p class="form-text">
+                Frequency and mode only. This port never transmits and has no buttons: anything else HRD asks for
+                is refused and written to the log.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.HrdServerEnabled" />
+                <label class="form-check-label" asp-for="Settings.HrdServerEnabled">Turn on the port for HRD Logbook</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.HrdServerPort" class="form-label">Port</label>
+                <input asp-for="Settings.HrdServerPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 7809, HRD Rig Control's own port. If Rig Control is running it has that
+                    port, so close it.
+                    @if (Model.HrdStatus is { } hs)
+                    {
+                        <br /><span id="hrdStatus">@(hs.Listening ? $"Listening on port {hs.Port}. HRD connections: {hs.Clients}." : "Not listening.")</span>
+                    }
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.HrdServerAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.HrdServerAllowNetwork">Allow HRD Logbook on another PC</label>
+                <div class="form-text">
+                    Off: only HRD Logbook on this PC can connect. On: any PC on your network can, so leave it off
+                    unless Logbook runs elsewhere, and then use this PC's address instead of localhost.
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings the port changes within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
     <!-- Log4OM: a clicked spot's call goes to its callsign box (Rick W2JAZ, 2026-12-06) -->
     <details class="settings-section" data-tab="programs" id="log4omSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;Log4OM</summary>
