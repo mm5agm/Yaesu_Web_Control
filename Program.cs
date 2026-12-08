@@ -929,7 +929,11 @@ try
         ctx.Response.StatusCode = verdict.StatusCode;
         ctx.Response.ContentType = "text/plain; charset=utf-8";
         ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        await ctx.Response.WriteAsync("Request rejected.");
+        var body = verdict.StatusCode == StatusCodes.Status400BadRequest
+            ? "YWC doesn't recognise the name in the address bar.\n" +
+              "Open YWC by its IP address, or on this PC, and add the name under Settings -> Network -> Additional host names."
+            : "Request rejected.";
+        await ctx.Response.WriteAsync(body);
     }
     app.Use(async (ctx, next) =>
     {

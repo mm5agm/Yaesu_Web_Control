@@ -13,6 +13,7 @@ namespace Yaesu_Web_Control.Services
     public sealed class BrowserRequestGuard
     {
         private readonly HashSet<string> _localHostNames;
+        private readonly HashSet<string> _localFirstLabels;
         private readonly Func<string?>? _extraHostsSource;
         private readonly ExtraHosts _fixedExtra;
         private volatile ExtraHosts? _dynamicExtra;
@@ -31,14 +32,20 @@ namespace Yaesu_Web_Control.Services
             {
                 "localhost",
             };
+            _localFirstLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (localHostNames is not null)
             {
                 foreach (var h in localHostNames)
-                    if (!string.IsNullOrWhiteSpace(h)) _localHostNames.Add(h.Trim().TrimEnd('.'));
+                {
+                    if (string.IsNullOrWhiteSpace(h)) continue;
+                    var clean = h.Trim().TrimEnd('.');
+                    _localHostNames.Add(clean);
+                    AddFirstLabel(_localFirstLabels, clean);
+                }
             }
             else
             {
-                AddSystemHostNames(_localHostNames);
+                AddSystemHostNames(_localHostNames, _localFirstLabels);
             }
 
 
@@ -151,6 +158,13 @@ namespace Yaesu_Web_Control.Services
             if (_localHostNames.Contains(h) || h.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
                 return true;
 
+            // Accept any name whose first label is this PC's own name (e.g. shackpc.lan,
+            // shackpc.home, shackpc.fritz.box, shackpc.tailXXXX.ts.net). "localhost" is
+            // excluded from _localFirstLabels so localhost.evil.com is never accepted.
+            int dot = h.IndexOf('.');
+            if (dot > 0 && _localFirstLabels.Contains(h[..dot]))
+                return true;
+
             if (_fixedExtra.Names.Contains(h) || dyn?.Names.Contains(h) == true)
                 return true;
 
@@ -188,13 +202,23 @@ namespace Yaesu_Web_Control.Services
             string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) ? 443 : 80;
 
 
-        private static void AddSystemHostNames(HashSet<string> set)
+        private static void AddFirstLabel(HashSet<string> labels, string hostName)
+        {
+            if (string.IsNullOrWhiteSpace(hostName)) return;
+            int dot = hostName.IndexOf('.');
+            string first = dot > 0 ? hostName[..dot] : hostName;
+            if (first.Length > 0 && !string.Equals(first, "localhost", StringComparison.OrdinalIgnoreCase))
+                labels.Add(first);
+        }
+
+        private static void AddSystemHostNames(HashSet<string> set, HashSet<string> firstLabels)
         {
             void AddName(string? name)
             {
                 if (string.IsNullOrWhiteSpace(name)) return;
                 var clean = name.Trim().TrimEnd('.');
                 set.Add(clean);
+                AddFirstLabel(firstLabels, clean);
                 if (!clean.Contains('.')) set.Add(clean + ".local");
             }
             try { AddName(Environment.MachineName); } catch { }

@@ -286,4 +286,22 @@ public sealed class BrowserRequestGuardTests
 
         await app.StopAsync();
     }
+
+    [Theory]
+    [InlineData("shackpc", true)]
+    [InlineData("shackpc.local", true)]
+    [InlineData("shackpc.lan", true)]
+    [InlineData("shackpc.home", true)]
+    [InlineData("shackpc.fritz.box", true)]
+    [InlineData("shackpc.tail1234.ts.net", true)]
+    [InlineData("SHACKPC.LAN", true)]
+    [InlineData("shackpc2.lan", false)]
+    [InlineData("evil-shackpc.com", false)]
+    [InlineData("foo.shackpc.lan", false)]
+    [InlineData("localhost.evil.com", false)]
+    public void IsAllowedHost_FirstLabelMatchesLocalMachineName(string host, bool expected)
+    {
+        var guard = new BrowserRequestGuard(localHostNames: new[] { "shackpc" });
+        Assert.Equal(expected, guard.IsAllowedHost(new HostString(host, 8080)));
+    }
 }

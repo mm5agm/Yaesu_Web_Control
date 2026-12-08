@@ -56,6 +56,9 @@ services:
       TZ: ${TZ:-UTC}
       # Official ASP.NET images set this; keep it explicit for custom bases.
       DOTNET_RUNNING_IN_CONTAINER: "true"
+      # Optional: host names a browser may use in the address bar (semicolon-separated)
+      # when opening YWC by a DNS/NAS name instead of by IP address:
+      # AllowedHosts: "shack.local;ywc.example.com"
     volumes:
       # Settings, radio_state, logs → host folder
       - ${YWC_DATA_DIR:-./data/ywc}:/data
