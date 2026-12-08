@@ -11,11 +11,16 @@ namespace Yaesu_Web_Control.Controllers
     {
         private readonly DxClusterService _dxCluster;
         private readonly ISettingsService _settings;
+        private readonly DxClusterCredentialsStore? _credentials;
 
-        public DxClusterController(DxClusterService dxCluster, ISettingsService settings)
+        public DxClusterController(
+            DxClusterService dxCluster,
+            ISettingsService settings,
+            DxClusterCredentialsStore? credentials = null)
         {
             _dxCluster = dxCluster;
             _settings = settings;
+            _credentials = credentials;
         }
 
         // ── Connection test ────────────────────────────────────────────────
@@ -30,6 +35,7 @@ namespace Yaesu_Web_Control.Controllers
             public int Port { get; set; } = 7300;
             public string LoginCallsign { get; set; } = "";
             public string Password { get; set; } = "";
+            public bool ClearPassword { get; set; }
         }
 
         public class TestResult
@@ -91,6 +97,21 @@ namespace Yaesu_Web_Control.Controllers
                 });
             }
 
+            // Resolve the password to send: if the user typed one, use it; otherwise
+            // reuse the stored password ONLY when testing the currently saved host
+            // and port (so a test request cannot exfiltrate the stored password to an
+            // arbitrary host) and the user has not ticked "Clear saved password".
+            string effectivePassword = (req.Password ?? "").Trim();
+            if (effectivePassword.Length == 0 && !req.ClearPassword && _credentials is not null)
+            {
+                var currentSettings = await _settings.GetSettingsAsync();
+                if (string.Equals(req.Host, (currentSettings.DxClusterHost ?? "").Trim(), StringComparison.OrdinalIgnoreCase) &&
+                    req.Port == currentSettings.DxClusterPort)
+                {
+                    effectivePassword = _credentials.LoadPassword();
+                }
+            }
+
             try
             {
                 using var stream = client.GetStream();
@@ -109,10 +130,10 @@ namespace Yaesu_Web_Control.Controllers
                         {
                             await writer.WriteLineAsync(req.LoginCallsign.Trim().ToUpperInvariant());
                             sb.AppendLine($">> {req.LoginCallsign.Trim().ToUpperInvariant()}");
-                            if (!string.IsNullOrWhiteSpace(req.Password))
+                            if (effectivePassword.Length > 0)
                             {
                                 await Task.Delay(1500, overallCts.Token);
-                                await writer.WriteLineAsync(req.Password.Trim());
+                                await writer.WriteLineAsync(effectivePassword);
                                 sb.AppendLine(">> (password)");
                             }
                         }

@@ -23,6 +23,7 @@ namespace Yaesu_Web_Control.Pages
         private readonly IHostApplicationLifetime _lifetime;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly HttpPortInfo _portInfo;
+        private readonly DxClusterCredentialsStore _dxClusterCredentials;
 #if WINDOWS
         private readonly SdrManager _sdrManager;
 #endif
@@ -67,6 +68,17 @@ namespace Yaesu_Web_Control.Pages
 
         [BindProperty]
         public ApplicationSettings Settings { get; set; } = new();
+
+        /// <summary>True when a DX cluster password is saved in the separate credential store.</summary>
+        public bool DxClusterHasPassword => _dxClusterCredentials.HasPassword();
+
+        /// <summary>Write-only input for replacing the DX cluster password; never populated on GET.</summary>
+        [BindProperty]
+        public string? DxClusterPasswordInput { get; set; }
+
+        /// <summary>When checked on save, removes any stored DX cluster password.</summary>
+        [BindProperty]
+        public bool ClearDxClusterPassword { get; set; }
 
         /// <summary>
         /// Path the SdrplayDllResolver would currently auto-detect, or null
@@ -127,7 +139,8 @@ namespace Yaesu_Web_Control.Pages
             RadioInitializationService radioInitializationService,
             IHostApplicationLifetime lifetime,
             IHubContext<RadioHub> hubContext,
-            HttpPortInfo portInfo
+            HttpPortInfo portInfo,
+            DxClusterCredentialsStore dxClusterCredentials
 #if WINDOWS
             , SdrManager sdrManager
 #endif
@@ -139,6 +152,7 @@ namespace Yaesu_Web_Control.Pages
             _lifetime = lifetime;
             _hubContext = hubContext;
             _portInfo = portInfo;
+            _dxClusterCredentials = dxClusterCredentials;
 #if WINDOWS
             _sdrManager = sdrManager;
 #endif
@@ -191,7 +205,7 @@ namespace Yaesu_Web_Control.Pages
             // DX cluster host/callsign also allowed empty (empty = feature disabled).
             ModelState.Remove("Settings.DxClusterHost");
             ModelState.Remove("Settings.DxClusterLoginCallsign");
-            ModelState.Remove("Settings.DxClusterPassword");
+            ModelState.Remove(nameof(DxClusterPasswordInput));
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
             // Accessibility TX shortcut is optional — empty = disabled.
             ModelState.Remove("Settings.TxToggleKey");
@@ -399,11 +413,16 @@ namespace Yaesu_Web_Control.Pages
                 current.RttySetupOnBand    = Settings.RttySetupOnBand;
 
                 // DX cluster settings — copy through. Normalise callsign to upper case.
+                // Password is stored separately in DxClusterCredentialsStore and never
+                // written into ApplicationSettings or sent back to the browser.
                 current.DxClusterEnabled         = Settings.DxClusterEnabled;
                 current.DxClusterHost            = (Settings.DxClusterHost ?? "").Trim();
                 current.DxClusterPort            = Settings.DxClusterPort > 0 ? Settings.DxClusterPort : 7300;
                 current.DxClusterLoginCallsign   = (Settings.DxClusterLoginCallsign ?? "").Trim().ToUpperInvariant();
-                current.DxClusterPassword        = (Settings.DxClusterPassword ?? "").Trim();
+                if (ClearDxClusterPassword)
+                    _dxClusterCredentials.ClearPassword();
+                else if (!string.IsNullOrWhiteSpace(DxClusterPasswordInput))
+                    _dxClusterCredentials.SavePassword(DxClusterPasswordInput);
                 current.DxSpotAgeMinutes         = Settings.DxSpotAgeMinutes > 0 ? Settings.DxSpotAgeMinutes : 15;
                 current.DxClusterPostLoginCommands = Settings.DxClusterPostLoginCommands ?? "";
 
