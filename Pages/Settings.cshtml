@@ -2298,6 +2298,43 @@
         </div>
     </details>
 
+    <!-- N3FJP Amateur Contact Log: YWC connects to its TCP API (2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="aclogSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;N3FJP Amateur Contact Log</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Sends the radio's frequency and mode to N3FJP's Amateur Contact Log (and N3FJP's contest loggers),
+                and tunes the radio when you click a spot there, while Yaesu Web Control has the COM port.
+                YWC connects to N3FJP's TCP API, so in N3FJP turn on <strong>Settings, Application Program
+                Interface, TCP API Enabled</strong>, and leave N3FJP's own rig interface off (it would want the COM port).
+            </p>
+            <p class="form-text">
+                Frequency and mode only. Nothing from N3FJP can transmit: YWC only takes a frequency from it.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogEnabled" />
+                <label class="form-check-label" asp-for="Settings.AcLogEnabled">Connect to N3FJP</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogHost" class="form-label">N3FJP's address</label>
+                <input asp-for="Settings.AcLogHost" class="form-control" style="max-width: 16em" />
+                <div class="form-text"><strong>Default:</strong> 127.0.0.1, N3FJP on this PC.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogPort" class="form-label">Port</label>
+                <input asp-for="Settings.AcLogPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 1100, N3FJP's own API port.
+                    @if (Model.AcLogStatus is { } acs && Model.Settings.AcLogEnabled)
+                    {
+                        <br /><span id="aclogStatus">@(acs.ConnectedTo is { } to ? $"Connected to N3FJP at {to}." : $"Not connected{(acs.LastFailure is { } why ? $": {why}" : "")}. YWC tries again every few seconds.")</span>
+                    }
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings YWC connects within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
     <!-- Log4OM: a clicked spot's call goes to its callsign box (Rick W2JAZ, 2026-12-06) -->
     <details class="settings-section" data-tab="programs" id="log4omSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;Log4OM</summary>

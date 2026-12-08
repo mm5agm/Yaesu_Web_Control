@@ -92,6 +92,10 @@ namespace Yaesu_Web_Control.Pages
             HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.Hrd.HrdServer))
                 is Yaesu_Web_Control.Services.Hrd.HrdServer s ? s.Status : null;
 
+        public (string? ConnectedTo, string? LastFailure)? AcLogStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.AcLog.AcLogClient))
+                is Yaesu_Web_Control.Services.AcLog.AcLogClient c ? c.Status : null;
+
         /// <summary>The N1MM spot feed's state, for its Settings section.</summary>
         public (bool Listening, int Port, int Clients)? N1mmSpotFeedStatus =>
             HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed))
@@ -311,6 +315,9 @@ namespace Yaesu_Web_Control.Pages
                 current.HrdServerEnabled          = Settings.HrdServerEnabled;
                 current.HrdServerPort             = Yaesu_Web_Control.Services.Hrd.HrdServer.ClampPort(Settings.HrdServerPort);
                 current.HrdServerAllowNetwork     = Settings.HrdServerAllowNetwork;
+                current.AcLogEnabled              = Settings.AcLogEnabled;
+                current.AcLogHost                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
+                current.AcLogPort                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
                 current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
                 current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
                 current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;

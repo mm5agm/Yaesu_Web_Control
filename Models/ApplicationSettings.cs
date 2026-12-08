@@ -73,6 +73,16 @@
         public bool HrdServerAllowNetwork { get; set; } = false;
 
         /// <summary>
+        /// The link to N3FJP's Amateur Contact Log (Services/AcLog/AcLogClient):
+        /// YWC connects to N3FJP's TCP API and sends the radio's frequency and
+        /// mode; a spot clicked in N3FJP tunes the radio. Off by default.
+        /// 1100 is N3FJP's default API port; the host is where N3FJP runs.
+        /// </summary>
+        public bool AcLogEnabled { get; set; } = false;
+        public string AcLogHost { get; set; } = "127.0.0.1";
+        public int AcLogPort { get; set; } = 1100;
+
+        /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
         /// calls clicked in the CW Reader, and the DX cluster's spots when
         /// RelayCluster is on, land in N1MM's band map. Off by default. Uses
