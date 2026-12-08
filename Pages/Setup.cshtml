@@ -94,20 +94,22 @@
                 },
                 {
                     id: 'logger', label: 'A logging program',
-                    note: 'Log4OM, N1MM Logger+ or any program that speaks Hamlib rigctld.',
-                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmCatServerEnabled || v.N1mmSpotFeedEnabled),
+                    note: 'Log4OM, N1MM Logger+, HRD Logbook or any program that speaks Hamlib rigctld.',
+                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmCatServerEnabled || v.N1mmSpotFeedEnabled || v.HrdServerEnabled),
                     intro: 'Loggers share the radio through YWC. Log4OM and most others use YWC’s Hamlib rigctld port 4532, which is always on. N1MM Logger+ needs a CAT port of its own.',
                     fields: [
                         { key: 'Log4omCallsignEnabled', type: 'checkbox', label: 'Log4OM: a spot I click puts its call in Log4OM' },
                         { key: 'N1mmCatServerEnabled', type: 'checkbox', label: 'N1MM Logger+: turn on its CAT port (TCP 4535)' },
                         { key: 'N1mmSpotFeedEnabled', type: 'checkbox', label: 'N1MM Logger+: a call I click in the CW Reader goes to its band map (port 7373)' },
+                        { key: 'HrdServerEnabled', type: 'checkbox', label: 'HRD Logbook: frequency and mode, in place of HRD Rig Control (port 7809)' },
                     ],
                     how: [
                         'Log4OM: in Hardware Configuration, CAT interface, set CAT Engine to Hamlib, then on the Hamlib tab RIG Model Hamlib NET rigctl Stable, tick Network connected radio, address 127.0.0.1, port 4532. Don’t use Omni-Rig.',
                         'Log4OM, for the clicked-spot call: in its Connections, Remote Control tab, tick Enable remote control, port 2241.',
                         'N1MM: in Configure Ports set the radio line to Port TCP, your radio model, IP Addr:Port 127.0.0.1:4535. Start YWC first, then N1MM.',
+                        'HRD Logbook: close HRD Rig Control and start YWC; Logbook finds YWC where it looks for Rig Control (localhost, port 7809).',
                     ],
-                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('95-n1mm-logger'), label: 'Manual: N1MM Logger+' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
+                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('95-n1mm-logger'), label: 'Manual: N1MM Logger+' }, { href: manual('911-ham-radio-deluxe-logbook'), label: 'Manual: HRD Logbook' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
                 },
                 {
                     id: 'audio', label: 'Remote Audio',

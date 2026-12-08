@@ -136,6 +136,7 @@ namespace Yaesu_Web_Control.Controllers
                     [nameof(s.Log4omCallsignEnabled)] = s.Log4omCallsignEnabled,
                     [nameof(s.N1mmCatServerEnabled)] = s.N1mmCatServerEnabled,
                     [nameof(s.N1mmSpotFeedEnabled)] = s.N1mmSpotFeedEnabled,
+                    [nameof(s.HrdServerEnabled)] = s.HrdServerEnabled,
                     [nameof(s.AudioStreamingEnabled)] = s.AudioStreamingEnabled,
                     [nameof(s.AudioRadioRxDevice)] = s.AudioRadioRxDevice ?? "",
                     [nameof(s.AudioRadioTxDevice)] = s.AudioRadioTxDevice ?? "",
@@ -229,9 +230,11 @@ namespace Yaesu_Web_Control.Controllers
                     s.Log4omCallsignEnabled = Bool(body, nameof(s.Log4omCallsignEnabled));
                     s.N1mmCatServerEnabled = Bool(body, nameof(s.N1mmCatServerEnabled));
                     s.N1mmSpotFeedEnabled = Bool(body, nameof(s.N1mmSpotFeedEnabled));
+                    s.HrdServerEnabled = Bool(body, nameof(s.HrdServerEnabled));
                     message = "Saved. Log4OM and other programs use the rigctld port 4532"
                         + (s.N1mmCatServerEnabled ? "; N1MM's CAT port 4535 starts within a few seconds" : "")
-                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "") + ".";
+                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "")
+                        + (s.HrdServerEnabled ? "; HRD Logbook's port " + s.HrdServerPort + " starts within a few seconds" : "") + ".";
                     break;
 
                 case "audio":
