@@ -30,6 +30,7 @@ namespace Yaesu_Web_Control.Services
         private readonly ISettingsService _settingsService;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly ILogger<DxClusterService> _logger;
+        private readonly DxClusterCredentialsStore _credentials;
 
         private readonly LinkedList<DxSpot> _spots = new();
         private readonly object _spotsLock = new();
@@ -102,11 +103,13 @@ namespace Yaesu_Web_Control.Services
         public DxClusterService(
             ISettingsService settingsService,
             IHubContext<RadioHub> hubContext,
-            ILogger<DxClusterService> logger)
+            ILogger<DxClusterService> logger,
+            DxClusterCredentialsStore? credentials = null)
         {
             _settingsService = settingsService;
             _hubContext = hubContext;
             _logger = logger;
+            _credentials = credentials ?? new DxClusterCredentialsStore(DxClusterCredentialsStore.DefaultPath());
         }
 
         /// <summary>Returns a snapshot of all current (non-aged-off) spots, newest first.</summary>
@@ -229,7 +232,7 @@ namespace Yaesu_Web_Control.Services
             // A password, for clusters that ask for one after the callsign
             // (KE1AB's, 2026-11-24). Sent the same way, unasked, because the
             // "password: " prompt often has no newline either. Never logged.
-            var password = (settings.DxClusterPassword ?? "").Trim();
+            var password = _credentials.LoadPassword();
             bool passwordSent = false;
             if (password.Length > 0)
             {

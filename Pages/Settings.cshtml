@@ -3189,16 +3189,30 @@
                                 </div>
                             </div>
                             <div class="mb-3">
-                                <label asp-for="Settings.DxClusterPassword" class="form-label">
+                                <label asp-for="DxClusterPasswordInput" class="form-label">
                                     Password
+                                    @if (Model.DxClusterHasPassword)
+                                    {
+                                        <span class="badge bg-success ms-1">Saved</span>
+                                    }
                                 </label>
-                                <input asp-for="Settings.DxClusterPassword" class="form-control" type="password"
-                                       value="@Model.Settings.DxClusterPassword"
-                                       placeholder="Only if your cluster asks for one" autocomplete="off" />
+                                <input asp-for="DxClusterPasswordInput" class="form-control" type="password"
+                                       value=""
+                                       placeholder="@(Model.DxClusterHasPassword ? "Password saved — leave blank to keep, or enter a new one" : "Only if your cluster asks for one")"
+                                       autocomplete="new-password" />
+                                @if (Model.DxClusterHasPassword)
+                                {
+                                    <div class="form-check mt-1">
+                                        <input asp-for="ClearDxClusterPassword" class="form-check-input" type="checkbox" />
+                                        <label asp-for="ClearDxClusterPassword" class="form-check-label">
+                                            Clear saved password
+                                        </label>
+                                    </div>
+                                }
                                 <div class="form-text">
-                                    Sent after the callsign, for clusters that ask for a password. Leave blank
-                                    if yours doesn't. Cluster logins aren't encrypted, so don't reuse a password
-                                    from anywhere else.
+                                    Sent after the callsign, for clusters that ask for a password. Stored separately
+                                    from settings backups and never sent back to the browser. Cluster logins aren't
+                                    encrypted, so don't reuse a password from anywhere else.
                                 </div>
                             </div>
                             <div class="mb-3">
@@ -5104,7 +5118,10 @@
             const host = document.getElementById('Settings_DxClusterHost').value.trim();
             const port = parseInt(document.getElementById('Settings_DxClusterPort').value, 10);
             const callsign = document.getElementById('Settings_DxClusterLoginCallsign').value.trim();
-            const password = document.getElementById('Settings_DxClusterPassword').value.trim();
+            const passwordEl = document.getElementById('DxClusterPasswordInput');
+            const clearEl = document.getElementById('ClearDxClusterPassword');
+            const password = passwordEl ? passwordEl.value.trim() : '';
+            const clearPassword = clearEl ? clearEl.checked : false;
 
             const statusEl = document.getElementById('dxClusterTestStatus');
             const transcriptEl = document.getElementById('dxClusterTestTranscript');
@@ -5129,7 +5146,7 @@
                 const resp = await fetch('/api/dxcluster/test', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ host, port, loginCallsign: callsign, password }),
+                    body: JSON.stringify({ host, port, loginCallsign: callsign, password, clearPassword }),
                 });
                 const r = await resp.json();
                 statusEl.className = r.success ? 'alert alert-success' : 'alert alert-danger';

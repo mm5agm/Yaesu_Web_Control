@@ -36,15 +36,18 @@ namespace Yaesu_Web_Control.Controllers
         private readonly ISettingsService _settingsService;
         private readonly MemoryService _memoryService;
         private readonly ILogger<BackupController> _logger;
+        private readonly DxClusterCredentialsStore? _dxClusterCredentials;
 
         public BackupController(
             ISettingsService settingsService,
             MemoryService memoryService,
-            ILogger<BackupController> logger)
+            ILogger<BackupController> logger,
+            DxClusterCredentialsStore? dxClusterCredentials = null)
         {
             _settingsService = settingsService;
             _memoryService   = memoryService;
             _logger          = logger;
+            _dxClusterCredentials = dxClusterCredentials;
         }
 
         // Files allowed into / out of the backup. Anything else in the
@@ -207,6 +210,10 @@ namespace Yaesu_Web_Control.Controllers
                     await src.CopyToAsync(dest);
                     restored++;
                 }
+
+                // If an older backup contained a legacy DxClusterPassword key in
+                // appsettings.user.json, strip it (and preserve any already-saved password).
+                _dxClusterCredentials?.MigrateFromSettingsFile(_settingsService.GetSettingsFilePath(), out _);
 
                 // Tell the in-memory caches to reload from the new files.
                 _settingsService.InvalidateCache();

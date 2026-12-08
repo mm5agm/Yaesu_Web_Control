@@ -17,11 +17,16 @@ namespace Yaesu_Web_Control.Controllers
     {
         private readonly ISettingsService _settingsService;
         private readonly ILogger<SettingsBackupController> _logger;
+        private readonly DxClusterCredentialsStore? _dxClusterCredentials;
 
-        public SettingsBackupController(ISettingsService settingsService, ILogger<SettingsBackupController> logger)
+        public SettingsBackupController(
+            ISettingsService settingsService,
+            ILogger<SettingsBackupController> logger,
+            DxClusterCredentialsStore? dxClusterCredentials = null)
         {
             _settingsService = settingsService;
             _logger = logger;
+            _dxClusterCredentials = dxClusterCredentials;
         }
 
         /// <summary>
@@ -98,6 +103,10 @@ namespace Yaesu_Web_Control.Controllers
                 }
                 Directory.CreateDirectory(dir);
                 await System.IO.File.WriteAllBytesAsync(path, bytes);
+                // If an older backup contains a legacy DxClusterPassword key, strip it
+                // out of appsettings.user.json (moving it only if no password is already
+                // saved in the credential store, so existing saved credentials are kept).
+                _dxClusterCredentials?.MigrateFromSettingsFile(path, out _);
                 _settingsService.InvalidateCache();
                 _logger.LogInformation("Settings imported successfully ({Bytes} bytes) and cache invalidated.", bytes.Length);
             }

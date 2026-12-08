@@ -849,6 +849,23 @@ builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBank
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
+// DX cluster credentials live in their own file (dxcluster-credentials.json),
+// separate from appsettings.user.json so settings exports, full backups and
+// diagnostic logs never include the password. On the first run after upgrading,
+// move any legacy DxClusterPassword out of appsettings.user.json into this store.
+var dxClusterCredentials = new Yaesu_Web_Control.Services.DxClusterCredentialsStore(
+    Yaesu_Web_Control.Services.DxClusterCredentialsStore.DefaultPath());
+{
+    var legacySettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    if (dxClusterCredentials.MigrateFromSettingsFile(legacySettingsPath, out var dxMigErr))
+        Log.Information("[DxCluster] Migrated legacy password out of appsettings.user.json into {File}",
+            Yaesu_Web_Control.Services.DxClusterCredentialsStore.FileName);
+    else if (dxMigErr is not null)
+        Log.Warning("{Message}", dxMigErr);
+}
+builder.Services.AddSingleton(dxClusterCredentials);
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxClusterService>());
 
