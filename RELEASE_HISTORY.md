@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre19 (pre-release)
+
+*WSJT-X QSOs into DXLab's DXKeeper. Everything in v2.5.7-pre18 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**WSJT-X QSOs into DXKeeper** [§9.13](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre19/USER_MANUAL.md#913-dxlab-dxkeeper)
+
+- Each QSO you log in WSJT-X goes into DXLab's DXKeeper through its TCP port (52001 with DXLab's default base port).
+- DXKeeper fills in country, zones and name, and uploads it if DXKeeper is set to.
+- Off by default. Tick **Send WSJT-X QSOs to DXKeeper** in Settings, or on the setup wizard's logging page. Leave it off if JTAlert already logs them to DXKeeper.
+- Logging only for now: DXKeeper's frequency display and SpotCollector's spot clicks need DXLab Commander.
+
+---
+
 ## 2026-12-08 - v2.5.7-pre18 (pre-release)
 
 *Chase CW with WSJT-X still open, WSJT-X QSOs into N3FJP's log, and rotator problems in the log. Everything in v2.5.7-pre17 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
