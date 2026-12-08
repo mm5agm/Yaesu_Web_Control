@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -259,5 +260,115 @@ public class WebBindAddressTests
         await using var app = builder.Build();
 
         await Assert.ThrowsAnyAsync<Exception>(() => app.StartAsync());
+    }
+
+    [Fact]
+    public void LoadForStartup_MissingFile_ReturnsAnyWithoutCreatingFile()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"ywc-missing-{Guid.NewGuid():N}.json");
+        var bind = WebBindAddress.LoadForStartup(missing, out var notice, out var warning);
+
+        Assert.Equal(WebBindMode.Any, bind.Mode);
+        Assert.Null(notice);
+        Assert.Null(warning);
+        Assert.False(File.Exists(missing));
+    }
+
+    [Theory]
+    [InlineData("""{"WebAddress": "localhost", "HttpPort": 8080, "SerialPort": "COM5"}""")]
+    [InlineData("""{"WebAddress": "192.168.1.50", "HttpPort": 8080, "SerialPort": "COM5"}""")]
+    [InlineData("""{"WebAddress": "not-an-ip", "HttpPort": 8080, "SerialPort": "COM5"}""")]
+    [InlineData("""{"WebAddress": "", "HttpPort": 8080, "SerialPort": "COM5"}""")]
+    [InlineData("""{"WebAddress": 12345, "HttpPort": 8080, "SerialPort": "COM5"}""")]
+    public void LoadForStartup_UnmigratedNonAny_ResetsToAnyMarksMigratedAndPreservesOtherKeys(string initialJson)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-mig-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "appsettings.user.json");
+        try
+        {
+            File.WriteAllText(path, initialJson);
+
+            var bind = WebBindAddress.LoadForStartup(path, out var notice, out var warning);
+
+            Assert.Equal(WebBindMode.Any, bind.Mode);
+            Assert.NotNull(notice);
+            Assert.Null(warning);
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            Assert.Equal("0.0.0.0", doc.RootElement.GetProperty("WebAddress").GetString());
+            Assert.True(doc.RootElement.GetProperty("WebAddressMigrated").GetBoolean());
+            Assert.Equal(8080, doc.RootElement.GetProperty("HttpPort").GetInt32());
+            Assert.Equal("COM5", doc.RootElement.GetProperty("SerialPort").GetString());
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
+    public void LoadForStartup_UnmigratedAlreadyAny_MarksMigratedWithoutResetNotice()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-mig-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "appsettings.user.json");
+        try
+        {
+            File.WriteAllText(path, """{"WebAddress": "0.0.0.0", "HttpPort": 8080}""");
+
+            var bind = WebBindAddress.LoadForStartup(path, out var notice, out var warning);
+
+            Assert.Equal(WebBindMode.Any, bind.Mode);
+            Assert.Null(notice);
+            Assert.Null(warning);
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            Assert.Equal("0.0.0.0", doc.RootElement.GetProperty("WebAddress").GetString());
+            Assert.True(doc.RootElement.GetProperty("WebAddressMigrated").GetBoolean());
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("localhost", WebBindMode.Localhost)]
+    [InlineData("192.168.1.50", WebBindMode.SpecificIp)]
+    public void LoadForStartup_AlreadyMigrated_RespectsSavedAddress(string saved, WebBindMode expectedMode)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-mig-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "appsettings.user.json");
+        try
+        {
+            File.WriteAllText(path, $$"""{"WebAddress": "{{saved}}", "WebAddressMigrated": true}""");
+
+            var bind = WebBindAddress.LoadForStartup(path, out var notice, out var warning);
+
+            Assert.Equal(expectedMode, bind.Mode);
+            Assert.Null(notice);
+            Assert.Null(warning);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("""{"WebAddress": "not-an-ip", "WebAddressMigrated": true}""")]
+    [InlineData("""{"WebAddress": "", "WebAddressMigrated": true}""")]
+    [InlineData("""{"WebAddress": 12345, "WebAddressMigrated": true}""")]
+    [InlineData("""{not valid json""")]
+    public void LoadForStartup_InvalidOrMalformed_FallsBackToAnyWithWarningWithoutModifyingFile(string json)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"ywc-mig-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "appsettings.user.json");
+        try
+        {
+            File.WriteAllText(path, json);
+
+            var bind = WebBindAddress.LoadForStartup(path, out var notice, out var warning);
+
+            Assert.Equal(WebBindMode.Any, bind.Mode);
+            Assert.Null(notice);
+            Assert.NotNull(warning);
+            Assert.Equal(json, File.ReadAllText(path));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 }

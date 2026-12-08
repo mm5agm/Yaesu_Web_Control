@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace Yaesu_Web_Control.Services
@@ -150,6 +151,103 @@ namespace Yaesu_Web_Control.Services
                 error = $"Could not read WebAddress from {path}: {ex.Message}";
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Loads <c>WebAddress</c> for startup, running a one-time migration on existing
+        /// <c>appsettings.user.json</c> files created before <c>WebAddress</c> took effect.
+        /// <list type="bullet">
+        ///   <item>If the file does not exist, returns <see cref="Any"/> without creating it
+        ///     (preserving <see cref="SettingsService.IsFirstRun"/>).</item>
+        ///   <item>If <c>WebAddressMigrated</c> is absent or false, resets any value other than
+        ///     <c>"0.0.0.0"</c> to <c>"0.0.0.0"</c>, sets <c>WebAddressMigrated: true</c>, saves
+        ///     the file while preserving all other keys, and returns <see cref="Any"/>.</item>
+        ///   <item>If already migrated and the value cannot be parsed (or the JSON is malformed),
+        ///     logs via <paramref name="warning"/> and returns <see cref="Any"/> for this run
+        ///     without modifying the file or aborting startup.</item>
+        /// </list>
+        /// </summary>
+        public static WebBindAddress LoadForStartup(string path, out string? notice, out string? warning)
+        {
+            notice = null;
+            warning = null;
+
+            if (!File.Exists(path))
+                return Any;
+
+            JsonObject? obj;
+            try
+            {
+                var node = JsonNode.Parse(File.ReadAllText(path));
+                obj = node as JsonObject;
+                if (obj is null)
+                {
+                    warning = $"Settings file {path} does not contain a JSON object; listening on 0.0.0.0 for this run.";
+                    return Any;
+                }
+            }
+            catch (Exception ex)
+            {
+                warning = $"Could not read WebAddress from {path}: {ex.Message}; listening on 0.0.0.0 for this run.";
+                return Any;
+            }
+
+            bool migrated = obj.TryGetPropertyValue("WebAddressMigrated", out var migNode)
+                && migNode is JsonValue migVal
+                && migVal.TryGetValue<bool>(out var migBool)
+                && migBool;
+
+            if (!migrated)
+            {
+                if (obj.TryGetPropertyValue("WebAddress", out var prevNode))
+                {
+                    bool alreadyAny = prevNode is JsonValue pv
+                        && pv.TryGetValue<string>(out var prevStr)
+                        && string.Equals(prevStr, "0.0.0.0", StringComparison.Ordinal);
+
+                    if (!alreadyAny)
+                    {
+                        var prevDesc = prevNode is null ? "null" : prevNode.ToJsonString();
+                        obj["WebAddress"] = "0.0.0.0";
+                        notice = $"One-time WebAddress migration: reset saved WebAddress ({prevDesc}) to \"0.0.0.0\" " +
+                                 "so existing network access is preserved. Choose another address in Settings if you want to restrict listening.";
+                    }
+                }
+
+                obj["WebAddressMigrated"] = true;
+
+                var tmpPath = path + ".tmp";
+                try
+                {
+                    var json = obj.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(tmpPath, json);
+                    File.Move(tmpPath, path, overwrite: true);
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                    warning = $"Could not save WebAddress migration to {path}: {ex.Message}; listening on 0.0.0.0 for this run.";
+                }
+
+                return Any;
+            }
+
+            if (!obj.TryGetPropertyValue("WebAddress", out var propNode))
+                return Any;
+
+            if (propNode is not JsonValue propVal || !propVal.TryGetValue<string>(out var raw))
+            {
+                warning = $"WebAddress in {path} is not a string; listening on 0.0.0.0 for this run.";
+                return Any;
+            }
+
+            if (!TryParse(raw, out var parsed, out var parseError) || parsed is null)
+            {
+                warning = $"{parseError} Listening on 0.0.0.0 for this run.";
+                return Any;
+            }
+
+            return parsed;
         }
 
         /// <summary>

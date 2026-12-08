@@ -12,6 +12,13 @@
         public int MeterPollIntervalMs { get; set; } = 200;
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
+        /// <summary>
+        /// Set after the one-time startup migration that resets any pre-existing
+        /// non-0.0.0.0 WebAddress (which was previously ignored) back to 0.0.0.0,
+        /// and on every Settings save thereafter so user choices persist.
+        /// </summary>
+        public bool WebAddressMigrated { get; set; } = false;
+
         // HTTP port the web server listens on. Default 8080. If that port is
         // already in use, the app tries 8081…8089 in turn at startup and uses
         // the first one that's free. User can pin a specific port here if they

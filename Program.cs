@@ -697,27 +697,16 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
 
 // ── Web bind address & HTTP port resolution ─────────────────────────────────
 // Honour the user's configured WebAddress (default "0.0.0.0", or "localhost",
-// or a specific IPv4/IPv6 interface address). Reject invalid values rather than
-// silently falling back to 0.0.0.0.
+// or a specific IPv4/IPv6 interface address). On the first run after upgrading
+// from a version that ignored WebAddress, reset any non-0.0.0.0 value once so
+// existing users keep network access. Unparseable values log a warning and fall
+// back to 0.0.0.0 for that run instead of aborting startup.
 var userSettingsPath = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
     "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
-if (!WebBindAddress.TryLoadFromFile(userSettingsPath, out var bindAddress, out var bindError) || bindAddress is null)
-{
-    var bindMsg =
-        $"Yaesu Web Control could not start because the configured WebAddress is invalid.\n\n" +
-        $"{bindError}\n\n" +
-        $"Fix \"WebAddress\" in {userSettingsPath} (use \"localhost\", \"0.0.0.0\", or a valid local IP address), then restart.";
-    Log.Fatal("Invalid WebAddress configuration: {Error}", bindError);
-#if WINDOWS
-#pragma warning disable CA1416
-    MessageBox.Show(bindMsg, "Invalid WebAddress configuration", MessageBoxButtons.OK, MessageBoxIcon.Error);
-#pragma warning restore CA1416
-#else
-    Console.Error.WriteLine(bindMsg);
-#endif
-    return;
-}
+var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
+if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
+if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
 
 bindAddress = bindAddress.ResolveForStartup(out var bindFallbackWarning);
 if (bindFallbackWarning is not null) Log.Warning("{Message}", bindFallbackWarning);
