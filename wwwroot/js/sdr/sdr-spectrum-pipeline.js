@@ -18,12 +18,15 @@
 
 // ?v=1 is a one-time cache-buster, not a number to bump — see gaugeFactory.js.
 import { WsUpdatePipeline } from '../websocket/ws-update-pipeline.js?v=1';
+import { decodeBins } from './spectrum-bins.js';
+import { subscribeSpectrum } from './spectrum-subscribe.js';
 
 export class SdrSpectrumPipeline {
 
     constructor() {
         this._pipeline   = new WsUpdatePipeline();
         this._connection = null;
+        this._stopStream = null;
 
         // Per-sdrId handler maps for the three SDR-routed messages.
         // Filled in via onSpectrumUpdate / onStatusChange / onError.
@@ -35,7 +38,7 @@ export class SdrSpectrumPipeline {
         this._pipeline.register('SpectrumUpdate', (value) => {
             if (!value || !value.sdrId) return;
             const h = this._spectrumHandlers[value.sdrId];
-            if (h) h(value);
+            if (h) h({ ...value, bins: decodeBins(value.bins) });
         });
         this._pipeline.register('SdrStatus', (value) => {
             if (!value || !value.sdrId) return;
@@ -54,8 +57,9 @@ export class SdrSpectrumPipeline {
     /**
      * Open a SignalR connection and begin routing messages.
      * Safe to call multiple times; subsequent calls are ignored.
+     * @param {function(): string[]} wanted  the sdrIds on screen now
      */
-    connect() {
+    connect(wanted) {
         if (this._connection) return;
 
         const conn = window.rwcHubConnection('/radioHub');
@@ -75,6 +79,10 @@ export class SdrSpectrumPipeline {
         conn.start()
             .catch(() => { /* reconnect is handled by withAutomaticReconnect */ });
 
+        this._stopStream = subscribeSpectrum(conn, wanted, (frame) => {
+            const h = this._spectrumHandlers[frame.sdrId];
+            if (h) h(frame);
+        });
         this._connection = conn;
     }
 
@@ -92,6 +100,9 @@ export class SdrSpectrumPipeline {
      * page starts receiving frames in ~100ms instead of ~7s.
      */
     disconnect() {
+        const stop = this._stopStream;
+        this._stopStream = null;
+        if (stop) { try { stop(); } catch { /* ignore */ } }
         const conn = this._connection;
         this._connection = null;
         if (conn) { try { conn.stop(); } catch { /* may already be closed */ } }

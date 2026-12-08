@@ -655,6 +655,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>())
 builder.Services.AddSingleton(_ => new Yaesu_Web_Control.Services.ScopeAfFftMemory(
     Yaesu_Web_Control.Services.ScopeAfFftMemory.DefaultPath));
 
+// On every platform: /ws/spectrum is mapped on all targets (Linux/macOS/Docker too),
+// so SpectrumStreamService must be registered outside #if WINDOWS; on non-Windows
+// hosts it simply accepts the socket and sends no frames.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Sdr.SpectrumStreamService>();
+
 #if WINDOWS
 // SDR spectrum display — reads IQ samples, computes FFT, broadcasts via SignalR
 // Registered as singleton so the span-change API endpoint can call RequestRestart().
@@ -1008,6 +1013,22 @@ try
 
     // MAP SIGNALR HUB:
     app.MapHub<Yaesu_Web_Control.Hubs.RadioHub>("/radioHub");
+
+    // Binary SDR spectrum WebSocket (int16 LE frames, per-client latest-frame coalescing).
+    // Scope X-Forwarded-Host / X-Forwarded-Proto to /ws/spectrum only (default loopback
+    // KnownProxies = 127.0.0.1 / ::1) so same-origin WebSocket checks work behind a local
+    // TLS-terminating reverse proxy without altering Request.Scheme/Host on other routes.
+    app.Map("/ws/spectrum", branch =>
+    {
+        branch.UseForwardedHeaders(new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost
+                             | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+        });
+        branch.Run(ctx => ctx.RequestServices
+            .GetRequiredService<Yaesu_Web_Control.Services.Sdr.SpectrumStreamService>()
+            .HandleWebSocketAsync(ctx));
+    });
 
     // Remote audio WebSocket (binary Opus/PCM frames) — not SignalR.
     app.Map("/audio", async (HttpContext ctx, Yaesu_Web_Control.Services.Audio.RadioAudioBridgeService bridge) =>

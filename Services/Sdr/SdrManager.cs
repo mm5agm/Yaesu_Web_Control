@@ -141,6 +141,8 @@ public sealed class SdrManager : BackgroundService
             return _activeDeviceKeys.ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
+    private readonly SpectrumStreamService? _spectrumStream;
+
     public SdrManager(
         ISettingsService             settings,
         IHubContext<RadioHub>        hub,
@@ -148,15 +150,17 @@ public sealed class SdrManager : BackgroundService
         ICatClient                   cat,
         ILogger<SdrManager>          logger,
         BrowserPresence              presence,
-        AccScopeService              acc)
+        AccScopeService              acc,
+        SpectrumStreamService?       spectrumStream = null)
     {
-        _acc      = acc;
-        _settings = settings;
-        _hub      = hub;
-        _state    = state;
-        _cat      = cat;
-        _logger   = logger;
-        _presence = presence;
+        _acc            = acc;
+        _settings       = settings;
+        _hub            = hub;
+        _state          = state;
+        _cat            = cat;
+        _logger         = logger;
+        _presence       = presence;
+        _spectrumStream = spectrumStream;
         _presence.Changed += OnPresenceChanged;
 
         // The dial moves through the IF OUT as the operator works the
@@ -518,7 +522,9 @@ public sealed class SdrManager : BackgroundService
                             long centre = _state.FrequencyA + (placement.ScopeCtrFilter
                                 ? Ft710ScopePlacement.FilterCentreOffsetHz(_state.ModeA) : 0);
                             var placed = sf with { CentreHz = centre, SpanHz = where.SpanHz!.Value };
-                            Dispatch(BroadcastFrame(vfo, placed, stoppingToken, rfOrdered: true), vfo);
+                            PublishFloatToStream(vfo, placed, rfOrdered: true);
+                            if (RadioHub.HasSpectrumSubscribers(vfo))
+                                Dispatch(BroadcastFrame(vfo, placed, stoppingToken, rfOrdered: true), vfo);
                         }
                         else if (where.Problem != placement.ShownProblem)
                         {
@@ -538,7 +544,11 @@ public sealed class SdrManager : BackgroundService
                         break;
 
                     case SpectrumFrame16Msg sf16:
-                        Dispatch(BroadcastFrame16(vfo, sf16, stoppingToken), vfo);
+                        _spectrumStream?.Publish(vfo, sf16.CentreHz, sf16.SpanHz, rfOrdered: false, sf16.PackedBins.AsSpan(0, sf16.ByteLength));
+                        if (RadioHub.HasSpectrumSubscribers(vfo))
+                            Dispatch(BroadcastFrame16(vfo, sf16, stoppingToken), vfo);
+                        else
+                            sf16.ReturnToPool();
 
                         if (++heartbeatCounter >= StatusHeartbeatFrames)
                         {
@@ -548,7 +558,9 @@ public sealed class SdrManager : BackgroundService
                         break;
 
                     case SpectrumFrameMsg sf:
-                        Dispatch(BroadcastFrame(vfo, sf, stoppingToken), vfo);
+                        PublishFloatToStream(vfo, sf, rfOrdered: false);
+                        if (RadioHub.HasSpectrumSubscribers(vfo))
+                            Dispatch(BroadcastFrame(vfo, sf, stoppingToken), vfo);
 
                         if (++heartbeatCounter >= StatusHeartbeatFrames)
                         {
@@ -700,7 +712,9 @@ public sealed class SdrManager : BackgroundService
                 }
 
                 Show("streaming", null);
-                Dispatch(BroadcastFrame(vfo, spectrum, ct, rfOrdered: true), vfo);
+                PublishFloatToStream(vfo, spectrum, rfOrdered: true);
+                if (RadioHub.HasSpectrumSubscribers(vfo))
+                    Dispatch(BroadcastFrame(vfo, spectrum, ct, rfOrdered: true), vfo);
 
                 if (++heartbeat >= StatusHeartbeatFrames)
                 {
@@ -1030,19 +1044,64 @@ public sealed class SdrManager : BackgroundService
             TaskScheduler.Default);
     }
 
+    // Long frames go as int16 tenths of a dB (a byte[] is base64 on the wire; see spectrum-bins.js).
+    internal static object PackBins(float[] bins)
+    {
+        if (bins.Length <= 2048)
+        {
+            for (int i = 0; i < bins.Length; i++) bins[i] = MathF.Round(bins[i] * 10f) / 10f;
+            return bins;
+        }
+        var packed = new byte[bins.Length * 2];
+        for (int i = 0; i < bins.Length; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(
+                packed.AsSpan(i * 2), FrameWriter.QuantizeDbToTenths(bins[i]));
+        return packed;
+    }
+
+    private void PublishFloatToStream(string vfo, SpectrumFrameMsg sf, bool rfOrdered)
+    {
+        var stream = _spectrumStream;
+        if (stream is null || !stream.HasSubscribers(vfo)) return;
+        int byteLen = sf.Bins.Length * 2;
+        byte[] packed = System.Buffers.ArrayPool<byte>.Shared.Rent(byteLen);
+        try
+        {
+            for (int i = 0; i < sf.Bins.Length; i++)
+                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(
+                    packed.AsSpan(i * 2), FrameWriter.QuantizeDbToTenths(sf.Bins[i]));
+            stream.Publish(vfo, sf.CentreHz, sf.SpanHz, rfOrdered, packed.AsSpan(0, byteLen));
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(packed);
+        }
+    }
+
     private async Task BroadcastFrame16(string vfo, SpectrumFrame16Msg sf, CancellationToken ct)
     {
         try
         {
-            var floats = new float[sf.BinCount];
-            for (int i = 0; i < sf.BinCount; i++)
-                floats[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(sf.PackedBins.AsSpan(i * 2)) / 10f;
-            await _hub.Clients.All.SendAsync(
+            object bins;
+            if (sf.BinCount <= 2048)
+            {
+                var floats = new float[sf.BinCount];
+                for (int i = 0; i < sf.BinCount; i++)
+                    floats[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(sf.PackedBins.AsSpan(i * 2)) / 10f;
+                bins = floats;
+            }
+            else
+            {
+                var exact = new byte[sf.ByteLength];
+                Buffer.BlockCopy(sf.PackedBins, 0, exact, 0, sf.ByteLength);
+                bins = exact;
+            }
+            await _hub.Clients.Group(RadioHub.SpectrumGroup(vfo)).SendAsync(
                 "RadioStateUpdate",
                 new
                 {
                     property = "SpectrumUpdate",
-                    value    = new { sdrId = vfo, bins = floats, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered = false },
+                    value    = new { sdrId = vfo, bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered = false },
                 },
                 ct).ConfigureAwait(false);
         }
@@ -1061,15 +1120,13 @@ public sealed class SdrManager : BackgroundService
     {
         try
         {
-            // 0.1 dB steps roughly halve the JSON frame.
-            var bins = sf.Bins;
-            for (int i = 0; i < bins.Length; i++) bins[i] = MathF.Round(bins[i] * 10f) / 10f;
-            await _hub.Clients.All.SendAsync(
+            object bins = PackBins(sf.Bins);
+            await _hub.Clients.Group(RadioHub.SpectrumGroup(vfo)).SendAsync(
                 "RadioStateUpdate",
                 new
                 {
                     property = "SpectrumUpdate",
-                    value    = new { sdrId = vfo, bins = sf.Bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered },
+                    value    = new { sdrId = vfo, bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered },
                 },
                 ct).ConfigureAwait(false);
         }

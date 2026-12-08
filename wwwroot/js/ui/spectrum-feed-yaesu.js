@@ -12,6 +12,8 @@
 // may have handlers of its own to add first.
 
 import { alignBins } from '/js/radio-panel/panel-math.js';
+import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
+import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
 import { ifWidthHzFor } from '/js/ui/if-width-tables.js';
 import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
@@ -164,7 +166,8 @@ export function startYaesuSpectrumFeed(cfg) {
             p.setStatus(null);
             p.setSpan(span);
             cfg.onSpan?.(vfo, span);
-            let bins = v.rfOrdered ? v.bins : Array.prototype.slice.call(v.bins).reverse();
+            const raw = decodeBins(v.bins);
+            let bins = v.rfOrdered ? raw : copyBins(raw, true);
             if (r.freq[vfo] > 0) {
                 const usual = viewFor(vfo, v);
                 const view = p.viewFor(usual);
@@ -183,6 +186,8 @@ export function startYaesuSpectrumFeed(cfg) {
         const fn = handlers[msg?.property];
         if (fn) try { fn(msg.value); } catch (e) { console.warn('spectrum:', msg.property, e); }
     });
+
+    subscribeSpectrum(cfg.conn, () => ['A', 'B'].filter(v => shown(pane(v)?.tools)), handlers.SpectrumUpdate);
 
     return {
         /** What the feed has heard: freq, mode, ... per VFO. Read only. */
