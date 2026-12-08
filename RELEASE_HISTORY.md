@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre17 (pre-release)
+
+*WSJT-X built on Hamlib 4.7 no longer stalls on mode changes, contributed by krisfail. Everything in v2.5.7-pre16 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**WSJT-X with Hamlib 4.7: no more 20-second stall** [§9.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre17/USER_MANUAL.md#91-wsjt-x)
+
+- WSJT-X built on Hamlib 4.7 asks rigctld (port 4532) about the radio's lock around each mode change. YWC now answers at once, where WSJT-X used to wait 20 seconds.
+- YWC tells rigctld programs that it can set the data modes (PKTUSB, PKTLSB, PKTFM), and it answers `chk_vfo` the way Hamlib's own rigctld does.
+- Nothing new transmits. Checked against Hamlib 4.7.1's own rigctld by krisfail.
+
+---
+
 ## 2026-12-08 - v2.5.7-pre16 (pre-release)
 
 *A faster, more accurate SDR spectrum with two wider spans, receiver settings and spur removal, contributed by krisfail. Everything in v2.5.7-pre15 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
