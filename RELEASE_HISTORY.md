@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-08 - v2.5.7-pre15 (pre-release)
+
+*N3FJP's Amateur Contact Log can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre14 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**N3FJP Amateur Contact Log, for testing** [§9.12](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre15/USER_MANUAL.md#912-n3fjp-amateur-contact-log)
+
+- Yaesu Web Control connects to N3FJP's TCP API and tells it the radio's frequency and mode, so ACL shows them without its own rig interface. A spot clicked in ACL tunes the radio. N3FJP's contest loggers share the API and should work too.
+- In ACL tick **Settings, Application Program Interface, TCP API Enabled** (port 1100) and leave its rig interface off. In Yaesu Web Control tick **Connect to N3FJP** in **Settings, N3FJP Amateur Contact Log**, or on the setup wizard's **A logging program** page.
+- Frequency and mode only: nothing from ACL can transmit. Anything else ACL sends is written to the log, so please send the log if something doesn't work.
+
+**HRD Logbook:** the manual now names Logbook's own connection settings (Radio pane, Connection tab: localhost, 7809, Automatically connect).
+
 ## 2026-12-08 - v2.5.7-pre14 (pre-release)
 
 *HRD Logbook can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre13 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
