@@ -455,6 +455,12 @@ public sealed class SdrManager : BackgroundService
                 _logger.LogWarning(ex, "SDR {Vfo}: initial DSP push failed — worker will run with defaults", vfo);
             }
 
+            try { await writer.WriteFftSettingsAsync(FftFor(config), stoppingToken).ConfigureAwait(false); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SDR {Vfo}: initial FFT settings push failed — worker will run with the defaults", vfo);
+            }
+
             // Now safe to expose the writer to the controller. The per-slot
             // semaphore serialises any subsequent slider POSTs.
             var writeLock = new SemaphoreSlim(1, 1);
@@ -782,6 +788,40 @@ public sealed class SdrManager : BackgroundService
         }
     }
 
+    internal static FftSettingsPayload FftFor(ApplicationSettings config)
+    {
+        var f = new FftSettingsPayload(config.SdrFftWindow, config.SdrAverageMs);
+        return f.IsValid ? f : FftSettingsPayload.Default;
+    }
+
+    public Task<bool> TrySendFftSettingsAsync(string vfo, FftSettingsPayload fft, CancellationToken ct = default) =>
+        TrySendControlAsync(vfo, "FFT settings", (w, c) => w.WriteFftSettingsAsync(fft, c), ct);
+
+    private async Task<bool> TrySendControlAsync(
+        string vfo, string what, Func<FrameWriter, CancellationToken, Task> write, CancellationToken ct)
+    {
+        WriterSlot? slot;
+        lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+        if (slot == null) return false;
+
+        try { await slot.Lock.WaitAsync(ct).ConfigureAwait(false); }
+        catch (ObjectDisposedException) { return false; }
+        try
+        {
+            await write(slot.Writer, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: failed to push {What} — {Message}", vfo, what, ex.Message);
+            return false;
+        }
+        finally
+        {
+            try { slot.Lock.Release(); } catch (ObjectDisposedException) { /* session ended mid-write */ }
+        }
+    }
+
     /// <summary>
     /// Change the span of a running worker without restarting it. Only
     /// possible when the new span's plan runs the hardware exactly as the
@@ -984,6 +1024,9 @@ public sealed class SdrManager : BackgroundService
     {
         try
         {
+            // 0.1 dB steps roughly halve the JSON frame.
+            var bins = sf.Bins;
+            for (int i = 0; i < bins.Length; i++) bins[i] = MathF.Round(bins[i] * 10f) / 10f;
             await _hub.Clients.All.SendAsync(
                 "RadioStateUpdate",
                 new

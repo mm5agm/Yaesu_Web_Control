@@ -16,14 +16,12 @@
 // new IQ buffer.
 
 using MathNet.Numerics.IntegralTransforms;
+using RadioWebControl.Core.Services.Spectrum;
 
 namespace Yaesu_Web_Control.Services.Sdr
 {
     internal sealed class SpectrumProcessor
     {
-        // Per-instance EMA history. Null until the first frame establishes the size.
-        private float[]? _ema;
-
         // Hann window cache — pure function of fftSize, shared across instances.
         private static readonly Dictionary<int, float[]> _hannWindowCache = new();
 
@@ -42,10 +40,11 @@ namespace Yaesu_Web_Control.Services.Sdr
         public float DbCeiling { get; set; } = 0f;
 
         /// <summary>
-        /// EMA smoothing factor. 0.0 = output frozen at last frame, 1.0 = no smoothing.
-        /// Default 0.3 is a starting point — tune against the SDR Console reference shots.
+        /// Time constant of the power average, in seconds (0 = latest frame only).
         /// </summary>
-        public float EmaAlpha { get; set; } = 0.3f;
+        public double AverageSeconds { get => _averager.TimeConstantSeconds; set => _averager.TimeConstantSeconds = Math.Max(0, value); }
+
+        private readonly SpectrumAverager _averager = new(0.1);
 
         // Per-frame weight for the running DC estimate (see ComputeSpectrum).
         // Frames arrive at sampleRate/fftSize, so at the narrowest span
@@ -57,16 +56,18 @@ namespace Yaesu_Web_Control.Services.Sdr
         private double      _dcI, _dcQ;
         private long        _dcFrames;
 
-        // FFT scratch buffer, sized on first use (see ComputeSpectrum).
+        // FFT scratch buffer, sized on first use (see AddFrame).
         private MathNet.Numerics.Complex32[]? _complex;
+        private float[]? _power;
 
         /// <summary>
-        /// Run the full pipeline on one IQ buffer.
+        /// Run one IQ window through DC blocker, Hann window and FFT, and add its
+        /// linear power to the time-weighted average.
         /// </summary>
         /// <param name="iqSamples">(I, Q) interleaved floats, length ≥ fftSize × 2.</param>
         /// <param name="fftSize">Power of two.</param>
-        /// <returns>FFT-shifted dB array of length fftSize (bin 0 = −SR/2, last = +SR/2).</returns>
-        public float[] ComputeSpectrum(float[] iqSamples, int fftSize)
+        /// <param name="dtSeconds">How far this frame advances the stream: the hop, divided by the sample rate.</param>
+        public void AddFrame(float[] iqSamples, int fftSize, double dtSeconds)
         {
             float[] window  = GetHannWindow(fftSize);
 
@@ -76,6 +77,9 @@ namespace Yaesu_Web_Control.Services.Sdr
             var complex = _complex;
             if (complex is null || complex.Length != fftSize)
                 _complex = complex = new MathNet.Numerics.Complex32[fftSize];
+            var power = _power;
+            if (power is null || power.Length != fftSize)
+                _power = power = new float[fftSize];
 
             // 5.2a DC blocker.
             //
@@ -132,63 +136,46 @@ namespace Yaesu_Web_Control.Services.Sdr
             // so 0 dB = full-scale signal.
             Fourier.Forward(complex, FourierOptions.AsymmetricScaling);
 
-            // Capture the EMA buffer into a local before the loop. ResetSmoothing()
-            // runs on the control-channel thread (a DSP/gain change) and sets _ema
-            // to null; without this capture a reset landing between the null-check
-            // and the loop below would NRE the streaming thread mid-frame and crash
-            // the worker (observed when the Gain slider is dragged rapidly). Using a
-            // local means an in-flight frame always finishes against a valid buffer;
-            // a concurrent reset simply takes effect on the next frame.
-            float[]? ema = _ema;
-            if (ema is null || ema.Length != fftSize)
+            // FFT-shifted linear power (bin 0 = -SR/2, last = +SR/2).
+            float invN2 = 1.0f / ((float)fftSize * fftSize);
+            int half = fftSize / 2;
+            for (int i = 0; i < half; i++)
             {
-                ema  = new float[fftSize];
-                _ema = ema;
+                int s = i + half;
+                float rS = complex[s].Real, iS = complex[s].Imaginary;
+                float r0 = complex[i].Real, i0 = complex[i].Imaginary;
+                power[i] = (rS * rS + iS * iS) * invN2;
+                power[s] = (r0 * r0 + i0 * i0) * invN2;
             }
 
-            float[] bins   = new float[fftSize];
-            float   invN   = 1.0f / fftSize;
-            float   gain   = GainLinear;
-            float   refDb  = RefLevelDb;
-            float   lo     = DbFloor;
-            float   hi     = DbCeiling;
-            float   alpha  = EmaAlpha;
-            float   keep   = 1.0f - alpha;
+            _averager.Add(power, dtSeconds);
+        }
 
-            for (int i = 0; i < fftSize; i++)
+        /// <summary>Averaged spectrum in dB (-SR/2 to +SR/2), or null before the first frame.</summary>
+        public float[]? SnapshotDb()
+        {
+            var avg = _averager.Average;
+            if (avg is null) return null;
+
+            var   bins  = new float[avg.Length];
+            float g2    = GainLinear * GainLinear;
+            float refDb = RefLevelDb;
+            float lo    = DbFloor;
+            float hi    = DbCeiling;
+            for (int i = 0; i < bins.Length; i++)
             {
-                // FFT shift: bin 0 = most-negative frequency, last bin = most-positive.
-                int   si  = (i + fftSize / 2) % fftSize;
-
-                // 5.3 pre-dB gain applied to the linear magnitude.
-                float mag = complex[si].Magnitude * invN * gain;
-
-                // 5.4 magnitude → dB; +1e-10 guards log10(0).
-                // 5.5 subtract reference level in the same expression.
-                float db  = 20.0f * MathF.Log10(mag + 1e-10f) - refDb;
-
-                // 5.6 clamp to display range.
-                if      (db < lo) db = lo;
-                else if (db > hi) db = hi;
-
-                // 5.7 EMA: y[n] = α·x[n] + (1−α)·y[n−1].
-                float smoothed = alpha * db + keep * ema[i];
-                ema[i]   = smoothed;
-                bins[i]  = smoothed;
+                float db = 10.0f * MathF.Log10(avg[i] * g2 + 1e-20f) - refDb;
+                bins[i] = db < lo ? lo : db > hi ? hi : db;
             }
-
             return bins;
         }
 
-        /// <summary>Reset EMA history. Call after a settings change (sample rate,
-        /// span, antenna) so the smoothing doesn't visibly bleed pre-change levels
-        /// into the new spectrum.</summary>
         /// <summary>The running DC estimate currently being subtracted, so
         /// SpectrumProbe can measure the stream the display actually sees
         /// rather than the raw one.</summary>
         public (float I, float Q) DcEstimate => ((float)_dcI, (float)_dcQ);
 
-        public void ResetSmoothing() => _ema = null;
+        public void ResetSmoothing() => _averager.Reset();
 
         // ── Private helpers ──────────────────────────────────────────────────
 

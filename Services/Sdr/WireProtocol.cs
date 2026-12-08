@@ -47,6 +47,9 @@
 //     than a respawn (see SpectrumZoom in core). A window the hardware
 //     cannot cover is slid or clamped, and the frames say what was done.
 //
+//   FftSettings (type 0x07)
+//     [int32] window (SpectrumWindowKind)   [int32] averageMs 0..5000             (BE)
+//
 //   Sample-rate / FFT-size changes still go via worker respawn; only the
 //   live spectrum-rendering knobs and the view window travel through this
 //   control channel so slider drag and zoom are smooth.
@@ -64,6 +67,17 @@ public enum MessageType : byte
     ErrorReport   = 0x03,
     DspSettings   = 0x04,
     ViewWindow    = 0x05,
+    FftSettings   = 0x07,
+}
+
+public readonly record struct FftSettingsPayload(int Window, int AverageMs)
+{
+    public const int MaxAverageMs = 5000;
+
+    /// <summary>Hann, 100 ms.</summary>
+    public static readonly FftSettingsPayload Default = new(0, 100);
+
+    public bool IsValid => Window is >= 0 and <= 2 && AverageMs is >= 0 and <= MaxAverageMs;
 }
 
 /// <summary>
@@ -141,6 +155,17 @@ public sealed class FrameWriter
         await _stream.WriteAsync(buf.AsMemory(), ct).ConfigureAwait(false);
     }
 
+    public async Task WriteFftSettingsAsync(FftSettingsPayload fft, CancellationToken ct)
+    {
+        const int payloadLen = 8;
+        var buf = new byte[5 + payloadLen];
+        BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(0, 4), payloadLen);
+        buf[4] = (byte)MessageType.FftSettings;
+        BinaryPrimitives.WriteInt32BigEndian(buf.AsSpan(5, 4), fft.Window);
+        BinaryPrimitives.WriteInt32BigEndian(buf.AsSpan(9, 4), fft.AverageMs);
+        await _stream.WriteAsync(buf.AsMemory(), ct).ConfigureAwait(false);
+    }
+
     private async Task WriteStringMessageAsync(MessageType type, string text, CancellationToken ct)
     {
         byte[] payload = Encoding.UTF8.GetBytes(text);
@@ -167,6 +192,7 @@ public sealed class ControlReader
 
     public event Action<DspSettingsPayload>? DspSettingsReceived;
     public event Action<ViewWindowPayload>?  ViewWindowReceived;
+    public event Action<FftSettingsPayload>?  FftSettingsReceived;
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -193,6 +219,13 @@ public sealed class ControlReader
                     CentreHz: BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(0, 8)),
                     SpanHz:   BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(8, 8)));
                 ViewWindowReceived?.Invoke(v);
+            }
+            else if (type == MessageType.FftSettings && payloadLen == 8)
+            {
+                var f = new FftSettingsPayload(
+                    Window:    BinaryPrimitives.ReadInt32BigEndian(payload.AsSpan(0, 4)),
+                    AverageMs: BinaryPrimitives.ReadInt32BigEndian(payload.AsSpan(4, 4)));
+                if (f.IsValid) FftSettingsReceived?.Invoke(f);
             }
             // Unknown types are silently dropped — the length prefix means we
             // already consumed the right number of payload bytes.

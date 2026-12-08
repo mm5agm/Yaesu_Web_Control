@@ -97,9 +97,11 @@ internal sealed class WorkerHost
             _processor.GainLinear = s.GainLinear;
             _processor.DbFloor    = s.DbFloor;
             _processor.DbCeiling  = s.DbCeiling;
-            // EMA history is from the previous render scale — drop it so the
-            // new clamp/gain values land cleanly without a smear-in.
-            _processor.ResetSmoothing();
+        };
+        controlReader.FftSettingsReceived += f =>
+        {
+            _processor.AverageSeconds = f.AverageMs / 1000.0;
+            Log($"fft settings -> average {f.AverageMs} ms");
         };
         controlReader.ViewWindowReceived += v =>
         {
@@ -168,11 +170,7 @@ internal sealed class WorkerHost
             // read loop never blocks, which means nothing upstream was applying
             // back-pressure and the client simply drowned.
             //
-            // ComputeSpectrum still runs on every frame. That is the point: its
-            // EMA then averages the whole IQ stream rather than the sparse subset
-            // we happen to send, so throttling here improves the trace instead of
-            // thinning it. The cost is ~20 us of FFT per frame — under 5% of one
-            // core even at the widest span.
+            // AddFrame runs on every frame so the average covers the whole stream.
             const int maxSendsPerSecond = 25;
 
             // Which FFTs go out is decided by signal time, not the PC's clock:
@@ -182,6 +180,8 @@ internal sealed class WorkerHost
             // jumped about ten times a second. The chosen frames go to a
             // sender that spaces them evenly. Its queue holds three; if it
             // ever fills, the oldest goes, so the delay stays bounded.
+            // Stream time one FFT frame advances: the hop, not the FFT length.
+            double frameSeconds   = _opts.HopSize / device.ActualSampleRateHz;
             long samplesPerSend   = Math.Max(1L, (long)(device.ActualSampleRateHz / maxSendsPerSecond));
             long samplesSinceSend = samplesPerSend;
             var  outbox = Channel.CreateBounded<SpectrumZoom.View>(new BoundedChannelOptions(3)
@@ -202,9 +202,9 @@ internal sealed class WorkerHost
                 window.Push(iqBuffer);
                 if (!window.IsFull) continue;
 
-                float[] bins = _processor.ComputeSpectrum(window.Window, _opts.FftSize);
+                _processor.AddFrame(window.Window, _opts.FftSize, frameSeconds);
 
-                // After ComputeSpectrum, so the probe subtracts the same DC
+                // After AddFrame, so the probe subtracts the same DC
                 // estimate the display just used and therefore measures the
                 // corrected stream rather than the raw one.
                 var (dcI, dcQ) = _processor.DcEstimate;
@@ -215,6 +215,9 @@ internal sealed class WorkerHost
                 samplesSinceSend += _opts.HopSize;
                 if (samplesSinceSend < samplesPerSend) continue;
                 samplesSinceSend = Math.Min(samplesSinceSend - samplesPerSend, samplesPerSend);
+
+                float[]? bins = _processor.SnapshotDb();
+                if (bins is null) continue;
 
                 // Cut the wanted window out of the full spectrum, or thin the
                 // full spectrum to the wire cap when no window is set. Either
