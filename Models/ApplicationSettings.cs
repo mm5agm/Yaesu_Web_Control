@@ -90,6 +90,16 @@
         public bool AcLogSendWsjtxQsos { get; set; } = true;
 
         /// <summary>
+        /// The DXKeeper link (Services/DxKeeper/DxKeeperClient): each QSO WSJT-X
+        /// logs goes into DXLab DXKeeper through its TCP port (DXKeeper,
+        /// Configuration, Defaults, Network Service). Off by default. 52001 is
+        /// DXKeeper's port with DXLab's default base port 52000.
+        /// </summary>
+        public bool DxKeeperEnabled { get; set; } = false;
+        public string DxKeeperHost { get; set; } = "127.0.0.1";
+        public int DxKeeperPort { get; set; } = 52001;
+
+        /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
         /// calls clicked in the CW Reader, and the DX cluster's spots when
         /// RelayCluster is on, land in N1MM's band map. Off by default. Uses

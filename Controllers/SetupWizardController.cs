@@ -138,6 +138,7 @@ namespace Yaesu_Web_Control.Controllers
                     [nameof(s.N1mmSpotFeedEnabled)] = s.N1mmSpotFeedEnabled,
                     [nameof(s.HrdServerEnabled)] = s.HrdServerEnabled,
                     [nameof(s.AcLogEnabled)] = s.AcLogEnabled,
+                    [nameof(s.DxKeeperEnabled)] = s.DxKeeperEnabled,
                     [nameof(s.AudioStreamingEnabled)] = s.AudioStreamingEnabled,
                     [nameof(s.AudioRadioRxDevice)] = s.AudioRadioRxDevice ?? "",
                     [nameof(s.AudioRadioTxDevice)] = s.AudioRadioTxDevice ?? "",
@@ -233,11 +234,13 @@ namespace Yaesu_Web_Control.Controllers
                     s.N1mmSpotFeedEnabled = Bool(body, nameof(s.N1mmSpotFeedEnabled));
                     s.HrdServerEnabled = Bool(body, nameof(s.HrdServerEnabled));
                     s.AcLogEnabled = Bool(body, nameof(s.AcLogEnabled));
+                    s.DxKeeperEnabled = Bool(body, nameof(s.DxKeeperEnabled));
                     message = "Saved. Log4OM and other programs use the rigctld port 4532"
                         + (s.N1mmCatServerEnabled ? "; N1MM's CAT port 4535 starts within a few seconds" : "")
                         + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "")
                         + (s.HrdServerEnabled ? "; HRD Logbook's port " + s.HrdServerPort + " starts within a few seconds" : "")
-                        + (s.AcLogEnabled ? "; YWC connects to N3FJP on port " + s.AcLogPort + " once its TCP API is on" : "") + ".";
+                        + (s.AcLogEnabled ? "; YWC connects to N3FJP on port " + s.AcLogPort + " once its TCP API is on" : "")
+                        + (s.DxKeeperEnabled ? "; WSJT-X QSOs go to DXKeeper on port " + s.DxKeeperPort : "") + ".";
                     break;
 
                 case "audio":

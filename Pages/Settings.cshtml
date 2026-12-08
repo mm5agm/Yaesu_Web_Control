@@ -2343,6 +2343,43 @@
         </div>
     </details>
 
+    <!-- DXLab DXKeeper: WSJT-X QSOs go to its TCP port (Rick W2JAZ, 2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="dxkeeperSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;DXLab DXKeeper</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Logs each QSO you log in WSJT-X in DXLab's DXKeeper. YWC listens to WSJT-X, so DXLab can't hear it itself.
+                In DXKeeper, open <strong>Configuration, Defaults</strong> and check the <strong>Network Service</strong> panel:
+                YWC sends to its base port + 1 (52001 with the default base port 52000).
+            </p>
+            <p class="form-text">
+                Only logging: DXKeeper and SpotCollector get the radio's frequency from DXLab Commander, which YWC can't stand in for.
+                Untick it if JTAlert already logs your WSJT-X QSOs to DXKeeper, or they'll go in twice.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxKeeperEnabled" />
+                <label class="form-check-label" asp-for="Settings.DxKeeperEnabled">Send WSJT-X QSOs to DXKeeper</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.DxKeeperHost" class="form-label">DXKeeper's address</label>
+                <input asp-for="Settings.DxKeeperHost" class="form-control" style="max-width: 16em" />
+                <div class="form-text"><strong>Default:</strong> 127.0.0.1, DXKeeper on this PC.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.DxKeeperPort" class="form-label">Port</label>
+                <input asp-for="Settings.DxKeeperPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 52001, DXKeeper's port with DXLab's default base port.
+                    @if (Model.DxKeeperStatus is { } dks && Model.Settings.DxKeeperEnabled)
+                    {
+                        <br /><span id="dxkeeperStatus">@(dks.LastFailure is { } why ? $"Can't reach DXKeeper: {why}. {dks.Waiting} QSO(s) waiting; YWC tries again every few seconds." : dks.LastSent is { } sent ? $"Last QSO logged in DXKeeper: {sent}." : "No WSJT-X QSO sent yet.")</span>
+                    }
+                </div>
+            </div>
+            <div class="form-text mt-2">Takes effect after Save Settings, no restart needed.</div>
+        </div>
+    </details>
+
     <!-- Log4OM: a clicked spot's call goes to its callsign box (Rick W2JAZ, 2026-12-06) -->
     <details class="settings-section" data-tab="programs" id="log4omSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;Log4OM</summary>
