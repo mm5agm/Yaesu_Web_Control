@@ -223,19 +223,28 @@ namespace Yaesu_Web_Control.Services.Hrd
         }
     }
 
-    /// <summary>The HRD server's view of the radio, through YWC's CAT link.</summary>
+    /// <summary>
+    /// The radio through YWC's CAT link, for the HRD server (and the N3FJP
+    /// link, which tunes through it). The client id names the program in
+    /// the CAT multiplexer; the program name goes in the "can't tune there"
+    /// notice.
+    /// </summary>
     internal sealed class YwcHrdRadio : IHrdRadio
     {
-        private const string ClientId = "HRD";
+        private readonly string ClientId;
+        private readonly string _programName;
         private readonly CatMultiplexerService _mux;
         private readonly RadioStateService _state;
         private readonly FrequencyRejectionNotifier _rejection;
 
-        public YwcHrdRadio(CatMultiplexerService mux, RadioStateService state, FrequencyRejectionNotifier rejection)
+        public YwcHrdRadio(CatMultiplexerService mux, RadioStateService state, FrequencyRejectionNotifier rejection,
+            string clientId = "HRD", string programName = "HRD Logbook")
         {
             _mux = mux;
             _state = state;
             _rejection = rejection;
+            ClientId = clientId;
+            _programName = programName;
         }
 
         public string RadioName => _state.RadioModel ?? "";
@@ -261,7 +270,7 @@ namespace Yaesu_Web_Control.Services.Hrd
         {
             if (!RadioCapabilities.IsTunableFrequency(_state.RadioModel, hz))
             {
-                await _rejection.NotifyAsync(hz, "HRD Logbook");
+                await _rejection.NotifyAsync(hz, _programName);
                 return false;
             }
             await _mux.SendCommandAsync(vfoB ? CatCommands.FormatFrequencyB(hz) : CatCommands.FormatFrequencyA(hz), ClientId);
