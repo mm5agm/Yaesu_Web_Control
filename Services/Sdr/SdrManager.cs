@@ -101,7 +101,7 @@ public sealed class SdrManager : BackgroundService
     // settings can be applied to the running worker as one ViewWindow
     // message, anything else is a respawn. WideFftSize is the SdrFftSize
     // setting the plan was made from, needed to plan the next span.
-    private sealed record WriterSlot(FrameWriter Writer, SemaphoreSlim Lock, SpectrumSpanPlan.Plan Plan, int WideFftSize);
+    private sealed record WriterSlot(FrameWriter Writer, SemaphoreSlim Lock, SpectrumSpanPlan.Plan Plan, int WideFftSize, int ZoomFftSize);
 
     private readonly object _activeLock = new();
 
@@ -418,6 +418,7 @@ public sealed class SdrManager : BackgroundService
             var    plan = SpectrumSpanPlan.For(
                 spanHz,
                 wideFftSize: config.SdrFftSize,
+                zoomFftSize: ZoomFftSizeFor(config),
                 dialHz:      DialCentreHz(vfo, config));
 
             worker = WorkerProcess.Start(
@@ -468,7 +469,7 @@ public sealed class SdrManager : BackgroundService
             // Now safe to expose the writer to the controller. The per-slot
             // semaphore serialises any subsequent slider POSTs.
             var writeLock = new SemaphoreSlim(1, 1);
-            lock (_activeLock) _writers[vfo] = new WriterSlot(writer, writeLock, plan, config.SdrFftSize);
+            lock (_activeLock) _writers[vfo] = new WriterSlot(writer, writeLock, plan, config.SdrFftSize, ZoomFftSizeFor(config));
 
             if (radioScope)
             {
@@ -812,6 +813,9 @@ public sealed class SdrManager : BackgroundService
         }
     }
 
+    internal static int ZoomFftSizeFor(ApplicationSettings config) =>
+        SpectrumSpanPlan.IsValidZoomFftSize(config.SdrZoomFftSize) ? config.SdrZoomFftSize : SpectrumSpanPlan.ZoomFftSize;
+
     internal static FftSettingsPayload FftFor(ApplicationSettings config)
     {
         var f = new FftSettingsPayload(config.SdrFftWindow, config.SdrAverageMs);
@@ -861,7 +865,7 @@ public sealed class SdrManager : BackgroundService
         if (slot == null) return false;
 
         var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
-        var plan   = SpectrumSpanPlan.For(spanHz, slot.WideFftSize, DialCentreHz(vfo, config));
+        var plan   = SpectrumSpanPlan.For(spanHz, slot.WideFftSize, DialCentreHz(vfo, config), slot.ZoomFftSize);
         if (!plan.SameHardwareAs(slot.Plan)) return false;
 
         return await PushViewAsync(vfo, slot, plan, $"span {spanHz} Hz", ct).ConfigureAwait(false);

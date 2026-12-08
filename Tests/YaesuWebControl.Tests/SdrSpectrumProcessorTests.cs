@@ -84,4 +84,25 @@ public sealed class SdrSpectrumProcessorTests
     [InlineData(0, -1, false)]
     public void FftSettings_ValidRanges(int window, int ms, bool valid)
         => Assert.Equal(valid, new FftSettingsPayload(window, ms).IsValid);
+
+    [Theory]
+    [InlineData(4096, true)]
+    [InlineData(16384, true)]
+    [InlineData(65536, true)]
+    [InlineData(2048, false)]       // shorter than one hop
+    [InlineData(131072, false)]
+    [InlineData(20000, false)]      // not a power of two
+    public void ZoomFftSize_IsAPowerOfTwoFromOneHopToSixtyFiveK(int n, bool valid)
+        => Assert.Equal(valid, SpectrumSpanPlan.IsValidZoomFftSize(n));
+
+    [Fact]
+    public void Zoom_plan_uses_the_chosen_fft_length_and_the_same_hop()
+    {
+        var plan = SpectrumSpanPlan.For(10_000, 1024, 69_450_000, zoomFftSize: 65536);
+        Assert.Equal(65536, plan.FftSize);
+        Assert.Equal(SpectrumSpanPlan.ZoomHopSize, plan.HopSize);
+        Assert.False(plan.SameHardwareAs(SpectrumSpanPlan.For(10_000, 1024, 69_450_000)));
+        // The wide regime ignores it.
+        Assert.Equal(1024, SpectrumSpanPlan.For(1_000_000, 1024, 69_450_000, zoomFftSize: 65536).FftSize);
+    }
 }

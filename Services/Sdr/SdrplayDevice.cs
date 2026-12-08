@@ -114,6 +114,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         private const int    BW_0_600            = 600;
         private const int    BW_1_536            = 1536;
         private const int    BW_5_000            = 5000;
+        private const int    BW_8_000            = 8000;
 
         // sdrplay_api_If_kHzT enum values (numeric value = IF in kHz).
         private const int    IF_ZERO             = 0;
@@ -464,7 +465,9 @@ namespace Yaesu_Web_Control.Services.Sdr
             /// 2.000 times the labelled one. With decimationFactor 2 it delivers
             /// 504 kS/s and matches the ACC scope at 1.000.
             /// </summary>
-            public int LifDecimation => BwType == BW_0_600 && IfType == IF_0_450 ? 2 : UsualLifDecimation;
+            public int LifDecimation =>
+                IfType == IF_ZERO ? 1                       // zero-IF: the API does not down-convert
+                : BwType == BW_0_600 && IfType == IF_0_450 ? 2 : UsualLifDecimation;
 
             /// <summary>The span actually produced, after both decimations.</summary>
             public double AchievedRateHz =>
@@ -496,7 +499,11 @@ namespace Yaesu_Web_Control.Services.Sdr
             <=   500_000 => new(2_000_000, 2, BW_0_600, IF_0_450), //  500   kHz (LIF ÷2 with this filter)
             <= 1_000_000 => new(8_000_000, 2, BW_5_000, IF_2_048), //    1   MHz
 
-            _            => new(8_000_000, 1, BW_5_000, IF_2_048), //    2   MHz
+            <= 2_000_000 => new(8_000_000, 1, BW_5_000, IF_2_048), //    2   MHz
+
+            // API v3.15 has no low-IF row above 2 MHz.
+            <= 6_000_000 => new(6_000_000,  1, BW_5_000, IF_ZERO), //    6   MHz (a 5 MHz span is cropped out of it)
+            _            => new(8_000_000,  1, BW_8_000, IF_ZERO), //    8   MHz
         };
 
         /// <inheritdoc/>

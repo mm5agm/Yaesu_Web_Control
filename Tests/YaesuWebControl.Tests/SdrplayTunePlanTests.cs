@@ -23,6 +23,18 @@ public sealed class SdrplayTunePlanTests
         => Assert.Equal(expected, SdrplayDevice.PlanFor(requested).AchievedRateHz);
 
     [Fact]
+    public void EightMsps_IsZeroIf_BecauseNoLowIfRowCoversIt()
+    {
+        // No down-conversion row with an 8 MS/s output in API v3.15 3.15.
+        var plan = SdrplayDevice.PlanFor(8_000_000);
+        Assert.Equal(8_000_000, plan.HardwareRateHz);
+        Assert.Equal(1, plan.LifDecimation);
+        Assert.Equal(8_000_000, plan.AchievedRateHz);
+        Assert.Equal(0, plan.IfType);
+        Assert.Equal(8000, plan.BwType);
+    }
+
+    [Fact]
     public void SixHundredKilohertzFilter_HalvesRatherThanQuarters()
     {
         var plan = SdrplayDevice.PlanFor(500_000);

@@ -37,7 +37,7 @@ import { ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 // The SDR's spans (SpectrumSpanPlan.ValidSpans): the radio's own, with 30 and
 // 40 kHz between 20 and 50 for Bruce VK2RT (Discussion #257), and 15 kHz
 // between 10 and 20 for him too (#250, 2026-11-14).
-const SPANS_HZ = [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6];
+const SPANS_HZ = [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6, 5e6, 8e6];
 
 // The bands, as the band keys on the radio panel and Classic have them.
 const HF_BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m'];
