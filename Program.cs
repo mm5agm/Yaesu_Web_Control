@@ -915,6 +915,38 @@ try
     // .bin is added for the paddle adapter's firmware (wwwroot/firmware), which
     // the CW Paddle page's Install / Update box fetches: an unknown type is
     // otherwise a 404.
+    // Host (DNS rebinding) guard: first in the pipeline, ahead of static files and of
+    // UseForwardedHeaders, so a page cannot pass a rebound name off as localhost with
+    // X-Forwarded-Host. Extra names come from Settings and are re-read per request.
+    var settingsForGuard = app.Services.GetRequiredService<ISettingsService>();
+    var browserGuard = new Yaesu_Web_Control.Services.BrowserRequestGuard(
+        Yaesu_Web_Control.Services.BrowserRequestGuard.ParseHostList(builder.Configuration["AllowedHosts"] is string ah && ah != "*" ? ah : null),
+        extraHostsSource: () =>
+        {
+            var s = settingsForGuard.GetCachedSettings();
+            return string.Concat(s.AllowedHostNames, " ", s.HttpsSanHosts);
+        });
+    static async Task RejectBrowserRequestAsync(HttpContext ctx, Yaesu_Web_Control.Services.BrowserRequestGuard.GuardVerdict verdict)
+    {
+        Log.Warning("Blocked browser request {Method} {Path} (Host={Host}, Origin={Origin}): {Reason}",
+            ctx.Request.Method, ctx.Request.Path, ctx.Request.Host.Value,
+            ctx.Request.Headers.Origin.ToString(), verdict.Reason);
+        ctx.Response.StatusCode = verdict.StatusCode;
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        var body = verdict.StatusCode == StatusCodes.Status400BadRequest
+            ? "YWC doesn't recognise the name in the address bar.\n" +
+              "Open YWC by its IP address, or on this PC, and add the name under Settings -> Network -> Additional host names."
+            : "Request rejected.";
+        await ctx.Response.WriteAsync(body);
+    }
+    app.Use(async (ctx, next) =>
+    {
+        var verdict = browserGuard.EvaluateHost(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
+        await next();
+    });
+
     var staticTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
     staticTypes.Mappings[".bin"] = "application/octet-stream";
     app.UseStaticFiles(new StaticFileOptions
@@ -940,6 +972,25 @@ try
             }
         });
     }
+    // Trust X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host only from loopback
+    // reverse proxies (ASP.NET Core default KnownProxies = 127.0.0.1 / ::1).
+    // The Host check ran BEFORE this (above), on the Host the client really sent.
+    app.UseForwardedHeaders(new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost,
+    });
+
+    // Origin / Sec-Fetch-Site (CSRF / CSWSH) across HTTP APIs, Razor Pages, SignalR /radioHub
+    // and WebSockets (/audio, etc.); needs the forwarded scheme / host, so it runs after them.
+    app.Use(async (ctx, next) =>
+    {
+        var verdict = browserGuard.EvaluateOrigin(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
+        await next();
+    });
+
     app.UseWebSockets();
     app.UseRouting();
     app.UseAuthorization();

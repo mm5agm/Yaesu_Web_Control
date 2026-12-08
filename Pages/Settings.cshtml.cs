@@ -178,6 +178,7 @@ namespace Yaesu_Web_Control.Pages
             ModelState.Remove("Settings.AudioRadioRxDevice");
             ModelState.Remove("Settings.AudioRadioTxDevice");
             ModelState.Remove("Settings.HttpsSanHosts");
+            ModelState.Remove("Settings.AllowedHostNames");
             // The RTTY setup may be cleared: empty = nothing for CAT SET to send.
             // Without this an emptied box refused the whole save (Bruce VK2RT, #250).
             ModelState.Remove("Settings.RttySetupCat");
@@ -412,6 +413,7 @@ namespace Yaesu_Web_Control.Pages
                     ? Settings.HttpsPort
                     : 8443;
                 current.HttpsSanHosts = Settings.HttpsSanHosts ?? "";
+                current.AllowedHostNames = Settings.AllowedHostNames ?? "";
 
                 // Diagnostics
                 current.DetailedLogging = Settings.DetailedLogging;

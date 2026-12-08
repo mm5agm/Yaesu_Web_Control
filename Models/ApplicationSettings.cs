@@ -641,6 +641,13 @@
         /// self-signed cert — e.g. WireGuard IP or LAN hostname.
         /// </summary>
         public string? HttpsSanHosts { get; set; } = "";
+
+        /// <summary>
+        /// Extra Host names (newline, comma or space separated) the browser guard accepts, beyond
+        /// localhost, this PC's own names and addresses, and <see cref="HttpsSanHosts"/> - e.g. a
+        /// DDNS name or the public name of a reverse proxy. Applies without a restart.
+        /// </summary>
+        public string? AllowedHostNames { get; set; } = "";
     }
 
     public class RadioState
