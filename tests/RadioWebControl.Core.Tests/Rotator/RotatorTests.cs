@@ -59,6 +59,7 @@ public sealed class RotatorServiceTests : IDisposable
     private DateTime _now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
     private int _opens;
     private Exception? _openThrows;
+    private readonly List<string> _log = new();
 
     private RotatorService Make(string port = "COM9", int baud = 9600)
     {
@@ -70,7 +71,7 @@ public sealed class RotatorServiceTests : IDisposable
             if (_openThrows is not null) throw _openThrows;
             _fake.Port = p; _fake.Baud = b;
             return _fake;
-        }, () => _now);
+        }, () => _now, _log.Add);
     }
 
     public void Dispose()
@@ -164,6 +165,31 @@ public sealed class RotatorServiceTests : IDisposable
         r.PollOnce();
         Assert.Equal(2, _opens);
         Assert.Equal(10, r.Status.Heading);
+    }
+
+    [Fact]
+    public void Changes_of_state_go_in_the_log_once_each()
+    {
+        using var r = Make();
+        _openThrows = new UnauthorizedAccessException();
+        r.PollOnce();
+        _now = _now.AddMilliseconds(RotatorService.ReopenMs + 1);
+        r.PollOnce();   // the same error again: not logged twice
+        Assert.Single(_log);
+        Assert.Contains("COM9 is in use", _log[0]);
+
+        _now = _now.AddMilliseconds(RotatorService.ReopenMs + 1);
+        _openThrows = null;
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        _fake.Replies.Enqueue("AZ=011");
+        r.PollOnce();   // still answering: nothing new
+        Assert.Equal(2, _log.Count);
+        Assert.Contains("answering on COM9 at 9600 baud, heading 10", _log[1]);
+
+        r.PollOnce(); r.PollOnce(); r.PollOnce();   // silent controller
+        Assert.Equal(3, _log.Count);
+        Assert.Contains("No answer", _log[2]);
     }
 
     [Fact]
