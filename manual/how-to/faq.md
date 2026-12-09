@@ -156,3 +156,12 @@ Two different things produce that identical blank page, and they are told apart 
 **It fails every time, on a freshly loaded page, and you have more than about fifty memories.** This is the form-size limit fixed under [discussion #167](https://github.com/mm5agm/Yaesu_Web_Control/discussions/167): the web framework accepted at most 1,024 form fields, and the Memories page sends twenty per memory, so the page died at 52 memories - exactly the number a full import from the radio produces. Install a version that has the fix (see the *Fixed since the last release* table in the README for which build) and it will take up to 1,000 memories. Nothing was lost: `memories.json` on disk was never touched by the failed save.
 
 **It fails once, after the page has sat open for a long time, and works after a reload.** That is the page's security token expiring - every form in YWC carries one, and it is only good for the life of the page. Reload, make your change again, and Save. Your edits from before the reload are gone, so if you have changed a lot of rows, save as you go rather than at the end.
+
+## Can I use YWC from outside the house?
+
+Not directly, and please don't try to by opening it to the internet. YWC has **no password**: anyone who can reach its page can tune, change settings and **transmit**. That is deliberate, because it is designed for your own home network, where reaching it from a tablet in another room is exactly what it's for.
+
+- **Never forward port 8080 (or 8443) on your router** to the PC running YWC. That puts your transmitter on the internet for anyone to find.
+- **From outside, use a VPN** back into your own network: your router's own VPN, [Tailscale](https://tailscale.com/), [WireGuard](https://www.wireguard.com/) or similar. Then YWC sees you as if you were at home.
+- **If you only ever use YWC on the PC it runs on,** set **Settings, Web Server, Network Interface** to `localhost (This PC only)` and restart. Then nothing else on your network can reach it either.
+- **WSJT-X and loggers** reach the radio through rigctld on port 4532. It only takes programs on this PC unless you tick **Allow WSJT-X and loggers on another PC** in Settings.
