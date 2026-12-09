@@ -11,7 +11,7 @@ Type a callsign and press **Look up** (or Enter). You always get, with no accoun
 
 With a callbook set up you also get the operator's **name**, **QTH**, state and county, **grid square**, **CQ and ITU zones**, **QSL via**, and whether they use **LoTW** and **eQSL**. The distance and heading then use the station's own grid instead of the middle of its country, and the page says which it used. Street addresses, e-mail addresses and photos are left out on purpose.
 
-The last ten callsigns you looked up are listed under the box; click one to look it up again. Another page can open a lookup straight away with `/lookup?call=G4ABC`.
+The last ten callsigns you looked up are listed under the box; click one to look it up again. Another page can open a lookup straight away with `/lookup?call=AA9ZZZ`.
 
 **Setting up a callbook:** open **Callbook login** at the bottom of the page. Choose **HamQTH** or **QRZ.com**, type your user name and password for that site, and press **Save and test**. The page says whether the callbook accepted the login.
 

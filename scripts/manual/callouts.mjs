@@ -133,6 +133,21 @@ try {
         if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
     });
     await send('Page.enable');
+    // "fakeCalls": true in callouts.json turns every call drawn on a canvas or shown
+    // as page text into a made-up one (fakeCall, default AA9ZZZ); calls in keepCalls
+    // (the author's own) stay. Off by default: public spot labels may stay real, but
+    // use it for a page showing a log, names or a QSO decode.
+    const fake = spec.fakeCall ?? 'AA9ZZZ', keep = spec.keepCalls ?? ['MM5AGM'];
+    const callRe = '(?<![A-Z0-9/])(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}(?:/[A-Z0-9]+)?(?![A-Z0-9])';
+    const fakeCalls = `(() => {
+        const re = new RegExp(${JSON.stringify(callRe)}, 'g'), keep = new Set(${JSON.stringify(keep)});
+        window.__ywcFakeCalls = t => typeof t === 'string' ? t.replace(re, c => keep.has(c.split('/')[0]) ? c : ${JSON.stringify(fake)}) : t;
+        for (const k of ['fillText', 'strokeText']) {
+            const orig = CanvasRenderingContext2D.prototype[k];
+            CanvasRenderingContext2D.prototype[k] = function (t, ...rest) { return orig.call(this, window.__ywcFakeCalls(t), ...rest); };
+        }
+    })()`;
+    if (spec.fakeCalls) await send('Page.addScriptToEvaluateOnNewDocument', { source: fakeCalls });
 
     for (const shot of shots) {
         const w = shot.width || 1600, h = shot.height || 1000;
@@ -168,6 +183,10 @@ try {
             console.log(`--- ${shot.name} (${base + shot.path})\n${rows.join('\n')}`);
             continue;
         }
+        if (spec.fakeCalls) await evaluate(`(() => {
+            const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n; (n = w.nextNode());) { const t = window.__ywcFakeCalls(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+        })()`);
         const missing = await evaluate(`(${addBadges})(${JSON.stringify(shot.callouts)}, ${JSON.stringify({ size: 26, fill: '#e8590c', ...spec.style })})`);
         await sleep(200);
         // clip: { from, to } takes the full width from the top of one element to
