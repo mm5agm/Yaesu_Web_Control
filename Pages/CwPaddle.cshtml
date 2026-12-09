@@ -115,7 +115,9 @@
     @* Built here so this page holds the host up like every other one, even
        before the module loads; the module uses it for the shack link. *@
     <script>window.cwpHub = window.rwcHubConnection("/radioHub");</script>
-    <script type="module" src="~/js/ui/cw-paddle-page.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/ui/cw-paddle-page.js" asp-append-version="true"
+            data-app-short="YWC" data-app-name="Yaesu Web Control"
+            data-no-port-text="Choose the radio&#39;s Standard port to key it."></script>
 <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>
