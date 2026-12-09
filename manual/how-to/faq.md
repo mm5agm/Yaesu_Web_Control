@@ -14,6 +14,7 @@ This is the most common digital-mode setup pitfall, and it's not a YWC problem. 
 | FT-710 | 070 **DATA MOD SOURCE** | **REAR** |
 | FT-710 | 071 **REAR SELECT** | **USB** |
 | FTDX3000 | 075 **DATA IN SELECT** | **USB** |
+| FTDX1200 | 069 **DATA MODE** | **DATA** (the FTDX1200 has no built-in USB sound card: audio goes through the rear DATA jack, for example with an SCU-17) |
 
 (Menu numbers may shift slightly across firmware revisions — if a number doesn't match, look for an item with a similar name nearby.)
 

@@ -63,6 +63,7 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 | FTdx10 | 100 W | Single | Two VFOs; no rear-panel IF output for spectrum |
 | FT-710 | 100 W | Single | Two VFOs; no rear-panel IF output, but can show its own scope over USB with no SDR (experimental) |
 | FTDX3000 | 100 W | Single | Two VFOs; no memory tag (MT) command |
+| FTDX1200 | 100 W (25 W AM) | Single | New, built from the CAT manual, testers wanted; ANT 1 and 2, no IF output |
 | FT-991A | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; C4FM; new in v2.5.3 — built from the 991A's CAT manual and still being tested on a real radio |
 | FT-847 | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; its older CAT reaches frequency, mode, the S-meter and the power meter only, so YWC hides the other controls. New, built from the FT-847 manual and not yet tested on a real radio — see [the FT-847 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-847) |
 | FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT as the FT-847: frequency, mode and meters only. New in v2.5.6-pre10, built from the manuals and not yet tested on a real radio — see [the FT-817, FT-818, FT-857 and FT-897 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-817-ft-818-ft-857-and-ft-897) |

@@ -17,6 +17,7 @@ namespace Yaesu_Web_Control.Services
             new("FTdx10", "FTdx10", "100 W, one receiver"),
             new("FT-710", "FT-710", "100 W, one receiver"),
             new("FTDX3000", "FTDX3000", "100 W, one receiver"),
+            new("FTDX1200", "FTDX1200", "100 W, one receiver; under test"),
             new("FTDX5000MP", "FTDX5000MP", "200 W, two receivers; under test"),
             new("FTDX5000D", "FTDX5000D", "200 W, two receivers; under test"),
             new("FT-991A", "FT-991A", "HF to 70 cm; under test"),
@@ -75,7 +76,10 @@ namespace Yaesu_Web_Control.Services
                 return new List<string> { "6", "7", "9" }.Concat(optional.Where(f => f is "A")).Distinct().ToList();
             if (model is "FT-710" or "FT-991A" || RadioCapabilities.UsesFiveByteCat(model ?? ""))
                 return new List<string>();
-            if (model == "FTDX3000")
+            if (model == "FTDX1200")
+                // 0=Auto, 1=15 kHz, 2=6 kHz, 3=3 kHz; no optional filters.
+                return new List<string> { "0", "1", "2", "3" };
+            if (RadioCapabilities.IsFtdx3000Family(model))
                 // 0=Auto, 1=15 kHz, 2=6 kHz, 3=3 kHz always; 4=600 Hz, 5=300 Hz (YH-77SDE) optional.
                 return new List<string> { "0", "1", "2", "3" }.Concat(optional.Where(f => f is "4" or "5")).Distinct().ToList();
             return null;

@@ -54,7 +54,7 @@ namespace Yaesu_Web_Control.Pages
             var radioModel = model.RadioModel;
             bool isFtdx10 = radioModel == "FTdx10";
             bool isFt710 = radioModel == "FT-710";
-            bool isFtdx3000 = radioModel == "FTDX3000";
+            bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(radioModel);
             bool isFtdx5000 = radioModel is "FTDX5000MP" or "FTDX5000D";
             bool isFtdx101 = radioModel is "FTdx101MP" or "FTdx101D";
 
@@ -86,7 +86,8 @@ namespace Yaesu_Web_Control.Pages
             var roofingOptions3000 = new (string Value, string Label)[]
                     { ("0","Auto"), ("1","15 kHz"), ("2","6 kHz"), ("3","3 kHz"), ("4","600 Hz"), ("5","300 Hz") }
                 .Where(o => o.Value == "0" || o.Value == "1" || o.Value == "2" || o.Value == "3"
-                         || model.InstalledRoofingFilters.Contains(o.Value))
+                         // The FTDX1200 has no 600 / 300 Hz filters.
+                         || (radioModel == "FTDX3000" && model.InstalledRoofingFilters.Contains(o.Value)))
                 .ToArray();
 
             var activeRoofingOptions = isFt710

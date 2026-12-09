@@ -855,7 +855,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var settings = await _settingsService.GetSettingsAsync();
                 bool isFtdx10  = settings.RadioModel == "FTdx10";
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
                 if (!RadioCapabilities.HasRoofingFilterCat(settings.RadioModel))
                     return Ok(new { message = "Roofing filter is selected automatically by the radio" });
@@ -927,7 +927,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var settings = await _settingsService.GetSettingsAsync();
                 bool isFtdx10  = settings.RadioModel == "FTdx10";
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
                 if (!RadioCapabilities.HasRoofingFilterCat(settings.RadioModel))
                     return Ok(new { message = "Roofing filter is selected automatically by the radio" });
@@ -1111,7 +1111,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (liveReceiverChanged)
                 {
                     var modeSettings = await _settingsService.GetSettingsAsync();
-                    bool isFtdx3000 = modeSettings.RadioModel == "FTDX3000";
+                    bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(modeSettings.RadioModel);
                     // P1=0 on FTDX3000 (special CO format) and on every single-receiver
                     // model (P1 Fixed=0). Dual-receiver -> P1 by VFO.
                     string p1 = isFtdx3000 ? "0" : VfoP1Outgoing(recv);
@@ -1757,7 +1757,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
                 // VfoP1Outgoing forces "0" on every single-receiver model
                 // (including FTDX3000 which is also single-receiver per
                 // RadioCapabilities), so the FTDX3000 special-case can use
@@ -1813,7 +1813,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
                 string p1 = isFtdx3000 ? "0" : VfoP1Outgoing(receiver);
 
                 if (isFtdx3000)
@@ -2253,7 +2253,7 @@ namespace Yaesu_Web_Control.Controllers
                 // in daily use by iu1teu (#78) — it does not use VS for this. The
                 // other single-receiver radios (FTdx10 / FT-710) have no FR and use
                 // VS, the same command the active-vfo endpoint already sends.
-                if (rxSettings.RadioModel == "FTDX3000")
+                if (RadioCapabilities.IsFtdx3000Family(rxSettings.RadioModel))
                     await _catClient.SendSetAsync(v == "B" ? "FR4;" : "FR0;", "WebUI", CancellationToken.None);
                 else if (RadioCapabilities.CanSelectRxVfo(rxSettings.RadioModel))
                     await _catClient.SendSetAsync($"VS{rx};", "WebUI", CancellationToken.None);
@@ -2272,7 +2272,7 @@ namespace Yaesu_Web_Control.Controllers
                     {
                         _radioStateService.TxVfo = rx;
                         _radioStateService.SplitMode = 0;
-                        if (rxSettings.RadioModel == "FTDX3000")
+                        if (RadioCapabilities.IsFtdx3000Family(rxSettings.RadioModel))
                         {
                             // FTDX3000: FT2; = TX with VFO A (no split). For
                             // both-on-B there is no "FT no-split on B" opcode —

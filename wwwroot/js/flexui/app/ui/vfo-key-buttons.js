@@ -88,9 +88,15 @@ function bandOptions() {
         : BAND_OPTIONS.filter((b) => b.id !== "2m" && b.id !== "70cm");
 }
 
+// The FTDX1200 has no AM-N, DATA-FM-N or PSK (RadioCapabilities.HasMode).
+const FTDX1200_MISSING_MODES = ["AM-N", "DATA-FM-N", "PSK"];
+
 function modeOptions() {
     const modeE = isFt991a() ? "C4FM" : "PSK";
-    return MODE_OPTIONS.map((m) => (m.id === "PSK" ? { id: modeE, label: modeE } : m));
+    const all = MODE_OPTIONS.map((m) => (m.id === "PSK" ? { id: modeE, label: modeE } : m));
+    return radioModel().toUpperCase() === "FTDX1200"
+        ? all.filter((m) => !FTDX1200_MISSING_MODES.includes(m.id))
+        : all;
 }
 
 const ANTENNA_OPTIONS = [
@@ -98,6 +104,13 @@ const ANTENNA_OPTIONS = [
     { id: "2", label: "ANT 2" },
     { id: "3", label: "ANT 3" },
 ];
+
+// The FTDX1200 has ANT 1 and ANT 2 only.
+function antennaOptions() {
+    return radioModel().toUpperCase() === "FTDX1200"
+        ? ANTENNA_OPTIONS.filter((a) => a.id !== "3")
+        : ANTENNA_OPTIONS;
+}
 
 const AGC_OPTIONS = [
     { id: "0", label: "OFF" },
@@ -366,7 +379,7 @@ function initModeButton(vfo) {
 function initAntennaButton(vfo) {
     return initMenuOnlyButton(document.getElementById(`antennaButton${vfo}`), {
         label: "ANT",
-        options: ANTENNA_OPTIONS,
+        options: antennaOptions(),
         a11yKey: `vfo.${vfo.toLowerCase()}.antenna`,
         onSelect: (id) => {
             if (window.radioControl?.setAntenna) window.radioControl.setAntenna(vfo, id);

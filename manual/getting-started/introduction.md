@@ -37,6 +37,7 @@ Supported radios:
 | FTdx101MP | 200 W | Dual |
 | FTdx101D | 100 W | Dual |
 | FTDX3000 | 100 W | Single |
+| FTDX1200 | 100 W (25 W AM) | Single (new, testers wanted) |
 | FTdx10 | 100 W | Single |
 | FT-710 | 100 W | Single |
 | FT-991A | 100 W (50 W on 2 m and 70 cm) | Single |
