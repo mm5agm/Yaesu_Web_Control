@@ -36,13 +36,13 @@ When you are ready to be heard, set Break-in to **Semi** and the banner disappea
 
 A CW contact is shorter and more formulaic than it looks from outside. Most of what goes past on a busy band is these two exchanges, and nothing else.
 
-**Answering someone calling CQ.** Say you hear `CQ CQ DE DL1ABC DL1ABC K`:
+**Answering someone calling CQ.** Say you hear `CQ CQ DE AA9ZZZ AA9ZZZ K`:
 
 | You type | What it means |
 |---|---|
-| `DL1ABC DE MM5AGM MM5AGM K` | Calling them, twice, so they can catch it through a fade. |
-| `DL1ABC DE MM5AGM GM TNX FER CALL UR RST 599 599 NAME COLIN COLIN QTH SCOTLAND SCOTLAND HW? DL1ABC DE MM5AGM K` | The exchange: report, name, location. Important things go twice. `HW?` asks how you are copying. |
-| `DL1ABC DE MM5AGM TNX FER QSO 73 ES GL DL1ABC DE MM5AGM SK` | The close. `ES` is "and", `GL` good luck, `SK` end of contact. |
+| `AA9ZZZ DE MM5AGM MM5AGM K` | Calling them, twice, so they can catch it through a fade. |
+| `AA9ZZZ DE MM5AGM GM TNX FER CALL UR RST 599 599 NAME COLIN COLIN QTH SCOTLAND SCOTLAND HW? AA9ZZZ DE MM5AGM K` | The exchange: report, name, location. Important things go twice. `HW?` asks how you are copying. |
+| `AA9ZZZ DE MM5AGM TNX FER QSO 73 ES GL AA9ZZZ DE MM5AGM SK` | The close. `ES` is "and", `GL` good luck, `SK` end of contact. |
 
 **Calling CQ yourself:** `CQ CQ CQ DE MM5AGM MM5AGM MM5AGM K`, then listen. Someone answering sends their call; reply as in the second row above with their call in place of yours.
 

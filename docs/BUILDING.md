@@ -48,3 +48,17 @@ publishes it to https://mm5agm.co.uk/Yaesu_Web_Control/ on every release.
 Old links such as `/UserManual#24-ft8-tiles` still work: `manual/old-anchors.json`
 maps each heading of the old single-page manual to its new page, and
 `UserManualLinksTests` checks every manual link in the app is in the map.
+
+The pictures with numbered callouts (`pictures/Callouts_*.png`) are made from
+the running app by `scripts/manual/callouts.mjs`, from the selectors in
+`scripts/manual/callouts.json`. Start YWC with the radio connected, then:
+
+```bash
+node scripts/manual/callouts.mjs            # every shot
+node scripts/manual/callouts.mjs classic    # shots whose name has "classic"
+node scripts/manual/callouts.mjs radio --ids   # ids and classes on the page, to pick selectors
+```
+
+It only adds badges to the page for the picture and clicks nothing. The
+numbered list under each picture is written by hand in the manual page, so
+keep it in step with `callouts.json` when you add or move a callout.

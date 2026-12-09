@@ -2,7 +2,35 @@
 
 **Radio** in the top bar, on both the Classic page and the Experimental UI, opens a third way of working the radio, at `http://localhost:8080/radio`. It is laid out like the front of a transceiver: the meter and the keys down the left, a screen in the middle with the VFOs, the spectrum and the band and mode keys, the main dial on the right, and a row of knobs along the bottom. The **Classic**, **Experimental** and **Radio** buttons in its top strip move between the three, and they can all be open in different tabs at once.
 
-![The Radio panel in the Dark console theme on an FTdx101MP: the meter and keys on the left, MAIN and SUB VFOs above the radio's own screen in the middle, the main dial on the right and the knobs along the bottom](../pictures/Radio_Dark_Console.png)
+![The Radio panel on an FTdx101MP with numbered callouts: the meter and keys on the left, MAIN and SUB VFOs above the spectrum in the middle, the main dial on the right and the knobs along the bottom](../pictures/Callouts_Radio.png)
+
+1. **VIEWS**: Classic, Experimental, Radio and RTTY Contest.
+2. UTC clock and the **CAT**, **SDR**, **DX** and WSJT-X TX lamps.
+3. Theme and size.
+4. **MENU**: Settings and YWC's other pages, the User Manual, and Close YWC.
+5. The meter.
+6. What the meter shows on transmit: PO, SWR, ALC, COMP, IDD and the rest.
+7. **MAIN/SUB**, **PROC**, **VOX**, **TUNE** and **MONI** keys.
+8. **WINDOWS** keys, which open the CW, RTTY, DX Spots and other windows.
+9. **MAIN** VFO box.
+10. **SUB** VFO box.
+11. The spectrum: click to tune ([Spectrum Display](spectrum.md#spectrum-display)).
+12. **⇱** opens the spectrum in a window of its own.
+13. **SPAN**, **RX** ([the SDR's receiver settings](spectrum.md#receiver-settings--the-rx-button)), **HOLD**, **SCOPE** and **AUDIO**, and **REFINE** with the ACC scope.
+14. **MAIN**, **SUB** or **BOTH** spectrum, or the **RADIO SCREEN** ([Set up the Radio Display](../how-to/radio-display.md)).
+15. Band keys.
+16. Mode keys.
+17. The main dial.
+18. What the dial tunes: the outer ring and the inner knob.
+19. **STEP** and the **−** and **+** keys.
+20. VFO keys: copy, swap, split and the TX VFO.
+21. Memory keys ([Use radio memories](../how-to/memories.md)).
+22. Clarifier.
+23. MAIN knobs and keys.
+24. Transmit knobs: MIC/PROC, POWER/MONI and SPEED/PITCH.
+25. SUB knobs and keys.
+
+Each part is described below.
 
 Everything on it works the radio: the keys, the knobs, the main dial and the windows opened from the keys under the meter. The few things that are not built yet say **Comes in a later build** when you press them.
 

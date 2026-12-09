@@ -1,5 +1,45 @@
 # Classic page (main control panel)
 
+The Classic page is YWC's home page, at `http://localhost:8080`. The pictures show an FTdx101MP with two SDRs; other radios show fewer controls.
+
+**The top of the page.**
+
+![The top of the Classic page with numbered callouts: the top bar, the meters, the power and mic gain row, the window keys, Remote Audio and the Radio Display](../pictures/Callouts_Classic_Top.png)
+
+1. Page links: Experimental UI, Radio, RTTY Contest, Settings and the rest ([Top Bar](#top-bar)).
+2. User Manual, About and Close YWC.
+3. Buttons that start WSJT-X, Log4OM and JTAlert ([Use other programs with YWC](../how-to/other-programs.md)).
+4. UTC clock.
+5. Memories ([Use radio memories](../how-to/memories.md)) and the S-meter history.
+6. VFO B, swap, copy and split keys ([VFO Panels](#vfo-panels)).
+7. Connection to the radio.
+8. Radio power.
+9. Meters ([Meters](#meters)).
+10. Power, mic gain, speech processor, ATU and monitor ([Power, Mic Gain and Speech Processor](#power-mic-gain-and-speech-processor)).
+11. Keys that open the VOX, CW, DX Spots, CW Reader and other windows ([Pop-out windows](#pop-out-windows)).
+12. Remote Audio ([Set up Remote Audio](../how-to/remote-audio.md)).
+13. Radio Display: the radio's own screen ([Set up the Radio Display](../how-to/radio-display.md)).
+14. Radio scope controls.
+
+**The spectrum and the VFOs.**
+
+![The spectrum and the VFO panels of the Classic page with numbered callouts](../pictures/Callouts_Classic_VFOs.png)
+
+1. Spectrum layout: stacked or side by side; VFO A, VFO B or both.
+2. Span, RX, Hold and Live; the row below sets the range, speed, look, step and height ([Spectrum Display](spectrum.md#spectrum-display)).
+3. Spectrum and waterfall: click to tune.
+4. Band keys ([Band and Segment Selection](receive-transmit.md#band-and-segment-selection)).
+5. Mode and antenna.
+6. Filter display, Save to Mem and the QMB keys.
+7. AGC, IPO, ATT, noise reduction, noise blanker and auto notch ([Receiver Controls](receive-transmit.md#receiver-controls)).
+8. Manual notch and RF gain.
+9. Segment, contour and APF.
+10. Frequency (click a digit and turn the mouse wheel, [Frequency Display and Tuning](#frequency-display-and-tuning)), roofing filter and AF gain.
+11. IF width, audio filter and IF shift ([IF Width, Audio Filter, IF Shift, and AF Gain](receive-transmit.md#if-width-audio-filter-if-shift-and-af-gain)).
+12. Status line.
+13. VFO B, the same again.
+14. Clarifier.
+
 **Sliders and the mouse wheel.** Every slider on this page moves one step for each notch of the mouse wheel while the mouse is over it, with **Shift** held ten steps, for finer adjustment than dragging. Scrolling the page past a slider doesn't change it: if the page was scrolling a moment before, the wheel keeps scrolling the page. The sliders that set a transmit level (Power, MIC Gain, PROC Level, Mon level, the VOX sliders and the remote audio TX gain) only take the wheel after you click or tab to them, so a stray wheel can't raise the power.
 
 ## Top Bar
@@ -234,6 +274,28 @@ A panel on the main page can be dragged around and resized, but it can't leave t
 **Experimental UI** in the top bar opens a second way of working the radio, at `http://localhost:8080/flexui`. It was written by Fabio Valente (CR7CDC). The Classic page described in the rest of [Classic page (main control panel)](#) is unchanged; you can go back to it with **Classic Home** in the Experimental UI's top bar, and both can be open in different tabs at once.
 
 The Experimental UI is a dark workspace made of panels: **VFO A**, **VFO B**, **VFO Actions**, **Buttons**, **Levels**, **Linear Meters**, **Clarifier**, **Spectrum A**, **Spectrum B**, **Radio Display**, **Radio Scope** and **Remote Audio**. They control the radio exactly as the Classic page does; what is different is how they are laid out.
+
+![The Experimental UI with numbered callouts: the toolbar along the top and the panels below it](../pictures/Callouts_Experimental.png)
+
+1. Page links: Classic Home, Radio, Settings, the manual and the rest.
+2. Apps and Memories.
+3. Layouts: the name of the one in use, **Save current as…** and **Manage layouts…**.
+4. **Panels**: show or hide each panel.
+5. **Size** of the text and controls.
+6. **Reset layout**.
+7. Connection to the radio and radio power.
+8. Linear Meters: SWR, power, compression, ALC, temperature, current and voltage.
+9. Levels: power, mic gain, processor, monitor and the TX VFO.
+10. VFO Actions: swap, copy, split and +5k.
+11. Buttons: ATU, VOX, and the keys that open the CW, DX Spots, Voice and other windows.
+12. Remote Audio.
+13. Clarifier.
+14. Spectrum A: click to tune.
+15. Spectrum B.
+16. VFO A: frequency, S-meter, gains, band, mode, filters and receive settings.
+17. VFO B, the same again.
+18. Radio Display and Radio Scope, as tabs behind VFO B.
+19. Panel buttons: pop the panel out into a window of its own, or fill the page with it.
 
 - **Arranging panels.** Drag a panel by its tab to move it. Drop it on the edge of another panel to dock it beside it, or in the middle to put the two together as tabs. Drag the dividers between panels to resize them.
 - **Popping a panel out.** The **Popout selected tab** button at the right of a panel's tab bar moves the panel into a window of its own, which you can put on another screen. It works there just as it did in the main page, and resizing the window resizes the panel. Close the window to bring the panel back into the main page. It comes back as a tab, but not always in the place it left; **Reset Layout** puts every panel back in its usual place.

@@ -10,7 +10,7 @@ Type the other station's call in **Their call** if you like, and press **Record*
 - It records the radio's USB audio, so like the Audio Waterfall it needs the radio's **RX device** set in Settings > Remote Audio ([Remote Audio](settings.md#remote-audio)). If it isn't, the page says so when you press Record. The Audio Waterfall and WSJT-X can run while you record.
 - It records only what you receive, never your own transmit audio.
 
-Each file is named from when it started, the frequency, the mode and the call, for example `2026-12-03_143205Z_14.205MHz_USB_G4ABC.wav`. A call with a slash is saved with a dash (EA8-G4ABC), because file names can't hold a slash.
+Each file is named from when it started, the frequency, the mode and the call, for example `2026-12-03_143205Z_14.205MHz_USB_AA9ZZZ.wav`. A call with a slash is saved with a dash (EA8-AA9ZZZ), because file names can't hold a slash.
 
 Your recordings are listed under the Record button, newest first. Play one in the page, **Download** it, or **Delete** it: click **Delete**, then click again within four seconds to make sure. The recording in progress can be played but not deleted.
 
@@ -20,4 +20,4 @@ Your recordings are listed under the Record button, newest first. Play one in th
 - A recording stops by itself after 2 hours, or if the disk fills.
 - When the folder passes 5 GB, YWC deletes the oldest recordings when you start a new one. Move any you want to keep somewhere else.
 - The files are mono, 48 kHz, 16-bit: about 5.5 MB a minute.
-- Another page can fill in the call with `/recorder?call=G4ABC`.
+- Another page can fill in the call with `/recorder?call=AA9ZZZ`.

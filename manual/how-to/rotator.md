@@ -28,4 +28,4 @@ Once a rotator is set up:
 - *(New in v2.5.7-pre18)* YWC's log says when the controller stops answering or the port can't be opened, and when it answers again. If the Rotator page stops showing a heading, look there: usually another program (ACL's rotor control, HRD Rotator, PSTRotator) has taken the COM port.
 - If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
 - On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.
-- Another page can open the Rotator page for a station with `/rotator?call=G4ABC`. It shows the headings; it never turns by itself.
+- Another page can open the Rotator page for a station with `/rotator?call=AA9ZZZ`. It shows the headings; it never turns by itself.

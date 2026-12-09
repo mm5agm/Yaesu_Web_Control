@@ -46,13 +46,13 @@ Click the **DX Spots** button on the toolbar to open a list of DX cluster spots 
 
 Click the **DX Watch** button on the toolbar to open the watched-callsign panel. This is where you tell the app which callsigns or callsign prefixes you want to be alerted on when they show up in the DX cluster feed.
 
-Use it for chasing a particular DXpedition (`P29VR`), staying on top of a contest call (`G4ABC/P`), or watching a whole prefix run (`VK*` for any Australian station).
+Use it for chasing a particular DXpedition (`AA9YYY`), staying on top of a contest call (`AA9ZZZ/P`), or watching a whole prefix run (`VK*` for any Australian station).
 
 ![DX Watch panel — add and remove callsigns or prefixes to alert on](../pictures/DX-Watch.png)
 
 **Adding a watched call:**
 
-1. Type the callsign or prefix in the input field (e.g. `G4ABC` or `VK*`).
+1. Type the callsign or prefix in the input field (e.g. `AA9ZZZ` or `VK*`).
 2. Click **Add** or press Enter.
 3. The entry appears in the list below.
 
@@ -62,8 +62,8 @@ Click the red **×** to the right of any entry. The entry is removed immediately
 
 **Wildcard matching:**
 
-- Plain callsign — exact match, case-insensitive (`G4ABC` matches only `G4ABC`)
-- Trailing `*` — prefix match (`G4*` matches `G4ABC`, `G4XYZ`, `G4ABC/P`, etc.)
+- Plain callsign — exact match, case-insensitive (`AA9ZZZ` matches only `AA9ZZZ`)
+- Trailing `*` — prefix match (`AA9*` matches `AA9ZZZ`, `AA9YYY`, `AA9ZZZ/P`, etc.)
 
 **Show only watched callsigns.** Below the input field is a toggle labelled **Show only watched callsigns**. When ticked, the spectrum overlay and the DX Spots list ([DX Spots List](#dx-spots-list)) hide every spot that doesn't match an entry in your watch list — useful on a busy band where dozens of yellow labels make the spectrum hard to read. The watched spots remain visible (still drawn in red on the spectrum), and toast/beep alerts still fire as normal. Untick to bring all spots back. The setting is remembered per browser.
 
