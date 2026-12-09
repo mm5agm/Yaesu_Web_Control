@@ -1,10 +1,18 @@
-// Radio menu reminder: when YWC starts, ask the user to save the radio's
-// settings if there is no save yet, the last one is a month old, or a front
-// panel setting (MIC GAIN, RF GAIN, AGC...) differs from it. The check is
-// GET /api/radiomenu/reminder, which only reads the radio. "Not now" hides
-// it until YWC starts again (and a week for the old/changed reminder).
+// Radio Web Control – radio menu reminder, shared by YWC and IWC.
+// When the app starts, ask the user to save the radio's settings if there is
+// no save yet, the last one is a month old, or a front panel setting differs
+// from it. The check is GET /api/radiomenu/reminder, which only reads the
+// radio. "Not now" hides it until the app starts again (and a week for the
+// old/changed reminder).
+//
+// App-specific text:
+//   data-saving-text on the <script> tag: shown while the save runs.
+//   window.radioMenuSavedText(data): optional, builds the "saved" message.
 (function () {
     'use strict';
+    const script = document.currentScript;
+    const SAVING_TEXT = (script && script.dataset.savingText) ||
+        'Saving: reading the menu, then the front panel settings.';
     // Not in tear-off windows, frames or the exit page.
     if (window.opener || window.self !== window.top) return;
     if (/^\/exit/i.test(location.pathname)) return;
@@ -18,6 +26,12 @@
         if (cls) e.className = cls;
         if (text) e.textContent = text;
         return e;
+    }
+
+    function savedText(d) {
+        if (typeof window.radioMenuSavedText === 'function') return window.radioMenuSavedText(d);
+        return `Saved the menu and ${d.knobs ?? 0} front panel settings to ${d.path}.` +
+            (d.knobsStopped ? ` Front panel settings not all saved: ${d.knobsStopped}` : '');
     }
 
     function show(data) {
@@ -42,14 +56,13 @@
         save.addEventListener('click', async () => {
             save.disabled = later.disabled = true;
             status.className = 'small w-100 text-muted';
-            status.textContent = 'Saving: reading the menu, then the front panel settings in each mode (about 15 seconds). Please do not transmit from another program meanwhile.';
+            status.textContent = SAVING_TEXT;
             try {
                 const r = await fetch('/api/radiomenu/save', { method: 'POST' });
                 const d = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(d.error || r.statusText);
                 box.className = 'alert alert-success d-flex flex-wrap align-items-center gap-2 mt-2 mb-2';
-                text.textContent = `Saved to ${d.path}.` +
-                    (d.knobsStopped ? ` Front panel settings not all saved: ${d.knobsStopped}` : '');
+                text.textContent = savedText(d);
                 status.textContent = '';
                 save.remove();
                 later.textContent = 'Close';

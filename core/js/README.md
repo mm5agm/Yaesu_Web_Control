@@ -55,6 +55,10 @@ two repositories.
 - `websocket/ws-update-pipeline.js` — the throttled update queue under the
   SDR spectrum pipeline.
 - `ui/calibration-editor.js` — the Calibrations page's table dump.
+- `ui/radio-menu-reminder.js` — the "Save your radio settings?" banner at
+  start-up. Each app's `_Layout` gives its own saving text in
+  `data-saving-text`; a page may set `window.radioMenuSavedText(data)` to word
+  the saved message.
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so
