@@ -2307,11 +2307,13 @@ On the Index **Remote Audio** bar, **Pop out** opens a small dedicated window th
 
 ### 6.9 Radio Display
 
-**Settings → Radio Display** enables the feature. Capture device, capture size, frame rate, image quality, and **Start / Stop** are on the Index **Radio Display** panel (or pop-out). The stream does not open until you click **Start** (or tick **Auto**). Full setup and electrical-safety notes are in [§19 Radio Display](#19-radio-display).
+**Settings → Radio Display** (or the **Radio Display** page of the Setup Wizard) turns the feature on, chooses your HDMI capture dongle once, and sets **Start the picture automatically**. You only have one dongle, so you no longer pick it on each page. Auto start is on by default: when a page shows the Radio Display and the dongle is plugged in, the picture starts by itself. The Radio Display is on the **Classic**, **Experimental** and **Radio** pages (not RTTY Contest), and each has a **Pop out** button that opens it in a window of its own, which you can put on another monitor. Capture size, frame rate, image quality and **Start / Stop** stay on the panel. Full setup and electrical-safety notes are in [§19 Radio Display](#19-radio-display).
 
 | Setting | Description |
 |---------|-------------|
 | Enable radio display | Opt-in. When off, capture stays closed and the Index panel is hidden. |
+| Capture device | Your HDMI capture dongle, often called **USB Video**. Not a webcam. **Refresh** asks Windows for the list again (it declines while the picture is running). |
+| Start the picture automatically | On by default. One setting for every page and browser; the **Auto** box on the panel changes the same setting. |
 
 On the panel: pick a USB capture device, set **15 / 30 / 60 fps** (rates above what the stick can do are hidden), Fit/Fill, Fullscreen, Pop out / **Reattach**, or Close. If the dongle is unplugged, the badge stays **Disconnected** until you refresh the device list and click **Start** — YWC does not reopen whatever camera now sits at the old index. **Auto** and reloading the page do not bypass that halt; only **Start** (after refresh) or choosing a different device clears it. On Windows YWC remembers the dongle itself, not its place in the list, so two dongles of the same model (one per radio, say) each keep their own radio across a replug, as long as each goes back into the same USB socket. Moving a dongle to a different socket means picking it again. If the chosen dongle is not plugged in when the stream starts, the badge reads **Not connected**, and the picture comes up when you plug it in.
 
@@ -4577,7 +4579,7 @@ Yaesu Web Control does **not** supply or electrically protect video adapters or 
 ### 19.3 Settings and Index panel
 
 1. Open **Settings → Radio Display** and enable **Radio display**, then Save.
-2. On Home, the **Radio Display** card appears. Pick the capture device, then click **Start**. The stream does **not** open until you start it (so a leftover device selection cannot grab the dongle). Tick **Auto** if you want the previous behaviour — start as soon as the panel opens with a device selected. Preference is stored in the browser. Two dongles of the same model show the same name, so the list adds a short tag from the USB socket each is plugged into, for example **USB Video (#0, 35a07035)**; on Windows that tag, not the number, is what YWC remembers.
+2. In the same Settings section, choose the capture device (your HDMI dongle, often **USB Video**) and leave **Start the picture automatically** ticked. The Setup Wizard has the same three choices. The **Radio Display** card then appears on the Classic, Experimental and Radio pages and starts by itself when the dongle is plugged in. Untick auto start if you'd rather press **Start** yourself; the **Auto** box on the panel is the same setting, saved in YWC, so it applies on every page and browser. You can still change the device from the panel's list. Two dongles of the same model show the same name, so the list adds a short tag from the USB socket each is plugged into, for example **USB Video (#0, 35a07035)**; on Windows that tag, not the number, is what YWC remembers.
 3. **Capture size** — the dropdown between the device list and the frame rate.
    **Auto size** (the default) lets the host rank the dongle's modes and pick
    the one that matches a radio panel, which is the right answer for almost
@@ -4596,7 +4598,7 @@ Yaesu Web Control does **not** supply or electrically protect video adapters or 
    - **Start / Stop** — attach or release the MJPEG viewer (Stop lets the host drop the dongle after a couple of seconds)
    - **Fit / Fill** — two-button toggle on the video bar: **Fit** (`object-fit: contain`, whole TFT visible) or **Fill** (cover, pane filled and edges may crop). On the Index card, **Fill** is capped to the radio’s aspect ratio so a wide or short pane never crops the TFT to a header strip — Fit and Fill may look nearly the same there. In the pop-out window, Fill is true cover and may crop when the window is not roughly 4:3.
    - **Fullscreen** — fullscreen the card
-   - **Pop out** — opens `/RadioDisplay` in a separate window (closes the Index panel); if you were streaming, the pop-out keeps the stream
+   - **Pop out** — opens `/RadioDisplay` in a separate window you can move to another monitor; on Classic it closes the card, on Experimental the panel says the picture is in its own window. If you were streaming, the pop-out keeps the stream. The Radio page's **POP OUT** does the same
    - **Reattach** (pop-out) — returns the stream to the main window and closes the pop-out
    - **Close** — stops the stream and closes the panel (Show button restores it); preference stored in the browser
 

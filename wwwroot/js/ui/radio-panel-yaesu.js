@@ -1177,8 +1177,8 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
             st = res.ok ? await res.json() : null;
         } catch { st = null; }
         if (!st) { say('Cannot reach Radio Display'); return retry(); }
-        if (!st.enabled) return say('Radio Display is off. Turn it on in Settings, and choose the capture device on the Classic page.');
-        if (!st.deviceKey) return say('No capture device chosen. Choose it in the Radio Display panel on the Classic page.');
+        if (!st.enabled) return say('Radio Display is off. Turn it on in Settings, Radio Display, and choose your HDMI capture device there.');
+        if (!st.deviceKey) return say('No capture device chosen. Choose your HDMI capture device in Settings, Radio Display.');
         if (st.halted) return say(st.error || 'The capture device disconnected.', true);
         say('Connecting…');
         streaming = true;

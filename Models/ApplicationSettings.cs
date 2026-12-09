@@ -649,6 +649,14 @@
         public string? VideoCaptureDeviceKey { get; set; } = "";
 
         /// <summary>
+        /// Start the Radio Display stream as soon as a page showing it opens,
+        /// when a capture device is chosen. On by default: an operator has one
+        /// HDMI capture dongle, so there is nothing to pick each time. Set in
+        /// Settings, the Setup Wizard, or the Auto box on the panel.
+        /// </summary>
+        public bool VideoAutoStart { get; set; } = true;
+
+        /// <summary>
         /// Downscale frames wider than this before JPEG encode. 0 = no downscale.
         /// Default 800 matches FTDX-10-class panels and avoids 1080p encode cost on a Pi.
         /// </summary>
