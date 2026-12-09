@@ -63,6 +63,13 @@
         public bool N1mmCatServerAllowNetwork { get; set; } = false;
 
         /// <summary>
+        /// Lets programs on other PCs use the rigctld port (4532). Off by
+        /// default: rigctld can key the transmitter, so only programs on this
+        /// PC may connect unless this is on. Ignored in Docker.
+        /// </summary>
+        public bool RigctldAllowNetwork { get; set; } = false;
+
+        /// <summary>
         /// The port for HRD Logbook (Services/Hrd/HrdServer): YWC answers as
         /// HRD Rig Control's IP server, frequency and mode only, never
         /// transmit. Off by default. 7809 is Rig Control's own port.
