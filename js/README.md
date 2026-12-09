@@ -46,6 +46,15 @@ two repositories.
 - `modes/mode-panel-guard.js` — `ModePanelGuard`: closes a panel only once the
   mode has held outside the panel's modes for a settle time, never on a blip.
   Tested in `tests/js/mode-panel-guard.test.mjs`.
+- `guages/update-engine.js` and `guages/meter-panel.js` — `updateGaugeValue`
+  (cancels a running canvas-gauges animation first, so a run of updates ends
+  on the last value; tested in `tests/js/update-engine.test.mjs`) and
+  `MeterPanel`, which builds the main page's meters through the app's own
+  `gaugeFactory.js` and also feeds a `<key>Linear` bar where the page has one.
+  The folder keeps its old spelling so the URLs don't change.
+- `websocket/ws-update-pipeline.js` — the throttled update queue under the
+  SDR spectrum pipeline.
+- `ui/calibration-editor.js` — the Calibrations page's table dump.
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so
