@@ -53,6 +53,7 @@ const IF_WIDTH_TABLES = {
                    '8':1650,'9':1800,'10':1950,'11':2100,'12':2200,'13':2300,'14':2400,
                    '15':2500,'16':2600,'17':2700,'18':2800,'19':2900,'20':3000,'21':3200 },
 };
+IF_WIDTH_TABLES['FTDX1200'] = IF_WIDTH_TABLES['FTDX3000'];
 
 // Roofing filter code → Hz (FTdx101MP/D)
 const ROOFING_HZ = { '6':12000,'7':3000,'8':1200,'9':600,'A':300,'a':300 };
@@ -371,7 +372,7 @@ export class FilterScopePanel {
     }
 
     _roofingHz() {
-        if (this._model === 'FTDX3000') {
+        if (this._model === 'FTDX3000' || this._model === 'FTDX1200') {
             return ROOFING_HZ_3000[String(this._state.roofingCode)] || null;
         }
         if (this._model === 'FTdx10') {

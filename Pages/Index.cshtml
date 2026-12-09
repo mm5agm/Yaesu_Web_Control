@@ -9,13 +9,13 @@
         "DATA-L", "DATA-U", "DATA-FM", "DATA-FM-N",
         // MD code E: C4FM on the FT-991A, PSK on every other model.
         Model.RadioModel == "FT-991A" ? "C4FM" : "PSK"
-    };
+    }.Where(m => Yaesu_Web_Control.Services.RadioCapabilities.HasMode(Model.RadioModel, m)).ToArray();
     // Display label shown in the dropdown — value stays as the CAT mode string.
     string ModeLabel(string m) => m == "DATA-FM-N" ? "D-FM-N" : m;
 
     bool isFtdx10  = Model.RadioModel == "FTdx10";
     bool isFt710   = Model.RadioModel == "FT-710";
-    bool isFtdx3000 = Model.RadioModel == "FTDX3000";
+    bool isFtdx3000 = Yaesu_Web_Control.Services.RadioCapabilities.IsFtdx3000Family(Model.RadioModel);
     bool isFtdx5000 = Model.RadioModel == "FTDX5000MP" || Model.RadioModel == "FTDX5000D";
 
     // Single- vs dual-receiver layout gates (RX/TX selectors, S-meter B, etc.)
@@ -143,10 +143,11 @@
             .ToArray();
 
     // FTDX3000 roofing filter options (codes 0-5; always show standard 0-3, optional 4-5 if fitted).
+    // The FTDX1200 uses the same codes but has no 600 / 300 Hz filters.
     var roofingOptions3000 = new (string Value, string Label)[]
             { ("0","Auto"), ("1","15 kHz"), ("2","6 kHz"), ("3","3 kHz"), ("4","600 Hz"), ("5","300 Hz") }
             .Where(o => o.Value == "0" || o.Value == "1" || o.Value == "2" || o.Value == "3"
-                     || Model.InstalledRoofingFilters.Contains(o.Value))
+                     || (Model.RadioModel == "FTDX3000" && Model.InstalledRoofingFilters.Contains(o.Value)))
             .ToArray();
 
     // CTCSS tones — these codes go on the wire as CN's P3, so they must be
@@ -1306,7 +1307,7 @@
                                             aria-label="VFO A antenna"
                                             title="VFO A antenna"
                                             onchange="window.radioControl.setAntenna('A', this.value)">
-                                        @foreach (var ant in new[] { "1", "2", "3" })
+                                        @foreach (var ant in Yaesu_Web_Control.Services.RadioCapabilities.AntennaPorts(Model.RadioModel))
                                         {
                                             @if (Model.RadioState.AntennaA == ant)
                                             {
@@ -1759,7 +1760,7 @@
                                             aria-label="VFO B antenna"
                                             title="VFO B antenna"
                                             onchange="window.radioControl.setAntenna('B', this.value)">
-                                        @foreach (var ant in new[] { "1", "2", "3" })
+                                        @foreach (var ant in Yaesu_Web_Control.Services.RadioCapabilities.AntennaPorts(Model.RadioModel))
                                         {
                                             @if (Model.RadioState.AntennaB == ant)
                                             {

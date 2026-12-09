@@ -29,7 +29,7 @@ public static class CwBreakInCodes
     }
 
     /// <summary>True when the model takes SD as a two-digit step number.</summary>
-    public static bool UsesStepIndex(string? radioModel) => radioModel is not ("FTDX3000" or "FT-991A");
+    public static bool UsesStepIndex(string? radioModel) => radioModel is not ("FTDX3000" or "FTDX1200" or "FT-991A");
 
     /// <summary>The SD set command for a delay, snapped to what the radio can hold.</summary>
     public static string SetDelayCommand(string? radioModel, int delayMs)

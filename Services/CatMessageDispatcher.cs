@@ -198,7 +198,7 @@
                             // differs from its dropdown set codes (P2); normalise
                             // so the UI stays in sync. Other single-receiver
                             // radios (FTdx10) already report in dropdown codes.
-                            var code = _stateService.RadioModel == "FTDX3000"
+                            var code = RadioCapabilities.IsFtdx3000Family(_stateService.RadioModel)
                                 ? Ftdx3000Roofing.NormalizeReadCode(filterCode)
                                 : filterCode;
                             SetPerVfo(message[2], routeB => {

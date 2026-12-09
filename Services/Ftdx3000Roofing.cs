@@ -11,6 +11,9 @@ namespace Yaesu_Web_Control.Services;
 /// implementation did) mislabels 600 Hz / 300 Hz and desyncs the dropdown in
 /// AUTO. Verified against the FTDX3000 CAT Operation Reference Book and
 /// Hamlib's rigs/yaesu/ft3000.c roofing_filters table.
+///
+/// The FTDX1200 uses the same tables but only codes 0-3 to set (AUTO, 15,
+/// 6 and 3 kHz) and 1-6 in the read answer (Hamlib rigs/yaesu/ft1200.c).
 /// </summary>
 public static class Ftdx3000Roofing
 {

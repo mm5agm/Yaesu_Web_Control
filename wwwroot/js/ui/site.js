@@ -394,6 +394,7 @@ function modelMaxPower(model) {
         case "ftdx10":
         case "ft-710":
         case "ftdx3000":
+        case "ftdx1200":
         case "ft-991a":
             return 100;
         default: return 200;
