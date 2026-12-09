@@ -1031,7 +1031,7 @@ export function startYaesuWindows(windows, ctx) {
         const b = h('div', 'rp-wbtns');
         b.append(
             key('SHOW ON BOARD', () => ctx.showScreen?.()),
-            key('POP OUT', () => window.open('/RadioDisplay', 'ywc-radio-display', 'popup,width=1000,height=640')));
+            key('POP OUT', () => ctx.popScreen ? ctx.popScreen() : window.open('/RadioDisplay', 'ywc-radio-display', 'popup,width=1000,height=640')));
         body.append(b);
         note(body, 'Capture device, frame rate and quality are set in Settings and on Radio Display.');
         let timer = 0;

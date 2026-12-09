@@ -35,6 +35,22 @@ public class RadioDisplayEveryGuiTests
     }
 
     [Fact]
+    public void Radio_page_radio_screen_pops_out_and_the_board_goes_back_to_the_SDR()
+    {
+        var js = Read("wwwroot", "js", "ui", "radio-panel-yaesu.js");
+        Assert.Contains("Radio screen in its own window", js);
+        Assert.Contains("window.open('/RadioDisplay'", js);
+        Assert.Contains("BRING BACK", js);
+        // The board hands over only when the window has its picture, and
+        // comes back on the window's own Reattach key.
+        Assert.Contains("'popout-ready'", js);
+        Assert.Contains("'reattach'", js);
+        Assert.Contains("panel.setScreenView('sdr')", js);
+        // The SCOPE window's POP OUT does the same, not a second copy.
+        Assert.Contains("ctx.popScreen", Read("wwwroot", "js", "ui", "radio-panel-yaesu-windows.js"));
+    }
+
+    [Fact]
     public void RTTY_Contest_does_not_show_the_Radio_Display()
     {
         Assert.DoesNotContain("radioDisplay", Read("Pages", "RttyContest.cshtml"));
