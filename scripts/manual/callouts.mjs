@@ -187,6 +187,10 @@ try {
             const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             for (let n; (n = w.nextNode());) { const t = window.__ywcFakeCalls(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
         })()`);
+        // css: extra styles for this picture only, such as wider gaps so a badge
+        // beside one group doesn't cover the next. The page itself is unchanged.
+        if (shot.css) await evaluate(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(shot.css)}; document.head.appendChild(s); })()`);
+        if (shot.css) await sleep(200);
         const missing = await evaluate(`(${addBadges})(${JSON.stringify(shot.callouts)}, ${JSON.stringify({ size: 26, fill: '#e8590c', ...spec.style })})`);
         await sleep(200);
         // clip: { from, to } takes the full width from the top of one element to
