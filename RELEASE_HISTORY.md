@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre25 (pre-release)
+
+*Numbered pictures of the main screens in the user manual. Everything in v2.5.7-pre24 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The Radio page, the top of the Classic page, the Classic VFOs and the Experimental page each have a picture with numbered labels on the keys, dials and readouts. A list under each picture says what every number is and what it does. You'll find them in **Reference > Radio panel** and **Reference > Classic page**.
+- Example logs, names and decodes in the manual now use made-up callsigns such as AA9ZZZ. Spot lists and the Spot Map still show real calls, because those come from public spot data.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre24 (pre-release)
 
 *A new user manual: searchable, in four parts, and built into YWC so it works with no internet. Everything in v2.5.7-pre23 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
