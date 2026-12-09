@@ -1,9 +1,8 @@
-// Yaesu Web Control – Meter Panel
+// Radio Web Control – Meter Panel
 // Owns all gauge instances. Creates them via gaugeFactory, renders them, and
 // exposes update() as the single point of entry for needle changes.
 // No calibration, no WebSocket, no DOM queries beyond canvas IDs.
 
-// ?v=1 is a one-time cache-buster, not a number to bump — see gaugeFactory.js.
 import { createGauge } from './gaugeFactory.js?v=1';
 import { updateGaugeValue } from './update-engine.js?v=1';
 
@@ -24,8 +23,7 @@ export class MeterPanel {
      *     alc:         { canvasId: 'alcMeterCanvas' },
      *     compression: { canvasId: 'compressionMeterCanvas' },
      *     idd:         { canvasId: 'iddMeterCanvas' },
-     *     vdd:         { canvasId: 'vddMeterCanvas' },
-     *     temp:        { canvasId: 'tempMeterCanvas' }
+     *     vdd:         { canvasId: 'vddMeterCanvas' }
      *   }
      */
     constructor(config = {}) {
@@ -64,10 +62,18 @@ export class MeterPanel {
      * The caller is responsible for calibrating and clamping the value
      * to the gauge's display scale before calling update().
      *
+     * A meter with a bar sibling (`<key>Linear`, on /flexui) gets the same
+     * value: each bar is configured on its radial's display scale.
+     *
      * @param {string} key    Logical meter name matching a key in the config
      * @param {number} value  Display-scale value for the gauge needle
      */
     update(key, value) {
+        this._updateOne(key, value);
+        this._updateOne(`${key}Linear`, value);
+    }
+
+    _updateOne(key, value) {
         const gauge = this.gauges[key];
         if (!gauge) return;
         updateGaugeValue(gauge, value);
