@@ -36,8 +36,13 @@ const FIXTURE_TABLES = `export const defaultTables = {
 };
 `;
 
+// The engine keeps its live tables on globalThis so every copy of the module
+// on a page shares them. Each test starts from the defaults by clearing them.
+const SHARED_TABLES = Symbol.for('rwc.calibration.tables');
+
 // Stage a fresh, isolated engine instance next to the fixture tables.
-function freshEngine() {
+function freshEngine({ keepTables = false } = {}) {
+    if (!keepTables) delete globalThis[SHARED_TABLES];
     const dir = mkdtempSync(join(tmpdir(), 'rwc-caleng-'));
     writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
     writeFileSync(join(dir, 'calibration-tables.js'), FIXTURE_TABLES);
@@ -131,4 +136,36 @@ test('loadFromBackend replaces a table and parses S-unit labels', async () => {
     } finally {
         globalThis.fetch = original;
     }
+});
+
+// ---- one set of tables for every copy of the module ----
+
+// Pages import the engine under several URLs (?v=<version>, ?v=1, plain), and
+// each URL is its own module. Calibration loaded through one copy must reach
+// the others, or a panel on another URL shows default S-meter labels.
+test('calibration loaded by one module copy is used by another copy', async () => {
+    const pageCopy = await freshEngine();
+    const panelCopy = await freshEngine({ keepTables: true });   // a second module instance
+    assert.notEqual(pageCopy, panelCopy);
+    assert.equal(panelCopy.calibrateSMeterLabel(130), 'S9');      // fixture default
+
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+        ok: true,
+        json: async () => ({ 'S-Meter': [ { Raw: 0, Radio: 'S0' }, { Raw: 60, Radio: 'S5' }, { Raw: 255, Radio: '+60' } ] })
+    });
+    try {
+        assert.equal(await pageCopy.loadFromBackend({ 'S-Meter': ['SMETER', 'SMETER_LABELS'] }), true);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.equal(panelCopy.calibrateSMeterLabel(130), 'S5');
+    assert.equal(panelCopy.calibrateSMeterLabel(70), 'S5');
+});
+
+test('a fresh page starts every copy on the default tables', async () => {
+    const a = await freshEngine();
+    const b = await freshEngine({ keepTables: true });
+    assert.equal(a.calibrateNumeric('PWR', 100), 50);
+    assert.equal(b.calibrateNumeric('PWR', 100), 50);
 });

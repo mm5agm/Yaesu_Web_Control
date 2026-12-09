@@ -18,10 +18,21 @@ import { defaultTables } from './calibration-tables.js?v=10';
 
 // Live tables — initialised from defaults, replaced by loadFromBackend().
 // Copied so the imported defaults are never mutated.
-const tables = {};
-for (const [key, rows] of Object.entries(defaultTables)) {
-    tables[key] = rows.map(r => ({ ...r }));
-}
+//
+// One set per page, shared by every copy of this module. Pages import the
+// engine under several URLs (with ?v=<version>, ?v=1, or plain) and the
+// browser makes a separate module for each, so module-level tables would
+// leave a copy on the defaults when another copy loaded the calibration.
+// The data is the same whichever copy loads it (/api/calibration/all), so
+// sharing the tables loses nothing.
+const SHARED_TABLES = Symbol.for('rwc.calibration.tables');
+const tables = globalThis[SHARED_TABLES] ??= (() => {
+    const t = {};
+    for (const [key, rows] of Object.entries(defaultTables)) {
+        t[key] = rows.map(r => ({ ...r }));
+    }
+    return t;
+})();
 
 // ------------------------------------------------------------
 // Internal helpers
