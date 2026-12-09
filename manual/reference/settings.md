@@ -46,7 +46,7 @@ The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the radi
 
 | Setting | Description |
 |---------|-------------|
-| Network Interface | `localhost` (this PC only) or `0.0.0.0` (all interfaces, including LAN). Choose `0.0.0.0` to access the app from a tablet or phone |
+| Network Interface | `localhost` (this PC only) or `0.0.0.0` (all interfaces, including LAN). Choose `0.0.0.0` to access the app from a tablet or phone. YWC has no password, so never forward this port on your router; from outside the house use a VPN ([Can I use YWC from outside the house?](../how-to/faq.md#can-i-use-ywc-from-outside-the-house)). |
 | HTTP port | Port Kestrel listens on (default **8080**; if busy, YWC tries 8081–8089 at startup). Changing this needs a restart. |
 | Additional host names accepted | Names, beyond `localhost`, this PC's own name (with any domain suffix, e.g. `.local`, `.lan`, `.ts.net`), and the certificate names, that a browser may use in the address bar (one per line), e.g. a DDNS name, a NAS name for a Docker host, or a reverse proxy's public name. Any other name in `Host` is refused (HTTP 400) to block DNS rebinding; an IP address is always accepted. A reverse proxy must pass the original `Host` (for nginx, `proxy_set_header Host $http_host;`). Applies without a restart |
 | Open browser automatically on startup | When **on** (default), YWC opens your default browser to the control panel after the web server starts. Turn **off** to start quietly — open the UI from the system tray / menu bar, or browse to the URL yourself. Tray/menu **Open** still works when this is off. **Docker never auto-opens** a browser. |
