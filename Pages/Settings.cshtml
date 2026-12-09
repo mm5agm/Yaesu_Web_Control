@@ -3636,16 +3636,24 @@
                     <i class="bi bi-save"></i> Export full backup
                 </button>
                 <label class="btn btn-outline-warning mb-0" for="backupImportFile">
-                    <i class="bi bi-upload"></i> Import full backup…
+                    <i class="bi bi-upload"></i> Import from another file…
                 </label>
                 <input type="file" id="backupImportFile" accept="application/zip,.zip" hidden>
                 <span id="backupImportStatus" class="ms-2 small" role="status"></span>
                 <a id="backupDownloadLink" class="small" href="#" hidden>Download a copy</a>
             </div>
+            <div class="mt-3">
+                <h3 class="h6 mb-1" id="backupSavedHeading">Saved backups</h3>
+                <p id="backupSavedNone" class="text-muted small mb-0" hidden>None yet: press Export full backup to make one.</p>
+                <table class="table table-sm align-middle mb-0 w-auto" id="backupSavedTable" aria-labelledby="backupSavedHeading" hidden>
+                    <thead><tr><th scope="col">File</th><th scope="col">Saved</th><th scope="col">Size</th><th scope="col"><span class="visually-hidden">Import</span></th></tr></thead>
+                    <tbody id="backupSavedRows"></tbody>
+                </table>
+            </div>
             <p class="text-muted small mt-2 mb-0">
                 The zip goes in <code>%APPDATA%\MM5AGM\Yaesu Web Control\Backups</code>, with YWC's other files.
                 <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="backupOpenFolderBtn">Open that folder</button>
-                To import one, pick it from that folder.
+                To import one, press <strong>Import this one</strong> beside it; use <strong>Import from another file…</strong> for a zip kept somewhere else.
             </p>
             <p class="text-muted small mt-2 mb-0">
                 Import overwrites the matching files in your user-data folder. Each replaced file is kept as a <code>.bak</code> so you can recover.
@@ -4404,6 +4412,7 @@
                 downloadLink.href = `/api/backup/files/${encodeURIComponent(data.name)}`;
                 downloadLink.setAttribute('download', data.name);
                 downloadLink.hidden = false;
+                listSaved();
             } catch (e) {
                 statusEl.textContent = `Not saved: ${e.message}`;
                 statusEl.className = 'ms-2 small text-danger';
@@ -4418,6 +4427,70 @@
                 : `Could not open the folder: ${data.error || r.statusText}`;
             statusEl.className = 'ms-2 small ' + (r.ok ? 'text-muted' : 'text-danger');
         });
+
+        // Saved backups in the Backups folder, newest first, each with Import this one (#459).
+        const savedTable = document.getElementById('backupSavedTable');
+        const savedRows  = document.getElementById('backupSavedRows');
+        const savedNone  = document.getElementById('backupSavedNone');
+        const sizeText = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+        async function listSaved() {
+            try {
+                const r = await fetch('/api/backup/files');
+                if (!r.ok) return;
+                const data = await r.json();
+                savedRows.replaceChildren(...data.files.map(f => {
+                    const tr = document.createElement('tr');
+                    const name = document.createElement('td'); name.textContent = f.name;
+                    const when = document.createElement('td'); when.textContent = f.modified;
+                    const size = document.createElement('td'); size.textContent = sizeText(f.size);
+                    const act  = document.createElement('td');
+                    const btn  = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-outline-warning btn-sm';
+                    btn.textContent = 'Import this one';
+                    btn.setAttribute('aria-label', `Import ${f.name}, saved ${f.modified}`);
+                    btn.addEventListener('click', () => importSaved(f.name));
+                    act.appendChild(btn);
+                    tr.append(name, when, size, act);
+                    return tr;
+                }));
+                savedTable.hidden = data.files.length === 0;
+                savedNone.hidden = data.files.length !== 0;
+            } catch { /* Import from another file still works */ }
+        }
+        listSaved();
+
+        function showImported(data) {
+            statusEl.textContent = `Imported ${data.restored} file${data.restored === 1 ? '' : 's'}. Please restart the app.`;
+            statusEl.className = 'ms-2 small text-success';
+            alert(data.message || 'Backup imported. Restart the app for all changes to take effect.');
+        }
+
+        async function importSaved(name) {
+            if (!confirm(`Replace YWC's user data with the contents of "${name}"?
+
+Matching files in your user-data folder will be overwritten. Each replaced file is kept as a .bak.`)) return;
+            statusEl.textContent = 'Importing…';
+            statusEl.className = 'ms-2 small text-muted';
+            try {
+                const r = await fetch('/api/backup/import-saved', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    statusEl.textContent = `Import failed: ${data.error || r.statusText}`;
+                    statusEl.className = 'ms-2 small text-danger';
+                    return;
+                }
+                showImported(data);
+            } catch (e) {
+                statusEl.textContent = `Import failed: ${e.message}`;
+                statusEl.className = 'ms-2 small text-danger';
+            }
+        }
+
         fileInput.addEventListener('change', async () => {
             if (!fileInput.files || fileInput.files.length === 0) return;
             const file = fileInput.files[0];
@@ -4437,9 +4510,7 @@
                     statusEl.className = 'ms-2 small text-danger';
                     return;
                 }
-                statusEl.textContent = `Imported ${data.restored} file${data.restored === 1 ? '' : 's'}. Please restart the app.`;
-                statusEl.className = 'ms-2 small text-success';
-                alert(data.message || 'Backup imported. Restart the app for all changes to take effect.');
+                showImported(data);
             } catch (e) {
                 statusEl.textContent = `Import failed: ${e.message}`;
                 statusEl.className = 'ms-2 small text-danger';
