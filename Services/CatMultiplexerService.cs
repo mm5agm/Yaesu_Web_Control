@@ -38,6 +38,9 @@ namespace Yaesu_Web_Control.Services
 
         public bool IsConnected => _link?.IsOpen ?? false;
 
+        /// <summary>Why the last ConnectAsync didn't open the port; None after a good one (#460).</summary>
+        public ConnectFailure LastConnectFailure { get; private set; }
+
         // For tests: a scripted link in place of the port (see ConnectAsync).
         internal void AttachTransport(ICatTransport link)
         {
@@ -139,15 +142,21 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
-        public async Task<bool> ConnectAsync(string portName, int baudRate = 38400)
+        public Task<bool> ConnectAsync(string portName, int baudRate = 38400) => ConnectAsync(portName, baudRate, quiet: false);
+
+        /// <param name="quiet">Background retries (#460): failures go to Debug, not Error,
+        /// so a port that stays busy doesn't fill the log.</param>
+        public async Task<bool> ConnectAsync(string portName, int baudRate, bool quiet)
         {
             if (!await _serialSemaphore.WaitAsync(5000))
             {
                 _logger.LogError("ConnectAsync: timed out waiting for serial semaphore — possible deadlock");
+                LastConnectFailure = ConnectFailure.Other;
                 return false;
             }
             try
             {
+                LastConnectFailure = ConnectFailure.None;
                 if (_link?.IsOpen == true)
                 {
                     if (string.Equals(_link.PortName, portName, StringComparison.OrdinalIgnoreCase)
@@ -187,7 +196,9 @@ namespace Yaesu_Web_Control.Services
                         var ports = SerialPort.GetPortNames();
                         if (!SerialPortPaths.IsPresent(portName, ports))
                         {
-                            _logger.LogError("Port {PortName} not found", portName);
+                            if (quiet) _logger.LogDebug("Port {PortName} not found", portName);
+                            else _logger.LogError("Port {PortName} not found", portName);
+                            LastConnectFailure = ConnectFailure.PortMissing;
                             return false;
                         }
                         ft847Port = new SerialFt847Port(portName, baudRate);
@@ -205,11 +216,13 @@ namespace Yaesu_Web_Control.Services
                 else
                 {
                     var availablePorts = SerialPort.GetPortNames();
-                    _logger.LogInformation("Available COM ports: {Ports}", string.Join(", ", availablePorts));
+                    if (!quiet) _logger.LogInformation("Available COM ports: {Ports}", string.Join(", ", availablePorts));
 
                     if (!SerialPortPaths.IsPresent(portName, availablePorts))
                     {
-                        _logger.LogError("Port {PortName} not found", portName);
+                        if (quiet) _logger.LogDebug("Port {PortName} not found", portName);
+                        else _logger.LogError("Port {PortName} not found", portName);
+                        LastConnectFailure = ConnectFailure.PortMissing;
                         return false;
                     }
 
@@ -229,7 +242,14 @@ namespace Yaesu_Web_Control.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to connect to {PortName}", portName);
+                LastConnectFailure = ConnectFailureText.Classify(ex);
+                if (quiet) _logger.LogDebug("Failed to connect to {PortName}: {Message}", portName, ex.Message);
+                else _logger.LogError(ex, "Failed to connect to {PortName}", portName);
+                // The port never opened: drop the half-made link so the next
+                // try starts clean and nothing listens on a dead handler.
+                var dead = _link;
+                _link = null;
+                try { dead?.Dispose(); } catch { /* it never opened */ }
                 return false;
             }
             finally

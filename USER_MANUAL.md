@@ -3586,6 +3586,14 @@ If something on screen isn't behaving the way you expect — a VFO panel looks g
 
 This matters most **after you change the Radio Model or other settings**: the page carries some information decided at the moment it first loaded, so a browser showing a cached copy from a previous session can look out of step with your current setup. A hard refresh forces a completely fresh copy. If the problem clears after a hard refresh, there was nothing wrong with your setup; if it survives a hard refresh, it's worth reporting (see Section 14.1).
 
+**"COM4 is in use by another program"**
+
+Another program has the radio's COM port open: often WSJT-X, a logger or HRD that was started before YWC. Close that program and YWC connects by itself within a few seconds. You don't need to restart YWC. **Reconnect now** tries at once. To use both together, connect the other program through YWC instead of to the COM port: WSJT-X and loggers can use YWC's rigctld or CAT server port (see their sections in this manual).
+
+**"COM4 isn't there"**
+
+Windows doesn't list that port. The radio's USB ports disappear when the radio is switched off or its USB cable is out, so switch it on or plug it in, and YWC connects by itself. If the port number has changed, choose the right one in **Settings**.
+
 **App shows "Initialising…" and never clears**
 
 - Check that the radio is powered on.

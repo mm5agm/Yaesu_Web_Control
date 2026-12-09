@@ -22,6 +22,12 @@ a different and much older format.
 - While it is out, the board says so and has a **BRING BACK** key, which returns the Radio screen to the board and closes the window. Closing the window, or its **Reattach** key, brings it back too.
 - **POP OUT** in the SCOPE window now does the same.
 
+**Connecting to the radio**
+
+- If another program has the radio's COM port open when YWC starts (WSJT-X, a logger, HRD...), YWC no longer gives up after one try. It says the port is in use by another program, and connects by itself as soon as the port is free. It no longer mistakes a busy port for the radio being switched off. ([#460](https://github.com/mm5agm/Yaesu_Web_Control/issues/460))
+- The same happens when the port isn't there (radio switched off, USB cable out): YWC keeps trying and connects when the port appears. If the port opens but the radio doesn't answer, YWC keeps checking and connects when you switch the radio on at the radio.
+- The message shows on the Classic, Experimental and Radio pages, with a **Reconnect now** key to try at once.
+
 ---
 
 ## 2026-12-09 - v2.5.7-pre22 (pre-release)

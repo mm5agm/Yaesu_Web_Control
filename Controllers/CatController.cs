@@ -470,7 +470,7 @@ namespace Yaesu_Web_Control.Controllers
         [HttpGet("status/init")]
         public IActionResult GetInitStatus()
         {
-            return Ok(new { status = AppStatus.InitializationStatus });
+            return Ok(new { status = AppStatus.InitializationStatus, message = AppStatus.InitializationMessage });
         }
 
         [HttpPost("frequency/a")]
