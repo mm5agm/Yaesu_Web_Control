@@ -76,6 +76,11 @@ two repositories.
 - `ui/meter-formatters.js` — the meter gauges' text: numbers for the gauge
   overlays, units on freestanding labels, and an off-scale marker when SWR
   goes past the dial's 3:1 end (#128).
+- `ui/cw-paddle-page.js` — the CW Paddle test page. The app names itself on
+  the script tag (`data-app-short`, `data-app-name`, `data-no-port-text`).
+- `cw/key-line-text.js` — that page's key-port list and status line, from the
+  server's `CwKeyLineStatus`: YWC's CAT port is disabled, IWC's CI-V port is
+  allowed, and the untested-platform note shows only when the server says so.
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so

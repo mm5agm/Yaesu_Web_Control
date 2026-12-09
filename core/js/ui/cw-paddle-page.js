@@ -1,16 +1,29 @@
 // CW Paddle test page (Pages/CwPaddle.cshtml): MIDI paddle -> iambic keyer
 // -> sidetone, with what was sent read back as text and every MIDI message
 // and element logged. With Send to the shack PC ticked, each element also
-// goes to YWC over the hub (RadioHub.CwKey), which plays it after its jitter
-// buffer and reports back. Dry run: YWC only logs; nothing keys the radio.
+// goes to the app over the hub (RadioHub.CwKey), which plays it after its
+// jitter buffer and reports back. Dry run: the app only logs; nothing keys the
+// radio.
+//
+// Shared by YWC and IWC (core/js/ui). Each app's CwPaddle.cshtml names itself
+// on the script tag: data-app-short ("YWC"), data-app-name ("Yaesu Web
+// Control") and data-no-port-text (what to say while no key port is chosen).
+// The settings key is "<short, lower case>.cwPaddle", as it always was.
 
 import { IambicKeyer, ElementDecoder } from '../cw/iambic-keyer.js';
 import { Sidetone } from '../cw/sidetone.js';
 import { MidiPaddle } from '../cw/paddle-midi.js';
 import { KeyLink } from '../cw/key-link.js';
 import { mountFirmwareBox } from '../cw/paddle-firmware-box.js';
+import { keyPortOptions, keyPortStatusText } from '../cw/key-line-text.js';
 
-const STORE = 'ywc.cwPaddle';
+// A module script has no document.currentScript, so find the tag by its src.
+const page = document.querySelector('script[src*="cw-paddle-page.js"]')?.dataset ?? {};
+const APP = page.appShort || 'the shack PC';
+const APP_NAME = page.appName || APP;
+const NO_PORT_TEXT = page.noPortText || 'Choose the port that keys the radio.';
+
+const STORE = `${(page.appShort || 'rwc').toLowerCase()}.cwPaddle`;
 const DEFAULTS = { device: '', ditNote: 20, dahNote: 21, channel: 0, swap: false,
                    wpm: 20, mode: 'B', stuckS: 5, tone: true, pitch: 600, volume: 30, link: false };
 let settings = { ...DEFAULTS };
@@ -78,46 +91,45 @@ function linkStatus() {
     const s = $('cwpLinkStatus');
     if (!settings.link) s.textContent = 'Not sending.';
     else if (hub.state === signalR.HubConnectionState.Connected)
-        s.textContent = keyPort ? `Sending to YWC: it keys the radio by DTR on ${keyPort}.` : 'Sending to YWC (dry run: it logs, keys nothing).';
+        s.textContent = keyPort ? `Sending to ${APP}: it keys the radio by DTR on ${keyPort}.` : `Sending to ${APP} (dry run: it logs, keys nothing).`;
     else s.textContent = `Hub ${hub.state.toLowerCase()}: waiting to send.`;
 }
 
 // The key line: the dry run, or DTR on a COM port of the shack PC. It is
-// YWC's choice, not this page's: it starts as the dry run whenever YWC
+// the app's choice, not this page's: it starts as the dry run whenever the app
 // starts, and this page only shows it and asks to change it.
 let keyPort = null;
+// Undefined at first, so the first answer from the app is always logged.
+let loggedKeyPort;
 function showKeyLine() {
     const banner = $('cwpBanner');
     banner.classList.toggle('live', !!keyPort);
     banner.textContent = keyPort
         ? `Keying the radio: DTR on ${keyPort}. The radio transmits, even with BREAK-IN off.`
-        : 'Dry run: nothing is sent to the radio. With Send to the shack PC ticked, YWC plays the keying into its log only; it opens no COM port and keys nothing.';
+        : `Dry run: nothing is sent to the radio. With Send to the shack PC ticked, ${APP} plays the keying into its log only; it opens no COM port and keys nothing.`;
     linkStatus();
 }
 async function loadKeyLine() {
     const sel = $('cwpKeyPort'), status = $('cwpKeyPortStatus');
     let st;
-    try { st = await hub.invoke('CwKeyLineStatus'); } catch (e) { status.textContent = `Could not ask YWC: ${e.message}`; return; }
+    try { st = await hub.invoke('CwKeyLineStatus'); } catch (e) { status.textContent = `Could not ask ${APP}: ${e.message}`; return; }
     keyPort = st.keyPort ?? null;
     bufferMs = st.bufferMs ?? null;
     // Logged when the page first learns it and whenever it changes, so the
-    // log never says dry run while YWC is keying the radio.
+    // log never says dry run while the app is keying the radio.
     if (keyPort !== loggedKeyPort) {
         log(keyPort ? `key line: DTR on ${keyPort}. The radio transmits.` : 'key line: dry run. Nothing is sent to the radio; the shack PC only logs.');
         loggedKeyPort = keyPort;
     }
-    sel.replaceChildren(new Option('Dry run: log only', ''));
-    for (const p of st.ports) {
-        const cat = st.catPort && p.name.toUpperCase() === st.catPort.toUpperCase();
-        const o = new Option(cat ? `${p.description} - the CAT port, not allowed` : p.description, p.name);
-        o.disabled = cat;
-        sel.add(o);
-    }
+    // YWC disables the CAT port; IWC labels the CI-V port but allows it. The
+    // rules, and the untested-platform note, are in key-line-text.js.
+    sel.replaceChildren(...keyPortOptions(st).map(o => {
+        const opt = new Option(o.label, o.value);
+        opt.disabled = o.disabled;
+        return opt;
+    }));
     sel.value = keyPort ?? '';
-    // Keying works on every OS but has only been tried on Windows: say so,
-    // rather than hide it (Fabio, D#274).
-    const untested = st.tested ? '' : ` Not tested on ${st.platform} yet: watch the timing in each SUMMARY line.`;
-    status.textContent = (keyPort ? '' : 'Choose the radio\'s Standard port to key it.') + untested;
+    status.textContent = keyPortStatusText(st, keyPort, NO_PORT_TEXT);
     showKeyLine();
 }
 $('cwpKeyPort').addEventListener('change', async () => {
@@ -277,7 +289,7 @@ window.addEventListener('pagehide', () => { keyer.stop(); paddle.releaseAll(); l
 // the keyer lets go first.
 mountFirmwareBox($('cwpFirmware'), {
     firmwareUrl: '/firmware/paddle-adapter/',
-    appName: 'Yaesu Web Control',
+    appName: APP_NAME,
     beforeUpdate: () => { keyer.stop(); paddle.releaseAll(); log('Paddle adapter restarting for a firmware update: keyer stopped'); },
 });
 
