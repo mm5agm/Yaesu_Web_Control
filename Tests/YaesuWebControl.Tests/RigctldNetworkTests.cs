@@ -36,3 +36,40 @@ public sealed class RigctldNetworkTests
     public void UnknownAddress_IsRefused() =>
         Assert.False(RigctldServer.MayConnect(null, allowNetwork: false, inContainer: false));
 }
+
+public sealed class ThisPcTests
+{
+    [Fact]
+    public void Loopback_IsThisPc() => Assert.True(ThisPc.Is(IPAddress.Loopback));
+
+    [Fact]
+    public void OwnLanAddress_IsThisPc()
+    {
+        var own = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Select(u => u.Address)
+            .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
+        if (own is null) return; // no network adapter on this runner
+        Assert.True(ThisPc.Is(own));
+        Assert.True(ThisPc.Is(own.MapToIPv6()));
+    }
+
+    [Fact]
+    public void OtherAddress_IsNotThisPc() => Assert.False(ThisPc.Is(IPAddress.Parse("192.0.2.55")));
+
+    [Fact]
+    public void BrowseFolder_HasTopmostOwner_AndAcceptsThisPcsLanAddress()
+    {
+        var src = File.ReadAllText(Path.Combine(FindRepoRoot(), "Controllers", "SdrController.cs"));
+        Assert.Contains("TopMost         = true", src);
+        Assert.Contains("dlg.ShowDialog(owner)", src);
+        Assert.Contains("!ThisPc.Is(remote)", src);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Yaesu_Web_Control.csproj"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("repo root");
+    }
+}

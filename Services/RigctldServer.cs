@@ -206,26 +206,8 @@ namespace Yaesu_Web_Control.Services
         /// in a container, where Docker's port mapping is the gate and
         /// connections from the host arrive from the bridge address.
         /// </summary>
-        internal static bool MayConnect(IPAddress? remote, bool allowNetwork, bool inContainer)
-        {
-            if (allowNetwork || inContainer) return true;
-            if (remote is null) return false;
-            if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
-            if (IPAddress.IsLoopback(remote)) return true;
-            return IsThisPc(remote);
-        }
-
-        private static bool IsThisPc(IPAddress address)
-        {
-            try
-            {
-                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
-                        if (ua.Address.Equals(address)) return true;
-            }
-            catch (System.Net.NetworkInformation.NetworkInformationException) { }
-            return false;
-        }
+        internal static bool MayConnect(IPAddress? remote, bool allowNetwork, bool inContainer) =>
+            allowNetwork || inContainer || ThisPc.Is(remote);
 
         /// <summary>
         /// Starts listening on the rigctld port, trying again every
