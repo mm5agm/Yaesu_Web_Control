@@ -185,17 +185,51 @@ namespace Yaesu_Web_Control.Services.Sdr
             if (!string.IsNullOrWhiteSpace(userPath) && DllExistsUnder(userPath))
                 return userPath;
 
-            // 2. Standard locations
-            string[] standardDirs = new[]
-            {
-                @"C:\Program Files\SDRplay\API",
-                @"C:\Program Files (x86)\SDRplay\API",
-            };
-            foreach (var dir in standardDirs)
+            // 2. Where the SDRplay installer says it put the API, then the
+            //    standard locations
+            foreach (var dir in StandardInstallDirs())
             {
                 if (DllExistsUnder(dir)) return dir;
             }
 
+            return null;
+        }
+
+        /// <summary>
+        /// The places the SDRplay API is installed, best first: the folder the
+        /// SDRplay installer records in the registry
+        /// (<c>HKLM\SOFTWARE\SDRplay\Service\API\Install_Dir</c>), then the
+        /// two Program Files defaults. The registry entry covers an API
+        /// installed to another drive or folder (#364), which the defaults
+        /// alone missed.
+        /// </summary>
+        public static IReadOnlyList<string> StandardInstallDirs()
+        {
+            var dirs = new List<string>();
+            var fromRegistry = RegistryInstallDir();
+            if (!string.IsNullOrWhiteSpace(fromRegistry)) dirs.Add(fromRegistry);
+            foreach (var dir in new[] { @"C:\Program Files\SDRplay\API", @"C:\Program Files (x86)\SDRplay\API" })
+            {
+                if (!dirs.Contains(dir, StringComparer.OrdinalIgnoreCase)) dirs.Add(dir);
+            }
+            return dirs;
+        }
+
+        // The SDRplay API installer writes Install_Dir under
+        // HKLM\SOFTWARE\SDRplay\Service\API (and the WOW6432Node copy).
+        private static string? RegistryInstallDir()
+        {
+            if (!OperatingSystem.IsWindows()) return null;
+            foreach (var key in new[] { @"SOFTWARE\SDRplay\Service\API", @"SOFTWARE\WOW6432Node\SDRplay\Service\API" })
+            {
+                try
+                {
+                    using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(key);
+                    if (k?.GetValue("Install_Dir") is string dir && !string.IsNullOrWhiteSpace(dir))
+                        return dir.Trim().TrimEnd('\\');
+                }
+                catch { }
+            }
             return null;
         }
 
@@ -238,13 +272,8 @@ namespace Yaesu_Web_Control.Services.Sdr
             if (File.Exists(sideBySide) && NativeLibrary.TryLoad(sideBySide, out handle))
                 return true;
 
-            // 3. Standard install locations
-            string[] standardDirs = new[]
-            {
-                @"C:\Program Files\SDRplay\API",
-                @"C:\Program Files (x86)\SDRplay\API",
-            };
-            foreach (var dir in standardDirs)
+            // 3. The installer's registry entry, then the standard locations
+            foreach (var dir in StandardInstallDirs())
             {
                 if (TryLoadFromInstallDir(dir, out handle))
                     return true;

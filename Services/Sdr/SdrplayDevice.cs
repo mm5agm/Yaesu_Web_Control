@@ -296,12 +296,12 @@ namespace Yaesu_Web_Control.Services.Sdr
 
         // ── Public API ────────────────────────────────────────────────────────────
 
-        // Common installation paths for the official SDRplay API on Windows x64.
-        private static readonly string[] _knownDllPaths =
-        [
-            @"C:\Program Files\SDRplay\API\x64\sdrplay_api.dll",
-            @"C:\Program Files (x86)\SDRplay\API\x64\sdrplay_api.dll",
-        ];
+        // Where the official SDRplay API is installed on Windows x64: the
+        // installer's registry entry first, then the Program Files defaults.
+        private static string[] KnownDllPaths() =>
+            SdrplayDllResolver.StandardInstallDirs()
+                .Select(dir => Path.Combine(dir, "x64", "sdrplay_api.dll"))
+                .ToArray();
 
         /// <summary>
         /// Returns all connected SDRplay devices.
@@ -376,7 +376,7 @@ namespace Yaesu_Web_Control.Services.Sdr
             catch (DllNotFoundException)
             {
                 // Check whether the DLL exists somewhere we know about but isn't in PATH.
-                string? found = Array.Find(_knownDllPaths, File.Exists);
+                string? found = Array.Find(KnownDllPaths(), File.Exists);
                 if (found != null)
                 {
                     diagnosticNote =
