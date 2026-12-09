@@ -128,7 +128,7 @@ As a safety backstop, YWC (v2.4.2 and later) will force the radio back to receiv
 | Settings & logs | Windows `%APPDATA%\MM5AGM\Yaesu Web Control\` · Unix `~/.config/MM5AGM/Yaesu Web Control/` · Docker volume under `/data/…` |
 | Leaving the shack with no browser open | Turn **off** “Automatically exit when no browser is connected”. Docker already forces that behaviour. |
 | SDR / Voice Control | Not on macOS/Linux/Docker. Use a Windows host if you need those. |
-| WSJT-X / Log4OM launch buttons | Default paths are Windows. On other OSes run those apps yourself and point them at YWC's rigctld over the network. |
+| WSJT-X / Log4OM launch buttons | Default paths are Windows. On other OSes run those apps yourself and point them at YWC's rigctld over the network (tick **Allow WSJT-X and loggers on another PC** in Settings if they run on another PC). |
 
 The browser UI from a phone or tablet is the same regardless of which OS hosts YWC — only the machine that owns the serial cable (or Docker device mapping) must run the host.
 

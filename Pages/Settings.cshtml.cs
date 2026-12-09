@@ -340,6 +340,7 @@ namespace Yaesu_Web_Control.Pages
                 current.N1mmCatServerEnabled      = Settings.N1mmCatServerEnabled;
                 current.N1mmCatServerPort         = Yaesu_Web_Control.Services.N1mm.N1mmCatServer.ClampPort(Settings.N1mmCatServerPort);
                 current.N1mmCatServerAllowNetwork = Settings.N1mmCatServerAllowNetwork;
+                current.RigctldAllowNetwork       = Settings.RigctldAllowNetwork;
                 current.HrdServerEnabled          = Settings.HrdServerEnabled;
                 current.HrdServerPort             = Yaesu_Web_Control.Services.Hrd.HrdServer.ClampPort(Settings.HrdServerPort);
                 current.HrdServerAllowNetwork     = Settings.HrdServerAllowNetwork;

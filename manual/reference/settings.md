@@ -156,7 +156,9 @@ The reading has to stay over the limit for 0.4 seconds before the box appears, s
 
 Open Application Setup from **Settings**: it is a tile on the **Overview** tab of the Settings window. This page configures the external application buttons and the WSJT-X UDP connection.
 
-> **Windows-oriented.** The launch buttons run executables on the machine hosting YWC. On macOS/Linux the defaults are Windows paths — either leave the buttons hidden or point them at apps installed on that host. You can still run WSJT-X (etc.) on another PC and connect via YWC's **rigctld** server over the LAN.
+> **Windows-oriented.** The launch buttons run executables on the machine hosting YWC. On macOS/Linux the defaults are Windows paths — either leave the buttons hidden or point them at apps installed on that host. You can still run WSJT-X (etc.) on another PC and connect via YWC's **rigctld** server over the LAN: tick **Allow WSJT-X and loggers on another PC** in **Settings, WSJT-X and loggers (rigctld)** first, and use the YWC PC's address instead of `localhost`.
+
+**Allow WSJT-X and loggers on another PC** *(new in v2.5.7-pre26)*. Default **off**: only programs on the PC running YWC can connect to rigctld on port 4532. rigctld can key the transmitter, so leave it off unless WSJT-X or your logger runs on another PC. Takes effect for the next connection, no restart needed. In Docker it has no effect: connections from the host always get in. Before v2.5.7-pre26 any PC on your network could connect; if you used rigctld from another PC, tick this after updating.
 
 ## External App Buttons
 
