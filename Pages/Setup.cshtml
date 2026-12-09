@@ -134,6 +134,19 @@
                     links: [{ href: 'https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/README.md#sdr-safety', label: 'SDR safety' }, { href: manual('63-sdr-spectrum-display'), label: 'Manual: SDR spectrum' }, { href: '/Settings#tab-audio', label: 'Settings: Audio & SDR' }],
                 },
                 {
+                    id: 'display', label: 'Radio Display (the radio’s own screen)',
+                    note: 'See the radio’s screen in the browser through an HDMI to USB capture dongle.',
+                    isOn: v => !!v.VideoDisplayEnabled,
+                    intro: 'Plug the capture dongle into this PC first. Watch the safety video in the manual before you connect anything to the radio’s DVI-D socket. The display shows on the Classic, Experimental and Radio pages, and each can pop it out into its own window.',
+                    fields: [
+                        { key: 'VideoDisplayEnabled', type: 'checkbox', label: 'Turn on Radio Display' },
+                        { key: 'VideoCaptureDeviceKey', type: 'select', list: 'videoDevices', label: 'HDMI capture device',
+                          help: 'Usually called “USB Video”. Not a webcam. Not listed? Plug it in and reload this page.' },
+                        { key: 'VideoAutoStart', type: 'checkbox', label: 'Start the picture automatically when a page shows it' },
+                    ],
+                    links: [{ href: manual('19-radio-display'), label: 'Manual: Radio Display' }, { href: '/Settings', label: 'Settings: Radio Display' }],
+                },
+                {
                     id: 'cw', label: 'CW',
                     note: 'Read CW, send it from the keyboard, or key with your own paddle.',
                     intro: 'The CW Reader decodes the radio’s audio. CW Send and CW Paddle key the radio on its second (Standard) COM port; set the radio’s PC KEYING menu to match.',

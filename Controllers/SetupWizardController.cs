@@ -142,13 +142,41 @@ namespace Yaesu_Web_Control.Controllers
                     [nameof(s.AudioStreamingEnabled)] = s.AudioStreamingEnabled,
                     [nameof(s.AudioRadioRxDevice)] = s.AudioRadioRxDevice ?? "",
                     [nameof(s.AudioRadioTxDevice)] = s.AudioRadioTxDevice ?? "",
+                    [nameof(s.VideoDisplayEnabled)] = s.VideoDisplayEnabled,
+                    [nameof(s.VideoCaptureDeviceKey)] = s.VideoCaptureDeviceKey ?? "",
+                    [nameof(s.VideoAutoStart)] = s.VideoAutoStart,
                 },
                 lists = new
                 {
                     inputs = DeviceList(input: true),
                     outputs = DeviceList(input: false),
+                    videoDevices = VideoDeviceList(s.VideoCaptureDeviceKey ?? ""),
                 },
             });
+        }
+
+        // The capture devices Windows lists, without opening any of them (a
+        // probe could fight a running capture). The saved one stays in the
+        // list when it is unplugged, so saving the page doesn't lose it.
+        private object[] VideoDeviceList(string savedKey)
+        {
+            var list = new List<object>();
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var d in Yaesu_Web_Control.Services.Video.VideoDeviceEnumerator.ListDevices(allowProbe: false))
+                {
+                    if (string.IsNullOrWhiteSpace(d.Key) || !keys.Add(d.Key)) continue;
+                    list.Add(new { value = d.Key, label = d.Label });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Setup wizard could not list capture devices");
+            }
+            if (savedKey.Length > 0 && !keys.Contains(savedKey))
+                list.Add(new { value = savedKey, label = "Saved device (not plugged in)" });
+            return list.ToArray();
         }
 
         // The radio's own USB sound device first, marked with a star. While
@@ -256,6 +284,23 @@ namespace Yaesu_Web_Control.Controllers
                     if (rx.Length > 0) s.AudioRadioRxDevice = rx;
                     if (tx.Length > 0) s.AudioRadioTxDevice = tx;
                     message = on ? "Remote Audio is on. Press the speaker button on the Radio page to listen." : "Remote Audio is off.";
+                    break;
+                }
+
+                case "display":
+                {
+                    bool on = Bool(body, nameof(s.VideoDisplayEnabled));
+                    var key = Text(body, nameof(s.VideoCaptureDeviceKey));
+                    if (on && key.Length == 0)
+                        return Ok(new { success = false, error = "Choose the HDMI capture device (often called USB Video)." });
+                    if (key.Length > 0 && !Yaesu_Web_Control.Services.Video.VideoDeviceKey.IsPersistableKey(key))
+                        return BadRequest(new { error = "That capture device isn't valid. Refresh the page and choose it again." });
+                    s.VideoDisplayEnabled = on;
+                    if (key.Length > 0) s.VideoCaptureDeviceKey = Yaesu_Web_Control.Services.Video.VideoDeviceKey.Upgrade(key);
+                    s.VideoAutoStart = Bool(body, nameof(s.VideoAutoStart));
+                    message = on
+                        ? "Radio Display is on. It shows on the Classic, Experimental and Radio pages, and each can pop it out into its own window."
+                        : "Radio Display is off.";
                     break;
                 }
 

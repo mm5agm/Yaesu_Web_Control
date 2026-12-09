@@ -444,9 +444,17 @@ namespace Yaesu_Web_Control.Pages
                 // AudioRxGain / AudioTxGain are live-only (Mic & Gain / pop-out → /api/audio/gain).
                 // Do not overwrite them from this form — the inputs were removed from Settings.
 
-                // Radio Display — Settings only toggles the feature. Device / FPS /
-                // quality / max-width are owned by the Radio Display panel APIs.
+                // Radio Display — on/off, the capture device and auto start live
+                // here (and in the Setup Wizard). FPS / quality / size stay on
+                // the Radio Display panel APIs. The capture loop rereads the
+                // settings and reopens on a device change by itself.
                 current.VideoDisplayEnabled = Settings.VideoDisplayEnabled;
+                current.VideoAutoStart = Settings.VideoAutoStart;
+                var videoKey = (Settings.VideoCaptureDeviceKey ?? "").Trim();
+                if (videoKey.Length == 0)
+                    current.VideoCaptureDeviceKey = "";
+                else if (Yaesu_Web_Control.Services.Video.VideoDeviceKey.IsPersistableKey(videoKey))
+                    current.VideoCaptureDeviceKey = Yaesu_Web_Control.Services.Video.VideoDeviceKey.Upgrade(videoKey);
 
                 current.HttpsEnabled = Settings.HttpsEnabled;
                 current.HttpsPort = (Settings.HttpsPort >= 1 && Settings.HttpsPort <= 65535)

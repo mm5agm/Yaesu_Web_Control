@@ -61,12 +61,23 @@ function postChannel(msg) {
   try { getChannel()?.postMessage(msg); } catch { /* ignore */ }
 }
 
+// Auto start is a server setting (VideoAutoStart), shared by every browser
+// and GUI and set in Settings or the Setup Wizard as well as here. Until the
+// first status answer arrives, fall back to this browser's old flag.
+let serverAutoStart = null;
+
 function isAutoStart() {
+  if (serverAutoStart !== null) return serverAutoStart;
   return localStorage.getItem(AUTO_START_KEY) === '1';
 }
 
 function setAutoStart(on) {
-  localStorage.setItem(AUTO_START_KEY, on ? '1' : '0');
+  serverAutoStart = !!on;
+  fetch('/api/video/auto-start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ on: !!on })
+  }).catch(() => { /* next status poll shows the saved value */ });
 }
 
 function parseRates(raw) {
@@ -571,6 +582,10 @@ async function pollStatus(options = {}) {
     const data = await res.json();
     enabled = !!data.enabled;
     currentDeviceKey = data.deviceKey || '';
+    if (typeof data.autoStart === 'boolean' && serverAutoStart !== data.autoStart) {
+      serverAutoStart = data.autoStart;
+      syncAutoStartCheckbox();
+    }
     currentJpegQuality = normalizeQuality(data.jpegQuality);
     applyDeviceFpsCap(data.rates, data.targetFps);
     applyDeviceSizes(data.sizes, data.captureSize ?? '');
@@ -1313,10 +1328,10 @@ export async function initRadioDisplayUi(mode = 'index') {
 
   const streamHint = uiMode === 'popout'
     && new URLSearchParams(window.location.search).get('stream') === '1';
-  const autoWanted = isAutoStart() || streamHint;
-
   // Probe status before attaching MJPEG so server halt blocks Auto/reload reopen.
+  // It also brings the saved auto start setting.
   await pollStatus({ attachStream: false });
+  const autoWanted = isAutoStart() || streamHint;
   syncDisconnectedControls();
   wantStream = !holdDisconnected && autoWanted;
 

@@ -140,6 +140,34 @@ public class SetupWizardExtrasTests
         Assert.Equal("new tx", s.Saved.AudioRadioTxDevice);
     }
 
+    [Fact]
+    public async Task Radio_Display_needs_a_device_when_on_and_saves_device_and_auto_start()
+    {
+        var (c, s) = New(new ApplicationSettings());
+        Assert.Equal(false, Prop(Ok(await c.SaveExtra("display", Body(new { VideoDisplayEnabled = true, VideoCaptureDeviceKey = "", VideoAutoStart = true }))), "success"));
+        Assert.Null(s.Saved);
+
+        (c, s) = New(new ApplicationSettings { VideoAutoStart = true });
+        Ok(await c.SaveExtra("display", Body(new { VideoDisplayEnabled = true, VideoCaptureDeviceKey = "uid:usb#vid_534d&pid_2109", VideoAutoStart = false, SerialPort = "COM9" })));
+        Assert.True(s.Saved!.VideoDisplayEnabled);
+        Assert.Equal("uid:usb#vid_534d&pid_2109", s.Saved.VideoCaptureDeviceKey);
+        Assert.False(s.Saved.VideoAutoStart);
+        Assert.NotEqual("COM9", s.Saved.SerialPort);
+    }
+
+    [Fact]
+    public async Task Radio_Display_refuses_a_made_up_device_key_and_off_keeps_the_saved_device()
+    {
+        var (c, s) = New(new ApplicationSettings());
+        Assert.IsType<BadRequestObjectResult>(await c.SaveExtra("display", Body(new { VideoDisplayEnabled = true, VideoCaptureDeviceKey = "webcam please" })));
+        Assert.Null(s.Saved);
+
+        (c, s) = New(new ApplicationSettings { VideoDisplayEnabled = true, VideoCaptureDeviceKey = "uid:saved" });
+        Ok(await c.SaveExtra("display", Body(new { VideoDisplayEnabled = false, VideoCaptureDeviceKey = "" })));
+        Assert.False(s.Saved!.VideoDisplayEnabled);
+        Assert.Equal("uid:saved", s.Saved.VideoCaptureDeviceKey);
+    }
+
     [Theory]
     [InlineData("radio")]
     [InlineData("spectrum")]
@@ -178,6 +206,8 @@ public class SetupWizardExtrasTests
         var values = (Dictionary<string, object?>)Prop(r, "values")!;
         Assert.Equal("G4ABC", values["callsign"]);
         Assert.Equal(7373, values["DxClusterPort"]);
+        Assert.Equal(true, values["VideoAutoStart"]);
+        Assert.Equal("", values["VideoCaptureDeviceKey"]);
         Assert.NotNull(Prop(r, "lists"));
     }
 

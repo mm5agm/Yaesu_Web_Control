@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre21 (pre-release)
+
+*Radio Display set up once. Everything in v2.5.7-pre20 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display**
+
+- Choose your HDMI capture dongle once, in **Settings → Radio Display** or on the new **Radio Display** page of the Setup Wizard. You no longer pick it on each page.
+- **Start the picture automatically** is on by default: when a page shows the Radio Display and the dongle is plugged in, the picture starts by itself. It's one saved setting, so the panel's **Auto** box now applies on every page and browser.
+- The Radio Display is on the Classic, Experimental and Radio pages. Experimental now has a **Pop out** button too, so on every one of them you can put the display in a window of its own, on another monitor if you like.
+
+---
+
 ## 2026-12-08 - v2.5.7-pre20 (pre-release)
 
 *Security fix for the DX cluster password. Everything in v2.5.7-pre19 is included. Install it over v2.5.6 or any pre-release; your settings are kept. If you use a DX cluster password, please update.*

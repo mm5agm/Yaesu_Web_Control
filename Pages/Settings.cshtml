@@ -2670,10 +2670,10 @@
         <summary><i class="bi bi-display" aria-hidden="true"></i>&nbsp;Radio Display</summary>
         <div class="section-body">
             <p class="text-muted">
-                Show the transceiver’s external video output in the browser via a USB webcam or
-                HDMI/DVI capture dongle. Device, capture size, frame rate, and image quality are chosen on the Index
-                <strong>Radio Display</strong> panel (or pop-out). The stream starts only when you click
-                <strong>Start</strong> (or enable <strong>Auto</strong>). Off by default.
+                Show the transceiver’s own screen in the browser through an HDMI/DVI-to-USB capture
+                dongle. Choose the dongle once here; YWC remembers it. The Radio Display is on the
+                Classic, Experimental and Radio pages, and each can pop it out into its own window.
+                Capture size, frame rate and image quality are on the Radio Display panel itself.
             </p>
             <div class="alert alert-warning" role="alert">
                 <strong>Electrical safety:</strong> verify that any DVI-D→HDMI cable or adapter is
@@ -2685,6 +2685,66 @@
                 <input class="form-check-input" type="checkbox" asp-for="Settings.VideoDisplayEnabled" id="videoDisplayEnabled" />
                 <label class="form-check-label" asp-for="Settings.VideoDisplayEnabled">Enable radio display</label>
             </div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-end mb-1">
+                    <label for="videoCaptureDevice" class="form-label mb-0">Capture device</label>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="videoDeviceRefreshBtn">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+                    </button>
+                </div>
+                <select class="form-select" asp-for="Settings.VideoCaptureDeviceKey" id="videoCaptureDevice"
+                        style="max-width: 32rem;">
+                    <option value="">(None)</option>
+                    @if (!string.IsNullOrWhiteSpace(Model.Settings.VideoCaptureDeviceKey))
+                    {
+                        <option value="@Model.Settings.VideoCaptureDeviceKey" selected>Saved device</option>
+                    }
+                </select>
+                <div class="form-text" id="videoDeviceNote">
+                    Choose the HDMI capture dongle (often called “USB Video” or “USB3 Video”), not a webcam.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.VideoAutoStart" id="videoAutoStart" />
+                <label class="form-check-label" asp-for="Settings.VideoAutoStart">Start the picture automatically when a page shows it</label>
+                <div class="form-text">Needs a capture device. Off means pressing Start each time.</div>
+            </div>
+            <script>
+                (() => {
+                    const sel = document.getElementById('videoCaptureDevice');
+                    const note = document.getElementById('videoDeviceNote');
+                    const btn = document.getElementById('videoDeviceRefreshBtn');
+                    if (!sel) return;
+                    const saved = sel.value;
+                    // The plain list never opens a camera; Refresh probes, which
+                    // the server skips while the capture already holds the dongle.
+                    async function load(probe) {
+                        try {
+                            const r = await fetch('/api/video/devices' + (probe ? '?probe=1' : ''));
+                            if (!r.ok) return;
+                            const j = await r.json();
+                            const keep = sel.value || saved;
+                            sel.innerHTML = '';
+                            sel.add(new Option('(None)', ''));
+                            let found = false;
+                            for (const d of (j.devices || [])) {
+                                const o = new Option(d.label || d.key, d.key);
+                                if (d.key === keep) { o.selected = true; found = true; }
+                                sel.add(o);
+                            }
+                            if (keep && !found) {
+                                const o = new Option('Saved device (not plugged in)', keep);
+                                o.selected = true;
+                                sel.add(o);
+                            }
+                            if (!(j.devices || []).length && note)
+                                note.textContent = j.notes || 'No capture devices found. Plug in the dongle and press Refresh.';
+                        } catch { /* leave the saved option */ }
+                    }
+                    btn?.addEventListener('click', () => load(true));
+                    load(false);
+                })();
+            </script>
         </div>
     </details>
 
