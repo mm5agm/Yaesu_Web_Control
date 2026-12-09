@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre24 (pre-release)
+
+*A new user manual: searchable, in four parts, and built into YWC so it works with no internet. Everything in v2.5.7-pre23 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The manual is no longer one very long page. It is now a small website in four parts: **Getting started** (install, first setup, a first session), **How-to** (WSJT-X, each logger, the rotator, backups, Remote Audio, screen readers, troubleshooting), **Reference** (every screen, tool and setting) and **Explanation** (how YWC works, and why it does things the way it does).
+- A **Search** box at the top of every page finds any word in the manual. Press **/** or **S** to jump to it.
+- **User Manual** in YWC opens the manual from your own PC, so it works in a shack with no internet. Search works offline too.
+- The same manual is online at [mm5agm.co.uk/Yaesu_Web_Control](https://mm5agm.co.uk/Yaesu_Web_Control/), updated with each release.
+- The help links in YWC, and links to the old manual in posts and emails, still go to the right section.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre23 (pre-release)
 
 *Radio screen in its own window on the Radio page, YWC waits for a busy COM port, and Import this one for saved backups. Everything in v2.5.7-pre22 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
