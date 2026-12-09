@@ -24,6 +24,17 @@ namespace Yaesu_Web_Control.Services
         // shutdown cap, and a send made from there gets a cancelled token.
         private Task? _shutdownSends;
 
+        // #460: while the port is busy or missing, or the radio doesn't
+        // answer, a background loop keeps trying and connects on its own.
+        // One initialisation at a time: the loop, the power key and Settings
+        // can all ask for one.
+        internal static TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
+        private readonly SemaphoreSlim _initGate = new(1, 1);
+        private readonly SemaphoreSlim _retryWake = new(0, 1);
+        private readonly object _retryLock = new();
+        private Task? _retryTask;
+        private CancellationToken _appStopping;
+
         public RadioInitializationService(
             IServiceProvider serviceProvider,
             IHubContext<RadioHub> hubContext,
@@ -46,7 +57,96 @@ namespace Yaesu_Web_Control.Services
             await ExecuteInitializationAsync(CancellationToken.None);
         }
 
-        private async Task ExecuteInitializationAsync(CancellationToken stoppingToken)
+        /// <summary>The page's Reconnect now key: try at once rather than at the next tick.</summary>
+        public void ReconnectNow()
+        {
+            if (AppStatus.InitializationStatus == "complete") return;
+            lock (_retryLock)
+            {
+                if (_retryTask is { IsCompleted: false })
+                {
+                    if (_retryWake.CurrentCount == 0) _retryWake.Release();
+                    return;
+                }
+            }
+            _ = Task.Run(() => ExecuteInitializationAsync(_appStopping));
+        }
+
+        private void StartRetryLoop()
+        {
+            lock (_retryLock)
+            {
+                if (_retryTask is { IsCompleted: false }) return;
+                _retryTask = Task.Run(() => RetryLoopAsync(_appStopping));
+            }
+        }
+
+        private async Task RetryLoopAsync(CancellationToken ct)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<RadioInitializationService>>();
+            var settingsService = scope.ServiceProvider.GetRequiredService<ISettingsService>();
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    try { await _retryWake.WaitAsync(RetryInterval, ct); }
+                    catch (OperationCanceledException) { return; }
+
+                    var status = AppStatus.InitializationStatus;
+                    if (status == "complete") return;
+                    if (status is "initializing") continue;   // someone else is connecting now
+
+                    var settings = await settingsService.GetSettingsAsync();
+                    if (string.IsNullOrWhiteSpace(settings.SerialPort) || settings.SerialPort == "Not Set") continue;
+
+                    if (!_multiplexer.IsConnected)
+                    {
+                        if (!await _multiplexer.ConnectAsync(settings.SerialPort, settings.BaudRate, quiet: true))
+                        {
+                            await ReportPortProblemAsync(_multiplexer.LastConnectFailure, settings.SerialPort);
+                            continue;
+                        }
+                        logger.LogInformation("[RadioInitializationService] {Port} opened, connecting to the radio", settings.SerialPort);
+                    }
+                    else
+                    {
+                        // The port is open but the radio said nothing: ask it
+                        // again. FA; only reads the dial; nothing transmits.
+                        var fa = await _multiplexer.SendCommandAsync("FA;", "Reconnect", ct);
+                        if (string.IsNullOrWhiteSpace(fa) || !fa.StartsWith("FA")) continue;
+                        logger.LogInformation("[RadioInitializationService] The radio is answering on {Port}, connecting", settings.SerialPort);
+                    }
+
+                    await ExecuteInitializationAsync(ct, fromRetry: true);
+                    if (AppStatus.InitializationStatus == "complete") return;
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "[RadioInitializationService] Reconnect loop stopped");
+            }
+        }
+
+        private async Task ReportPortProblemAsync(ConnectFailure failure, string port)
+        {
+            var status = ConnectFailureText.Status(failure);
+            var message = ConnectFailureText.Describe(failure, port);
+            if (AppStatus.InitializationStatus == status && AppStatus.InitializationMessage == message) return;
+            AppStatus.InitializationStatus = status;
+            AppStatus.InitializationMessage = message;
+            await _hubContext.Clients.All.SendAsync("InitializationStatus", status);
+        }
+
+        private async Task ExecuteInitializationAsync(CancellationToken stoppingToken, bool fromRetry = false)
+        {
+            if (!await _initGate.WaitAsync(TimeSpan.FromSeconds(60), stoppingToken)) return;
+            try { await ExecuteInitializationCoreAsync(stoppingToken, fromRetry); }
+            finally { _initGate.Release(); }
+        }
+
+        private async Task ExecuteInitializationCoreAsync(CancellationToken stoppingToken, bool fromRetry)
         {
             ILogger<RadioInitializationService>? logger = null; // Make logger nullable
             try
@@ -88,11 +188,13 @@ namespace Yaesu_Web_Control.Services
                     return;
                 }
 
-                logger.LogInformation("Attempting to connect to radio on port {SerialPort} at baud {BaudRate}", settings.SerialPort, settings.BaudRate);
+                if (!fromRetry)
+                    logger.LogInformation("Attempting to connect to radio on port {SerialPort} at baud {BaudRate}", settings.SerialPort, settings.BaudRate);
 
+                bool opened;
                 try
                 {
-                    await multiplexer.ConnectAsync(settings.SerialPort, settings.BaudRate);
+                    opened = await multiplexer.ConnectAsync(settings.SerialPort, settings.BaudRate);
                 }
                 catch (Exception connEx)
                 {
@@ -104,6 +206,25 @@ namespace Yaesu_Web_Control.Services
                         string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
                     {
                         _browserLauncher.OpenOnce(LaunchPage.SetupAt(_portInfo.RootUrl));
+                    }
+                    return;
+                }
+
+                if (!opened)
+                {
+                    // #460: the port didn't open. Access denied means another
+                    // program has it, not that the radio is off, so no
+                    // power-on is tried. Keep trying in the background.
+                    var failure = multiplexer.LastConnectFailure;
+                    logger.LogWarning("[RadioInitializationService] {Port} did not open ({Failure}). Trying again every {Seconds} s in the background.",
+                        settings.SerialPort, failure, (int)RetryInterval.TotalSeconds);
+                    await ReportPortProblemAsync(failure, settings.SerialPort);
+                    StartRetryLoop();
+                    if (!fromRetry && !Debugger.IsAttached &&
+                        string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // The main page shows what's wrong, and connects when it clears.
+                        _browserLauncher.OpenOnce(LaunchPage.At(_portInfo.RootUrl));
                     }
                     return;
                 }
@@ -128,7 +249,11 @@ namespace Yaesu_Web_Control.Services
                         logger.LogWarning("[RadioInitializationService] Radio still not responding after power on attempt. User can power on via UI.");
                         radioStateService.RadioPowerOn = false;
                         AppStatus.InitializationStatus = "radio_off";
+                        AppStatus.InitializationMessage = ConnectFailureText.RadioNotAnswering(settings.SerialPort);
                         await _hubContext.Clients.All.SendAsync("InitializationStatus", "radio_off");
+                        // #460: connect on our own when it's switched on at the radio.
+                        StartRetryLoop();
+                        if (fromRetry) return;
 
                         // Open Settings page if radio is off (the port works, so the wizard would not help)
                         if (!Debugger.IsAttached && 
@@ -583,6 +708,7 @@ namespace Yaesu_Web_Control.Services
                 logger.LogInformation("[RadioInitializationService] ✓ Radio connected, initialized, and Auto Information streaming enabled");
                 radioStateService.IsConnected = true;
                 AppStatus.InitializationStatus = "complete";
+                AppStatus.InitializationMessage = null;
                 logger.LogInformation("[RadioInitializationService] InitializationStatus set to complete");
                 await _hubContext.Clients.All.SendAsync("InitializationStatus", "complete");
 
@@ -634,6 +760,7 @@ namespace Yaesu_Web_Control.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            _appStopping = stoppingToken;
             try
             {
                 await ExecuteInitializationAsync(stoppingToken);

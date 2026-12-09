@@ -2149,7 +2149,7 @@ async function pollInitStatus() {
         const statusText = document.getElementById('initStatusText');
         if (!overlay || !statusText) return;
 
-        statusText.innerText = data.status;
+        if (!data.status.startsWith('port_')) statusText.innerText = data.status;
 
         if (data.status === "complete") {
             overlay.style.display = "none";
@@ -2167,12 +2167,27 @@ async function pollInitStatus() {
             // the saved frequency back to the radio. The rig's current state
             // is the source of truth.
         } else if (data.status === "radio_off") {
-            // Radio is off - hide overlay and let user turn it on via power button
+            // Radio is off - hide overlay and let user turn it on via power button.
+            // YWC keeps checking in the background (#460), so keep polling
+            // slowly: switched on at the radio, the page catches up.
             overlay.style.display = "none";
-            initPollingStopped = true;
             radioPowerOn = false;
             updateRadioPowerButton();
-            // ...removed debug logging...
+        } else if (data.status === "port_busy" || data.status === "port_missing" || data.status === "port_error") {
+            // #460: the COM port didn't open. Say why; YWC keeps trying and
+            // the overlay goes as soon as it connects.
+            statusText.textContent = data.message || "The radio's COM port would not open. YWC keeps trying.";
+            const keys = document.createElement('div');
+            keys.className = 'mt-2';
+            keys.innerHTML = "<button type='button' class='btn btn-sm btn-light' id='initReconnectBtn'>Reconnect now</button> "
+                + "<a href='/Settings' class='text-white ms-2'>Settings</a>";
+            statusText.appendChild(keys);
+            keys.querySelector('#initReconnectBtn').addEventListener('click', ev => {
+                ev.target.disabled = true;
+                ev.target.textContent = 'Trying…';
+                fetch('/api/status/reconnect', { method: 'POST' }).catch(() => { });
+            });
+            overlay.style.display = "block";
         } else if (data.status === "error") {
             statusText.innerHTML = "COM port error. <a href='/setup' id='initErrorSetupLink' class='text-white fw-bold'>Run the setup wizard</a> to choose the radio and port, or <a href='/Settings' class='text-white'>go to Settings</a>.";
             overlay.style.display = "block";
@@ -2181,8 +2196,8 @@ async function pollInitStatus() {
             overlay.style.display = "block";
         }
 
-        if (data.status !== "complete" && data.status !== "radio_off" && !initPollingStopped) {
-            setTimeout(pollInitStatus, 1000);
+        if (data.status !== "complete" && !initPollingStopped) {
+            setTimeout(pollInitStatus, data.status === "radio_off" || data.status.startsWith('port_') ? 3000 : 1000);
         }
     } catch (error) {
         // ...removed debug logging...

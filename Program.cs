@@ -1064,7 +1064,17 @@ try
         await bridge.HandleWebSocketAsync(ctx);
     });
 
-    app.MapGet("/api/status/init", () => new { status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus });
+    app.MapGet("/api/status/init", () => new
+    {
+        status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus,
+        message = Yaesu_Web_Control.Services.AppStatus.InitializationMessage,
+    });
+    // The pages' Reconnect now key (#460): try the port again at once.
+    app.MapPost("/api/status/reconnect", (Yaesu_Web_Control.Services.RadioInitializationService init) =>
+    {
+        init.ReconnectNow();
+        return Results.Ok(new { status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus });
+    });
 
     app.MapGet("/api/ports", () =>
     {

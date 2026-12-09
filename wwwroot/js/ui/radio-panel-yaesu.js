@@ -343,6 +343,41 @@ export function startYaesuRadioPanel(root, cfg) {
     pollWsjtx();
     setInterval(pollWsjtx, WSJTX_POLL_MS);
 
+    // ---- COM port busy or missing (#460) ------------------------------------
+    // YWC keeps trying in the background; this says why the radio isn't
+    // connected, with a key to try at once, and goes when it connects.
+    const portNote = document.createElement('div');
+    portNote.setAttribute('role', 'status');
+    portNote.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:1000;max-width:min(720px,94vw);'
+        + 'display:none;gap:12px;align-items:center;padding:10px 14px;border-radius:6px;background:#3a2a00;border:1px solid #c89b00;'
+        + 'color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    const portNoteText = document.createElement('span');
+    const portNoteKey = document.createElement('button');
+    portNoteKey.type = 'button';
+    portNoteKey.className = 'rp-wkey';
+    portNoteKey.textContent = 'RECONNECT NOW';
+    portNoteKey.style.flex = '0 0 auto';
+    portNoteKey.addEventListener('click', () => {
+        portNoteKey.disabled = true;
+        portNoteKey.textContent = 'TRYING…';
+        fetch('/api/status/reconnect', { method: 'POST' }).catch(() => { });
+        setTimeout(() => { portNoteKey.disabled = false; portNoteKey.textContent = 'RECONNECT NOW'; }, 4000);
+    });
+    portNote.append(portNoteText, portNoteKey);
+    document.body.append(portNote);
+    async function pollPort() {
+        let d = null;
+        try {
+            const res = await fetch('/api/status/init', { cache: 'no-store' });
+            if (res.ok) d = await res.json();
+        } catch { /* the next poll tries again */ }
+        const show = !!d && String(d.status || '').startsWith('port_') && !!d.message;
+        if (show) portNoteText.textContent = d.message;
+        portNote.style.display = show ? 'flex' : 'none';
+    }
+    pollPort();
+    setInterval(pollPort, 3000);
+
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
 
