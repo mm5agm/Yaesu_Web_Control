@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre23 (pre-release)
+
+*Radio screen in its own window on the Radio page. Everything in v2.5.7-pre22 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page**
+
+- The Radio screen (the picture of the radio's own display) has a **⧉** key in its top right corner. It puts the Radio screen in a window of its own and the board goes back to the SDR spectrum, so you can see the SDRs and the radio's screen at the same time, on a second monitor or side by side.
+- While it is out, the board says so and has a **BRING BACK** key, which returns the Radio screen to the board and closes the window. Closing the window, or its **Reattach** key, brings it back too.
+- **POP OUT** in the SCOPE window now does the same.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre22 (pre-release)
 
 *Tidier Radio Display panel. Everything in v2.5.7-pre21 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*

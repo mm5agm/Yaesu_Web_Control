@@ -244,7 +244,12 @@ export function startYaesuRadioPanel(root, cfg) {
         const name = (dual ? (id === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + id) + ' · SDR ' + id;
         renameForSource(id, name, n => { sourceText[id] = ''; panel.setSpectrumName(id, n); panel.setSpectrumSource({ label: '' }, id); });
     }
-    radioScreen = startRadioScreen(panel.screenSlot('tft'), { model, dual, scopeCat: !!cfg.scopeCat, maxHz: num(cfg.maxHz) || undefined });
+    radioScreen = startRadioScreen(panel.screenSlot('tft'), {
+        model, dual, scopeCat: !!cfg.scopeCat, maxHz: num(cfg.maxHz) || undefined,
+        // Popped out, the board goes back to the SDR so both can be seen;
+        // brought back, it shows the radio screen again.
+        onAway: away => { if (away) { if (panel.screenView() === 'tft') panel.setScreenView('sdr'); } else panel.setScreenView('tft'); },
+    });
     if (panel.screenView() === 'tft') radioScreen.show();
 
     // ---- the slice of radio state the panel derives things from ----------
@@ -273,6 +278,7 @@ export function startYaesuRadioPanel(root, cfg) {
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
         showScreen: () => panel.setScreenView('tft'),
+        popScreen: () => radioScreen?.popout(),
         onTxTimeout: s => txWarning(s),
         onAtuTune: s => { atuKey = s; refreshTune(); },
     });
@@ -1144,7 +1150,7 @@ export function startYaesuRadioPanel(root, cfg) {
 // meters). It needs the radio's scope span for click-to-tune, so a
 // RadioScopeControl is kept here with no visible controls. It reads the
 // radio when the Radio screen is shown, not at page load.
-function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
+function startRadioScreen(slot, { model, dual, scopeCat, maxHz, onAway } = {}) {
     if (!slot) return null;
     const img = document.createElement('img');
     img.alt = '';
@@ -1162,7 +1168,7 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
     msg.append(msgText, startBtn);
     slot.append(img, msg);
 
-    let streaming = false, retryMs = 2000, retryTimer = null;
+    let streaming = false, attaching = false, retryMs = 2000, retryTimer = null;
     const say = (text, offerStart = false) => {
         msgText.textContent = text;
         startBtn.style.display = offerStart ? '' : 'none';
@@ -1171,11 +1177,15 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
 
     async function attach() {
         clearTimeout(retryTimer); retryTimer = null;
+        if (away || attaching) return;
+        attaching = true;
         let st;
         try {
             const res = await fetch('/api/video/status');
             st = res.ok ? await res.json() : null;
         } catch { st = null; }
+        attaching = false;
+        if (away) return;
         if (!st) { say('Cannot reach Radio Display'); return retry(); }
         if (!st.enabled) return say('Radio Display is off. Turn it on in Settings, Radio Display, and choose your HDMI capture device there.');
         if (!st.deviceKey) return say('No capture device chosen. Choose your HDMI capture device in Settings, Radio Display.');
@@ -1190,13 +1200,15 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
         retryMs = Math.min(retryMs * 1.5, 15000);
     }
     img.onload = () => { retryMs = 2000; img.style.display = ''; say(''); };
-    img.onerror = () => {
+    function onImgError() {
         streaming = false;
+        if (away) return;   // the board let go of it: the window has the picture
         img.style.display = 'none';
         img.removeAttribute('src');
         say('Lost the picture - retrying');
         retry();
-    };
+    }
+    img.onerror = onImgError;
     startBtn.addEventListener('click', async () => {
         try { await fetch('/api/video/start', { method: 'POST' }); } catch { /* attach() reports it */ }
         attach();
@@ -1215,8 +1227,79 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
     ensureHotspotStyle();
     const hotspots = new RadioDisplayHotspots(img, { debug: false, radioModel: model, dualReceiver: dual, maxHz, getScopeControl: () => scope });
 
+    // ⧉ puts the radio screen in a window of its own (/RadioDisplay), so the
+    // board can show the SDR spectrum beside it. The board lets go of its own
+    // picture only once the window says it has one: the server keeps the
+    // capture running across a short gap, but never needs to here.
+    const POPOUT_CHANNEL = 'ywc-radio-display';
+    let away = false, popWin = null, closedTimer = null, releaseTimer = null;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(POPOUT_CHANNEL) : null;
+    const pop = document.createElement('button');
+    pop.type = 'button';
+    pop.className = 'rp-wkey rp-spec-pop';
+    pop.textContent = '⧉';
+    pop.title = 'Radio screen in its own window';
+    pop.addEventListener('click', () => popout());
+    const awayBox = document.createElement('div');
+    awayBox.className = 'rp-spec-away';
+    const awayText = document.createElement('span');
+    awayText.textContent = 'Radio screen is in its own window';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'rp-wkey';
+    backBtn.textContent = 'BRING BACK';
+    backBtn.addEventListener('click', () => bringBack(true));
+    awayBox.append(awayText, backBtn);
+    slot.append(pop, awayBox);
+
+    function stopLocal() {
+        clearTimeout(retryTimer); retryTimer = null;
+        streaming = false;
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        say('');
+    }
+    function setAway(on) {
+        if (away === on) return;
+        away = on;
+        awayBox.classList.toggle('on', on);
+        pop.style.display = on ? 'none' : '';
+        if (!on) { clearInterval(closedTimer); closedTimer = null; clearTimeout(releaseTimer); releaseTimer = null; }
+        onAway?.(on);
+    }
+    function popout() {
+        const w = window.open('/RadioDisplay', 'ywc-radio-display', 'popup,width=1000,height=640');
+        if (!w) { alert('The browser blocked the radio screen window. Allow pop-ups for this page and press the key again.'); return; }
+        popWin = w;
+        setAway(true);
+        // Let go once the window has its picture; a window that never says so
+        // (an older page) still frees the board after a few seconds.
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(() => { if (away) stopLocal(); }, 4000);
+        clearInterval(closedTimer);
+        closedTimer = setInterval(() => { if (popWin && popWin.closed) bringBack(false); }, 1000);
+    }
+    // closeWindow: the BRING BACK key also shuts the window, after the board
+    // has asked for its own picture, so the capture always has a viewer.
+    function bringBack(closeWindow) {
+        if (!away) return;
+        const w = popWin;
+        popWin = null;
+        setAway(false);
+        if (!streaming) attach();
+        if (closeWindow && w && !w.closed) setTimeout(() => { try { w.close(); } catch { /* not ours */ } }, 1500);
+    }
+    channel?.addEventListener('message', ev => {
+        const t = ev.data?.type;
+        if (t === 'popout-ready' && away) { clearTimeout(releaseTimer); releaseTimer = null; stopLocal(); }
+        // The window's own Reattach key: it waits for the board before it closes.
+        else if (t === 'reattach' && away) bringBack(false);
+    });
+
     return {
+        popout,
         show() {
+            if (away) return;
             if (!streaming && !retryTimer) attach();
             // Read the span now rather than on the first hover, which would
             // otherwise say "scope span unknown" while the read is out.
