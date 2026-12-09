@@ -62,7 +62,7 @@ public class PortBusyRetryTests
     public void The_retry_loop_never_transmits()
     {
         var src = Read("Services", "RadioInitializationService.cs");
-        var loop = Regex.Match(src, @"private async Task RetryLoopAsync\(.*?\n        \}\n", RegexOptions.Singleline).Value;
+        var loop = Regex.Match(src, @"private async Task RetryLoopAsync\(.*?\n        \}\r?\n", RegexOptions.Singleline).Value;
         Assert.NotEmpty(loop);
         // It opens the port quietly and reads the dial; nothing else goes to the radio.
         Assert.Contains("quiet: true", loop);

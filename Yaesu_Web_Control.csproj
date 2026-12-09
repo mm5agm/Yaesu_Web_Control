@@ -319,20 +319,35 @@
     </Content>
   </ItemGroup>
 
-  <!-- Copy pictures folder (user manual screenshots served via PhysicalFileProvider) -->
+  <!-- The user manual: manual/*.md built by MkDocs (mkdocs.yml) into
+       wwwroot/docs, served at /docs/ so it works with no internet. The build
+       output is git-ignored. CI builds it before publishing
+       (.github/actions/build-manual); on a developer PC this target rebuilds
+       it when a page changes, if Python and MkDocs are installed
+       (pip install -r scripts/manual/requirements.txt). Without them the
+       build only warns, and /UserManual links to the online copy instead.
+       Set YWC_SKIP_MANUAL=true to skip it. Runs before AssignTargetPaths for
+       the same reason as CopySharedCoreJs below. -->
+  <Target Name="BuildManual" BeforeTargets="AssignTargetPaths"
+          Condition="'$(YWC_SKIP_MANUAL)' != 'true' And '$(CI)' != 'true'"
+          Inputs="mkdocs.yml;scripts\manual\hooks.py;@(_ManualSource)"
+          Outputs="wwwroot\docs\index.html">
+    <PropertyGroup>
+      <_Python Condition="'$(OS)' == 'Windows_NT'">python</_Python>
+      <_Python Condition="'$(OS)' != 'Windows_NT'">python3</_Python>
+    </PropertyGroup>
+    <Exec Command="$(_Python) -m mkdocs build -q" ContinueOnError="WarnAndContinue" StandardOutputImportance="low" />
+  </Target>
   <ItemGroup>
-    <Content Include="pictures\**\*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <_ManualSource Include="manual\**\*" />
   </ItemGroup>
-
-  <!-- Ship USER_MANUAL.md alongside the app so the in-app /UserManual page
-       can render it. Read at request time from IWebHostEnvironment.ContentRootPath. -->
-  <ItemGroup>
-    <Content Include="USER_MANUAL.md">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
+  <Target Name="IncludeManual" AfterTargets="BuildManual" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <Content Include="wwwroot\docs\**\*" Exclude="@(Content)">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
 
   <!-- Explicitly include Razor Pages now that EnableDefaultContentItems is false -->
   <ItemGroup>

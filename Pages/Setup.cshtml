@@ -61,7 +61,7 @@
         // fields are the only ones POST api/setup-wizard/extras/<id> accepts
         // (SetupWizardController.SaveExtra).
         function extras() {
-            const manual = a => 'https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/USER_MANUAL.md#' + a;
+            const manual = a => '/UserManual#' + a;  // the built-in manual; old anchors are mapped to its pages
             return [
                 {
                     id: 'ft8', label: 'FT8 and other data modes with WSJT-X',

@@ -23,4 +23,28 @@ docker compose pull && docker compose up -d
 # Local rebuild: docker compose up -d --build
 ```
 
-On macOS/Linux set **Serial Port** in Settings to the matching `/dev/…` path. SDR and Voice Control UI are hidden on the CAT-only host. Install the [Silicon Labs CP210x VCP driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and reboot before connecting the radio. In Docker, Remote Audio needs the host ALSA devices (`/dev/snd` + `audio` group); pick the radio USB codec in Settings after `compose up`. Radio Display (optional USB webcam / HDMI capture → MJPEG) needs `/dev/video*` + the `video` group — see USER_MANUAL §19.
+On macOS/Linux set **Serial Port** in Settings to the matching `/dev/…` path. SDR and Voice Control UI are hidden on the CAT-only host. Install the [Silicon Labs CP210x VCP driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and reboot before connecting the radio. In Docker, Remote Audio needs the host ALSA devices (`/dev/snd` + `audio` group); pick the radio USB codec in Settings after `compose up`. Radio Display (optional USB webcam / HDMI capture → MJPEG) needs `/dev/video*` + the `video` group — see the manual, How-to > Set up the Radio Display.
+
+## The manual
+
+The manual is in `manual/`, one Markdown page per topic, built with
+[MkDocs](https://www.mkdocs.org/) and the Material theme. `mkdocs.yml` lists
+the pages in the four sections: Getting started, How-to, Reference and
+Explanation. Pictures stay in `pictures/`; link them as `../pictures/Name.png`.
+
+```bash
+python -m pip install -r scripts/manual/requirements.txt   # once
+python -m mkdocs serve        # live preview at http://127.0.0.1:8000
+python -m mkdocs build --strict
+```
+
+`dotnet build` builds the manual into `wwwroot/docs` (not committed) when
+Python and MkDocs are installed, and the app serves it at `/docs`, so it
+works with no internet. Without them the build carries on and `/UserManual`
+links to the online copy. Set `YWC_SKIP_MANUAL=true` to skip it. CI builds
+it with `.github/actions/build-manual`, and `.github/workflows/manual.yml`
+publishes it to https://mm5agm.co.uk/Yaesu_Web_Control/ on every release.
+
+Old links such as `/UserManual#24-ft8-tiles` still work: `manual/old-anchors.json`
+maps each heading of the old single-page manual to its new page, and
+`UserManualLinksTests` checks every manual link in the app is in the map.

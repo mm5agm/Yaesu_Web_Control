@@ -64,6 +64,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
@@ -93,6 +97,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Setup .NET 10
         run: |
@@ -248,6 +256,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
@@ -292,6 +304,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

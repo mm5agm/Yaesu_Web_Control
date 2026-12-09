@@ -7,7 +7,7 @@
 
 Yaesu Web Control (YWC) runs a Yaesu HF transceiver from a browser on your PC, tablet or phone: frequency, mode, meters, a live spectrum and waterfall, CW, RTTY, DX spots and voice control. It is free and open source, and it runs on your own PC or Raspberry Pi with no account and no cloud service.
 
-**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | **[Quick start](QUICK_START.md)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
+**[Download the latest installer](https://github.com/mm5agm/Yaesu_Web_Control/releases/latest)** | **[Quick start](https://mm5agm.co.uk/Yaesu_Web_Control/getting-started/quick-start.html)** | [User manual](https://mm5agm.co.uk/Yaesu_Web_Control/) | [Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
 
 ![The Radio panel on an FTdx101MP, with an SDR spectrum and waterfall for Main and Sub](pictures/Radio_Panel.png)
 
@@ -21,29 +21,29 @@ I wrote YWC because I can't see the FTdx101MP's controls without using a magnify
 
 **Four views of the radio**
 
-New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen reader or voice control. The other two are optional. The [Quick start](QUICK_START.md) takes you from install to the first page.
+New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen reader or voice control. The other two are optional. The [Quick start](https://mm5agm.co.uk/Yaesu_Web_Control/getting-started/quick-start.html) takes you from install to the first page.
 
-- **[Classic](USER_MANUAL.md#5-main-control-panel)**: everything on one page, made for [NVDA and Windows Narrator](USER_MANUAL.md#16-accessibility-and-screen-readers), with [voice control](USER_MANUAL.md#17-voice-control), [spoken announcements](USER_MANUAL.md#516-voice-announcements), High Contrast mode and labels you can rename in any language.
-- **[Radio panel](USER_MANUAL.md#523-radio-panel)**: laid out like the front of the radio, with working keys, knobs and a main dial, in several themes.
-- **[Experimental UI](USER_MANUAL.md#522-experimental-ui)**: a workspace of dockable panels, by Fabio Valente (CR7CDC).
-- **[RTTY Contest](USER_MANUAL.md#524-rtty-contest)**: only what a contest RTTY operator uses, on one screen. *Still being tested.*
+- **[Classic](https://mm5agm.co.uk/Yaesu_Web_Control/reference/main-panel.html)**: everything on one page, made for [NVDA and Windows Narrator](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/screen-readers.html), with [voice control](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/voice-control.html), [spoken announcements](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/screen-readers.html#voice-announcements), High Contrast mode and labels you can rename in any language.
+- **[Radio panel](https://mm5agm.co.uk/Yaesu_Web_Control/reference/radio-panel.html)**: laid out like the front of the radio, with working keys, knobs and a main dial, in several themes.
+- **[Experimental UI](https://mm5agm.co.uk/Yaesu_Web_Control/reference/main-panel.html#experimental-ui)**: a workspace of dockable panels, by Fabio Valente (CR7CDC).
+- **[RTTY Contest](https://mm5agm.co.uk/Yaesu_Web_Control/reference/rtty-contest.html)**: only what a contest RTTY operator uses, on one screen. *Still being tested.*
 
 **See the band**
 
-- **[SDR spectrum and waterfall](USER_MANUAL.md#63-sdr-spectrum-display)** from an SDR on the radio's IF output, one per receiver on an FTdx101. Spans run from 1 kHz to 2 MHz, the IF passband is drawn on the trace, and a click tunes to the signal. Please read the [SDR safety warning](#sdr-safety) first. **The FT-710 needs no SDR:** it can [send its own scope over the USB lead](USER_MANUAL.md#ft-710-the-radios-own-scope-no-sdr-needed-experimental). **Nor does the FTdx101MP or FTdx101D:** a small ESP32-S3 board on the rear ACC socket [brings in the radio's own Main and Sub scope](USER_MANUAL.md#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental), with **Refine** to settle the noise floor so weak signals stand out. *Experimental, and Windows only.*
-- **[Sharp look](USER_MANUAL.md#523-radio-panel)** for every spectrum, the default: a crisp thin trace and a waterfall that shows far more. **Classic**, the smoothed trace, is a click away. The very faintest traces stand out a little better there, so try it when you're hunting weak DX.
-- **[Radio Display](USER_MANUAL.md#19-radio-display)**: the radio's own screen in the browser, captured from its DVI-D socket with an HDMI-to-USB stick. Click a signal to tune to it, and click the readouts and soft-buttons, with the radio's [scope controls](USER_MANUAL.md#194-cat-scope-controls) beside it. By Fabio. Please read the [DVI-D safety warning](#dvi-d-safety) first, and set the radio's EXT MONITOR PIXEL menu to 800x600.
-- **[DX spots](USER_MANUAL.md#517-dx-spots-list)** on the spectrum, and a [watch list](USER_MANUAL.md#514-dx-watch-panel) that alerts you when a callsign or prefix appears.
+- **[SDR spectrum and waterfall](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spectrum.html#sdr-spectrum-display)** from an SDR on the radio's IF output, one per receiver on an FTdx101. Spans run from 1 kHz to 2 MHz, the IF passband is drawn on the trace, and a click tunes to the signal. Please read the [SDR safety warning](#sdr-safety) first. **The FT-710 needs no SDR:** it can [send its own scope over the USB lead](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spectrum.html#ft-710-the-radios-own-scope-no-sdr-needed-experimental). **Nor does the FTdx101MP or FTdx101D:** a small ESP32-S3 board on the rear ACC socket [brings in the radio's own Main and Sub scope](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spectrum.html#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental), with **Refine** to settle the noise floor so weak signals stand out. *Experimental, and Windows only.*
+- **[Sharp look](https://mm5agm.co.uk/Yaesu_Web_Control/reference/radio-panel.html)** for every spectrum, the default: a crisp thin trace and a waterfall that shows far more. **Classic**, the smoothed trace, is a click away. The very faintest traces stand out a little better there, so try it when you're hunting weak DX.
+- **[Radio Display](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/radio-display.html)**: the radio's own screen in the browser, captured from its DVI-D socket with an HDMI-to-USB stick. Click a signal to tune to it, and click the readouts and soft-buttons, with the radio's [scope controls](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/radio-display.html#cat-scope-controls) beside it. By Fabio. Please read the [DVI-D safety warning](#dvi-d-safety) first, and set the radio's EXT MONITOR PIXEL menu to 800x600.
+- **[DX spots](https://mm5agm.co.uk/Yaesu_Web_Control/reference/dx-spots.html#dx-spots-list)** on the spectrum, and a [watch list](https://mm5agm.co.uk/Yaesu_Web_Control/reference/dx-spots.html#dx-watch-panel) that alerts you when a callsign or prefix appears.
 
 **Operate**
 
-- **[CW Reader](USER_MANUAL.md#20-cw-reader)** prints the Morse in the radio's receive audio as text, with no extra hardware. On a strong, clean signal it is close to perfect. On a marginal one it prints plausible rubbish, and the status line says what it is actually hearing.
-- **[CW Send](USER_MANUAL.md#21-cw-send)**: type a line, press Enter, and the radio keys it. Only the CAT cable is needed.
-- **[CW Paddle](USER_MANUAL.md#23-cw-paddle)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested.*
-- **[RTTY tuner](USER_MANUAL.md#22-rtty)**: a crossed-ellipse tuning scope and text decode. RTTY is receive only: transmit from your logger, or from MMTTY.
-- **[Remote Audio](USER_MANUAL.md#18-remote-audio)**: receive audio in the browser's speakers, and the browser's microphone into the radio. By Fabio. For your own network or a VPN.
-- **[Voice control](USER_MANUAL.md#17-voice-control)**: hold the mic button and say the band, mode or frequency. Recognition runs locally, with no cloud service. Windows only.
-- **[Memory banks](USER_MANUAL.md#8-radio-memories)** with ADIF import, **[pop-out windows](USER_MANUAL.md#521-pop-out-windows)** for a second monitor, and **[WSJT-X, Log4OM, JTAlert and GridTracker](USER_MANUAL.md#9-external-applications)** alongside.
+- **[CW Reader](https://mm5agm.co.uk/Yaesu_Web_Control/reference/cw-reader.html)** prints the Morse in the radio's receive audio as text, with no extra hardware. On a strong, clean signal it is close to perfect. On a marginal one it prints plausible rubbish, and the status line says what it is actually hearing.
+- **[CW Send](https://mm5agm.co.uk/Yaesu_Web_Control/reference/cw-send.html)**: type a line, press Enter, and the radio keys it. Only the CAT cable is needed.
+- **[CW Paddle](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/cw-paddle.html)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested.*
+- **[RTTY tuner](https://mm5agm.co.uk/Yaesu_Web_Control/reference/rtty.html)**: a crossed-ellipse tuning scope and text decode. RTTY is receive only: transmit from your logger, or from MMTTY.
+- **[Remote Audio](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/remote-audio.html)**: receive audio in the browser's speakers, and the browser's microphone into the radio. By Fabio. For your own network or a VPN.
+- **[Voice control](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/voice-control.html)**: hold the mic button and say the band, mode or frequency. Recognition runs locally, with no cloud service. Windows only.
+- **[Memory banks](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html)** with ADIF import, **[pop-out windows](https://mm5agm.co.uk/Yaesu_Web_Control/reference/main-panel.html#pop-out-windows)** for a second monitor, and **[WSJT-X, Log4OM, JTAlert and GridTracker](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/other-programs.html)** alongside.
 
 
 ![The Radio Display: the radio's TFT captured over HDMI, with the scope controls docked beside it. Open in their MULTI group are the Main and Sub audio scopes from the ACC board: the AF-FFT from 0 to 4 kHz above an audio waterfall of the FT8 signals.](pictures/Radio_Display_Docked.png)
@@ -64,8 +64,8 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 | FT-710 | 100 W | Single | Two VFOs; no rear-panel IF output, but can show its own scope over USB with no SDR (experimental) |
 | FTDX3000 | 100 W | Single | Two VFOs; no memory tag (MT) command |
 | FT-991A | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; C4FM; new in v2.5.3 — built from the 991A's CAT manual and still being tested on a real radio |
-| FT-847 | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; its older CAT reaches frequency, mode, the S-meter and the power meter only, so YWC hides the other controls. New, built from the FT-847 manual and not yet tested on a real radio — see [the FT-847 notes](USER_MANUAL.md#the-ft-847) |
-| FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT as the FT-847: frequency, mode and meters only. New in v2.5.6-pre10, built from the manuals and not yet tested on a real radio — see [the FT-817, FT-818, FT-857 and FT-897 notes](USER_MANUAL.md#the-ft-817-ft-818-ft-857-and-ft-897) |
+| FT-847 | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; its older CAT reaches frequency, mode, the S-meter and the power meter only, so YWC hides the other controls. New, built from the FT-847 manual and not yet tested on a real radio — see [the FT-847 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-847) |
+| FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT as the FT-847: frequency, mode and meters only. New in v2.5.6-pre10, built from the manuals and not yet tested on a real radio — see [the FT-817, FT-818, FT-857 and FT-897 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-817-ft-818-ft-857-and-ft-897) |
 | FT-857 / FT-897 | 100 W (50 W on 2 m, 20 W on 70 cm) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT: frequency, mode and meters only. New in v2.5.6-pre10, not yet tested on a real radio |
 | FTDX5000MP | 200 W | Dual | New — available to test; power meter calibration still being refined |
 | FTDX5000D | 200 W | Dual | New — available to test; power meter calibration still being refined |
@@ -84,7 +84,7 @@ I own and test on the **FTdx101MP**. The other models are built from Yaesu's pub
 
 If the radio's ports don't appear, or Test Connection gets no reply, on Windows or macOS, install the [Silicon Labs CP210x driver](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) and reboot. Linux already has it.
 
-The full comparison is in [the manual, §1](USER_MANUAL.md#1-introduction), and build commands are in [docs/BUILDING.md](docs/BUILDING.md).
+The full comparison is in [the manual](https://mm5agm.co.uk/Yaesu_Web_Control/getting-started/introduction.html), and build commands are in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## ⚠️ Windows Security Warnings on First Install
 
@@ -95,7 +95,7 @@ The installer is not code-signed, so Windows and antivirus tools may warn about 
 - **"Windows protected your PC":** click **More info → Run anyway**.
 - **"This app can't run on your PC":** that is Smart App Control, which has to be switched off.
 
-These are one-time steps. The full detail is in [the manual, §2.1](USER_MANUAL.md#21-windows-installer).
+These are one-time steps. The full detail is in [the manual](https://mm5agm.co.uk/Yaesu_Web_Control/getting-started/install.html#windows-installer).
 
 ## Safety
 
@@ -111,11 +111,11 @@ An SDR receiver's front end is **extremely sensitive** and can be **destroyed by
 
 YWC also shows this warning on the Settings page when an SDR is configured, and a more prominent danger banner appears if your selected radio is an FTdx10 or FT-710.
 
-**Devices:** SDRplay RSP1 / RSP1A / RSP1B / RSP2 / RSPdx / RSPduo through the SDRplay API ([installed separately](https://www.sdrplay.com/downloads/)); RTL-SDR, Airspy and HackRF through the bundled SoapySDR drivers, which I have not tested myself. More in [§6.3](USER_MANUAL.md#63-sdr-spectrum-display).
+**Devices:** SDRplay RSP1 / RSP1A / RSP1B / RSP2 / RSPdx / RSPduo through the SDRplay API ([installed separately](https://www.sdrplay.com/downloads/)); RTL-SDR, Airspy and HackRF through the bundled SoapySDR drivers, which I have not tested myself. More in [the manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spectrum.html#sdr-spectrum-display).
 
 ### DVI-D safety
 
-The DVI-D socket on these radios is not a standard-conforming HDMI source, and not every passive DVI-D-to-HDMI adapter is safe on every Yaesu: there are community investigations of damaged radios. YWC does not supply, protect or vouch for any cable or capture device, and the chain from the radio's socket to the PC is your responsibility. [An investigation by another radio amateur](https://www.youtube.com/watch?v=dtlziYEsXxE), on the M8KHC YouTube channel, is worth watching before you plug anything in, and the cable and stick I use on my own FTdx101MP are in [§19](USER_MANUAL.md#19-radio-display). They are not a guarantee for your radio. The same channel also has a [video of the feature in action](https://www.youtube.com/watch?v=1EY7m5e91TI).
+The DVI-D socket on these radios is not a standard-conforming HDMI source, and not every passive DVI-D-to-HDMI adapter is safe on every Yaesu: there are community investigations of damaged radios. YWC does not supply, protect or vouch for any cable or capture device, and the chain from the radio's socket to the PC is your responsibility. [An investigation by another radio amateur](https://www.youtube.com/watch?v=dtlziYEsXxE), on the M8KHC YouTube channel, is worth watching before you plug anything in, and the cable and stick I use on my own FTdx101MP are in [the manual](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/radio-display.html). They are not a guarantee for your radio. The same channel also has a [video of the feature in action](https://www.youtube.com/watch?v=1EY7m5e91TI).
 
 ## Privacy
 
@@ -133,7 +133,7 @@ The QSO Recorder's recordings stay on your PC, in the Yaesu Web Control Recordin
 
 I operate FT8 on an FTdx101MP with an SDRplay, so that's the combination that actually gets tested, and new features depend on what other operators ask for. If you use another mode, radio or SDR, or a tablet, even a one-line "works fine" or "this is annoying because..." on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions) tells me something I can't find out on my own.
 
-YWC shows a banner the first time you run it after a new release ([§5.1](USER_MANUAL.md#51-top-bar)). To hear about one outside the app, choose **Watch**, **Custom**, **Releases** on [the repository page](https://github.com/mm5agm/Yaesu_Web_Control), or subscribe to [the releases feed](https://github.com/mm5agm/Yaesu_Web_Control/releases.atom). There's also a [Yaesu & Icom Web Control group on Facebook](https://www.facebook.com/groups/yaesuicomwebcontrol) for release news and tips. Problems are still best reported here on GitHub, where the details and logs stay together.
+YWC shows a banner the first time you run it after a new release ([the manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/main-panel.html#top-bar)). To hear about one outside the app, choose **Watch**, **Custom**, **Releases** on [the repository page](https://github.com/mm5agm/Yaesu_Web_Control), or subscribe to [the releases feed](https://github.com/mm5agm/Yaesu_Web_Control/releases.atom). There's also a [Yaesu & Icom Web Control group on Facebook](https://www.facebook.com/groups/yaesuicomwebcontrol) for release news and tips. Problems are still best reported here on GitHub, where the details and logs stay together.
 
 ## Contributors
 
