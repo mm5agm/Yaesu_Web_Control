@@ -508,6 +508,10 @@ builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());
 // A clicked spot's call for Log4OM's callsign box (Rick W2JAZ, 2026-12-06).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Loggers.LoggerCallsignService>();
+// Optional web page password (#552): the rules are in core, the hash in web-access.json.
+builder.Services.AddSingleton(_ => new RadioWebControl.Core.Services.WebAccess.WebAccessGate(
+    new RadioWebControl.Core.Services.WebAccess.WebAccessStore(Yaesu_Web_Control.Services.WebAccessEndpoints.DefaultStorePath()),
+    Yaesu_Web_Control.Services.WebAccessEndpoints.CookieName));
 // Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
 builder.Services.AddSingleton(_ =>
 {
@@ -980,6 +984,12 @@ try
         await next();
     });
 
+    // Web page password (#552): right after the Host check and before static files
+    // and UseForwardedHeaders, so it sees the real connection, not a forwarded address.
+    Yaesu_Web_Control.Services.WebAccessEndpoints.UseWebAccessGate(app);
+    Yaesu_Web_Control.Services.RadioMenu.TrayExitSave.InternalKey =
+        app.Services.GetRequiredService<RadioWebControl.Core.Services.WebAccess.WebAccessGate>().InternalKey;
+
     var staticTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
     staticTypes.Mappings[".bin"] = "application/octet-stream";
     app.UseStaticFiles(new StaticFileOptions
@@ -1031,6 +1041,7 @@ try
 
     app.MapRazorPages();
     app.MapControllers();
+    Yaesu_Web_Control.Services.WebAccessEndpoints.MapWebAccessEndpoints(app);
 
     // The view the operator last used (ApplicationSettings.LastView). This is
     // what the app opens at start-up and from the tray, so it comes back up in

@@ -160,9 +160,10 @@ Two different things produce that identical blank page, and they are told apart 
 
 ## Can I use YWC from outside the house?
 
-Not directly, and please don't try to by opening it to the internet. YWC has **no password**: anyone who can reach its page can tune, change settings and **transmit**. That is deliberate, because it is designed for your own home network, where reaching it from a tablet in another room is exactly what it's for.
+Not directly, and please don't try to by opening it to the internet. Out of the box YWC has **no password**: anyone who can reach its page can tune, change settings and **transmit**. That suits your own home network, where reaching it from a tablet in another room is exactly what it's for. You can set a **web page password** under **Settings, Network** so other devices must sign in first, but it is a second lock, not a reason to open YWC to the internet.
 
 - **Never forward port 8080 (or 8443) on your router** to the PC running YWC. That puts your transmitter on the internet for anyone to find.
 - **From outside, use a VPN** back into your own network: your router's own VPN, [Tailscale](https://tailscale.com/), [WireGuard](https://www.wireguard.com/) or similar. Then YWC sees you as if you were at home.
 - **If you only ever use YWC on the PC it runs on,** set **Settings, Web Server, Network Interface** to `localhost (This PC only)` and restart. Then nothing else on your network can reach it either.
+- **Sharing your network or VPN with others?** Set a web page password under **Settings, Network**. Then a device must sign in before it can use YWC. A browser on this PC still goes straight in unless you tick **A browser on this PC must sign in too**.
 - **WSJT-X and loggers** reach the radio through rigctld on port 4532. It only takes programs on this PC unless you tick **Allow WSJT-X and loggers on another PC** in Settings.
