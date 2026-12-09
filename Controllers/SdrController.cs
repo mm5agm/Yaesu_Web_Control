@@ -284,11 +284,13 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> PickSdrplayInstallDir([FromBody] PickInstallDirRequest? request)
         {
             // The folder picker is a native dialog on the YWC host's desktop.
-            // If the request came from a remote IP, the user can't see the
+            // If the request came from another PC, the user can't see the
             // dialog so the picker would appear to hang. Refuse with a clear
             // error so the remote user knows to come to the host machine.
+            // A browser on this PC that opened YWC by its LAN address is
+            // fine (#364).
             var remote = HttpContext.Connection.RemoteIpAddress;
-            if (remote != null && !System.Net.IPAddress.IsLoopback(remote))
+            if (remote != null && !ThisPc.Is(remote))
             {
                 return BadRequest(new {
                     error = "The folder browser opens on the YWC host machine's desktop, so it only works when the browser is running on the same PC as YWC. Either open YWC's Settings page in a browser on the host machine to use Browse…, or type the path manually into the field on this remote browser."
@@ -329,7 +331,21 @@ namespace Yaesu_Web_Control.Controllers
                         ShowNewFolderButton   = false,
                         SelectedPath          = Directory.Exists(startPath) ? startPath : "",
                     };
-                    var result = dlg.ShowDialog();
+                    // A dialog with no owner opens behind the browser, so
+                    // Browse looked as if it did nothing (#364). An invisible
+                    // topmost owner brings it to the front.
+                    using var owner = new System.Windows.Forms.Form
+                    {
+                        TopMost         = true,
+                        ShowInTaskbar   = false,
+                        FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
+                        StartPosition   = System.Windows.Forms.FormStartPosition.CenterScreen,
+                        Size            = new System.Drawing.Size(1, 1),
+                        Opacity         = 0,
+                    };
+                    owner.Show();
+                    owner.Activate();
+                    var result = dlg.ShowDialog(owner);
                     tcs.SetResult(result == System.Windows.Forms.DialogResult.OK ? dlg.SelectedPath : null);
 #pragma warning restore CA1416
                 }
