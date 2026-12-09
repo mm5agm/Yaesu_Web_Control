@@ -330,13 +330,16 @@
        the same reason as CopySharedCoreJs below. -->
   <Target Name="BuildManual" BeforeTargets="AssignTargetPaths"
           Condition="'$(YWC_SKIP_MANUAL)' != 'true' And '$(CI)' != 'true'"
-          Inputs="mkdocs.yml;scripts\manual\hooks.py;@(_ManualSource)"
-          Outputs="wwwroot\docs\index.html">
+          Inputs="mkdocs.yml;scripts\manual\hooks.py;scripts\manual\build_manual.py;@(_ManualSource)"
+          Outputs="$(BaseIntermediateOutputPath)manual.stamp;wwwroot\docs\index.html">
     <PropertyGroup>
       <_Python Condition="'$(OS)' == 'Windows_NT'">python</_Python>
       <_Python Condition="'$(OS)' != 'Windows_NT'">python3</_Python>
     </PropertyGroup>
-    <Exec Command="$(_Python) -m mkdocs build -q" ContinueOnError="WarnAndContinue" StandardOutputImportance="low" />
+    <!-- build_manual.py holds a lock so the two target frameworks never
+         run MkDocs at the same time (one would empty wwwroot/docs while the
+         other read it), and writes the stamp when the build is complete. -->
+    <Exec Command="$(_Python) scripts/manual/build_manual.py &quot;$(BaseIntermediateOutputPath)manual.stamp&quot;" ContinueOnError="WarnAndContinue" StandardOutputImportance="low" />
   </Target>
   <ItemGroup>
     <_ManualSource Include="manual\**\*" />
