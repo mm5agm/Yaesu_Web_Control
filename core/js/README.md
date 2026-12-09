@@ -52,9 +52,17 @@ two repositories.
 - `guages/update-engine.js` and `guages/meter-panel.js` — `updateGaugeValue`
   (cancels a running canvas-gauges animation first, so a run of updates ends
   on the last value; tested in `tests/js/update-engine.test.mjs`) and
-  `MeterPanel`, which builds the main page's meters through the app's own
+  `MeterPanel`, which builds the main page's meters through
   `gaugeFactory.js` and also feeds a `<key>Linear` bar where the page has one.
   The folder keeps its old spelling so the URLs don't change.
+- `guages/gauge.js`, `guages/gaugeFactory.js` and `guages/gauge-faces.js` —
+  the round meters (Yaesu faces; power and VDD scale to the options passed),
+  the factory with Fabio's bar meters, and the per-app faces. IWC puts
+  `data-gauge-faces="icom"` on `<html>` for its percent ALC, 0-30 dB
+  compression, 100 W power and 13.8 V bands; caller options always win. No
+  needle is animated (Firefox smear, IWC #2). Tested in
+  `tests/js/gauge-faces.test.mjs`. YWC's Experimental UI keeps its own fork
+  under `js/flexui`.
 - `websocket/ws-update-pipeline.js` — the throttled update queue under the
   SDR spectrum pipeline.
 - `ui/calibration-editor.js` — the Calibrations page's table dump.
