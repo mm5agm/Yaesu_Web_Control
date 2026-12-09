@@ -59,6 +59,9 @@ two repositories.
   start-up. Each app's `_Layout` gives its own saving text in
   `data-saving-text`; a page may set `window.radioMenuSavedText(data)` to word
   the saved message.
+- `ui/memories.js` — the Classic page's floating Memories panel. The page
+  passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
+  a load or save shows the server's reason (for example port busy).
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so

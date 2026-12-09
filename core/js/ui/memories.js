@@ -1,6 +1,20 @@
+// Radio Web Control – floating memories panel, shared by YWC and IWC.
+// The page passes its names: initMemoriesPanel({ appShort: 'YWC', appName: 'Yaesu Web Control' }).
 // Floating memories panel — open/close, drag, tile rendering, recall on click.
 
 const MEM_PANEL_KEY = 'memoriesPanel';
+
+// The app's names, from initMemoriesPanel().
+let _app = { short: '', name: 'the app' };
+
+// Failure text for a load/save call: a 409 carries the reason (port busy).
+async function _failText(resp, fallback) {
+    if (resp.status === 409) {
+        const d = await resp.json().catch(() => null);
+        if (d && d.error) return `✗ ${d.error}`;
+    }
+    return fallback;
+}
 
 // Prompt dialog (same dark style as _memConfirm but with a text input).
 function _memPrompt(message, defaultValue = '') {
@@ -98,7 +112,8 @@ let _memories = [];
 let _panelOpen = false;
 let _banks = [];
 
-export function initMemoriesPanel() {
+export function initMemoriesPanel(opts = {}) {
+    _app = { short: opts.appShort || '', name: opts.appName || 'the app' };
     const dialog = document.getElementById('memoriesDialog');
     const header = document.getElementById('memoriesHeader');
     if (!dialog) return;
@@ -185,19 +200,19 @@ async function _loadAndRender() {
         _renderTiles(container);
     } catch (e) {
         const msg = e instanceof TypeError
-            ? 'Server not responding — is Yaesu Web Control still running?'
+            ? `Server not responding — is ${_app.name} still running?`
             : `Failed to load memories: ${e.message}`;
         container.innerHTML = `<div class="text-danger small p-2">${msg}</div>`;
     }
 }
 
-// Sentinel value used for the always-present built-in YWC starter bank entry.
+// Sentinel value used for the always-present built-in starter bank entry.
 // Must match the Memories editor page constant of the same name.
-const STARTER_BANK_VALUE = '__ywc_starter__';
+const STARTER_BANK_VALUE = '__rwc_starter__';
 // Sentinel for the "split the starter bank into per-mode banks" action.
 // Selecting this from the dropdown triggers the themed-create flow rather
 // than a bank load.
-const CREATE_THEMED_VALUE = '__ywc_create_themed__';
+const CREATE_THEMED_VALUE = '__rwc_create_themed__';
 
 async function _loadBanks() {
     const sel = document.getElementById('memBankSelect');
@@ -208,11 +223,11 @@ async function _loadBanks() {
         _banks = await resp.json();
         sel.innerHTML = '<option value="">Banks…</option>';
         // Always-available built-in starter bank entry. Sits at the top of
-        // the dropdown so users can find the YWC factory memories without
+        // the dropdown so users can find the app's factory memories without
         // visiting the Memories editor page.
         const starterOpt = document.createElement('option');
         starterOpt.value       = STARTER_BANK_VALUE;
-        starterOpt.textContent = '📥 YWC Starter Bank (built-in)';
+        starterOpt.textContent = `📥 ${_app.short} Starter Bank (built-in)`.replace('  ', ' ');
         sel.appendChild(starterOpt);
         // Action entry: split the starter bank into themed banks (FT8, CW,
         // SSB, RTTY, FM) the user can load individually.
@@ -274,7 +289,7 @@ async function _switchBank(name) {
 async function _createThemedBanks() {
     const statusEl = document.getElementById('memToolbarStatus');
     if (!await _memConfirm(
-        'Create themed banks from the YWC starter bank?\n\n' +
+        `Create themed banks from the ${_app.short} starter bank?\n\n`.replace('  ', ' ') +
         'This will create banks named FT8, FT4, CW, SSB, RTTY and FM\n' +
         '(skipping any that are empty for your region).\n\n' +
         'Existing banks with the same name are left untouched —\n' +
@@ -588,7 +603,7 @@ window.importMemories = async function (mode) {
                 await _loadAndRender();
             }
         } else {
-            _setToolbarBusy(false, '✗ Load failed — is the radio connected?');
+            _setToolbarBusy(false, await _failText(resp, '✗ Load failed — is the radio connected?'));
         }
     } catch (e) {
         _setToolbarBusy(false, '✗ Error');
@@ -608,7 +623,7 @@ window.exportMemories = async function (mode) {
                 const data = await resp.json();
                 _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
             } else {
-                _setToolbarBusy(false, '✗ Save failed — is the radio connected?');
+                _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }
         } catch (e) {
             _setToolbarBusy(false, '✗ Error');
@@ -633,7 +648,7 @@ window.exportMemories = async function (mode) {
                     _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
                 }
             } else {
-                _setToolbarBusy(false, '✗ Save failed — is the radio connected?');
+                _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }
         } catch (e) {
             _setToolbarBusy(false, '✗ Error');
