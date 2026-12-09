@@ -2150,7 +2150,7 @@ If the connection drops, the app reconnects automatically after 15 seconds. Disa
 | **Button** | **Export full backup** | **Save radio menu to file** |
 | **File** | `ywc-backup-YYYYMMDD-HHMMSS.zip`, in `%APPDATA%\MM5AGM\Yaesu Web Control\Backups` | `YWC radio menu <model> <date> <time>.ini`, in `%APPDATA%\MM5AGM\Yaesu Web Control\Radio menus` |
 | **Open it with** | Unzip it; the files inside are JSON | Notepad, or any text editor |
-| **Putting it back** | **Import full backup…**, then restart YWC | **Load this one** or **Load from another file…**, then tick what to send |
+| **Putting it back** | **Import this one** or **Import from another file…**, then restart YWC | **Load this one** or **Load from another file…**, then tick what to send |
 | **Changing one setting** | Change it on the Settings page | **Change radio settings…**, pick the new value, then send |
 | **Does it change the radio?** | No | Saving reads the radio, and switches the mode to read the front panel settings, then puts it back. Loading changes only the items you tick |
 
@@ -2176,9 +2176,13 @@ Plus a small `README.txt` recording when the backup was taken and which YWC vers
 
 Click **Export full backup** to save a single file named `ywc-backup-YYYYMMDD-HHMMSS.zip` in `%APPDATA%\MM5AGM\Yaesu Web Control\Backups`. The page shows where it went. **Open that folder** opens it in Explorer on the PC that runs YWC, and **Download a copy** fetches the zip to the browser you are using, which helps when that is another PC. Copy it somewhere safe as well — OneDrive, a USB stick, or your shack laptop — because a backup on the same PC is lost with that PC. Re-export occasionally as your setup evolves.
 
-**Import full backup…**
+**Saved backups and Import this one**
 
-Click **Import full backup…**, pick a previously exported zip (they are in the `Backups` folder unless you moved them), and confirm the replacement. Each replaced file is preserved as a `.bak` in `%APPDATA%\MM5AGM\Yaesu Web Control\` so you can recover if the import causes problems. If anything goes wrong mid-import, every file written so far is rolled back automatically.
+Under the buttons, **Saved backups** lists every zip in the `Backups` folder, newest first, with the date it was saved and its size. Press **Import this one** beside the one you want and confirm the replacement. YWC reads it straight from the folder, so you don't have to find the folder in a file picker.
+
+**Import from another file…** is for a zip kept somewhere else, such as a USB stick or one copied from another PC. Pick the zip and confirm the replacement.
+
+Either way, each replaced file is preserved as a `.bak` in `%APPDATA%\MM5AGM\Yaesu Web Control\` so you can recover if the import causes problems. If anything goes wrong mid-import, every file written so far is rolled back automatically.
 
 **You must restart YWC after importing.** Most services (radio connection, DX cluster, SDR streaming, rigctld server) only read their files at startup, so changes only take full effect after a restart. The app displays a reminder when the import completes.
 
