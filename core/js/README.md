@@ -69,6 +69,13 @@ two repositories.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
+- `ui/a11y-labels.js` — applies the accessible labels in `/i18n/labels.json`
+  to every `data-a11y-key` element. Keys split at the first dot only
+  (`vfo.a.frequency` is section `vfo`, key `a.frequency`), the same rule as
+  each app's Labels page.
+- `ui/meter-formatters.js` — the meter gauges' text: numbers for the gauge
+  overlays, units on freestanding labels, and an off-scale marker when SWR
+  goes past the dial's 3:1 end (#128).
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so

@@ -1,4 +1,4 @@
-// Yaesu Web Control – Meter Formatters
+// Radio Web Control – Meter Formatters, shared by YWC and IWC.
 // Pure UI formatting helpers. No calibration, no DOM, no gauge logic, no side effects.
 //
 // Method naming convention:
@@ -60,6 +60,9 @@ export const MeterFormatters = {
 
     // ----------------------------------------------------------------
     // ALC  (ALCGauge has no gaugeTitleSuffix — full text goes in span)
+    // Yaesu radios report calibrated volts (alcVolts below). The IC-7300
+    // reports ALC as a 0–100 % scale instead: its overlay number comes straight
+    // from dv.percent and the freestanding bar label uses percent() below.
     // ----------------------------------------------------------------
 
     // Gauge overlay — calibrated volts display.
