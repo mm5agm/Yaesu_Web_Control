@@ -15,6 +15,26 @@ When you expand the card it reads the current settings from the radio, so it ope
 
 ## The controls
 
+![The Radio Scope controls on an FTdx101MP with numbered callouts: the status line at the top, then the Band, Span, Display, Speed, Level, Peak, Color and NB Col rows, and the MULTI and AUDIO groups at the bottom](../pictures/Callouts_Radio_Scope.png)
+
+1. What the radio's scope is set to now: display, placement, span and speed.
+2. **Band**: the MAIN or SUB scope.
+3. **Span**.
+4. **Display**: **W/F** or **3DSS**.
+5. Placement: **Center**, **Cursor** or **Fix**.
+6. **Size**: **L**, **N** or **S**.
+7. **Speed**.
+8. **Level**, with the level in dB beside it.
+9. **Peak**: **LV1** to **LV5**.
+10. **Marker**.
+11. **Hold**.
+12. **Color**: palette 1 to 11.
+13. **NB Col** (FTdx101MP/D only).
+14. **MULTI**: the AF-FFT and oscilloscope settings, and the ACC board's audio scope.
+15. **AUDIO**: a waterfall of the radio's USB audio, with mode guesses.
+
+Each one is described below.
+
 **Band (MAIN / SUB)** — chooses which of the radio's two scopes you are looking at and adjusting. The radio always displays the scope of whichever band it is operating, so "show me the SUB scope" and "make SUB the operating band" are the same request — this button does both, exactly as clicking the VFO A or VFO B panel header does. The rest of the controls then follow the band automatically.
 
 **Span** — 1k, 2k, 5k, 10k, 20k, 50k, 100k, 200k, 500k, 1M.

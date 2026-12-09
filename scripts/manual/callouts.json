@@ -539,6 +539,121 @@
           "dy": -12
         }
       ]
+    },
+    {
+      "name": "radio-scope",
+      "path": "/RadioScope",
+      "file": "Callouts_Radio_Scope.png",
+      "width": 900,
+      "height": 405,
+      "css": "#radioScopeCard .radio-scope-row > :not(.radio-scope-label):not(.scope-level-label) + :not(.radio-scope-label):not(.scope-level-label) { margin-left: 34px !important; }",
+      "callouts": [
+        {
+          "selector": ".scope-status",
+          "label": "What the radio's scope is set to now",
+          "at": "mr",
+          "dx": 16
+        },
+        {
+          "selector": ".scope-band-btn",
+          "label": "Band: MAIN or SUB scope",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-span-btn",
+          "label": "Span",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-type-btn",
+          "label": "Display: W/F or 3DSS",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-place-btn",
+          "label": "Placement: Center, Cursor or Fix",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-size-btn",
+          "label": "Size: L, N or S",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-speed-btn",
+          "label": "Speed",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-level-slider, .scope-level-label",
+          "label": "Level",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-peak-btn",
+          "label": "Peak",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-toggle-btn",
+          "label": "Marker",
+          "at": "mr",
+          "dx": 16,
+          "index": 0
+        },
+        {
+          "selector": ".scope-toggle-btn",
+          "label": "Hold",
+          "at": "mr",
+          "dx": 16,
+          "index": 1
+        },
+        {
+          "selector": ".scope-color-btn",
+          "label": "Color",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".scope-nbon-btn, .scope-nbcolor-btn",
+          "label": "NB Col (FTdx101 only)",
+          "at": "mr",
+          "dx": 16,
+          "all": true
+        },
+        {
+          "selector": ".radio-scope-multi-toggle",
+          "label": "MULTI: AF-FFT and oscilloscope settings",
+          "at": "mr",
+          "dx": -30,
+          "index": 0
+        },
+        {
+          "selector": ".radio-audio-fall-group",
+          "label": "AUDIO: waterfall of the radio's USB audio",
+          "at": "tr",
+          "dx": -30,
+          "index": 0,
+          "dy": 16
+        }
+      ]
     }
   ]
 }
