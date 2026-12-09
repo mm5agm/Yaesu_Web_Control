@@ -333,7 +333,8 @@ namespace Yaesu_Web_Control.Controllers
                     };
                     // A dialog with no owner opens behind the browser, so
                     // Browse looked as if it did nothing (#364). An invisible
-                    // topmost owner brings it to the front.
+                    // owner, centred on the screen with the mouse pointer
+                    // (the screen where Browse was clicked), places it there.
                     using var owner = new System.Windows.Forms.Form
                     {
                         TopMost         = true,
@@ -345,6 +346,18 @@ namespace Yaesu_Web_Control.Controllers
                     };
                     owner.Show();
                     owner.Activate();
+                    // A topmost owner isn't enough: the dialog itself isn't
+                    // topmost, and Windows won't let a background program take
+                    // the front, so on the bench it still opened behind the
+                    // browser. Once the dialog is up, make it topmost and bring
+                    // it forward (DialogWindow.BringToFront).
+                    using var raise = new System.Windows.Forms.Timer { Interval = 50 };
+                    int tries = 0;
+                    raise.Tick += (_, _) =>
+                    {
+                        if (DialogWindow.BringToFront() || ++tries > 60) raise.Stop();
+                    };
+                    raise.Start();
                     var result = dlg.ShowDialog(owner);
                     tcs.SetResult(result == System.Windows.Forms.DialogResult.OK ? dlg.SelectedPath : null);
 #pragma warning restore CA1416
@@ -750,6 +763,71 @@ namespace Yaesu_Web_Control.Controllers
                 v, new DspSettingsPayload(req.GainLinear, WideDbFloor, WideDbCeiling));
 
             return Ok(new { applied });
+        }
+    }
+
+    // Finds the folder dialog on the calling thread and brings it in front of
+    // the browser (#364). Called from a timer on the dialog's own thread.
+    internal static class DialogWindow
+    {
+        private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool EnumThreadWindows(uint threadId, EnumProc proc, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool BringWindowToTop(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
+        private static readonly IntPtr HwndTopmost = new(-1);
+        private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
+
+        // True once the dialog has been found and raised.
+        public static bool BringToFront()
+        {
+            uint me = GetCurrentThreadId();
+            IntPtr dialog = IntPtr.Zero;
+            EnumThreadWindows(me, (h, _) =>
+            {
+                var name = new System.Text.StringBuilder(32);
+                GetClassName(h, name, name.Capacity);
+                if (name.ToString() == "#32770" && IsWindowVisible(h)) { dialog = h; return false; }
+                return true;
+            }, IntPtr.Zero);
+            if (dialog == IntPtr.Zero) return false;
+
+            // Topmost: always visible above the browser, even if Windows
+            // refuses to hand over the keyboard.
+            SetWindowPos(dialog, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+
+            // Sharing input with the window in front lets SetForegroundWindow
+            // give the dialog the keyboard as well.
+            uint front = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+            bool attached = front != 0 && front != me && AttachThreadInput(me, front, true);
+            try
+            {
+                BringWindowToTop(dialog);
+                SetForegroundWindow(dialog);
+            }
+            finally
+            {
+                if (attached) AttachThreadInput(me, front, false);
+            }
+            return true;
         }
     }
 }
