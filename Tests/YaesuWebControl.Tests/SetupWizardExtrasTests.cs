@@ -198,6 +198,24 @@ public class SetupWizardExtrasTests
             Assert.True(page.Contains($"id: '{id}'"), id);
     }
 
+    // Users have thought YWC downloads, installs and sets up WSJT-X and the
+    // loggers. Every page with steps for another program says it does not.
+    [Fact]
+    public void Every_page_with_steps_for_another_program_says_the_user_installs_it()
+    {
+        var page = File.ReadAllText(Path.Combine(RepoRoot(), "Pages", "Setup.cshtml"));
+        var blocks = Regex.Split(page, @"(?=\bid: '\w+', label)").Skip(1).ToList();
+        Assert.NotEmpty(blocks);
+        foreach (var b in blocks.Where(b => b.Contains("how: [")))
+        {
+            var id = Regex.Match(b, @"id: '(\w+)'").Groups[1].Value;
+            Assert.True(b.Contains("install: {"), $"{id} has steps for another program but no install box");
+            Assert.Matches(@"title: 'YWC does not download or install", b);
+            Assert.Matches(@"short: 'You download, install and set up", b);
+        }
+        Assert.Equal(2, blocks.Count(b => b.Contains("install: {")));
+    }
+
     [Fact]
     public async Task Extras_state_returns_the_fields_and_the_device_lists()
     {

@@ -66,6 +66,16 @@
                 {
                     id: 'ft8', label: 'FT8 and other data modes with WSJT-X',
                     note: 'WSJT-X (or WSJT-Z, JTDX) shares the radio through YWC.',
+                    install: {
+                        title: 'YWC does not download or install WSJT-X',
+                        text: 'If you want to use WSJT-X, WSJT-Z or JTDX, download it from its own website and install it yourself. YWC does not fill in its settings either: you type them into WSJT-X yourself, as the steps on this page say. Ticking the box here only turns on YWC’s side.',
+                        short: 'You download, install and set up WSJT-X yourself. YWC does not.',
+                        links: [
+                            { href: 'https://wsjt.sourceforge.io/wsjtx.html', label: 'Download WSJT-X' },
+                            { href: 'https://github.com/sq9fve/wsjt-z', label: 'WSJT-Z' },
+                            { href: 'https://www.jtdx.tech/en/', label: 'JTDX' },
+                        ],
+                    },
                     intro: 'WSJT-X talks to the radio through YWC, so both can run at once. YWC also reads WSJT-X’s decodes for the FT8 Tiles and the Spot Map.',
                     fields: [{ key: 'WsjtxIntegrationEnabled', type: 'checkbox', label: 'Read WSJT-X’s decodes (FT8 Tiles, Spot Map)' }],
                     how: [
@@ -95,6 +105,18 @@
                 {
                     id: 'logger', label: 'A logging program',
                     note: 'Log4OM, N1MM Logger+, HRD Logbook, N3FJP, DXKeeper or any program that speaks Hamlib rigctld.',
+                    install: {
+                        title: 'YWC does not download or install any logging program',
+                        text: 'Download the logger you want from its own website and install it yourself. YWC does not fill in the logger’s settings either: you type them into the logger yourself, as the steps on this page say. Ticking a box here only turns on YWC’s side of the link.',
+                        short: 'You download, install and set up the logger yourself. YWC does not.',
+                        links: [
+                            { href: 'https://www.log4om.com/', label: 'Log4OM' },
+                            { href: 'https://n1mmwp.hamdocs.com/', label: 'N1MM Logger+' },
+                            { href: 'https://www.hamradiodeluxe.com/', label: 'HRD Logbook' },
+                            { href: 'https://www.n3fjp.com/', label: 'N3FJP' },
+                            { href: 'https://www.dxlabsuite.com/', label: 'DXLab (DXKeeper)' },
+                        ],
+                    },
                     isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmCatServerEnabled || v.N1mmSpotFeedEnabled || v.HrdServerEnabled || v.AcLogEnabled || v.DxKeeperEnabled),
                     intro: 'Loggers share the radio through YWC. Log4OM and most others use YWC’s Hamlib rigctld port 4532, which is always on. N1MM Logger+ needs a CAT port of its own.',
                     fields: [
