@@ -12,6 +12,34 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre26 (pre-release)
+
+*An optional password for the web pages, rigctld for this PC only by default, and the FTDX1200. Everything in v2.5.7-pre25 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Security**
+
+- **Web page password (optional).** In **Settings > Network > Web Server** you can now set a password for YWC's web pages. It is off until you set one. With a password set, each phone, tablet or other PC signs in once and stays signed in. The PC running YWC never asks. Scripts and other programs can use an API key instead.
+- **rigctld now listens to this PC only.** WSJT-X, loggers and other programs on the same PC work as before. If yours run on a different PC, tick **Allow WSJT-X and loggers on another PC** in **Settings > Programs & Spots > WSJT-X and loggers (rigctld)**.
+- The manual and a new SECURITY.md explain the risk of opening YWC to the internet with no password.
+
+**Radios**
+
+- **FTDX1200** added as a radio model. Testers wanted: if you have one, please tell us on GitHub Discussions how it goes.
+
+**Fixes**
+
+- **CW Paddle:** the key-port list was always empty. It now lists your COM ports again.
+- **Firefox:** the meter needles no longer lag behind the reading.
+- Screen readers now hear the right labels on the VFO frequency readouts.
+- **SDRplay:** the **Browse** folder dialog now opens in front of the browser, and works when you use YWC by its LAN address. Auto-detect finds SDRplay from the installer's registry entry first.
+- The setup wizard says plainly that YWC doesn't install WSJT-X or loggers; you install those yourself.
+
+**User manual**
+
+- A numbered picture of the Radio Scope controls, in **Reference > Radio panel**.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre25 (pre-release)
 
 *Numbered pictures of the main screens in the user manual. Everything in v2.5.7-pre24 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
