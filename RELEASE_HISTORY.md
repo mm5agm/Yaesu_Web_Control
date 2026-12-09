@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+## 2026-12-09 - v2.5.7-pre22 (pre-release)
+
+*Tidier Radio Display panel. Everything in v2.5.7-pre21 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display**
+
+- The capture device list and its Refresh button are gone from the Radio Display panel on the Classic and Experimental pages and from the pop-out window. The device is chosen once in **Settings → Radio Display** or the Setup Wizard, so the panel doesn't need them.
+- The panel's messages now point to Settings when no device is chosen, and say to check the dongle is plugged in when it disconnects.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre21 (pre-release)
 
 *Radio Display set up once. Everything in v2.5.7-pre20 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*

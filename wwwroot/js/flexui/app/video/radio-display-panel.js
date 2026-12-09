@@ -120,11 +120,11 @@ export class RadioDisplayPanel {
     if (status === 'connecting' || status === 'streaming') {
       this._placeholder.textContent = 'Starting…';
     } else if (status === 'disconnected') {
-      this._placeholder.textContent = 'Disconnected — refresh the device list, then Start';
+      this._placeholder.textContent = 'Disconnected — check the capture dongle is plugged in, then Start';
     } else if (status === 'error') {
       this._placeholder.textContent = detail || 'No video';
-    } else if (detail === 'select a device') {
-      this._placeholder.innerHTML = `<span>Select a capture device, then click ${play}</span>`;
+    } else if (detail === 'choose the device in Settings') {
+      this._placeholder.innerHTML = `<span>Choose your HDMI capture device in Settings, Radio Display</span>`;
     } else {
       this._placeholder.innerHTML = `<span>Click ${play} to show the radio display</span>`;
     }

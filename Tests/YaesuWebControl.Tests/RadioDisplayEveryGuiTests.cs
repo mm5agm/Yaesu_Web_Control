@@ -17,6 +17,17 @@ public class RadioDisplayEveryGuiTests
         Assert.Contains("id=\"radioDisplayPopoutBtn\"", Read("Pages", "FlexPartials", "_RadioDisplay.cshtml"));
     }
 
+    [Theory]
+    [InlineData("Index.cshtml")]
+    [InlineData("RadioDisplay.cshtml")]
+    [InlineData("FlexPartials", "_RadioDisplay.cshtml")]
+    public void Panels_have_no_device_list_because_Settings_chooses_it(params string[] page)
+    {
+        var html = Read(["Pages", .. page]);
+        Assert.DoesNotContain("radioDisplayDeviceSelect", html);
+        Assert.DoesNotContain("radioDisplayRefreshDevicesBtn", html);
+    }
+
     [Fact]
     public void Radio_page_has_a_pop_out_to_the_Radio_Display_window()
     {
