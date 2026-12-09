@@ -231,7 +231,7 @@ namespace Yaesu_Web_Control.Controllers
                 case "ft8":
                     s.WsjtxIntegrationEnabled = Bool(body, nameof(s.WsjtxIntegrationEnabled));
                     message = s.WsjtxIntegrationEnabled
-                        ? "Reading WSJT-X's decodes is on. Set WSJT-X up as the steps say."
+                        ? "Reading WSJT-X's decodes is on. Install WSJT-X yourself if you haven't, and type its settings in as the steps say."
                         : "Reading WSJT-X's decodes is off.";
                     break;
 

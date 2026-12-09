@@ -53,6 +53,12 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.45 system-ui, "Seg
 .sw .field select { width: 100%; max-width: 520px; }
 .sw .field .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .sw .field .check input { margin-top: 4px; accent-color: #4a90e2; }
+.sw .install { margin: 0 0 12px; padding: 10px 14px; border-radius: 6px; background: #3a2a10; border: 2px solid #e0a030; }
+.sw .install strong { display: block; color: #ffc861; font-size: 1.05rem; margin-bottom: 4px; }
+.sw .install p { margin: 0; }
+.sw .opt small.needs, .sw p.needs { color: #ffc861; }
+.sw .done small.needs { color: #ffc861; }
+.sw p.howtitle { margin: 12px 0 0; font-weight: 600; }
 .sw ol.how { margin: 8px 0; padding-left: 22px; }
 .sw ol.how li { margin: 3px 0; }
 .sw code { background: #222; padding: 1px 5px; border-radius: 4px; }
@@ -104,11 +110,15 @@ function el(tag, attrs = {}, ...kids) {
  * options.findRadio    optional async () => { radioModel?, serialPort?, baudRate?, message }
  * options.doneHref     where Finish goes
  * options.settingsHref the Settings page, for the Done page
- * options.extras       optional [{ id, label, note, intro, fields, how, links, isOn }]:
+ * options.extras       optional [{ id, label, note, install, intro, fields, how, links, isOn }]:
+ *     install { title, text, short, links: [{ href, label }] } for a feature that needs
+ *             another program: a warning box at the top of its page saying the user
+ *             downloads, installs and sets it up themselves (the app never does);
+ *             short is repeated on the extras list and the Done page
  *     fields  [{ key, label, type: 'checkbox'|'text'|'number'|'select', help,
  *               options: [{ value, label }] or list: a name in the state's lists,
  *               placeholder }] - saved by POST api/extras/<id>; none = links only
- *     how     [text] numbered steps to do in the other program or the radio
+ *     how     [text] numbered steps the user does in the other program or on the radio
  *     links   [{ href, label }] shown on the page and on the Done page
  *     isOn    (values) => true if the feature is already set up (pre-ticks it)
  *   GET api/extras answers { values: { key: value }, lists: { name: [{ value, label }] } };
@@ -284,10 +294,21 @@ export function startSetupWizard(root, options = {}) {
         ? el('div', { class: 'links' }, ...links.map(l => el('a', { href: l.href, target: l.href.startsWith('http') ? '_blank' : null, rel: l.href.startsWith('http') ? 'noopener' : null, text: l.label })))
         : null;
 
+    // The warning for a feature that needs another program: the app never
+    // downloads, installs or sets it up, and users have assumed it does.
+    const installBox = i => i ? el('div', { class: 'install', role: 'note' },
+        el('strong', { text: i.title || 'You install this program yourself' }),
+        i.text ? el('p', { text: i.text }) : null,
+        linkRow(i.links)) : null;
+
     function extraPage(x) {
         return [
+            installBox(x.install),
             x.intro ? el('p', { text: x.intro }) : null,
             ...(x.fields || []).map(f => field(x, f)),
+            (x.how || []).length ? el('p', { class: 'howtitle', text: x.install
+                ? `Do these yourself, in the other program and on the radio. ${o.appName} does not change any other program’s settings.`
+                : 'Do these yourself:' }) : null,
             (x.how || []).length ? el('ol', { class: 'how' }, ...x.how.map(t => el('li', { text: t }))) : null,
             linkRow(x.links),
         ];
@@ -299,6 +320,7 @@ export function startSetupWizard(root, options = {}) {
         return [el('ul', { class: 'done' }, ...done.map(x => el('li', {},
             el('strong', { text: x.label }),
             results[x.id]?.message ? el('small', { text: results[x.id].message }) : null,
+            x.install?.short ? el('small', { class: 'needs', text: x.install.short }) : null,
             linkRow(x.links))))];
     }
 
@@ -321,6 +343,7 @@ export function startSetupWizard(root, options = {}) {
             case 'extras':
                 return [
                     el('p', { text: 'Tick what you want, and the wizard shows a short page for each. Leave them all unticked to finish now. You can come back any time from the Setup wizard tab on Settings.' }),
+                    extras.some(e => e.install) ? el('p', { class: 'help needs', text: `${o.appName} does not download or install other programs. Where a feature uses one, such as WSJT-X or a logger, you download it, install it and set it up yourself.` }) : null,
                     el('div', { class: 'opts' }, ...extras.map(e => {
                         const id = `setupExtra_${e.id}`;
                         const input = el('input', { type: 'checkbox', id, checked: ticked.has(e.id) });
@@ -333,7 +356,8 @@ export function startSetupWizard(root, options = {}) {
                             } else ticked.delete(e.id);
                             refreshSteps(); render(); wrap.querySelector('#' + id)?.focus();
                         });
-                        return el('label', { class: 'opt', for: id }, input, el('span', {}, e.label, e.note ? el('small', { text: e.note }) : null));
+                        return el('label', { class: 'opt', for: id }, input, el('span', {}, e.label, e.note ? el('small', { text: e.note }) : null,
+                            e.install?.short ? el('small', { class: 'needs', text: e.install.short }) : null));
                     })),
                 ];
             case 'radio':
