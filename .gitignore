@@ -215,3 +215,6 @@ bench/
 
 # Local notes. Last, so no rule above can un-ignore it.
 docs/Mikes Setup.txt
+
+# The built user manual (mkdocs.yml); made at build time from manual/
+wwwroot/docs/

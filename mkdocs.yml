@@ -1,0 +1,156 @@
+# The YWC user manual, built with MkDocs Material.
+#
+# Source: manual/ (one page per topic). Pictures stay in pictures/ and the
+# hook in scripts/manual/hooks.py adds the ones the pages use.
+#
+# The build goes to wwwroot/docs, so it ships inside the app and works with no
+# internet: the app serves it at /docs/. The same files are published to
+# GitHub Pages by .github/workflows/manual.yml.
+#
+# Build:  pip install -r scripts/manual/requirements.txt
+#         python -m mkdocs build            (or: python -m mkdocs serve)
+site_name: Yaesu Web Control manual
+site_url: https://mm5agm.co.uk/Yaesu_Web_Control/
+site_description: User manual for Yaesu Web Control (YWC)
+repo_url: https://github.com/mm5agm/Yaesu_Web_Control
+repo_name: mm5agm/Yaesu_Web_Control
+edit_uri: edit/develop/manual/
+copyright: Colin Campbell MM5AGM
+
+docs_dir: manual
+site_dir: wwwroot/docs
+# page.html, not page/: works from the app, from GitHub Pages and from a
+# folder opened straight off the disk.
+use_directory_urls: false
+
+hooks:
+  - scripts/manual/hooks.py
+
+theme:
+  name: material
+  language: en
+  favicon: assets/favicon.ico
+  # No Google Fonts: the manual must look the same with no internet.
+  font: false
+  icon:
+    logo: material/radio-handheld
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - toc.follow
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - def_list
+  - footnotes
+  - sane_lists
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tilde
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.magiclink
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - getting-started/quick-start.md
+      - getting-started/introduction.md
+      - getting-started/install.md
+      - getting-started/first-setup.md
+      - getting-started/starting.md
+      - getting-started/first-session.md
+  - How-to:
+      - how-to/index.md
+      - Other programs:
+          - how-to/other-programs.md
+          - how-to/wsjt-x.md
+          - how-to/jtalert.md
+          - how-to/log4om.md
+          - how-to/gridtracker.md
+          - how-to/n1mm.md
+          - how-to/hrd-logbook.md
+          - how-to/n3fjp.md
+          - how-to/dxkeeper.md
+      - Operating:
+          - how-to/memories.md
+          - how-to/back-up-radio.md
+          - how-to/calibrate-meters.md
+          - how-to/rotator.md
+          - how-to/voice-keyer.md
+          - how-to/cw-paddle.md
+          - how-to/ft8-tiles.md
+      - Remote and access:
+          - how-to/tablet-or-phone.md
+          - how-to/remote-audio.md
+          - how-to/radio-display.md
+          - how-to/voice-control.md
+          - how-to/screen-readers.md
+      - When things go wrong:
+          - how-to/troubleshooting.md
+          - how-to/faq.md
+          - how-to/send-a-log.md
+  - Reference:
+      - reference/index.md
+      - Screens:
+          - reference/main-panel.md
+          - reference/receive-transmit.md
+          - reference/radio-panel.md
+          - reference/spectrum.md
+          - reference/radio-scope.md
+          - reference/rtty-contest.md
+          - reference/settings.md
+          - reference/keyboard-shortcuts.md
+      - Tools:
+          - reference/dx-spots.md
+          - reference/cw-reader.md
+          - reference/cw-send.md
+          - reference/rtty.md
+          - reference/spot-map.md
+          - reference/propagation.md
+          - reference/callsign-lookup.md
+          - reference/qso-recorder.md
+      - Radios:
+          - reference/older-radios.md
+  - Explanation:
+      - explanation/index.md
+      - explanation/how-ywc-works.md
+      - explanation/machine-morse.md
+      - explanation/cw-send-radio.md
+      - explanation/preset.md
+      - explanation/sdr-choices.md
+      - explanation/voice-control-choices.md

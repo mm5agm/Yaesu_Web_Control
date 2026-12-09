@@ -7,7 +7,7 @@
 #   Pre-release:        .\scripts\finish-release.ps1 -Version v2.5.0-pre1 -PreRelease
 #
 # Documentation (see the Release Process section of CLAUDE.md):
-#   The script rewrites the version strings in README.md and USER_MANUAL.md to
+#   The script rewrites the version strings in README.md and manual/reference/main-panel.md to
 #   match the release, and refuses to release at all if RELEASE_HISTORY.md has
 #   no entry for it. It will not write those notes for you -- see
 #   the long comment at the preflight for why. -NoDocUpdate leaves the docs
@@ -59,7 +59,7 @@ param(
     [switch]$SkipVersionCheck,
 
     # By default the script rewrites the version strings in README.md and
-    # USER_MANUAL.md to match the release. Pass this to leave the docs exactly
+    # the manual to match the release. Pass this to leave the docs exactly
     # as they are and be told about mismatches instead.
     [switch]$NoDocUpdate
 )
@@ -262,12 +262,12 @@ Re-run with -SkipVersionCheck to release without them.
         @{ File = 'Yaesu_Web_Control.csproj';   Pattern = '<AssemblyVersion>([^<]+)</AssemblyVersion>'; Fixable = $false },
 
         # Documentation. Auto-fixable, pure version strings.
-        # USER_MANUAL section 5 shows the version in the top bar.
+        # The manual's Classic page (main panel) shows the version in the top bar.
         # Note: keep this file pure ASCII. PowerShell 5.1 reads a BOM-less
         # UTF-8 .ps1 as cp1252, so a literal em dash or smart quote in a
         # pattern here arrives as several characters and the pattern silently
         # stops matching. Use \uXXXX escapes if one is ever needed.
-        @{ File = 'USER_MANUAL.md'; Pattern = 'Yaesu Web Control v([0-9]+\.[0-9]+\.[0-9]+)'; Fixable = $true }
+        @{ File = 'manual/reference/main-panel.md'; Pattern = 'Yaesu Web Control v([0-9]+\.[0-9]+\.[0-9]+)'; Fixable = $true }
     )
 
     # The README badge tracks FULL releases only -- bumping it during a
@@ -341,10 +341,10 @@ Re-run with -SkipVersionCheck to release without them.
             # item returns a bare string, and under Set-StrictMode asking a
             # string for .Count is a terminating error.
             $userFacing = @($touched | Where-Object { $_ -match '^(Pages/|wwwroot/|Grammars/)' })
-            $manualTouched = @($touched | Where-Object { $_ -eq 'USER_MANUAL.md' })
+            $manualTouched = @($touched | Where-Object { $_ -like 'manual/*' })
             if ($userFacing.Count -gt 0 -and $manualTouched.Count -eq 0) {
                 Write-Warn ""
-                Write-Warn "USER_MANUAL.md has not changed since $prevTag, but these user-facing files have:"
+                Write-Warn "The manual (manual/) has not changed since $prevTag, but these user-facing files have:"
                 $userFacing | Select-Object -First 12 | ForEach-Object { Write-Warn "  $_" }
                 if ($userFacing.Count -gt 12) { Write-Warn "  ... and $($userFacing.Count - 12) more" }
                 Write-Warn "Bring every section the release touches in line, and re-capture any screenshot"
