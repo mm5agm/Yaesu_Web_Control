@@ -78,6 +78,16 @@ jobs:
         # the shared runners for timing reasons alone; they run locally instead.
         run: dotnet test Tests/YaesuWebControl.Tests/YaesuWebControl.Tests.csproj --configuration Release --verbosity normal --filter "Category!=SerialTiming"
 
+      # The shared core's JavaScript tests (core/tests/js), which no .NET test runs.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Run core JS tests
+        working-directory: core
+        run: node --test "tests/js/*.test.mjs"
+
       # Links in USER_MANUAL.md, README.md and RELEASE_HISTORY.md that go
       # nowhere, and manual sections missing from the contents.
       - name: Check the docs' links

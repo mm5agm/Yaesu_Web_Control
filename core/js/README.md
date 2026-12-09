@@ -8,7 +8,10 @@ two repositories.
 
 - `calibration/calibration-engine.js` — pure meter-calibration functions, no
   DOM, no side effects. Phase 2's first JS tenant, tested in
-  `tests/js/calibration-engine.test.mjs`.
+  `tests/js/calibration-engine.test.mjs`. The live tables sit on `globalThis`
+  (`Symbol.for('rwc.calibration.tables')`), so every copy of the module on a
+  page (pages import it with `?v=<version>`, `?v=1` or plain) uses the
+  calibration whichever copy loaded it.
 - `cw/cw-reader-panel.js` — the CW reader panel, which polls an HTTP endpoint
   and renders what comes back. It knows nothing about how the text was decoded.
 - `cw/cw-phasor.js` and `cw/cw-spectrum.js` — the two tuning aids under the
@@ -55,6 +58,17 @@ two repositories.
 - `websocket/ws-update-pipeline.js` — the throttled update queue under the
   SDR spectrum pipeline.
 - `ui/calibration-editor.js` — the Calibrations page's table dump.
+- `ui/radio-menu-reminder.js` — the "Save your radio settings?" banner at
+  start-up. Each app's `_Layout` gives its own saving text in
+  `data-saving-text`; a page may set `window.radioMenuSavedText(data)` to word
+  the saved message.
+- `guages/smeter-history-panel.js` — the S-meter history strip on the Classic
+  page and the Radio panel. Its labels come from the calibration engine, which
+  keeps one set of tables for every copy of the module (tested in
+  `tests/js/calibration-engine.test.mjs`).
+- `ui/memories.js` — the Classic page's floating Memories panel. The page
+  passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
+  a load or save shows the server's reason (for example port busy).
 - `hub/hub-connection.js` — `window.rwcHubConnection(url)`: builds every
   `/radioHub` SignalR connection with the same timeouts and a retry policy that
   never gives up. A plain script, loaded straight after `signalr.min.js`, so
