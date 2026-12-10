@@ -67,6 +67,8 @@ Click a button to launch the application. If it is already running, it is brough
 
 The **WSJT-X** button also shows a red **TX** badge when WSJT-X is currently transmitting.
 
+**Logger buttons** (N1MM Logger+, DXLab, HRD Logbook, N3FJP ACL) appear after them when ticked in [Application Setup](settings.md#logger-buttons). Green means the logger is running, red means it isn't, and grey means YWC can't find the program: click a grey one and YWC offers to open Application Setup.
+
 **POWER button** (top right) turns the radio on or off. The button is green when the radio is on and red when it is off.
 
 **UTC clock** — a yellow `HH:MM:SS Z` clock sits just left of the Buy Me a Coffee button. Amateur radio operates on UTC for logging, contests and beacon schedules, so the time is always visible regardless of your PC's local time zone.

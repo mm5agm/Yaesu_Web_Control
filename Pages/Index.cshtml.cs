@@ -50,6 +50,9 @@ namespace Yaesu_Web_Control.Pages
         public string App4Name { get; set; } = "GridTracker";
         public string App5Name { get; set; } = "Fldigi";
 
+        /// <summary>Logger buttons ticked in Application Setup (none in Docker). Models/LoggerApps.cs.</summary>
+        public IReadOnlyList<Models.LoggerApp> LoggerButtons { get; set; } = [];
+
         // MIC Gain persisted value
         public int MicGain { get; set; } = 50;
 
@@ -182,6 +185,9 @@ namespace Yaesu_Web_Control.Pages
             ShowApp3Button = canLaunchApps && settings.ShowLog4omButton;
             ShowApp4Button = canLaunchApps && settings.ShowGridtrackerButton;
             ShowApp5Button = canLaunchApps && settings.ShowFldigiButton;
+            LoggerButtons = canLaunchApps
+                ? Models.LoggerApps.All.Where(a => Models.LoggerApps.Show(settings, a)).ToList()
+                : [];
             ShowFrequencyArrowButtons = settings.ShowFrequencyArrowButtons;
             TxToggleKey = settings.TxToggleKey == " " ? "Space" : (settings.TxToggleKey ?? string.Empty);
             App1Name = settings.App1Name;

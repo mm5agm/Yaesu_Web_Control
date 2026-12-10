@@ -156,6 +156,47 @@
 
             <hr class="my-4" />
 
+            @* Logger buttons (Rick W2JAZ, 2026-12-10). Models/LoggerApps.cs. *@
+            <h6 id="loggerButtons"><i class="bi bi-journal-bookmark"></i> Logger Buttons</h6>
+            <p class="text-muted">
+                Open your logger from a button at the top of Home, or from the <strong>Apps</strong> key in the
+                Experimental view. Tick <strong>Show</strong> for the loggers you use. The command line is filled in
+                with the usual install folder: change it if your logger is somewhere else. A green button means the
+                logger is running, red means it isn't, and grey means YWC can't find the program.
+                Connecting the logger to the radio is separate: see <strong>Settings, Programs</strong>.
+            </p>
+            <div class="row g-3">
+                @foreach (var logger in Yaesu_Web_Control.Models.LoggerApps.All)
+                {
+                    var show = Model.LoggerShow.TryGetValue(logger.Id, out var sh) && sh;
+                    var line = Model.LoggerCommandLine.TryGetValue(logger.Id, out var cl) ? cl : logger.DefaultCommandLine;
+                    <div class="col-md-6 col-xl-3">
+                        <div class="card h-100">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <span><strong>@logger.Name</strong></span>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" id="showLogger_@logger.Id"
+                                           name="LoggerShow[@logger.Id]" value="true" checked="@show" />
+                                    <label class="form-check-label" for="showLogger_@logger.Id">Show</label>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <label class="form-label small text-muted" for="loggerCommandLine_@logger.Id">Command Line:</label>
+                                <input type="text" class="form-control form-control-sm" id="loggerCommandLine_@logger.Id"
+                                       name="LoggerCommandLine[@logger.Id]" value="@line"
+                                       readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="@logger.DefaultCommandLine" />
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <p class="form-text mt-2">
+                DXLab: the button starts the DXLab Launcher, which opens DXKeeper, Commander and the other DXLab
+                programs you picked in it. Paths with spaces need double quotes round them.
+            </p>
+
+            <hr class="my-4" />
+
             <h6><i class="bi bi-broadcast"></i> WSJT-X UDP Settings</h6>
             <p class="text-muted">Configure the UDP connection for WSJT-X integration (only applies if using WSJT-X).</p>
 

@@ -26,6 +26,7 @@
             if (Model.ShowApp2Button) enabledApps.Add(new { id = "jtalert", label = Model.App2Name });
             if (Model.ShowApp4Button) enabledApps.Add(new { id = "gridtracker", label = Model.App4Name });
             if (Model.ShowApp5Button) enabledApps.Add(new { id = "fldigi", label = Model.App5Name });
+            foreach (var logger in Model.LoggerButtons) enabledApps.Add(new { id = logger.Id, label = logger.Name, logger = true });
             var appsJson = System.Text.Json.JsonSerializer.Serialize(enabledApps);
         }
         @if (enabledApps.Count > 0)

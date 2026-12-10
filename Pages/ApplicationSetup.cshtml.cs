@@ -88,6 +88,14 @@ namespace Yaesu_Web_Control.Pages
         [BindProperty]
         public int Ft8TilesCqLimit { get; set; } = 6;
 
+        // Logger buttons (Models/LoggerApps.cs), keyed by logger id. A Show box
+        // left unticked posts nothing, so a missing id means hidden.
+        [BindProperty]
+        public Dictionary<string, bool> LoggerShow { get; set; } = new();
+
+        [BindProperty]
+        public Dictionary<string, string> LoggerCommandLine { get; set; } = new();
+
         public async Task OnGetAsync()
         {
             var settings = await _settingsService.GetSettingsAsync();
@@ -117,6 +125,12 @@ namespace Yaesu_Web_Control.Pages
             ShowApp5Button = settings.ShowFldigiButton;
             App5Name = settings.App5Name;
             App5CommandLine = settings.FldigiCommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                LoggerShow[app.Id] = Models.LoggerApps.Show(settings, app);
+                LoggerCommandLine[app.Id] = Models.LoggerApps.CommandLine(settings, app);
+            }
 
             // UDP Settings
             WsjtxUdpAddress = settings.WsjtxUdpAddress;
@@ -156,6 +170,14 @@ namespace Yaesu_Web_Control.Pages
             settings.ShowFldigiButton = ShowApp5Button;
             settings.App5Name = App5Name;
             settings.FldigiCommandLine = App5CommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                Models.LoggerApps.SetShow(settings, app, LoggerShow.TryGetValue(app.Id, out var show) && show);
+                // A box the browser didn't send (an old page) keeps what was saved.
+                if (LoggerCommandLine.TryGetValue(app.Id, out var line))
+                    Models.LoggerApps.SetCommandLine(settings, app, line);
+            }
 
             // UDP Settings
             settings.WsjtxUdpAddress = WsjtxUdpAddress;

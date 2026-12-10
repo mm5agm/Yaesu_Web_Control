@@ -202,6 +202,19 @@
         // Default off — most users won't have Fldigi installed
         public bool ShowFldigiButton { get; set; } = false;
 
+        // Logger buttons (Rick W2JAZ, 2026-12-10): open the logger from the
+        // top of Home / Experimental. Off until ticked in Application Setup.
+        // Same quoting rule and this-PC-only rule as the command lines above.
+        // See Models/LoggerApps.cs.
+        public string N1mmCommandLine { get; set; } = LoggerApps.N1mm.DefaultCommandLine;
+        public string DxlabCommandLine { get; set; } = LoggerApps.Dxlab.DefaultCommandLine;
+        public string HrdLogCommandLine { get; set; } = LoggerApps.HrdLog.DefaultCommandLine;
+        public string AclogCommandLine { get; set; } = LoggerApps.Aclog.DefaultCommandLine;
+        public bool ShowN1mmButton { get; set; } = false;
+        public bool ShowDxlabButton { get; set; } = false;
+        public bool ShowHrdLogButton { get; set; } = false;
+        public bool ShowAclogButton { get; set; } = false;
+
         // WSJT-X UDP Settings
         // Default: Use the same multicast address as configured in WSJT-X
         // Common values: 224.0.0.1, 239.255.0.1, or 127.0.0.1 for unicast

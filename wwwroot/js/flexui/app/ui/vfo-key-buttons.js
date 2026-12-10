@@ -883,10 +883,12 @@ function initAppsButton() {
         actions: apps.map((app) => ({
             id: String(app.id),
             label: String(app.label),
-            ariaLabel: `Launch ${app.label}`,
-            title: `Launch ${app.label}`,
+            ariaLabel: `${app.logger ? "Open" : "Launch"} ${app.label}`,
+            title: `${app.logger ? "Open" : "Launch"} ${app.label}`,
         })),
-        onAction: (id) => launchers[id]?.(),
+        // Logger items (N1MM Logger+, DXLab, HRD Logbook, N3FJP ACL) go to
+        // /js/apps/logger-apps.js.
+        onAction: (id) => (launchers[id] ?? (() => window.launchLoggerApp?.(id)))(),
     });
 
     // Compact face to match Mem in the top toolbar.
