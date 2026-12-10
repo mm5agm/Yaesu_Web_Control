@@ -17,3 +17,5 @@ Yaesu Web Control is meant for your own home network. Out of the box the web pag
 The programs YWC starts for you (Application Setup's **Command Line** boxes) can only be changed in a browser on the PC running YWC. Phones, tablets and other PCs can press the launch buttons but can't change what they run, and a settings import from one of those keeps the paths already saved.
 
 WSJT-X status packets (which set the radio's frequency) are only accepted from the PC running YWC, unless you tick **WSJT-X runs on another PC** in Application Setup. With UDP Address 127.0.0.1, the WSJT-X port isn't open to the network at all.
+
+Transmit keyed from a web page turns itself off 8 seconds after that page stops answering (closed tab, lost Wi-Fi, a phone gone to sleep), when the last browser closes, or after 10 minutes, whichever comes first. Voice TX has the last two limits. TX keyed by other programs (WSJT-X, N1MM, loggers) is left to them.
