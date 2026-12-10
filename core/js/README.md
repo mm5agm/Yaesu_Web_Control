@@ -86,6 +86,10 @@ two repositories.
   page's VOICE window are found too. Window names come from `<html data-app>`:
   `ywcVoiceEnabled` / `iwcVoiceEnabled`, `ywcVoice.scan()` / `iwcVoice.help()`.
   Tested in `tests/js/voice-control.test.mjs`.
+- `ui/freq-keyboard.js` — the on-screen frequency keypad (digits, cursor,
+  decimal point, 000, Enter). The radio's top frequency comes from YWC's
+  `#vfoRow` `data-max-hz` or IWC's `window._radioMaxHz`; nine digits above
+  99.999999 MHz. Tested in `tests/js/freq-keyboard.test.mjs`.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).

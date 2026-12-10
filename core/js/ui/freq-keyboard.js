@@ -1,17 +1,20 @@
-// Yaesu Web Control – On-screen Frequency Keyboard
+// On-screen Frequency Keyboard – shared by YWC and IWC (core/js/ui)
 // Floating, draggable, resizable <dialog> for entering VFO frequencies.
 // Position and size persist to localStorage across sessions.
 
 const STORAGE_KEY  = 'freqKeyboard.layout';
 const MIN_FREQ_HZ  = 30_000;
 
-// Upper limit and digit count follow the configured radio (#vfoRow's
-// data-max-hz, from RadioCapabilities.FrequencyRangeHz): eight digits up to
-// 99.999999 MHz, nine for the FT-991A's 470 MHz. Read on each call, not
-// imported from site.js -- two import URLs would make two module instances.
-function maxFreqHz() {
-    const v = Number(document.getElementById('vfoRow')?.dataset?.maxHz);
-    return Number.isFinite(v) && v > 0 ? v : 75_000_000;
+// Upper limit and digit count follow the configured radio: eight digits up to
+// 99.999999 MHz, nine above (the FT-991A's 470 MHz, an IC-9700). YWC puts it on
+// #vfoRow's data-max-hz (from RadioCapabilities.FrequencyRangeHz); IWC's Index
+// sets window._radioMaxHz. Read on each call, not imported from site.js -- two
+// import URLs would make two module instances.
+export function maxFreqHz() {
+    const fromRow = Number(document.getElementById('vfoRow')?.dataset?.maxHz);
+    if (Number.isFinite(fromRow) && fromRow > 0) return fromRow;
+    const fromPage = Number(window._radioMaxHz);
+    return Number.isFinite(fromPage) && fromPage > 0 ? fromPage : 75_000_000;
 }
 function digitCount() { return maxFreqHz() >= 100_000_000 ? 9 : 8; }
 
