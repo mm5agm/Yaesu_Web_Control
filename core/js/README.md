@@ -80,6 +80,12 @@ two repositories.
   `<html data-app="ywc|iwc">`, which both apps' layouts set; it picks the
   window names, the localStorage prefix and the server-rendered voice nudge
   values reconciled on load. Tested in `tests/js/tuning-step.test.mjs`.
+- `ui/voice-control.js` — a classic script: the VFO mic buttons (press to
+  talk to /api/voice), their nudge-step dropdowns and the right-click command
+  list. Binds by scanning, so Experimental panels mounted later and the Radio
+  page's VOICE window are found too. Window names come from `<html data-app>`:
+  `ywcVoiceEnabled` / `iwcVoiceEnabled`, `ywcVoice.scan()` / `iwcVoice.help()`.
+  Tested in `tests/js/voice-control.test.mjs`.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).

@@ -12,7 +12,12 @@
 // is being reported; a button ignores updates that aren't its own so the
 // other button doesn't flicker.
 //
-// window.ywcVoiceEnabled (server-rendered in _Layout.cshtml, _FlexLayout.cshtml
+// Shared by YWC and IWC (core/js/ui). The app comes from <html data-app>
+// ("ywc" or "iwc"; IWC's data-gauge-faces="icom" is the fallback) and names
+// every window value below: window.ywcVoiceEnabled / window.iwcVoiceEnabled
+// and so on.
+//
+// window.<app>VoiceEnabled (server-rendered in _Layout.cshtml, _FlexLayout.cshtml
 // and RadioPanel.cshtml) gates whether any mic button is shown at all. VFO B's
 // button is additionally hidden on single-receiver radios via #vfoRow's
 // data-single-receiver attribute.
@@ -22,13 +27,18 @@
 // VFO panels (ywc-flex-template-mounted), and can mount a panel again after it
 // is closed; the Radio page builds them inside its VOICE window. So binding is
 // a scan that can run any number of times: a button is bound once
-// (data-voice-bound), and window.ywcVoice.scan() lets a page ask for a scan
-// after it has added the markup.
+// (data-voice-bound), and window.<app>Voice.scan() lets a page ask for a scan
+// after it has added the markup. window.<app>Voice.help() opens the command
+// list; IWC's Radio page has no mic buttons and opens it from its VOICE key.
 
 (function () {
     'use strict';
 
-    if (!window.ywcVoiceEnabled) return;
+    const ds = document.documentElement.dataset;
+    const APP = (ds.app === 'ywc' || ds.app === 'iwc') ? ds.app
+              : (ds.gaugeFaces === 'icom' ? 'iwc' : 'ywc');
+
+    if (!window[APP + 'VoiceEnabled']) return;
 
     // ---- Right-click voice-command help ----------------------------------
     //
@@ -105,9 +115,9 @@
             stepSelect.addEventListener('change', async function () {
                 const stepHz = parseInt(this.value, 10);
                 // The voice nudge step and the spectrum wheel step are the same
-                // number to the operator, so changing one changes both (#168).
+                // number to the operator, so changing one changes both (YWC #168).
                 // fromVoice stops tuning-step.js POSTing it straight back.
-                window.ywcTuningStep?.set(vfo, stepHz, { fromVoice: true });
+                window[APP + 'TuningStep']?.set(vfo, stepHz, { fromVoice: true });
                 try {
                     await fetch('/api/voice/nudge-step', {
                         method: 'POST',
@@ -243,13 +253,13 @@
     function scan() {
         controls = controls.filter(function (c) { return c.btn.isConnected; });
         ['A', 'B'].forEach(function (vfo) {
-            const c = createVfoVoiceControl(vfo, window['ywcVoiceNudgeStepHz' + vfo]);
+            const c = createVfoVoiceControl(vfo, window[APP + 'VoiceNudgeStepHz' + vfo]);
             if (!c) return;
             controls.push(c);
             if (lastStatus) c.handleStatusUpdate(lastStatus);
         });
     }
-    window.ywcVoice = { scan: scan };
+    window[APP + 'Voice'] = { scan: scan, help: openVoiceHelp };
 
     // VFO B's mic button exists in the DOM even on single-receiver radios
     // (it's rendered unconditionally, like the rest of the VFO B controls)
@@ -258,7 +268,8 @@
 
     scan();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
-    // Experimental: the VFO panels are cloned from templates as the dock mounts them.
+    // Experimental: the VFO panels are cloned from templates as the dock mounts
+    // them. The dock is core/js/flex, which keeps the ywc- event names in both apps.
     window.addEventListener('ywc-flex-template-mounted', function (e) {
         const which = e && e.detail && e.detail.component;
         if (!which || which === 'vfoA' || which === 'vfoB') scan();
@@ -295,7 +306,7 @@
                     c.stepSelect.value = String(update.value);
                     // A spoken "set step size" is a change to the shared tuning
                     // step, so the spectrum wheel follows it too.
-                    window.ywcTuningStep?.set(c.vfo, parseInt(update.value, 10), { fromVoice: true });
+                    window[APP + 'TuningStep']?.set(c.vfo, parseInt(update.value, 10), { fromVoice: true });
                 }
             });
         });
