@@ -12,6 +12,16 @@ a different and much older format.
 
 ---
 
+## 2026-12-10 - v2.5.7-pre28 (pre-release)
+
+*A TX key on the Radio page. Everything in v2.5.7-pre27 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page**
+
+- **TX key.** The Radio page now has a **TX** key, the same as the TX button on the Classic page: press it to transmit, press it again to go back to receive. It glows red while the radio transmits, whatever keyed it. In CW, AM or FM it sends a steady carrier, for tuning an amplifier or an external tuner into a dummy load; unlike **TUNE**, it doesn't start the radio's tuner. Like every other way of keying from a web page, YWC drops back to receive if the page closes or loses its connection for 8 seconds, and after 10 minutes. Tested on a dummy load with the FTdx101MP.
+
+---
+
 ## 2026-12-10 - v2.5.7-pre27 (pre-release)
 
 *Safety and security: transmit turns itself off if the page goes away, and WSJT-X packets are taken from this PC only. Everything in v2.5.7-pre26 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
