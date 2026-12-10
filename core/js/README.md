@@ -95,6 +95,12 @@ two repositories.
   off when `ywcAutoModeChangeOnTune` or `iwcAutoModeChangeOnTune` is false,
   or while anything is in `radioModeHolds` (the RTTY tuner holds the mode).
   Includes 23 cm for the IC-9700.
+- `ui/sr-announce.js` — screen-reader speech for the Radio panel and the
+  RTTY Contest page: hidden live regions (`liveRegion`, `announceInto`) and
+  `createRadioAnnouncer`, which says frequency once the dial stops, mode,
+  TX/RX (not in CW, as Classic), the selected receiver, split, out of band
+  and warnings. The first value of each is never spoken. `describeVfo`
+  labels a VFO box. Tested in `tests/js/sr-announce.test.mjs`.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
