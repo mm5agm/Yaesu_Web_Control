@@ -9,6 +9,14 @@
 // band-plan.js is safe to import: autoModeForHz is a pure function with no page
 // state -- it reads only the Settings flag, at call time.
 import { autoModeForHz } from './band-plan.js';
+// The radio-agnostic half (help dialog, typing guard, live region, the
+// capture-phase listener) is core's, shared with IWC.
+import {
+    createAnnouncer, createShortcutHelp, escapeHtml, installShortcuts, isCode,
+    resolveBracketTuneStepHz, resolveTuneStepHz,
+} from '../keys/shortcut-shell.js';
+
+export { resolveBracketTuneStepHz, resolveTuneStepHz };
 
 /** @typedef {{ keys: string, action: string, group: string, when?: string, reserved?: boolean }} ShortcutHelpRow */
 
@@ -101,34 +109,6 @@ export const SPECTRUM_SCOPE_HELP = [
 ];
 
 /**
- * Resolve frequency step size in Hz from modifiers for j/i/arrow tune.
- * Base step is 100 Hz. Fine 1 Hz / 50 Hz use bracket keys (see resolveBracketTuneStepHz).
- *
- *   (none)        → 100 Hz
- *   Shift         → 1 kHz
- *   Alt           → 10 kHz
- *   Shift + Alt   → 0 (DX-spot hop; not a Hz step)
- *
- * @param {{ shiftKey?: boolean, altKey?: boolean }} mods
- * @returns {number}
- */
-export function resolveTuneStepHz(mods = {}) {
-    if (mods.shiftKey && mods.altKey) return 0; // reserved for DX-spot hop
-    if (mods.altKey) return 10_000;
-    if (mods.shiftKey) return 1_000;
-    return 100;
-}
-
-/**
- * Fine-tune step from physical bracket keys ([ / ] and Shift+[ / ]).
- * @param {{ shiftKey?: boolean }} mods
- * @returns {number} 1 or 50
- */
-export function resolveBracketTuneStepHz(mods = {}) {
-    return mods.shiftKey ? 50 : 1;
-}
-
-/**
  * @param {string} key
  * @param {{ altKey?: boolean, shiftKey?: boolean }} mods
  * @returns {string | null} Yaesu mode id, or null
@@ -174,32 +154,11 @@ function helpRows() {
     }];
 }
 
-function isTypingIntoEditable() {
-    const active = document.activeElement;
-    if (active) {
-        if (active.isContentEditable) return true;
-        if (active.tagName === 'TEXTAREA' || active.tagName === 'SELECT') return true;
-        if (active.tagName === 'INPUT') {
-            const type = (active.getAttribute('type') || 'text').toLowerCase();
-            if (['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'hidden'].includes(type))
-                return false;
-            return true;
-        }
-    }
-    const freqKb = document.getElementById('freqKeyboardDialog');
-    if (freqKb && freqKb.open) return true;
-    return false;
-}
-
 function isFrequencyDisplayFocused() {
     const active = document.activeElement;
     if (!active) return false;
     return active.id === 'freqA' || active.id === 'freqB'
         || !!active.closest?.('#freqA, #freqB, #freqA-controls, #freqB-controls');
-}
-
-function isBrowserFindChord(e) {
-    return (e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F');
 }
 
 // ── Display-target toggle (SDR spectrum ↔ Radio Scope) ───────────────────────
@@ -354,12 +313,7 @@ function getActiveVfo() {
     return 'A';
 }
 
-function announce(message) {
-    const el = document.getElementById('vfoStatusAnnounce');
-    if (!el || !message) return;
-    el.textContent = '';
-    requestAnimationFrame(() => { el.textContent = message; });
-}
+const announce = createAnnouncer('vfoStatusAnnounce');
 
 function clampHz(hz) {
     return Math.max(MIN_FREQ_HZ, Math.min(maxFreqHz(), Math.round(hz)));
@@ -811,25 +765,6 @@ function stepDxSpot(direction) {
 
 // ── Help dialog ──────────────────────────────────────────────────────────────
 
-let _helpDialog = null;
-let _helpPreviousFocus = null;
-
-function helpScrollBody() {
-    return _helpDialog?.querySelector('.kb-help-body') || null;
-}
-
-function scrollHelpBody(key) {
-    const body = helpScrollBody();
-    if (!body) return;
-    const page = Math.max(80, Math.floor(body.clientHeight * 0.85));
-    if (key === 'ArrowDown') body.scrollBy({ top: 48, behavior: 'auto' });
-    else if (key === 'ArrowUp') body.scrollBy({ top: -48, behavior: 'auto' });
-    else if (key === 'PageDown') body.scrollBy({ top: page, behavior: 'auto' });
-    else if (key === 'PageUp') body.scrollBy({ top: -page, behavior: 'auto' });
-    else if (key === 'Home') body.scrollTo({ top: 0, behavior: 'auto' });
-    else if (key === 'End') body.scrollTo({ top: body.scrollHeight, behavior: 'auto' });
-}
-
 function buildSpectrumScopeTableHtml() {
     let html = '<h3 style="font-size:0.95rem;margin:1rem 0 0.4rem;color:#9cf;">Spectrum / Scope</h3>';
     html += '<p style="font-size:0.8rem;color:#aaa;margin:0 0 0.5rem;">'
@@ -855,76 +790,11 @@ function buildSpectrumScopeTableHtml() {
     return html;
 }
 
-function ensureHelpDialog() {
-    if (_helpDialog) return _helpDialog;
-    const dlg = document.createElement('dialog');
-    dlg.id = 'keyboardShortcutsDialog';
-    dlg.setAttribute('aria-labelledby', 'keyboardShortcutsTitle');
-    dlg.style.cssText = [
-        'border:1px solid #555', 'border-radius:8px', 'background:#1e1e2e', 'color:#eee',
-        'padding:0', 'max-width:min(780px, 95vw)', 'width:780px', 'max-height:90vh',
-        'z-index:10050', 'box-shadow:0 12px 40px rgba(0,0,0,0.65)'
-    ].join(';');
-
-    const groups = [];
-    for (const row of helpRows()) {
-        let g = groups.find(x => x.name === row.group);
-        if (!g) { g = { name: row.group, rows: [] }; groups.push(g); }
-        g.rows.push(row);
-    }
-
-    // Insert the Spectrum/Scope compare block after Display target.
-    let body = '';
-    for (const g of groups) {
-        body += `<h3 style="font-size:0.95rem;margin:1rem 0 0.4rem;color:#9cf;">${escapeHtml(g.name)}</h3>`;
-        body += '<table style="width:100%;border-collapse:collapse;font-size:0.85rem;">';
-        body += '<thead><tr>'
-            + '<th scope="col" style="text-align:left;padding:4px 8px;border-bottom:1px solid #444;width:40%;">Key</th>'
-            + '<th scope="col" style="text-align:left;padding:4px 8px;border-bottom:1px solid #444;">Action</th>'
-            + '</tr></thead><tbody>';
-        for (const row of g.rows) {
-            const when = row.when
-                ? ` <span style="color:#888;font-size:0.8em;">(${escapeHtml(row.when)})</span>`
-                : '';
-            const reservedStyle = row.reserved ? 'opacity:0.65;' : '';
-            body += `<tr style="${reservedStyle}">`
-                + `<td style="padding:4px 8px;border-bottom:1px solid #333;font-family:ui-monospace,Consolas,monospace;white-space:nowrap;">${escapeHtml(row.keys)}</td>`
-                + `<td style="padding:4px 8px;border-bottom:1px solid #333;">${escapeHtml(row.action)}${when}</td>`
-                + `</tr>`;
-        }
-        body += '</tbody></table>';
-        if (g.name === 'Display target') body += buildSpectrumScopeTableHtml();
-    }
-
-    dlg.innerHTML =
-        `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #444;position:sticky;top:0;background:#1e1e2e;z-index:1;">`
-        + `<strong id="keyboardShortcutsTitle">Keyboard shortcuts</strong>`
-        + `<button type="button" class="btn btn-sm ywc-dialog-close" id="keyboardShortcutsClose" aria-label="Close keyboard shortcuts">&#10005;</button>`
-        + `</div>`
-        + `<div class="kb-help-body" tabindex="-1" style="padding:4px 14px 16px;overflow:auto;max-height:calc(90vh - 52px);outline:none;">`
-        + `<p style="font-size:0.8rem;color:#aaa;margin:0.6rem 0 0;">`
-        + `Shortcuts are ignored while typing in a text field, the CW Send box, or the frequency keypad. `
-        + `While this dialog is open, ↑ / ↓ scroll the list (they do not tune or IF-shift). `
-        + `Browser chords such as Ctrl/⌘+F are never captured.`
-        + `</p>`
-        + body
-        + `</div>`;
-
-    document.body.appendChild(dlg);
-    dlg.querySelector('#keyboardShortcutsClose')?.addEventListener('click', () => closeHelpDialog());
-    dlg.addEventListener('cancel', (e) => {
-        // Native <dialog> cancel (Esc) — keep our close path for focus restore.
-        e.preventDefault();
-        closeHelpDialog();
-    });
-    _helpDialog = dlg;
-    return dlg;
-}
-
 function refreshHelpTargetNote() {
-    if (!_helpDialog) return;
+    const dialog = help.dialog;
+    if (!dialog) return;
     const target = getDisplayShortcutTarget();
-    const badge = _helpDialog.querySelector('#kbHelpTargetBadge');
+    const badge = dialog.querySelector('#kbHelpTargetBadge');
     const both = hasSdrShortcutTarget() && hasRadioScopeShortcutTarget();
 
     if (badge) {
@@ -946,7 +816,7 @@ function refreshHelpTargetNote() {
     }
 
     // Highlight the active column in the compare table.
-    _helpDialog.querySelectorAll('[data-target-col]').forEach(el => {
+    dialog.querySelectorAll('[data-target-col]').forEach(el => {
         const active = !!target && el.getAttribute('data-target-col') === target;
         el.style.background = active ? 'rgba(100, 160, 220, 0.18)' : '';
         el.style.boxShadow = active ? 'inset 0 0 0 1px rgba(100,160,220,0.35)' : '';
@@ -957,78 +827,32 @@ function refreshHelpTargetNote() {
     });
 }
 
-function escapeHtml(s) {
-    return String(s ?? '').replace(/[&<>"']/g, c => (
-        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
-}
+// Built from helpRows on every open, with the Spectrum / Scope compare table
+// after the Display target group and the target badge refreshed on open.
+const help = createShortcutHelp({
+    rows: helpRows,
+    intro: 'Shortcuts are ignored while typing in a text field, the CW Send box, or the frequency keypad. '
+        + 'While this dialog is open, ↑ / ↓ scroll the list (they do not tune or IF-shift). '
+        + 'Browser chords such as Ctrl/⌘+F are never captured.',
+    afterGroup: { 'Display target': buildSpectrumScopeTableHtml },
+    onOpen: refreshHelpTargetNote,
+    closeButtonClass: 'btn btn-sm ywc-dialog-close',
+});
 
 export function openHelpDialog() {
-    const dlg = ensureHelpDialog();
-    refreshHelpTargetNote();
-    _helpPreviousFocus = document.activeElement;
-    if (!dlg.open) dlg.showModal();
-    // Focus the scrollable body so ↑/↓ are clearly aimed at the dialog.
-    const body = helpScrollBody();
-    (body || dlg.querySelector('#keyboardShortcutsClose'))?.focus?.();
+    help.open();
 }
 
 export function closeHelpDialog() {
-    if (!_helpDialog?.open) return;
-    _helpDialog.close();
-    const prev = _helpPreviousFocus;
-    _helpPreviousFocus = null;
-    if (prev && typeof prev.focus === 'function') {
-        try { prev.focus({ preventScroll: true }); } catch { /* ignore */ }
-    }
+    help.close();
 }
 
-function isHelpOpen() {
-    return !!_helpDialog?.open;
-}
-
-/**
- * While the help dialog is open, scroll it and block radio shortcuts.
- * @returns {boolean} true if the event was consumed
- */
-function handleHelpDialogKeys(e) {
-    if (!isHelpOpen()) return false;
-    const key = e.key;
-
-    if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'PageUp' || key === 'PageDown'
-        || key === 'Home' || key === 'End') {
-        e.preventDefault();
-        e.stopPropagation();
-        scrollHelpBody(key);
-        return true;
-    }
-
-    // Allow toggling the display target while reading the compare table.
-    if (isCode(e, 'KeyT') && !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleDisplayShortcutTarget();
-        return true;
-    }
-
-    // Swallow other single-key shortcuts so they cannot tune / IF-shift / etc.
-    // while the operator is reading help. Leave browser chords alone.
-    if (e.ctrlKey || e.metaKey) return false;
-    if (key === 'Shift' || key === 'Alt' || key === 'Control' || key === 'Meta'
-        || key === 'Tab' || key === 'Escape') return false;
-    e.preventDefault();
-    e.stopPropagation();
+/** While help is open, t still switches the display target, so the compare
+ *  table can be read both ways. Every other key is swallowed by the shell. */
+function whileHelpOpen(e) {
+    if (!isCode(e, 'KeyT') || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return false;
+    toggleDisplayShortcutTarget();
     return true;
-}
-
-/**
- * Physical key match — needed because Alt/Option on macOS changes e.key
- * (e.g. Option+Z → "Ω") while e.code stays "KeyZ".
- * @param {KeyboardEvent} e
- * @param {string} code  e.g. 'KeyZ'
- */
-function isCode(e, code) {
-    return e.code === code;
 }
 
 /** Shift held → "uppercase" direction for letter shortcuts matched by code. */
@@ -1036,50 +860,17 @@ function shiftedLetter(e) {
     return !!e.shiftKey;
 }
 
-/** Help chord: physical Slash+Shift (UK/US) or glyph '?' / KeyH. */
-function isHelpChord(e) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return false;
-    if (e.key === '?' || (isCode(e, 'Slash') && e.shiftKey)) return true;
-    return isCode(e, 'KeyH') && !e.shiftKey;
-}
-
 // ── Dispatcher ───────────────────────────────────────────────────────────────
 
 /**
+ * The radio half. The shell calls it only after its own guards: not while
+ * typing, not on Esc or a Ctrl/Cmd chord, not on the TX key, not while help
+ * is open (and the help chord itself never gets here).
  * @param {KeyboardEvent} e
  * @returns {boolean} true if handled
  */
 export function handleKey(e) {
-    if (isBrowserFindChord(e)) return false;
-    // Never capture Ctrl/Cmd chords — browsers / GPU overlays often steal them.
-    if (e.ctrlKey || e.metaKey) return false;
-
-    // Help: allow ? / h even when a non-text control has focus, but not in text fields.
     const key = e.key;
-
-    if (key === 'Escape') {
-        if (isHelpOpen()) {
-            e.preventDefault();
-            closeHelpDialog();
-            return true;
-        }
-        // Let existing capture-phase handlers close freq keyboard / memories.
-        // Still handle fullscreen if nothing else consumed it on bubble — site.js
-        // already exits fullscreen on Esc; we only claim help here.
-        return false;
-    }
-
-    if (isTypingIntoEditable()) return false;
-
-    // ? (Slash+Shift) and h open help — match by code so UK layouts work.
-    if (isHelpChord(e)) {
-        e.preventDefault();
-        if (isHelpOpen()) closeHelpDialog();
-        else openHelpDialog();
-        return true;
-    }
-
-    if (isHelpOpen()) return false;
 
     // Fullscreen — preserve existing f/F behaviour (not Ctrl/Cmd+F).
     if ((key === 'f' || key === 'F') && !e.altKey) {
@@ -1300,31 +1091,19 @@ export function handleKey(e) {
  * Wire document-level shortcuts on the Index page.
  */
 export function initKeyboardShortcuts() {
-    // Capture phase so help-dialog ↑/↓ / swallow beats other Index key handlers
-    // (frequency digit edit, IF shift, etc.).
-    document.addEventListener('keydown', (e) => {
-        if (e.defaultPrevented || isTxToggleKey(e)) return;
-        if (isHelpOpen()) {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                closeHelpDialog();
-                return;
-            }
-            if (isHelpChord(e)) {
-                e.preventDefault();
-                e.stopPropagation();
-                closeHelpDialog();
-                return;
-            }
-            if (handleHelpDialogKeys(e)) return;
-        }
-        handleKey(e);
-    }, true);
+    installShortcuts({
+        help,
+        handleKey,
+        textEntryDialogIds: ['freqKeyboardDialog'],
+        whileHelpOpen,
+        // site.js transmits on this key; no shortcut acts on it, and help
+        // being open must not swallow it either.
+        passThrough: isTxToggleKey,
+    });
 
-    // Optional toolbar affordance: any [data-open-shortcuts] button.
+    // [data-open-shortcuts] buttons open help (wired by the shell); give them
+    // a tooltip.
     document.querySelectorAll('[data-open-shortcuts]').forEach(btn => {
-        btn.addEventListener('click', () => openHelpDialog());
         // Bootstrap tooltip (same pattern as Remote Audio / Radio Scope).
         if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
             bootstrap.Tooltip.getOrCreateInstance(btn, {

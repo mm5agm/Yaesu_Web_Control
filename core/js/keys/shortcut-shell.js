@@ -124,6 +124,7 @@ function groupTableHtml(name, rows) {
  *   intro?: string,                        plain text shown above the tables
  *   afterGroup?: Record<string, () => string>,   extra HTML after a named group
  *   onOpen?: (dialog: HTMLDialogElement) => void,
+ *   closeButtonClass?: string,             class of the close (X) button
  * }} opts
  */
 export function createShortcutHelp(opts) {
@@ -145,7 +146,7 @@ export function createShortcutHelp(opts) {
         dlg.innerHTML =
             '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #444;position:sticky;top:0;background:#1e1e2e;z-index:1;">'
             + '<strong id="keyboardShortcutsTitle">Keyboard shortcuts</strong>'
-            + '<button type="button" class="btn btn-sm btn-outline-light" id="keyboardShortcutsClose" aria-label="Close keyboard shortcuts">&#10005;</button>'
+            + `<button type="button" class="${escapeHtml(opts.closeButtonClass ?? 'btn btn-sm btn-outline-light')}" id="keyboardShortcutsClose" aria-label="Close keyboard shortcuts">&#10005;</button>`
             + '</div>'
             + '<div class="kb-help-body" tabindex="-1" style="padding:4px 14px 16px;overflow:auto;max-height:calc(90vh - 52px);outline:none;"></div>';
         document.body.appendChild(dlg);
@@ -226,6 +227,7 @@ const MODIFIER_KEYS = ['Shift', 'Alt', 'Control', 'Meta', 'Tab'];
  *   handleKey: (e: KeyboardEvent) => boolean,   true if it acted
  *   textEntryDialogIds?: string[],
  *   whileHelpOpen?: (e: KeyboardEvent) => boolean,   keys still live under help
+ *   passThrough?: (e: KeyboardEvent) => boolean,     keys this shell never touches
  * }} opts
  */
 export function installShortcuts(opts) {
@@ -234,6 +236,10 @@ export function installShortcuts(opts) {
 
     document.addEventListener('keydown', (e) => {
         if (e.defaultPrevented || isBrowserChord(e)) return;
+        // A key another handler owns (the TX toggle key, say) is left alone
+        // even while help is open: swallowing it there would leave the
+        // operator unable to stop transmitting from the keyboard.
+        if (opts.passThrough?.(e)) return;
 
         if (help.isOpen()) {
             if (e.key === 'Escape' || isHelpChord(e)) {
