@@ -74,6 +74,12 @@ two repositories.
   page and the Radio panel. Its labels come from the calibration engine, which
   keeps one set of tables for every copy of the module (tested in
   `tests/js/calibration-engine.test.mjs`).
+- `ui/tuning-step.js` — the one tuning-step store per page (frequency
+  digits, spectrum wheel, voice nudge step), kept on `window` as
+  `ywcTuningStep` / `iwcTuningStep` for site.js. The app comes from
+  `<html data-app="ywc|iwc">`, which both apps' layouts set; it picks the
+  window names, the localStorage prefix and the server-rendered voice nudge
+  values reconciled on load. Tested in `tests/js/tuning-step.test.mjs`.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
