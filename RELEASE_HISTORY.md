@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-10 - v2.5.7-pre30 (pre-release)
+
+*A new numbered picture of the Radio panel in the manual. Everything in v2.5.7-pre29 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The numbered picture of the Radio panel, in **Reference > Radio panel**, is new and shows the **TX** key.
+
+**Keyboard shortcuts**
+
+- The Classic page's shortcuts now use the same code as IWC. They work as before, including the **?** list. If any key behaves differently, please say on GitHub.
+
+---
+
 ## 2026-12-10 - v2.5.7-pre29 (pre-release)
 
 *Screen readers on the Radio panel and the RTTY Contest page. Everything in v2.5.7-pre28 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
