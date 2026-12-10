@@ -84,6 +84,18 @@ public class LoggerAppButtonsTests
     }
 
     [Fact]
+    public void Radio_page_has_the_ticked_loggers_as_lamp_keys()
+    {
+        // Rick W2JAZ asked; Colin agreed 2026-12-10. Hidden until ticked Show.
+        var page = Read("Pages/RadioPanel.cshtml");
+        Assert.Contains("loggers: @Html.Raw", page);
+        Assert.Contains("Model.LoggerButtons", page);
+        Assert.Contains("/js/apps/logger-apps.js", page);
+        Assert.Contains("addLoggerKeys(root, cfg.loggers", Read("wwwroot/js/ui/radio-panel-yaesu.js"));
+        Assert.Contains(".rp-lamp", Read("wwwroot/js/apps/logger-apps.js"));
+    }
+
+    [Fact]
     public void Logger_messages_use_the_styled_box_not_browser_popups()
     {
         // confirm()/alert() always say "localhost:8080 says" (Colin, 2026-12-10).

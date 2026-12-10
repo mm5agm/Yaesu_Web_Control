@@ -8,7 +8,8 @@
 }
 @* The radio panel draws its own page: no Bootstrap, no site nav, and by
    Colin's choice (2026-10-13) no external-program launcher links (Classic
-   keeps them). Screen readers are served by core's sr-announce.js, which
+   keeps them), except the logger buttons ticked Show in Application Setup
+   (Rick W2JAZ's ask, Colin agreed 2026-12-10). Screen readers are served by core's sr-announce.js, which
    the panel uses (Colin, 2026-11-22). *@
 <!DOCTYPE html>
 <html lang="en" data-app="ywc">
@@ -83,6 +84,8 @@
             // AUDIO beside SCOPE on the spectrum: the radio's receive audio in
             // a waterfall window, a click on a signal tunes to it.
             audioUrl: '/audio-waterfall',
+            // Logger buttons ticked Show in Application Setup (none in Docker).
+            loggers: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LoggerButtons.Select(l => new { id = l.Id, name = l.Name }))),
             roofing: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RoofingChoices.Select(o => new { code = o.Code, label = o.Label }))),
             views: [
                 { label: 'Classic', href: '/' },
@@ -122,6 +125,10 @@
                 ] },
             ],
         });
+        @if (Model.LoggerButtons.Count > 0)
+        {
+            @:import('/js/apps/logger-apps.js?v=@Yaesu_Web_Control.AppVersion.Current');
+        }
     </script>
 </body>
 </html>

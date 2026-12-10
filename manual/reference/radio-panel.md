@@ -5,7 +5,7 @@
 ![The Radio panel on an FTdx101MP with numbered callouts: the meter and keys on the left, MAIN and SUB VFOs above the spectrum in the middle, the main dial on the right and the knobs along the bottom](../pictures/Callouts_Radio.png)
 
 1. **VIEWS**: Classic, Experimental, Radio and RTTY Contest.
-2. UTC clock and the **CAT**, **SDR**, **DX** and WSJT-X TX lamps.
+2. UTC clock and the **CAT**, **SDR**, **DX** and WSJT-X TX lamps, then any [logger buttons](settings.md#logger-buttons) you ticked: **N1MM**, **DXLab**, **HRD**, **N3FJP**. A logger's lamp is green while it runs, red when it doesn't, and dark when YWC can't find the program; click the name to open it.
 3. Theme and size.
 4. **MENU**: Settings and YWC's other pages, the User Manual, and Close YWC.
 5. The meter.

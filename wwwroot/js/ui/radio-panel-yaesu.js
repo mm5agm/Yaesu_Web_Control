@@ -19,7 +19,8 @@
 // the active VFO. The concentric knobs show values and turn (wheel or drag).
 //
 // No WSJT-X / JTAlert / Log4OM launcher links on this page: Colin's call on
-// 2026-10-13, Classic keeps them. Screen-reader speech and labels come from
+// 2026-10-13, Classic keeps them. The logger buttons are the exception (Rick
+// W2JAZ asked, Colin agreed 2026-12-10); each is hidden until ticked Show. Screen-reader speech and labels come from
 // core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 // The WSJT-X TX chip is status only: it lights while WSJT-X reports it is
 // transmitting (polled from /api/wsjtx/status, which the hub does not carry).
@@ -1174,7 +1175,31 @@ export function startYaesuRadioPanel(root, cfg) {
     subscribeSpectrum(conn, () => ['A', 'B'].filter(v => !specAway && shown(panel.spectrumTools(v))), handlers.SpectrumUpdate);
     conn.start().catch(() => panel.setLamp('cat', 'bad'));
 
+    addLoggerKeys(root, cfg.loggers ?? []);
     return panel;
+}
+
+// Logger buttons (Rick W2JAZ, 2026-12-10): one lamp key per logger ticked
+// Show in Application Setup > Logger Buttons, beside the WSJT-X TX chip.
+// /js/apps/logger-apps.js (loaded by the page) colours the lamp and opens
+// the logger: green running, red not running, dark not set up.
+const LOGGER_SHORT = { n1mm: 'N1MM', dxlab: 'DXLab', hrdlog: 'HRD', aclog: 'N3FJP' };
+function addLoggerKeys(root, loggers) {
+    const lamps = root.querySelector('.rp-lamps');
+    if (!lamps) return;
+    for (const { id, name } of loggers) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rp-lampkey';
+        b.dataset.loggerApp = id;
+        b.dataset.loggerName = name;
+        b.title = `Open ${name}`;
+        b.setAttribute('aria-label', `Open ${name}`);
+        const dot = document.createElement('span');
+        dot.className = 'rp-lamp';
+        b.append(dot, document.createTextNode(LOGGER_SHORT[id] ?? name));
+        lamps.append(b);
+    }
 }
 
 // ---- Radio screen: the radio's own TFT, through the HDMI capture device ----
