@@ -115,6 +115,7 @@ public class TxWatchdogServiceTests
     [InlineData("Pages", "Shared", "_Layout.cshtml")]
     [InlineData("Pages", "Shared", "_FlexLayout.cshtml")]
     [InlineData("Pages", "RemoteAudio.cshtml")]
+    [InlineData("Pages", "RadioPanel.cshtml")]
     public void Every_page_that_can_key_loads_the_keepalive(params string[] page)
     {
         Assert.Contains("~/js/ui/tx-keepalive.js", File.ReadAllText(Repo(page)));

@@ -9,7 +9,9 @@
 // through the same /api/cat endpoints Classic uses, aimed at the SELECTED
 // receiver (the radio's VS state - click a VFO to change it). TUNE keys the
 // radio, so it takes two presses (the TX SETUP window's tune); VOX switches
-// as Classic's does, and is lit while on.
+// as Classic's does, and is lit while on. TX is Classic's TX button: one press
+// keys, the next unkeys, lit while the radio transmits. The page loads
+// tx-keepalive.js, so the server unkeys 8 s after this page goes away.
 //
 // The bottom row is one group per receiver (MAIN | SHARED · TX | SUB). On a
 // dual-receiver radio each group's keys write to their own receiver whichever
@@ -131,6 +133,7 @@ export function startYaesuRadioPanel(root, cfg) {
             { id: 'vox', label: 'VOX', title: 'VOX on / off: while on, your microphone keys the transmitter. Gain and delay are in TX SETUP' },
             { id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' },
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
+            { id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In CW, AM or FM this sends a steady carrier, for tuning. YWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' },
         ],
         // With no groups the board draws its plain knob row, here empty.
         knobs: [],
@@ -677,6 +680,7 @@ export function startYaesuRadioPanel(root, cfg) {
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
                     case 'tune': return win.atuTune();
                     case 'vox': return post('/api/cat/vox', { on: !r.vox });
+                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx });
                 }
                 return;
             case 'lamp':
@@ -1077,6 +1081,7 @@ export function startYaesuRadioPanel(root, cfg) {
             r.tx = on(v);
             if (!r.tx) { takePo(0); takeSwr(0); refreshTxMeters(); }
             panel.setTx(r.tx);
+            panel.setKey('ptt', { tx: r.tx });
         },
         AtuTuning: v => { r.atuTuning = on(v); refreshTune(); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
