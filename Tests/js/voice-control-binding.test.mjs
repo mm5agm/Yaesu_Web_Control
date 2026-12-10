@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const SRC = readFileSync(new URL('../../wwwroot/js/ui/voice-control.js', import.meta.url), 'utf8');
+const SRC = readFileSync(new URL('../../core/js/ui/voice-control.js', import.meta.url), 'utf8');
 
 function el(id) {
     const listeners = {};
@@ -33,6 +33,7 @@ function page() {
     const posts = [];
     const document = {
         readyState: 'complete',
+        documentElement: { dataset: { app: 'ywc' } },
         getElementById: id => byId.get(id) ?? null,
         addEventListener(type, fn) { (docListeners[type] ??= []).push(fn); },
     };
@@ -112,7 +113,7 @@ test('other Experimental panels do not cause a scan', () => {
 });
 
 test('voice off: nothing is bound', () => {
-    const ctx = { window: { ywcVoiceEnabled: false }, document: {}, console };
+    const ctx = { window: { ywcVoiceEnabled: false }, document: { documentElement: { dataset: { app: 'ywc' } } }, console };
     vm.createContext(ctx);
     vm.runInContext(SRC, ctx);
     assert.equal(ctx.window.ywcVoice, undefined);
