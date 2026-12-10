@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services;
@@ -90,6 +90,9 @@ namespace Yaesu_Web_Control.Controllers
 
             var path = _settingsService.GetSettingsFilePath();
             var dir  = Path.GetDirectoryName(path) ?? string.Empty;
+            // Program paths YWC starts: only an import from this PC may change them.
+            var savedCommandLines = ExternalAppCommandLines.Take(await _settingsService.GetSettingsAsync());
+            bool keptCommandLines = false;
 
             // Preserve the current settings as a .bak so the user can recover if the import
             // turns out to break something. Overwrites any prior .bak — one level of undo only.
@@ -108,6 +111,8 @@ namespace Yaesu_Web_Control.Controllers
                 // saved in the credential store, so existing saved credentials are kept).
                 _dxClusterCredentials?.MigrateFromSettingsFile(path, out _);
                 _settingsService.InvalidateCache();
+                if (!ExternalAppCommandLines.FromThisPc(HttpContext))
+                    keptCommandLines = await ExternalAppCommandLines.KeepAsync(_settingsService, savedCommandLines, _logger);
                 _logger.LogInformation("Settings imported successfully ({Bytes} bytes) and cache invalidated.", bytes.Length);
             }
             catch (Exception ex)
@@ -121,7 +126,9 @@ namespace Yaesu_Web_Control.Controllers
                 imported   = true,
                 bytes      = bytes.Length,
                 restartNeeded = true,
-                message    = "Settings imported. Restart the app for all changes (radio connection, DX cluster, SDR, etc.) to take effect."
+                message    = "Settings imported. " +
+                             (keptCommandLines ? "Program paths were kept: they can only be changed on the PC running YWC. " : "") +
+                             "Restart the app for all changes (radio connection, DX cluster, SDR, etc.) to take effect."
             });
         }
 

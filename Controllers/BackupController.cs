@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using Microsoft.AspNetCore.Mvc;
 using Yaesu_Web_Control.Services;
@@ -247,6 +247,9 @@ namespace Yaesu_Web_Control.Controllers
             // Snapshot what we're about to overwrite, in case any single
             // entry fails partway and we need to roll back.
             var backedUp = new Dictionary<string, string>();
+            // Program paths YWC starts: only an import from this PC may change them.
+            var savedCommandLines = ExternalAppCommandLines.Take(await _settingsService.GetSettingsAsync());
+            bool fromThisPc = ExternalAppCommandLines.FromThisPc(HttpContext);
             try
             {
                 int restored = 0, skipped = 0;
@@ -277,6 +280,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 // Tell the in-memory caches to reload from the new files.
                 _settingsService.InvalidateCache();
+                bool keptCommandLines = !fromThisPc && await ExternalAppCommandLines.KeepAsync(_settingsService, savedCommandLines, _logger);
                 _memoryService.ReloadFromDisk();
 
                 _logger.LogInformation("Backup import: restored {Restored} files, skipped {Skipped}.", restored, skipped);
@@ -286,6 +290,7 @@ namespace Yaesu_Web_Control.Controllers
                     skipped,
                     restartNeeded = true,
                     message = $"Imported {restored} file{(restored == 1 ? "" : "s")}. " +
+                              (keptCommandLines ? "Program paths were kept: they can only be changed on the PC running YWC. " : "") +
                               "Restart YWC for the radio-connection, DX-cluster, SDR and rigctld services to pick up the new values."
                 });
             }

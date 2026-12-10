@@ -6,6 +6,13 @@
 
 <h1>Application Setup</h1>
 
+@if (Model.CommandLinesLocked)
+{
+    <div class="alert alert-info" role="note">
+        Program paths (Command Line) can only be changed in a browser on the PC running YWC. You can change the other settings here.
+    </div>
+}
+
 @if (TempData["Message"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -48,7 +55,7 @@
                             </div>
                             <div>
                                 <label class="form-label small text-muted">Command Line:</label>
-                                <input type="text" class="form-control form-control-sm" asp-for="App1CommandLine" placeholder="C:\path\to\program.exe" />
+                                <input type="text" class="form-control form-control-sm" asp-for="App1CommandLine" readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="C:\path\to\program.exe" />
                             </div>
                         </div>
                     </div>
@@ -71,7 +78,7 @@
                             </div>
                             <div>
                                 <label class="form-label small text-muted">Command Line:</label>
-                                <input type="text" class="form-control form-control-sm" asp-for="App2CommandLine" placeholder="C:\path\to\program.exe" />
+                                <input type="text" class="form-control form-control-sm" asp-for="App2CommandLine" readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="C:\path\to\program.exe" />
                             </div>
                         </div>
                     </div>
@@ -94,7 +101,7 @@
                             </div>
                             <div>
                                 <label class="form-label small text-muted">Command Line:</label>
-                                <input type="text" class="form-control form-control-sm" asp-for="App3CommandLine" placeholder="C:\path\to\program.exe" />
+                                <input type="text" class="form-control form-control-sm" asp-for="App3CommandLine" readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="C:\path\to\program.exe" />
                             </div>
                         </div>
                     </div>
@@ -117,7 +124,7 @@
                             </div>
                             <div>
                                 <label class="form-label small text-muted">Command Line:</label>
-                                <input type="text" class="form-control form-control-sm" asp-for="App4CommandLine" placeholder="C:\Program Files\GridTracker2\GridTracker2.exe" />
+                                <input type="text" class="form-control form-control-sm" asp-for="App4CommandLine" readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="C:\Program Files\GridTracker2\GridTracker2.exe" />
                             </div>
                         </div>
                     </div>
@@ -140,7 +147,7 @@
                             </div>
                             <div>
                                 <label class="form-label small text-muted">Command Line:</label>
-                                <input type="text" class="form-control form-control-sm" asp-for="App5CommandLine" placeholder="C:\Program Files\Fldigi-4.2.11\fldigi.exe" />
+                                <input type="text" class="form-control form-control-sm" asp-for="App5CommandLine" readonly="@(Model.CommandLinesLocked ? "readonly" : null)" placeholder="C:\Program Files\Fldigi-4.2.11\fldigi.exe" />
                             </div>
                         </div>
                     </div>
