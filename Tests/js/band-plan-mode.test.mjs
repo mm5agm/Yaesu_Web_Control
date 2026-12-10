@@ -4,7 +4,7 @@
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { modeForHz, modeForSpotMode, autoModeForSpot } from '../../wwwroot/js/ui/band-plan.js';
+import { modeForHz, modeForSpotMode, autoModeForSpot } from '../../core/js/ui/band-plan.js';
 import * as flex from '../../wwwroot/js/flexui/app/ui/band-plan.js';
 
 afterEach(() => { delete globalThis.bandPlan; delete globalThis.ywcAutoModeChangeOnTune; });

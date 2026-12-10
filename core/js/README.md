@@ -90,6 +90,11 @@ two repositories.
   decimal point, 000, Enter). The radio's top frequency comes from YWC's
   `#vfoRow` `data-max-hz` or IWC's `window._radioMaxHz`; nine digits above
   99.999999 MHz. Tested in `tests/js/freq-keyboard.test.mjs`.
+- `ui/band-plan.js` — band edges and the band-plan mode lookup
+  (`modeForHz`, `autoModeForHz`, `autoModeForSpot`). Auto mode change is
+  off when `ywcAutoModeChangeOnTune` or `iwcAutoModeChangeOnTune` is false,
+  or while anything is in `radioModeHolds` (the RTTY tuner holds the mode).
+  Includes 23 cm for the IC-9700.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
