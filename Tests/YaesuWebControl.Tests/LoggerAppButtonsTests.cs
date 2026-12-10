@@ -83,6 +83,15 @@ public class LoggerAppButtonsTests
         Assert.Contains("data.setup", Read("wwwroot/js/apps/logger-apps.js"));
     }
 
+    [Fact]
+    public void Logger_messages_use_the_styled_box_not_browser_popups()
+    {
+        // confirm()/alert() always say "localhost:8080 says" (Colin, 2026-12-10).
+        var js = Read("wwwroot/js/apps/logger-apps.js");
+        Assert.Contains("showModal()", js);
+        Assert.DoesNotMatch(@"(?<![\w.])(confirm|alert)\(", js);
+    }
+
     private static string Read(string path) => File.ReadAllText(Path.Combine(RepoRoot(), path));
 
     private static string RepoRoot()
