@@ -7,8 +7,9 @@
     var voiceEnabled = Model.VoiceEnabled;
 }
 @* The radio panel draws its own page: no Bootstrap, no site nav, and by
-   Colin's choice (2026-10-13) no external-program launcher links and no
-   accessibility layer - Classic keeps both. *@
+   Colin's choice (2026-10-13) no external-program launcher links (Classic
+   keeps them). Screen readers are served by core's sr-announce.js, which
+   the panel uses (Colin, 2026-11-22). *@
 <!DOCTYPE html>
 <html lang="en" data-app="ywc">
 <head>

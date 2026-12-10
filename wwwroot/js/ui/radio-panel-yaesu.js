@@ -18,8 +18,9 @@
 // is selected; on a single-receiver radio there is one group and it follows
 // the active VFO. The concentric knobs show values and turn (wheel or drag).
 //
-// No WSJT-X / JTAlert / Log4OM launcher links on this page, and no
-// accessibility layer: both were Colin's call on 2026-10-13. Classic keeps them.
+// No WSJT-X / JTAlert / Log4OM launcher links on this page: Colin's call on
+// 2026-10-13, Classic keeps them. Screen-reader speech and labels come from
+// core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 // The WSJT-X TX chip is status only: it lights while WSJT-X reports it is
 // transmitting (polled from /api/wsjtx/status, which the hub does not carry).
 //
