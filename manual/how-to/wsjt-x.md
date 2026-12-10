@@ -58,5 +58,6 @@ These settings are saved in the WebApp profile and used every time WSJT-X is lau
 |---------|---------|-------------|
 | UDP Address | 239.255.0.1 | Multicast address WSJT-X sends status packets to |
 | UDP Port | 2237 | UDP port number |
+| WSJT-X runs on another PC | Off | Leave off when WSJT-X runs on the same PC as YWC. YWC then ignores WSJT-X packets from other computers, and with UDP Address 127.0.0.1 the port is closed to the network. Tick it only if WSJT-X runs on a different computer, then restart YWC. |
 
 These must match WSJT-X's **Settings → Reporting → UDP Server** settings. See [WSJT-X](#wsjt-x) for full WSJT-X setup instructions.
