@@ -15,3 +15,5 @@ Fixes go into the next pre-release and the next full release. Please check the l
 Yaesu Web Control is meant for your own home network. Out of the box the web page has **no password**: anyone who can reach it can control the radio, including transmitting. You can set one in **Settings > Network > Web Server**. Even with a password, never forward its ports (8080, 8443) on your router; to use it from outside the house, use a VPN. rigctld (port 4532) and the HRD and N1MM ports only accept programs on the same PC unless you allow other PCs in Settings.
 
 The programs YWC starts for you (Application Setup's **Command Line** boxes) can only be changed in a browser on the PC running YWC. Phones, tablets and other PCs can press the launch buttons but can't change what they run, and a settings import from one of those keeps the paths already saved.
+
+Transmit keyed from a web page turns itself off 8 seconds after that page stops answering (closed tab, lost Wi-Fi, a phone gone to sleep), when the last browser closes, or after 10 minutes, whichever comes first. Voice TX has the last two limits. TX keyed by other programs (WSJT-X, N1MM, loggers) is left to them.

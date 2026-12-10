@@ -167,7 +167,7 @@ Recall is *modal* — once the radio is in QMB mode it stays there until you pre
 
 ## Transmit Controls
 
-**TX button** — Appears on whichever VFO is currently the transmit VFO. Click to start transmitting; click again to return to receive. The button turns red and the label changes to **TX** while transmitting.
+**TX button** — Appears on whichever VFO is currently the transmit VFO. Click to start transmitting; click again to return to receive. The button turns red and the label changes to **TX** while transmitting. As a safety net, YWC turns transmit off by itself if the page that keyed it closes or loses its connection for 8 seconds, when the last browser closes, or after 10 minutes of transmitting. Click TX again to carry on.
 
 **Radio POWER button** — Turns the radio on or off. The button shows green (on) or red (off).
 

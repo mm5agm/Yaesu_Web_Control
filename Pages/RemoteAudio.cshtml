@@ -1,4 +1,4 @@
-@page
+﻿@page
 @model Yaesu_Web_Control.Pages.RemoteAudioModel
 @{
     Layout = null;
@@ -163,6 +163,8 @@
     @* Builds the hub connection with a retry policy that never gives up.
        This page has no _Layout, so it must load it itself. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Turns transmit off on the server if this pop-out goes away while keyed. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script>
         window.ywcTxToggleKey = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TxToggleKey));
     </script>

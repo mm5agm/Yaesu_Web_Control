@@ -1,4 +1,4 @@
-@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
+﻿@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
 @inject Yaesu_Web_Control.Services.ISettingsService LayoutSettings
 @{
     // FT8 Tiles (#332) is opt-in: its menu item shows only when turned on.
@@ -197,6 +197,8 @@
     @* Every /radioHub connection is built here, so that one retry policy
        and one set of timeouts govern the lot. Must precede site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Turns transmit off on the server if this page goes away while keyed. Must precede site.js. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
     <script>
         // Settings opens in a window of its own, like Settings... in WSJT-X.

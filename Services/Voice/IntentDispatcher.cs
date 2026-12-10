@@ -21,14 +21,18 @@ namespace Yaesu_Web_Control.Services.Voice
         private readonly RadioStateService _state;
         private readonly ISettingsService _settings;
         private readonly IHubContext<RadioHub> _hub;
+        // Long-stop and last-browser unkey for voice TX (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
 
         public IntentDispatcher(
             ILogger<IntentDispatcher> logger,
             ICatClient catClient,
             RadioStateService state,
             ISettingsService settings,
-            IHubContext<RadioHub> hub)
+            IHubContext<RadioHub> hub,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _logger = logger;
             _catClient = catClient;
             _state = state;
@@ -414,6 +418,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // Keying therefore needs TX1; -- TX0; would just assert receive.
             await SendCommand("TX1;", ct);
             _state.IsTransmitting = true;
+            if (!_dryRun.Value)
+                _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.Voice, DateTimeOffset.UtcNow);
             _logger.LogInformation("[Voice] TxOn");
             return new DispatchResult(true, "Transmitting");
         }
@@ -424,6 +430,7 @@ namespace Yaesu_Web_Control.Services.Voice
             // command in the FTdx101MP / FTdx10 / FT-710 CAT sets.
             await SendCommand("TX0;", ct);
             _state.IsTransmitting = false;
+            _txWatchdog?.Unkeyed();
             _logger.LogInformation("[Voice] TxOff");
             return new DispatchResult(true, "Receive");
         }

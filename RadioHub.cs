@@ -40,6 +40,9 @@ namespace Yaesu_Web_Control.Hubs
         // log says so once rather than every 30 s.
         private static bool _keptForCatClients;
 
+        // Told when browsers come and go, so web/voice TX unkeys when the last one closes.
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
+
         public RadioHub(
             ILogger<RadioHub> logger,
             IHostApplicationLifetime lifetime,
@@ -53,6 +56,7 @@ namespace Yaesu_Web_Control.Hubs
             _accAudio = services.GetService<Services.Sdr.AccAudioService>();
             _audioWaterfall = services.GetService<AudioWaterfallService>();
             _catClients = services.GetService<CatClientPresence>();
+            _txWatchdog = services.GetService<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
             _presence = presence;
             _cwKeying = cwKeying;
             _logger   = logger;
@@ -175,7 +179,8 @@ namespace Yaesu_Web_Control.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            _connections.TryAdd(Context.ConnectionId, 0);
+            if (_connections.TryAdd(Context.ConnectionId, 0))
+                _txWatchdog?.BrowserConnected();
             _presence.Report(true);
             CancelShutdown("browser connected");
 
@@ -211,7 +216,8 @@ namespace Yaesu_Web_Control.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            _connections.TryRemove(Context.ConnectionId, out _);
+            if (_connections.TryRemove(Context.ConnectionId, out _))
+                _txWatchdog?.BrowserDisconnected();
             _spectrumSubsA.TryRemove(Context.ConnectionId, out _);
             _spectrumSubsB.TryRemove(Context.ConnectionId, out _);
             _filterSpectrum.Unsubscribe(Context.ConnectionId);
