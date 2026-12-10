@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-10 - v2.5.7-pre27 (pre-release)
+
+*Safety and security: transmit turns itself off if the page goes away, and WSJT-X packets are taken from this PC only. Everything in v2.5.7-pre26 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Safety and security**
+
+- **Transmit turns itself off.** If you key the radio from a web page and the page closes, the browser crashes or the network drops, YWC drops back to receive within about 10 seconds. A normal TX click stays keyed while the page is open, up to 10 minutes. After 10 minutes keyed, YWC drops back to receive however it was keyed, voice commands included.
+- **WSJT-X packets from this PC only.** YWC now ignores WSJT-X packets sent from other computers on your network. If WSJT-X runs on a different PC, tick **WSJT-X runs on another PC** in **Settings > Application Setup > WSJT-X UDP Settings**, then restart YWC.
+- **Only this PC can change what YWC runs.** The command lines YWC starts for other programs can now be changed only from a browser on the PC running YWC.
+- **The user manual starts with "Your safety comes first"**: a short box on the first page listing what YWC does to keep you and your radio safe.
+
+---
+
 ## 2026-12-09 - v2.5.7-pre26 (pre-release)
 
 *An optional password for the web pages, rigctld for this PC only by default, and the FTDX1200. Everything in v2.5.7-pre25 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
