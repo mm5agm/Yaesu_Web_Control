@@ -73,9 +73,9 @@ public class VoiceEveryViewTests
     [Fact]
     public void Voice_control_binds_mics_that_mount_later()
     {
-        var text = Read("wwwroot/js/ui/voice-control.js");
+        var text = Read("core/js/ui/voice-control.js");
         Assert.Contains("ywc-flex-template-mounted", text);
-        Assert.Contains("window.ywcVoice = { scan: scan }", text);
+        Assert.Contains("window[APP + 'Voice'] = { scan: scan", text);
     }
 
     private static string RepoRoot()

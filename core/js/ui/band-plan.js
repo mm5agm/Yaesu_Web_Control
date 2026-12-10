@@ -1,6 +1,10 @@
-﻿// Band segment data for IARU Region 1, Region 2, Region 3, and Japan.
+// Band segment data for IARU Region 1, Region 2, Region 3, and Japan.
 // Frequencies in Hz. Each entry gives the representative dial frequency and
-// the mode string used by this app (matches CatMessageDispatcher mode names).
+// the mode string used by both apps (YWC's CatMessageDispatcher mode names;
+// IWC's CivRadioController takes the same vocabulary, e.g. 'CW-U', 'DATA-U',
+// 'RTTY-L', 'LSB', 'USB', and maps it to CI-V bytes).
+//
+// Shared by YWC and IWC (core/js/ui); merged 2026-12-10.
 //
 // Region 1 = Europe, Africa, Middle East, Northern Asia (IARU R1 band plan)
 // Region 2 = Americas (IARU R2; USA FCC Part 97 used as primary reference)
@@ -14,7 +18,9 @@
 // RTTY is RTTY-L on every band, not USB-style RTTY-U above 10 MHz. On the
 // FTdx101MP the dial sits on the upper tone in both modes, so RTTY-U hands the
 // radio's decoder amateur RTTY with mark and space swapped and it prints
-// rubbish. Seen in CQ WW RTTY on 20m, 2026-09-26.
+// rubbish. Seen in CQ WW RTTY on 20m, 2026-09-26. On the IC-7300 'RTTY-L' is
+// plain RTTY (CI-V 04) and 'RTTY-U' is RTTY-R (08), so the same rule holds:
+// measured on the bench 2026-09-24, normal RTTY puts space above mark.
 
 export const BAND_PLANS = {
     Region1: {
@@ -351,7 +357,7 @@ BAND_PLANS.USA = BAND_PLANS.Region2;
 // advice.
 //
 // Externalising this data to a JSON file in the install folder is on the
-// roadmap for the next release so corrections can ship without a YWC update.
+// roadmap for the next release so corrections can ship without an app update.
 export const BAND_EDGES = {
     Region1: [
         { name: '160m', lo:   1810000, hi:   2000000 },
@@ -368,6 +374,7 @@ export const BAND_EDGES = {
         { name:   '4m', lo:  70000000, hi:  70500000 },
         { name:   '2m', lo: 144000000, hi: 146000000 },
         { name: '70cm', lo: 430000000, hi: 440000000 },
+        { name: '23cm', lo: 1240000000, hi: 1300000000 },
     ],
     Region2: [
         { name: '160m', lo:   1800000, hi:   2000000 },
@@ -381,9 +388,10 @@ export const BAND_EDGES = {
         { name:  '12m', lo:  24890000, hi:  24990000 },
         { name:  '10m', lo:  28000000, hi:  29700000 },
         { name:   '6m', lo:  50000000, hi:  54000000 },
-        // No 4m allocation in Region 2.
         { name:   '2m', lo: 144000000, hi: 148000000 },
         { name: '70cm', lo: 420000000, hi: 450000000 },
+        { name: '23cm', lo: 1240000000, hi: 1300000000 },
+        // No 4m allocation in Region 2.
     ],
     Region3: [
         { name: '160m', lo:   1800000, hi:   2000000 },
@@ -397,9 +405,10 @@ export const BAND_EDGES = {
         { name:  '12m', lo:  24890000, hi:  24990000 },
         { name:  '10m', lo:  28000000, hi:  29700000 },
         { name:   '6m', lo:  50000000, hi:  54000000 },
-        // No 4m allocation in Region 3.
         { name:   '2m', lo: 144000000, hi: 148000000 },
         { name: '70cm', lo: 430000000, hi: 440000000 },
+        { name: '23cm', lo: 1240000000, hi: 1300000000 },
+        // No 4m allocation in Region 3.
     ],
     Japan: [
         // 160m in Japan is fragmented: CW/narrow 1810–1825 kHz and phone
@@ -418,9 +427,10 @@ export const BAND_EDGES = {
         { name:  '12m', lo:  24890000, hi:  24990000 },
         { name:  '10m', lo:  28000000, hi:  29700000 },
         { name:   '6m', lo:  50000000, hi:  54000000 },
-        // No 4m allocation in Japan.
         { name:   '2m', lo: 144000000, hi: 146000000 },
         { name: '70cm', lo: 430000000, hi: 440000000 },
+        { name: '23cm', lo: 1240000000, hi: 1300000000 },
+        // No 4m allocation in Japan.
     ],
 };
 BAND_EDGES.UK  = BAND_EDGES.Region1;
@@ -448,7 +458,7 @@ BAND_EDGES.USA = BAND_EDGES.Region2;
 // copy's objects would be simpler, but it lets a stale cached copy win on
 // upgrade: `?v=1` is the same URL release after release, so it can come from
 // the browser cache while the versioned URL is fresh.
-const bandPlanCopies = (globalThis.__ywcBandPlanCopies ??= []);
+const bandPlanCopies = (globalThis.__rwcBandPlanCopies ??= []);
 const thisBandPlanCopy = { plans: BAND_PLANS, edges: BAND_EDGES };
 bandPlanCopies.push(thisBandPlanCopy);
 
@@ -468,8 +478,8 @@ function applyBandPlanOverlay(data, copy) {
 }
 
 // A copy evaluated after the fetch has already finished still needs the data.
-if (globalThis.__ywcBandPlanOverlay) {
-    applyBandPlanOverlay(globalThis.__ywcBandPlanOverlay, thisBandPlanCopy);
+if (globalThis.__rwcBandPlanOverlay) {
+    applyBandPlanOverlay(globalThis.__rwcBandPlanOverlay, thisBandPlanCopy);
 }
 
 // ── Nearest band ────────────────────────────────────────────────────────────
@@ -517,7 +527,7 @@ export function nearestBandForHz(hz, edges) {
 // At startup, Index.cshtml calls loadBandPlanFromServer() to overlay updates
 // from /bandplan.default.json (sitting in the install folder). Operators who
 // notice the RSGB / FCC / JARL has tweaked a band plan can drop in an updated
-// JSON file without waiting for a YWC release — restart the app and the new
+// JSON file without waiting for an app release — restart the app and the new
 // data takes effect. The format is documented in the file's _comment field.
 //
 // We mutate BAND_PLANS / BAND_EDGES in place rather than re-exporting so
@@ -534,7 +544,7 @@ export async function loadBandPlanFromServer() {
 
         // Remembered, then applied to every copy of this module the page has
         // loaded -- and to any copy evaluated later. See the note by BAND_EDGES.
-        globalThis.__ywcBandPlanOverlay = data;
+        globalThis.__rwcBandPlanOverlay = data;
         for (const copy of bandPlanCopies) applyBandPlanOverlay(data, copy);
         return true;
     } catch {
@@ -678,6 +688,15 @@ export function modeForHz(hz, region = globalThis.bandPlan) {
     return null;
 }
 
+// Settings > Band Plan > "change mode automatically when tuning", rendered by
+// each app's Razor pages as window.ywcAutoModeChangeOnTune or
+// window.iwcAutoModeChangeOnTune. Compared against false, so a page that does
+// not render it keeps the old behaviour (on).
+function autoModeChangeOff() {
+    return globalThis.ywcAutoModeChangeOnTune === false
+        || globalThis.iwcAutoModeChangeOnTune === false;
+}
+
 /**
  * modeForHz, but obeying the operator's "change mode automatically when
  * tuning from the band plan" setting (Settings > Band Plan). Returns null
@@ -702,7 +721,21 @@ export function modeForHz(hz, region = globalThis.bandPlan) {
 export function autoModeForHz(hz) {
     // Undefined on pages that never render the flag (and in unit tests), so
     // default to on — the behaviour everyone had before this setting existed.
-    if (globalThis.ywcAutoModeChangeOnTune === false) return null;
+    // Each app renders its own name; only one is ever present on a page.
+    if (autoModeChangeOff()) return null;
+
+    // A panel whose whole job is to sit in one mode while the operator tunes
+    // around registers itself in globalThis.radioModeHolds while it is open,
+    // and the band plan stands down for as long as it is there.
+    //
+    // Without this, tuning round a signal with IWC's RTTY tuner open took the
+    // radio out from under it: on 30m the plan says CW for 10.100, so the
+    // click that moved the dial also wrote CW-U, the page's mode guard saw a
+    // mode the tuner is no use in and closed the dialog two seconds later, and
+    // the tuner's own restore then put the pre-tuner mode back. From the bench,
+    // 2026-10-09: "when i change the frequency, the radio reverts to cw and
+    // rtty tune stops". The mode is the panel's until the operator closes it.
+    if (globalThis.radioModeHolds?.size) return null;
     return modeForHz(hz);
 }
 
@@ -731,10 +764,11 @@ export function modeForSpotMode(hz, spotMode) {
 
 /**
  * autoModeForHz for a DX spot click: the spot's own mode when its comment
- * names one, else the band plan. Null when the operator has turned the
- * automatic mode change off.
+ * names one, else the band plan. Null whenever autoModeForHz would be (the
+ * setting is off, or a panel holds the mode).
  */
 export function autoModeForSpot(hz, spotMode) {
-    if (globalThis.ywcAutoModeChangeOnTune === false) return null;
+    if (autoModeChangeOff()) return null;
+    if (globalThis.radioModeHolds?.size) return null;
     return modeForSpotMode(hz, spotMode) ?? modeForHz(hz);
 }

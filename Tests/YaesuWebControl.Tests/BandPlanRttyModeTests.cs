@@ -16,7 +16,7 @@ namespace YaesuWebControl.Tests
     public class BandPlanRttyModeTests
     {
         [Theory]
-        [InlineData("wwwroot/js/ui/band-plan.js",       @"RTTY:\s*\{[^}]*mode:\s*'(?<mode>[^']+)'")]
+        [InlineData("core/js/ui/band-plan.js",       @"RTTY:\s*\{[^}]*mode:\s*'(?<mode>[^']+)'")]
         [InlineData("wwwroot/bandplan.default.json",    @"""RTTY""\s*:\s*\{[^}]*""mode""\s*:\s*""(?<mode>[^""]+)""")]
         public void EveryRttySegmentSelectsRttyL(string relative, string pattern)
         {
