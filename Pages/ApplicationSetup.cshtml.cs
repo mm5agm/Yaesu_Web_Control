@@ -80,6 +80,9 @@ namespace Yaesu_Web_Control.Pages
         public bool WsjtxIntegrationEnabled { get; set; } = true;
 
         [BindProperty]
+        public bool WsjtxOnAnotherPc { get; set; }
+
+        [BindProperty]
         public bool Ft8TilesEnabled { get; set; }
 
         [BindProperty]
@@ -119,6 +122,7 @@ namespace Yaesu_Web_Control.Pages
             WsjtxUdpAddress = settings.WsjtxUdpAddress;
             WsjtxUdpPort = settings.WsjtxUdpPort;
             WsjtxIntegrationEnabled = settings.WsjtxIntegrationEnabled;
+            WsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
             Ft8TilesEnabled = settings.Ft8TilesEnabled;
             Ft8TilesCqLimit = settings.Ft8TilesCqLimit;
         }
@@ -157,6 +161,7 @@ namespace Yaesu_Web_Control.Pages
             settings.WsjtxUdpAddress = WsjtxUdpAddress;
             settings.WsjtxUdpPort = WsjtxUdpPort;
             settings.WsjtxIntegrationEnabled = WsjtxIntegrationEnabled;
+            settings.WsjtxOnAnotherPc = WsjtxOnAnotherPc;
             settings.Ft8TilesEnabled = Ft8TilesEnabled;
             settings.Ft8TilesCqLimit = Math.Clamp(Ft8TilesCqLimit, 0, 99);
 

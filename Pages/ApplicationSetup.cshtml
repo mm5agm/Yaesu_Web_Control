@@ -210,6 +210,18 @@
                 </div>
             </div>
 
+            <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" asp-for="WsjtxOnAnotherPc" id="wsjtxOnAnotherPc" />
+                <label class="form-check-label" for="wsjtxOnAnotherPc">
+                    <strong>WSJT-X runs on another PC</strong>
+                </label>
+                <div class="form-text">
+                    Leave this off when WSJT-X runs on this PC: YWC then ignores WSJT-X packets from anywhere else on
+                    the network, and with UDP Address 127.0.0.1 the port isn't open to the network at all.
+                    Tick it only if WSJT-X runs on a different computer. <strong>Restart YWC after changing.</strong>
+                </div>
+            </div>
+
             <div class="mt-4">
                 <button type="submit" class="btn btn-primary btn-lg">
                     <i class="bi bi-check-lg"></i> Save All Settings
