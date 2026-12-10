@@ -1,6 +1,6 @@
 // Logger buttons: N1MM Logger+, DXLab, HRD Logbook, N3FJP ACL (Rick W2JAZ,
-// 2026-12-10). Home has a button per logger (button[data-logger-app]); the
-// Experimental view lists them in its Apps menu. Both call the same API:
+// 2026-12-10). Home has a button per logger (button[data-logger-app]), the
+// Radio page a lamp key each; the Experimental view lists them in its Apps menu. Both call the same API:
 //   POST /api/apps/{id}/launch   GET /api/apps/{id}/status
 // A logger whose program YWC can't find offers Application Setup instead.
 // The list of loggers lives in Models/LoggerApps.cs.
@@ -29,7 +29,12 @@ function paint(id, name, { running, configured }) {
         : running ? `${name} is running` : `${name} is not running: click to open it`;
 
     const btn = document.querySelector(`button[data-logger-app="${id}"]`);
-    if (btn) {
+    const lamp = btn?.querySelector(".rp-lamp");
+    if (lamp) {
+        // Radio page: a lamp key, like CAT.
+        lamp.className = "rp-lamp" + (running ? " on" : configured ? " bad" : "");
+        btn.title = title;
+    } else if (btn) {
         // Grey (not outline: Home's outline buttons are bigger) = not set up.
         btn.classList.remove("btn-secondary", "btn-success", "btn-danger");
         btn.classList.add(running ? "btn-success" : configured ? "btn-danger" : "btn-secondary");
@@ -112,7 +117,7 @@ export async function launchLoggerApp(id) {
         paint(id, name, { running: true, configured: true });
         if (data.alreadyRunning) {
             const btn = document.querySelector(`button[data-logger-app="${id}"]`);
-            if (btn) {
+            if (btn && !btn.querySelector(".rp-lamp")) {
                 const text = btn.textContent;
                 btn.textContent = `${name} already running`;
                 setTimeout(() => { btn.textContent = text; }, 2000);

@@ -183,7 +183,7 @@ Adjust these to match where you have installed each program. GridTracker and Fld
 
 ### Logger buttons
 
-*New in v2.5.7-pre31, Rick W2JAZ's idea.* Below the five application buttons, **Logger Buttons** has one box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home and an entry in the **Apps** key in the Experimental view. All four are **off** until you tick them.
+*New in v2.5.7-pre31, Rick W2JAZ's idea.* Below the five application buttons, **Logger Buttons** has one box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home, a lamp key in the top row of the [Radio page](radio-panel.md) and an entry in the **Apps** key in the Experimental view. All four are **off** until you tick them.
 
 | Logger | Default command line |
 |--------|----------------------|
@@ -194,7 +194,7 @@ Adjust these to match where you have installed each program. GridTracker and Fld
 
 The DXLab button starts the DXLab Launcher, which opens DXKeeper, Commander and whichever other DXLab programs you set it to start. If DXKeeper is already open, the button brings it to the front.
 
-A logger button is green when the logger is running, red when it isn't, and grey when YWC can't find the program at that command line. Clicking a grey button offers to open Application Setup in a new tab so you can fix the path. The command lines follow the same rules as the five application buttons: they can only be changed in a browser on the PC running YWC, and paths with spaces need double quotes.
+A logger button is green when the logger is running, red when it isn't, and grey when YWC can't find the program at that command line. (On the Radio page the lamp beside the name shows the same: green, red, or dark for not set up.) Clicking a grey button offers to open Application Setup in a new tab so you can fix the path, or untick **Show** to hide it. The command lines follow the same rules as the five application buttons: they can only be changed in a browser on the PC running YWC, and paths with spaces need double quotes.
 
 The buttons only open the logger. Connecting it to the radio and to YWC's spots is set up separately, in **Settings, Programs** (see [Other programs](../how-to/other-programs.md)).
 
