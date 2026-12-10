@@ -108,6 +108,36 @@ public class CommandLinesThisPcOnlyTests : IDisposable
         Assert.False(page.CommandLinesLocked);
     }
 
+    [Fact]
+    public void Restore_puts_the_logger_command_lines_back_too()
+    {
+        var s = new ApplicationSettings();
+        var snap = ExternalAppCommandLines.Take(s);
+        foreach (var app in LoggerApps.All) LoggerApps.SetCommandLine(s, app, Evil);
+
+        Assert.True(ExternalAppCommandLines.Restore(s, snap));
+        foreach (var app in LoggerApps.All)
+            Assert.Equal(app.DefaultCommandLine, LoggerApps.CommandLine(s, app));
+    }
+
+    [Theory]
+    [InlineData("192.168.1.20", null, false)]
+    [InlineData("127.0.0.1", "X-Forwarded-For", false)]
+    [InlineData("127.0.0.1", null, true)]
+    public async Task Logger_command_lines_change_only_from_this_pc(string ip, string? header, bool changes)
+    {
+        var store = new MemorySettings(new ApplicationSettings());
+        var page = Page(store, Ctx(ip, header));
+        page.LoggerCommandLine["n1mm"] = Evil;
+        page.LoggerShow["n1mm"] = true;
+
+        await page.OnPostAsync();
+
+        Assert.Equal(changes ? Evil : LoggerApps.N1mm.DefaultCommandLine, store.Current.N1mmCommandLine);
+        Assert.True(store.Current.ShowN1mmButton); // Show isn't a program path: saved from anywhere
+        Assert.False(store.Current.ShowAclogButton);
+    }
+
     [Theory]
     [InlineData("192.168.1.20", false)]
     [InlineData("127.0.0.1", true)]

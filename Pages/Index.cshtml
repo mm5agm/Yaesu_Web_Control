@@ -409,6 +409,18 @@
                 </button>
             </div>
         }
+        @* Logger buttons (Rick W2JAZ, 2026-12-10): ticked in Application Setup.
+           Clicks and status: /js/apps/logger-apps.js. *@
+        @foreach (var logger in Model.LoggerButtons)
+        {
+            <div class="col-auto">
+                <button id="@(logger.Id)Btn" type="button" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
+                        data-logger-app="@logger.Id" data-logger-name="@logger.Name"
+                        title="Open @logger.Name" aria-label="Open @logger.Name">
+                    @logger.Name
+                </button>
+            </div>
+        }
         <div class="col-auto ms-auto d-flex gap-2 align-items-center">
             <span id="utcClock"
                   class="font-monospace fw-bold px-2"
@@ -2696,6 +2708,7 @@
         import { attachSliderWheel }    from "/js/controls/slider-wheel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import "/js/apps/logger-apps.js?v=@Yaesu_Web_Control.AppVersion.Current";
         // Side-effect import: publishes window.radioFeatureSetup, which the
         // shared CW panel calls if the host app provides it. Loaded before
         // the panels that offer it so the global is there when they render.

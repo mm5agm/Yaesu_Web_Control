@@ -46,6 +46,7 @@
         import { initFreqKeyboard }     from "/js/flexui/app/ui/freq-keyboard.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initMemoriesPanel }   from "/js/flexui/app/ui/memories.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import "/js/apps/logger-apps.js?v=@Yaesu_Web_Control.AppVersion.Current";
         // Side-effect import: publishes window.radioFeatureSetup, which the
         // shared CW panel calls if the host app provides it. Loaded before
         // the panels that offer it so the global is there when they render.
@@ -3095,6 +3096,9 @@
         window.launchLog4om  = launchLog4om;
         window.launchGridtracker = launchGridtracker;
         window.launchFldigi      = launchFldigi;
+        // For the logger items in the Apps menu (/js/apps/logger-apps.js).
+        window.setAppMenuItemStatus = setAppMenuItemStatus;
+        window.flashAppsNotice      = flashAppsNotice;
         window.setMicGain    = setMicGain;
         window.toggleProc    = toggleProc;
         window.setProcLevel  = setProcLevel;

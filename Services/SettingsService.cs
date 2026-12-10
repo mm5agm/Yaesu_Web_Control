@@ -281,6 +281,10 @@ namespace Yaesu_Web_Control.Services
             s.Log4omCommandLine      = AutoQuote(s.Log4omCommandLine);
             s.GridtrackerCommandLine = AutoQuote(s.GridtrackerCommandLine);
             s.FldigiCommandLine      = AutoQuote(s.FldigiCommandLine);
+            s.N1mmCommandLine        = AutoQuote(s.N1mmCommandLine);
+            s.DxlabCommandLine       = AutoQuote(s.DxlabCommandLine);
+            s.HrdLogCommandLine      = AutoQuote(s.HrdLogCommandLine);
+            s.AclogCommandLine       = AutoQuote(s.AclogCommandLine);
         }
 
         private static string AutoQuote(string value)
