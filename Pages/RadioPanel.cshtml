@@ -27,6 +27,8 @@
         <link rel="stylesheet" href="~/css/radio-voice.css" asp-append-version="true" />
     }
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
+    @* Before the panel module: the TX key's POST /api/cat/tx starts the keep-alive. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </head>
 <body class="@(Model.LimitedCat ? (Model.CanSelectRxVfo ? "ywc-limited-cat ywc-vfo-ab" : "ywc-limited-cat") : null)">
