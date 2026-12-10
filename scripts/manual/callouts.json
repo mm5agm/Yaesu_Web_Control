@@ -47,7 +47,7 @@
         },
         {
           "selector": ".rp-keys",
-          "label": "MAIN/SUB, PROC, VOX, TUNE and MONI keys",
+          "label": "MAIN/SUB, PROC, VOX, TUNE, MONI and TX keys",
           "at": "ml",
           "dx": -12
         },
