@@ -108,8 +108,10 @@ if (!createdNew)
 AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+#if WINDOWS
 // Host to put in the URL of the running copy: its bound address when it is a specific IP
-// (a server bound to 192.168.x.x does not answer on localhost).
+// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
+// "already running" box uses it.
 static string LoadConfiguredUrlHost()
 {
     var path = Path.Combine(
@@ -117,6 +119,7 @@ static string LoadConfiguredUrlHost()
         "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
     return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost"; // same fallback as the running copy
 }
+#endif
 
 static bool IsPortInUseException(Exception ex)
 {
