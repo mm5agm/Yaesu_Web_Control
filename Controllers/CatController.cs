@@ -19,6 +19,8 @@ namespace Yaesu_Web_Control.Controllers
         private readonly RadioInitializationService _radioInitService;
         private readonly AudioFilterMapService _audioFilterMap;
         private readonly CatMultiplexerService _multiplexer;
+        // Unkeys web-page TX when its page stops sending keep-alives (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
         private static readonly SemaphoreSlim _requestSemaphore = new(1, 1);
 
         // -- P1=0-Fixed outgoing-command helpers -------------------------------
@@ -307,6 +309,7 @@ namespace Yaesu_Web_Control.Controllers
                     _logger.LogInformation("Turning TX ON...");
                     await _catClient.SendCommandAsync("TX1;", "WebUI", CancellationToken.None);
                     _radioStateService.IsTransmitting = true;
+                    _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.WebPage, DateTimeOffset.UtcNow);
                     _logger.LogInformation("[API] ToggleTransmit completed: transmitting=true");
                     return Ok(new { message = "TX ON", transmitting = true });
                 }
@@ -315,6 +318,7 @@ namespace Yaesu_Web_Control.Controllers
                     _logger.LogInformation("Turning TX OFF...");
                     await _catClient.SendCommandAsync("TX0;", "WebUI", CancellationToken.None);
                     _radioStateService.IsTransmitting = false;
+                    _txWatchdog?.Unkeyed();
                     _logger.LogInformation("[API] ToggleTransmit completed: transmitting=false");
                     return Ok(new { message = "TX OFF", transmitting = false });
                 }
@@ -324,6 +328,18 @@ namespace Yaesu_Web_Control.Controllers
                 _logger.LogError(ex, "Error toggling TX");
                 return StatusCode(500, new { error = "Failed to toggle TX" });
             }
+        }
+
+        /// <summary>
+        /// The page holding web TX on calls this every 2 s (core js/ui/tx-keepalive.js).
+        /// Without it for 8 s the TxWatchdogService sends TX0;. held=false tells the
+        /// page TX is no longer the app's to hold, so it stops calling.
+        /// </summary>
+        [HttpPost("tx/keepalive")]
+        public IActionResult TxKeepAlive()
+        {
+            bool held = _txWatchdog?.KeepAlive(DateTimeOffset.UtcNow) ?? false;
+            return Ok(new { held });
         }
 
         [HttpGet("tx")]
@@ -371,8 +387,10 @@ namespace Yaesu_Web_Control.Controllers
             RadioStatePersistenceService statePersistence,
             RadioInitializationService radioInitService,
             AudioFilterMapService audioFilterMap,
-            CatMultiplexerService multiplexer)
+            CatMultiplexerService multiplexer,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _catClient = catClient;
             _settingsService = settingsService;
             _logger = logger;
