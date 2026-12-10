@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-10 - v2.5.7-pre29 (pre-release)
+
+*Screen readers on the Radio panel and the RTTY Contest page. Everything in v2.5.7-pre28 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Accessibility**
+
+- **Screen readers on the Radio panel.** The Radio panel now works with a screen reader such as NVDA, JAWS or Narrator, as the Classic page already does. Each VFO is read as one item, for example "MAIN, 14.075 megahertz, upper sideband", and the S meter is read too. The dial, clarifier and turnable knobs work from the keyboard: the arrow keys move one step, Page Up and Page Down move ten, and Shift turns the outer ring of a double knob. Keys, band buttons and mode buttons say whether they are on. The screen reader tells you when the frequency changes (once the dial stops), when the mode changes, when the radio goes into transmit and back to receive (not in CW, as on the Classic page), when you select the other receiver, when split goes on or off, and when you tune out of band.
+- **Screen readers on the RTTY Contest page.** The main page reads out the frequency, the mode, transmit, and changes of receiver tab, and its tabs and band keys say whether they are on. Parts you open in their own windows stay quiet, so you don't hear everything twice.
+
+If you use a screen reader, please say on GitHub what works and what doesn't.
+
+---
+
 ## 2026-12-10 - v2.5.7-pre28 (pre-release)
 
 *A TX key on the Radio page. Everything in v2.5.7-pre27 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
