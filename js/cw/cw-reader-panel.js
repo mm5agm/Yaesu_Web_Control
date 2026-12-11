@@ -31,7 +31,7 @@ const MAX_RENDERED = 20000;   // characters kept in the pane
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
 import { renderInto } from './cw-tokens.js';
-import { sendCallToLogger, loggerCallsignEnabled } from '../loggers/logger-callsign.js';
+import { sendCallToLogger, loggerCallsignTargets } from '../loggers/logger-callsign.js';
 
 export class CwReaderPanel {
     constructor() {
@@ -53,7 +53,7 @@ export class CwReaderPanel {
         this._pausedEl = null;
         this._spotFeedOn = false;   // N1MM spot feed or Log4OM callsign is on: callsigns are clickable
         this._n1mmOn = false;       // the host app's N1MM spot feed is on
-        this._log4omOn = false;     // the host app sends clicked calls to Log4OM
+        this._log4omOn = false;     // the host app sends clicked calls to Log4OM or N3FJP
     }
 
     // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -368,14 +368,15 @@ export class CwReaderPanel {
             const r = await fetch('/api/n1mm/spotfeed', { cache: 'no-store' });
             if (r.ok) n1mm = !!(await r.json()).enabled;
         } catch { /* no feed in this app */ }
-        const log4om = await loggerCallsignEnabled();
+        const loggers = await loggerCallsignTargets();
+        const log4om = loggers.length > 0;
         this._n1mmOn = n1mm;
         this._log4omOn = log4om;
         const on = n1mm || log4om;
         this._spotFeedOn = on;
         this._out?.classList.toggle('cwr-spotfeed', on);
         if (this._out) {
-            const to = [n1mm ? 'N1MM Logger+' : null, log4om ? 'Log4OM' : null].filter(Boolean).join(' and ');
+            const to = [n1mm ? 'N1MM Logger+' : null, ...loggers].filter(Boolean).join(' and ');
             this._out.title = on ? `Click a callsign to send it to ${to}` : '';
         }
     }
