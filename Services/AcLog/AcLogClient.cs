@@ -34,6 +34,11 @@ namespace Yaesu_Web_Control.Services.AcLog
     /// listener can't hear it (Rick W2JAZ, 2026-12-08). Logged while N3FJP
     /// is closed, a QSO waits (up to 50) and goes when it connects.
     ///
+    /// The radio's frequency and mode go to N3FJP as SENDRIGPOLL and, unless
+    /// N3FJP says it has its own rig interface, also as CHANGEBM (band and
+    /// mode) and an UPDATE of the frequency box, as SENDRIGPOLL alone fills
+    /// nothing then (Rick W2JAZ, 2026-12-11). Never ENTER, which would log.
+    ///
     /// Frequency only from N3FJP: no mode
     /// setting, no transmit, nothing else. Off by default. Settings are read
     /// every two seconds, so turning it on takes effect without a restart.
@@ -169,6 +174,8 @@ namespace Yaesu_Web_Control.Services.AcLog
             _logger.LogInformation("N3FJP link: connected to {Who}", who);
             int polls = 0, tunes = 0, qsos = 0;
             var recent = new List<(long Hz, DateTime At)>();
+            // N3FJP's RIGRESPONSE: null until it answers, "None" with no rig interface.
+            var rig = new RigState();
             var sendLock = new SemaphoreSlim(1, 1);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             try
@@ -186,7 +193,8 @@ namespace Yaesu_Web_Control.Services.AcLog
                         finally { sendLock.Release(); }
                     }
 
-                    var reading = ReadLoopAsync(stream, who, recent, () => tunes++, cts.Token);
+                    var reading = ReadLoopAsync(stream, who, recent, rig, () => tunes++, cts.Token);
+                    await Send(AcLogProtocol.RigEnabled);
 
                     (long Hz, string Mode) last = (0, "");
                     var lastAt = DateTime.MinValue;
@@ -211,7 +219,15 @@ namespace Yaesu_Web_Control.Services.AcLog
                         var now = DateTime.UtcNow;
                         if (hz > 0 && ((hz, mode) != last || now - lastAt >= Refresh))
                         {
+                            bool changed = (hz, mode) != last;
                             await Send(AcLogProtocol.SendRigPoll(hz, mode));
+                            // No rig interface in N3FJP (or no answer yet): fill its boxes directly.
+                            if (changed && AcLogProtocol.IsNoRig(rig.Name))
+                            {
+                                var bm = AcLogProtocol.ChangeBandMode(hz, mode);
+                                if (bm is not null) await Send(bm);
+                                await Send(AcLogProtocol.UpdateFrequency(hz));
+                            }
                             polls++;
                             lock (recent)
                             {
@@ -243,7 +259,9 @@ namespace Yaesu_Web_Control.Services.AcLog
             }
         }
 
-        private async Task ReadLoopAsync(NetworkStream stream, string who, List<(long Hz, DateTime At)> recent, Action countTune, CancellationToken token)
+        private sealed class RigState { public volatile string? Name; }
+
+        private async Task ReadLoopAsync(NetworkStream stream, string who, List<(long Hz, DateTime At)> recent, RigState rig, Action countTune, CancellationToken token)
         {
             var reader = new AcLogMessageReader();
             var buffer = new byte[4096];
@@ -265,6 +283,14 @@ namespace Yaesu_Web_Control.Services.AcLog
                             if (++tunesLogged <= TunesLogged)
                                 _logger.LogInformation("N3FJP link: {Who} asked for {Mhz} MHz", who, AcLogProtocol.FormatMhz(hz));
                             await _radio.SetFrequencyAsync(hz, token);
+                            continue;
+                        }
+                        if (AcLogProtocol.TryParseRigResponse(message, out var rigName))
+                        {
+                            if (rig.Name != rigName)
+                                _logger.LogInformation("N3FJP link: {Who} rig interface is {Rig}{Note}", who, rigName.Length == 0 ? "(blank)" : rigName,
+                                    AcLogProtocol.IsNoRig(rigName) ? "; YWC fills its band, mode and frequency boxes" : "; YWC sends rig polls only");
+                            rig.Name = rigName;
                             continue;
                         }
                         // Anything else, once per kind, so a tester's log shows what N3FJP sends.
