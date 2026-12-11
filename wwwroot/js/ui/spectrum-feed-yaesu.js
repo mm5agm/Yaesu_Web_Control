@@ -20,6 +20,10 @@ import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
 
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const STATUS_TEXT = {
     streaming: null, connecting: 'SDR connecting…', unconfigured: 'No SDR configured',
     nodll: 'SDR driver not found', disconnected: 'SDR disconnected',
@@ -133,7 +137,7 @@ export function startYaesuSpectrumFeed(cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40);
+        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT);
         for (const v of vfos) pane(v)?.setSpots(list);
     }
     setInterval(publishSpots, 60_000);

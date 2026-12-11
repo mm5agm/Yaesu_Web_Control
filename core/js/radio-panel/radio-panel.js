@@ -28,6 +28,7 @@ import { spectrumSettingsPanel, tidySpectrumSettings } from './spectrum-settings
 import {
     formatFrequency, sMeterFraction, sMeterText, meterGeometry, LOWER_SCALES,
     passbandPercent, passbandCentrePercent, dialPercent, axisLabels, spanText, widthText, knobAngle,
+    layoutSpotLabels, spotLabelRows,
 } from './panel-math.js';
 import { mountPanelWindows } from './panel-windows.js';
 import { freqDigits, wheelDigits } from './freq-digits.js';
@@ -1125,13 +1126,11 @@ export function mountRadioPanel(root, opts = {}) {
         drawPin(pn, f, span);
         pn.spots.textContent = '';
         if (span > 0 && f > 0) {
-            let row = 0;
-            for (const sp of st.spots) {
-                const pos = 50 + (sp.hz - f) / span * 100;
-                if (pos < 2 || pos > 98) continue;
+            const rows = spotLabelRows(pn.spec.clientHeight);
+            for (const { sp, pos, row } of layoutSpotLabels(st.spots, s => 50 + (s.hz - f) / span * 100, pn.spec.clientWidth, rows)) {
                 const el = h('div', 'rp-spot', sp.call);
                 el.style.left = pos + '%';
-                el.style.top = (30 + (row++ % 4) * 28) + 'px';
+                el.style.top = (30 + row * 28) + 'px';
                 pn.spots.append(el);
             }
         }
