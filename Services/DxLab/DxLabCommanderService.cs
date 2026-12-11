@@ -180,8 +180,12 @@ namespace Yaesu_Web_Control.Services.DxLab
             {
                 try
                 {
-                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
+                    // Mode first: the FTdx101 moves the dial by the CW pitch
+                    // when it changes between CW and SSB, so a frequency set
+                    // before the mode ends up 600-odd Hz off (seen on the bench
+                    // 2026-12-11: 14200.000 USB from CW landed on 14199.370).
                     if (mode is not null) await _radio.SetModeAsync(mode, CancellationToken.None);
+                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {

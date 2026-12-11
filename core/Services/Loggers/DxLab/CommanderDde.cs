@@ -80,10 +80,28 @@ namespace RadioWebControl.Core.Services.Loggers.DxLab
             sb.Append(SpotCollectorId.ToString("000", CultureInfo.InvariantCulture)).Append("newentry");
             sb.Append(EncodeField("entrycallsign", clean));
             if (hz > 0) sb.Append(EncodeField("entryfreq", FormatKhz(hz, culture)));
-            var mode = MapMode(appMode);
-            if (mode.Length > 0) sb.Append(EncodeField("entrymode", mode));
+            var mode = AdifMode(appMode);
+            if (mode is not null) sb.Append(EncodeField("entrymode", mode));
             return sb.ToString();
         }
+
+        /// <summary>
+        /// The mode as DXKeeper logs it (ADIF): SSB for USB and LSB, CW for
+        /// both CW sidebands, RTTY for both RTTY shifts, AM, FM. DXKeeper's
+        /// Capture window leaves its mode box empty for a radio mode such as
+        /// USB (bench test 2026-12-11). Null for data modes, because the radio
+        /// can't say whether it's FT8, PSK or something else, and an empty box
+        /// is better than a wrong one.
+        /// </summary>
+        public static string? AdifMode(string? appMode) => MapMode(appMode) switch
+        {
+            "USB" or "LSB" => "SSB",
+            "CW" or "CW-R" => "CW",
+            "RTTY" or "RTTY-R" => "RTTY",
+            "AM" => "AM",
+            "FM" or "WBFM" => "FM",
+            _ => null,
+        };
 
         /// <summary>
         /// kHz with three decimals and no thousands separator, "14025.000".
