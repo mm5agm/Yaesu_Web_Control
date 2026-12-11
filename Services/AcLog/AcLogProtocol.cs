@@ -47,6 +47,17 @@ namespace Yaesu_Web_Control.Services.AcLog
         public static string UpdateFrequency(long hz) =>
             "<CMD><UPDATE><CONTROL>TXTENTRYFREQUENCY</CONTROL><VALUE>" + FormatMhz(hz) + "</VALUE></CMD>\r\n";
 
+        /// <summary>
+        /// Writes a clicked spot's call into the Call box. Follow it with
+        /// <see cref="CallTab"/> so N3FJP looks the call up as if it had been
+        /// typed. Never followed by ENTER, which would log a QSO.
+        /// </summary>
+        public static string UpdateCall(string call) =>
+            "<CMD><UPDATE><CONTROL>TXTENTRYCALL</CONTROL><VALUE>" + call + "</VALUE></CMD>\r\n";
+
+        /// <summary>Tabs out of the Call box, so N3FJP fills in the country, name and so on. The API asks for 5 ms after an ACTION.</summary>
+        public const string CallTab = "<CMD><ACTION><VALUE>CALLTAB</VALUE></CMD>\r\n";
+
         private static readonly (long Lo, long Hi, string Band)[] Bands =
         {
             (135_700, 137_800, "2190"), (472_000, 479_000, "630"),

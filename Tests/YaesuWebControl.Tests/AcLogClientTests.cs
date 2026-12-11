@@ -333,4 +333,65 @@ public sealed class AcLogClientTests
             n3fjp.Stop();
         }
     }
+
+    // ---- A clicked spot's call into N3FJP's Call box (Rick W2JAZ, 2026-12-11) ----
+
+    [Fact]
+    public void A_spot_call_is_an_UPDATE_of_the_Call_box_then_CALLTAB()
+    {
+        Assert.Equal("<CMD><UPDATE><CONTROL>TXTENTRYCALL</CONTROL><VALUE>DL1ABC</VALUE></CMD>\r\n", AcLogProtocol.UpdateCall("DL1ABC"));
+        Assert.Equal("<CMD><ACTION><VALUE>CALLTAB</VALUE></CMD>\r\n", AcLogProtocol.CallTab);
+    }
+
+    [Fact]
+    public void Sending_spot_calls_is_on_by_default() => Assert.True(new ApplicationSettings().AcLogSendSpotCalls);
+
+    [Fact]
+    public void Spot_calls_go_nowhere_when_switched_off()
+    {
+        var settings = new ApplicationSettings { AcLogEnabled = true, AcLogSendSpotCalls = false };
+        using var client = new AcLogClient(new FakeRadio(), new FakeSettings(settings), NullLogger<AcLogClient>.Instance, null);
+        Assert.False(client.SpotCallsWanted);
+        Assert.Null(client.SendSpotCall("DL1ABC"));
+        settings.AcLogSendSpotCalls = true;
+        settings.AcLogEnabled = false;
+        Assert.Null(client.SendSpotCall("DL1ABC"));
+        settings.AcLogEnabled = true;
+        // On, but N3FJP isn't connected (the client isn't running).
+        Assert.False(client.SendSpotCall("DL1ABC"));
+    }
+
+    [Fact]
+    public async Task Puts_a_clicked_spot_call_in_N3FJP_and_never_logs_it()
+    {
+        int port = FreePort();
+        var n3fjp = new TcpListener(IPAddress.Loopback, port);
+        n3fjp.Start();
+        var settings = new ApplicationSettings { AcLogEnabled = true, AcLogHost = "127.0.0.1", AcLogPort = port };
+        using var client = new AcLogClient(new FakeRadio(), new FakeSettings(settings), NullLogger<AcLogClient>.Instance, null);
+        await client.StartAsync(default);
+        try
+        {
+            using var conn = await n3fjp.AcceptTcpClientAsync(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
+            var s = conn.GetStream();
+            var seen = new StringBuilder();
+            await ReadUntil(s, "TXTENTRYFREQUENCY", seen, TimeSpan.FromSeconds(5));
+            await WaitFor(() => client.Status.ConnectedTo is not null, TimeSpan.FromSeconds(2));
+
+            // Two quick clicks: only the second call goes in, after the radio's tune has had time to land.
+            Assert.True(client.SendSpotCall("DL1ABC"));
+            var clicked = DateTime.UtcNow;
+            Assert.True(client.SendSpotCall("OH2XYZ"));
+            var got = await ReadUntil(s, "CALLTAB</VALUE></CMD>", seen, TimeSpan.FromSeconds(5));
+            Assert.True(DateTime.UtcNow - clicked >= AcLogClient.SpotCallDelay - TimeSpan.FromMilliseconds(50));
+            Assert.Contains("<CMD><UPDATE><CONTROL>TXTENTRYCALL</CONTROL><VALUE>OH2XYZ</VALUE></CMD>\r\n<CMD><ACTION><VALUE>CALLTAB</VALUE></CMD>", got);
+            Assert.DoesNotContain("DL1ABC", got);
+            Assert.DoesNotContain("ENTER", got.Replace("TXTENTRY", ""));
+        }
+        finally
+        {
+            await client.StopAsync(default);
+            n3fjp.Stop();
+        }
+    }
 }

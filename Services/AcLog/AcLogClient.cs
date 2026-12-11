@@ -106,6 +106,40 @@ namespace Yaesu_Web_Control.Services.AcLog
                 _logger.LogInformation("N3FJP link: WSJT-X logged {Call}; it goes to N3FJP when YWC connects", call);
         }
 
+        // A clicked spot's call, waiting for the session loop. Only the latest
+        // counts: two quick clicks put the second call in N3FJP.
+        private sealed record SpotCall(string Call, DateTime At);
+        private SpotCall? _spotCall;
+        // The click tunes the radio too; wait for that to reach N3FJP first,
+        // so its band and frequency boxes are right before the lookup.
+        internal static readonly TimeSpan SpotCallDelay = TimeSpan.FromMilliseconds(400);
+        private static readonly TimeSpan SpotCallStale = TimeSpan.FromSeconds(5);
+
+        /// <summary>Is sending clicked spot calls to N3FJP switched on?</summary>
+        public bool SpotCallsWanted
+        {
+            get
+            {
+                try
+                {
+                    var s = _settings.GetCachedSettings();
+                    return s.AcLogEnabled && s.AcLogSendSpotCalls;
+                }
+                catch { return false; }
+            }
+        }
+
+        /// <summary>
+        /// Puts a clicked spot's call (already cleaned) in N3FJP's Call box.
+        /// Null when it's switched off, else whether N3FJP is connected now.
+        /// </summary>
+        public bool? SendSpotCall(string call)
+        {
+            if (!SpotCallsWanted) return null;
+            Volatile.Write(ref _spotCall, new SpotCall(call, DateTime.UtcNow));
+            return _connectedTo is not null;
+        }
+
         /// <summary>For the Settings page: connected to "127.0.0.1:1100", or null and why not.</summary>
         public (string? ConnectedTo, string? LastFailure) Status => (_connectedTo, _lastFailure);
 
@@ -172,7 +206,7 @@ namespace Yaesu_Web_Control.Services.AcLog
             _connectedTo = who;
             _presence?.AcLogConnected();
             _logger.LogInformation("N3FJP link: connected to {Who}", who);
-            int polls = 0, tunes = 0, qsos = 0;
+            int polls = 0, tunes = 0, qsos = 0, calls = 0;
             var recent = new List<(long Hz, DateTime At)>();
             // N3FJP's RIGRESPONSE: null until it answers, "None" with no rig interface.
             var rig = new RigState();
@@ -237,6 +271,19 @@ namespace Yaesu_Web_Control.Services.AcLog
                             last = (hz, mode);
                             lastAt = now;
                         }
+                        if (Volatile.Read(ref _spotCall) is { } spot && now - spot.At >= SpotCallDelay
+                            && ReferenceEquals(Interlocked.CompareExchange(ref _spotCall, null, spot), spot))
+                        {
+                            // One clicked while N3FJP was closed is dropped, not sent minutes later.
+                            if (now - spot.At <= SpotCallStale)
+                            {
+                                await Send(AcLogProtocol.UpdateCall(spot.Call));
+                                await Send(AcLogProtocol.CallTab);
+                                calls++;
+                                _logger.LogInformation("N3FJP link: put the spot's call {Call} in N3FJP's Call box", spot.Call);
+                                await Task.Delay(10, cts.Token);
+                            }
+                        }
                         await Task.WhenAny(reading, Task.Delay(Tick, cts.Token));
                     }
 
@@ -255,7 +302,7 @@ namespace Yaesu_Web_Control.Services.AcLog
             {
                 _connectedTo = null;
                 _presence?.AcLogDisconnected();
-                _logger.LogInformation("N3FJP link: disconnected from {Who} ({Polls} updates sent, {Tunes} tunes from N3FJP, {Qsos} WSJT-X QSOs passed on)", who, polls, tunes, qsos);
+                _logger.LogInformation("N3FJP link: disconnected from {Who} ({Polls} updates sent, {Tunes} tunes from N3FJP, {Qsos} WSJT-X QSOs passed on, {Calls} spot calls)", who, polls, tunes, qsos, calls);
             }
         }
 

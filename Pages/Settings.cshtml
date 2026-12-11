@@ -2334,6 +2334,14 @@
                     Untick it if JTAlert or GridTracker already logs your WSJT-X QSOs to N3FJP, or they'll go in twice.
                 </div>
             </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogSendSpotCalls" />
+                <label class="form-check-label" asp-for="Settings.AcLogSendSpotCalls">Send a clicked spot's call to N3FJP</label>
+                <div class="form-text">
+                    Click a spot anywhere in YWC and its call goes into N3FJP's Call box, which N3FJP then looks up.
+                    The radio tunes to the spot, and N3FJP follows the radio for band, mode and frequency. Nothing is logged until you log it in N3FJP.
+                </div>
+            </div>
             <div class="mb-3">
                 <label asp-for="Settings.AcLogHost" class="form-label">N3FJP's address</label>
                 <input asp-for="Settings.AcLogHost" class="form-control" style="max-width: 16em" />
