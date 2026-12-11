@@ -62,6 +62,7 @@ import { turnable } from '../radio-panel/turnable.js';
 import { PopoutHost, popoutPlace, setPopoutPlace } from '../popout/popout.js';
 import { initFlexLayoutsAdmin } from '../flex/flex-layouts-admin.js';
 import { pipDock, pipSupported } from './pip-dock.js';
+import { liveRegion, announceInto, createRadioAnnouncer, spokenFrequency, spokenMode } from '../ui/sr-announce.js';
 
 const store = {
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
@@ -396,6 +397,19 @@ export function mountContestView(root, opts) {
     const isMain = !part;
 
     root.classList.add('rp-page', 'rc-page');
+    // Screen readers: the main page speaks frequency (once the dial stops),
+    // mode, TX/RX and the receiver picked; a part in its own window stays
+    // quiet so nothing is said twice.
+    let sr = null;
+    if (isMain) {
+        const polite = liveRegion(root), urgent = liveRegion(root, { assertive: true });
+        sr = createRadioAnnouncer({
+            say: t => announceInto(polite, t),
+            urgent: t => announceInto(urgent, t),
+            names: opts.receivers.length > 1
+                ? Object.fromEntries(opts.receivers.map(r => [r.id, r.name || r.tab])) : {},
+        });
+    }
     const top = h('div', 'rc-top');
     if (isMain) top.append(h('span', 'rc-title', 'RTTY CONTEST'));
     const version = isMain ? appVersion() : '';
@@ -445,6 +459,7 @@ export function mountContestView(root, opts) {
         const fill = h('div', 'rc-fill');
         const bar = h('div', 'rc-bar');
         bar.append(fill);
+        bar.setAttribute('aria-hidden', 'true');
         const val = h('span', 'rc-val', '');
         el.append(h('span', null, m.label), bar, val);
         meterRow.append(el);
@@ -1066,6 +1081,8 @@ export function mountContestView(root, opts) {
         const f = formatFrequency(s.hz);
         if (s.hz > 0) { freqDigits(freqBig, f.big, 1000); freqDigits(freqSmall, f.small, 1); }
         else { freqBig.textContent = '-.---'; freqSmall.textContent = '.---'; }
+        freqBtn.setAttribute('aria-label', 'Frequency ' + (spokenFrequency(s.hz) || 'not known yet')
+            + (s.mode ? ', ' + spokenMode(s.mode) : '') + '. Press to type a new one');
         if (!modeSel) { modeChip.textContent = s.mode || '-'; return; }
         const known = opts.modes.some(m => m.id === s.mode);
         modeOther.textContent = s.mode || '-';
@@ -1335,7 +1352,11 @@ export function mountContestView(root, opts) {
         if (!ids.includes(id) || hiddenRx.has(id)) id = ids[0];
         receiver = id;
         store.set(own + 'receiver', id);
-        for (const [k, el] of Object.entries(tabEls)) el.classList.toggle('on', k === id);
+        for (const [k, el] of Object.entries(tabEls)) {
+            el.classList.toggle('on', k === id);
+            el.setAttribute('aria-pressed', String(k === id));
+        }
+        sr?.selected(id);
         for (const [k, el] of Object.entries(holders)) el.hidden = k !== id;
         drawStrip();
         drawScope();
@@ -1645,11 +1666,13 @@ export function mountContestView(root, opts) {
             if (!shown[id]) return;
             shown[id].hz = Number(hz) || 0;
             if (id === receiver) { drawStrip(); markMemories(); }
+            sr?.frequency(id, shown[id].hz);
         },
         setMode(id, mode) {
             if (!shown[id]) return;
             shown[id].mode = mode ?? '';
             if (id === receiver) drawStrip();
+            sr?.mode(id, shown[id].mode);
         },
         /** e.g. setTones(1415, 170) shows "MARK 1415 / 170". */
         setTones(markHz, shiftHz) {
@@ -1686,11 +1709,15 @@ export function mountContestView(root, opts) {
         },
         /** Light the band key a receiver is on; null lights none. */
         setBand(rowId, bandId) {
-            for (const [b, k] of Object.entries(bandKeys[rowId] ?? {})) k.classList.toggle('on', b === bandId);
+            for (const [b, k] of Object.entries(bandKeys[rowId] ?? {})) {
+                k.classList.toggle('on', b === bandId);
+                k.setAttribute('aria-pressed', String(b === bandId));
+            }
         },
         setTx(on) {
             txChip.textContent = on ? 'TX' : 'RX';
             txChip.classList.toggle('tx', !!on);
+            sr?.tx(!!on, shown[receiver]?.mode);
         },
         get showSpots() { return showSpots; },
         /** The wheel step the operator picked, in Hz. */
