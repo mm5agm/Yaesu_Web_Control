@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+## 2026-12-11 - v2.5.7-pre31 (pre-release)
+
+*Buttons that open your logger, and fixes for N3FJP and the Radio page's spots. Everything in v2.5.7-pre30 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Logger buttons** *(Rick W2JAZ's idea)*
+
+- **Open your logger from YWC.** In **Application Setup**, **Logger Buttons** has a box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home, a lamp key in the top row of the Radio page, and an entry in the Experimental view's **Apps** key. A button is green when the logger is running, red when it isn't, and grey when YWC can't find it at the command line given. All four are off until you tick them. See **Reference > Settings > Logger buttons** in the manual.
+- Clicking a grey button opens a dialog that takes you to Application Setup to fix the path, or hides the button. It replaces the browser's own pop-up.
+
+**Fixes**
+
+- **N3FJP Amateur Contact Log now shows the frequency and mode.** YWC was telling ACL about the radio in a way ACL only acts on when its own rig interface is on. Beside YWC that interface is off, because YWC holds the radio's COM port. YWC now asks ACL whether it has a rig interface. If it hasn't, YWC sets ACL's band, mode and frequency boxes directly. YWC never presses Enter in ACL, so nothing gets logged by mistake. The log says which way YWC is talking to ACL. (Rick W2JAZ)
+- **Spot callsigns on the Radio page.** The Radio page kept only the 40 newest spots from all bands, so on a busy cluster a spot on your band could drop off within minutes while the Classic page still showed it. The Radio page now keeps 500, as Classic does. Spots close together used to be drawn over each other; now each callsign goes in the first row where it fits, with up to 8 rows on a tall spectrum. The spectrum pop-out works the same way. (Rick W2JAZ)
+
+If you use N3FJP, please say on GitHub whether the band, mode and frequency now follow the radio.
+
+---
+
 ## 2026-12-10 - v2.5.7-pre30 (pre-release)
 
 *A new numbered picture of the Radio panel in the manual. Everything in v2.5.7-pre29 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
