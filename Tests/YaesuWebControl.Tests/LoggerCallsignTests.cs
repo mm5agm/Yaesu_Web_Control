@@ -100,6 +100,33 @@ public class LoggerCallsignTests
         Assert.IsType<OkObjectResult>(await controller.Callsign(new LoggersController.CallRequest("DL1ABC"), default));
     }
 
+    [Fact]
+    public async Task N3FJP_alone_takes_the_call_and_says_when_it_is_not_connected()
+    {
+        var s = new ApplicationSettings { AcLogEnabled = true, AcLogSendSpotCalls = true };
+        var settings = new FakeSettings(s);
+        using var acl = new Yaesu_Web_Control.Services.AcLog.AcLogClient(new NoRadio(), settings,
+            NullLogger<Yaesu_Web_Control.Services.AcLog.AcLogClient>.Instance, null);
+        var service = new LoggerCallsignService(settings, NullLogger<LoggerCallsignService>.Instance, acl);
+
+        Assert.True(service.AcLogEnabled);
+        Assert.False(service.Log4omEnabled);
+        var r = await service.SendCallsignAsync("dl1abc");
+        Assert.False(r.Sent);
+        Assert.Equal("N3FJP isn't connected", r.Message);
+
+        s.AcLogSendSpotCalls = false;
+        Assert.False(service.AcLogEnabled);
+        Assert.False((await service.SendCallsignAsync("DL1ABC")).Sent);
+    }
+
+    private sealed class NoRadio : Yaesu_Web_Control.Services.AcLog.IAcLogRadio
+    {
+        public long FrequencyA => 0;
+        public string ModeA => "";
+        public Task<bool> SetFrequencyAsync(long hz, CancellationToken ct) => Task.FromResult(false);
+    }
+
     private static LoggerCallsignService Service(ApplicationSettings s) =>
         new(new FakeSettings(s), NullLogger<LoggerCallsignService>.Instance);
 

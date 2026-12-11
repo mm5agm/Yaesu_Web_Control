@@ -348,6 +348,7 @@ namespace Yaesu_Web_Control.Pages
                 current.AcLogHost                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
                 current.AcLogPort                 = Yaesu_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
                 current.AcLogSendWsjtxQsos        = Settings.AcLogSendWsjtxQsos;
+                current.AcLogSendSpotCalls        = Settings.AcLogSendSpotCalls;
                 current.DxKeeperEnabled           = Settings.DxKeeperEnabled;
                 current.DxKeeperHost              = Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient.CleanHost(Settings.DxKeeperHost);
                 current.DxKeeperPort              = Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient.ClampPort(Settings.DxKeeperPort);

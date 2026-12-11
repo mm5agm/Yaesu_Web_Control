@@ -1,39 +1,63 @@
 using RadioWebControl.Core.Services.Loggers;
+using Yaesu_Web_Control.Models;
+using Yaesu_Web_Control.Services.AcLog;
 
 namespace Yaesu_Web_Control.Services.Loggers
 {
     /// <summary>
     /// Sends a clicked spot's call to Log4OM's callsign box (Rick W2JAZ,
     /// 2026-12-06), through Log4OM's UDP Remote Control interface (core
-    /// Log4omRemoteControl). The pages call it through
+    /// Log4omRemoteControl), and to N3FJP's Call box through the N3FJP link
+    /// (AcLogClient, 2026-12-11). The pages call it through
     /// POST api/loggers/callsign whenever a spot is clicked; it does nothing
-    /// unless Settings, Log4OM, is switched on. Never touches the radio:
-    /// Log4OM follows the radio's frequency and mode through rigctld.
+    /// unless one of them is switched on in Settings. Never touches the radio:
+    /// the loggers follow the radio's frequency and mode themselves.
     /// </summary>
     public sealed class LoggerCallsignService
     {
         private readonly ISettingsService _settings;
         private readonly ILogger<LoggerCallsignService> _logger;
         private readonly Log4omClient _client;
+        private readonly AcLogClient? _acLog;
 
-        public LoggerCallsignService(ISettingsService settings, ILogger<LoggerCallsignService> logger, Log4omClient? client = null)
+        public LoggerCallsignService(ISettingsService settings, ILogger<LoggerCallsignService> logger, AcLogClient? acLog = null, Log4omClient? client = null)
         {
             _settings = settings;
             _logger = logger;
+            _acLog = acLog;
             _client = client ?? new Log4omClient();
         }
 
         public bool Log4omEnabled => _settings.GetCachedSettings().Log4omCallsignEnabled;
+        public bool AcLogEnabled => _acLog?.SpotCallsWanted ?? false;
 
         public record Result(bool Sent, string Message);
 
-        /// <summary>Sends the call to Log4OM when that's switched on.</summary>
+        /// <summary>Sends the call to Log4OM and N3FJP, whichever are switched on.</summary>
         public async Task<Result> SendCallsignAsync(string? call, CancellationToken ct = default)
         {
             var s = _settings.GetCachedSettings();
-            if (!s.Log4omCallsignEnabled) return new Result(false, "Sending calls to Log4OM is off (Settings, Log4OM)");
+            bool acl = AcLogEnabled;
+            if (!s.Log4omCallsignEnabled && !acl) return new Result(false, "Sending calls to a logger is off (Settings, Log4OM or N3FJP)");
             var clean = Log4omRemoteControl.CleanCallsign(call);
             if (clean is null) return new Result(false, "That doesn't look like a callsign");
+            Result? aclResult = null;
+            if (acl)
+            {
+                aclResult = _acLog!.SendSpotCall(clean) switch
+                {
+                    true => new Result(true, $"Sent {clean} to N3FJP"),
+                    false => new Result(false, "N3FJP isn't connected"),
+                    null => null
+                };
+            }
+            if (!s.Log4omCallsignEnabled) return aclResult ?? new Result(false, "Sending calls to N3FJP is off");
+            var log4om = await SendToLog4omAsync(s, clean, ct);
+            return aclResult is null ? log4om : new Result(log4om.Sent || aclResult.Sent, log4om.Message + "; " + aclResult.Message);
+        }
+
+        private async Task<Result> SendToLog4omAsync(ApplicationSettings s, string clean, CancellationToken ct)
+        {
             var host = Log4omRemoteControl.CleanHost(s.Log4omHost);
             var port = Log4omRemoteControl.ClampPort(s.Log4omPort);
             var outcome = await _client.SetCallsignAsync(host, port, clean, Log4omClient.DefaultWait, ct);

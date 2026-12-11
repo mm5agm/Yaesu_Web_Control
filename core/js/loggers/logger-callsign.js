@@ -1,8 +1,9 @@
-// Sends a clicked spot's callsign to the logger (Log4OM's callsign box), so
+// Sends a clicked spot's callsign to the logger (Log4OM's callsign box,
+// N3FJP's Call box where the app has an N3FJP link), so
 // the operator doesn't have to type it. The app's POST /api/loggers/callsign
 // does the sending and knows whether it's switched on; when it's off the
 // answer is { sent: false } and nothing happens. Frequency and mode are not
-// sent here: the logger follows the radio through rigctld.
+// sent here: the logger follows the radio itself.
 //
 // Fire and forget: a click never waits for the logger, and a logger that
 // isn't running never shows the operator an error from a spot click.
@@ -30,14 +31,23 @@ export function sendCallToLogger(call) {
         .catch(() => null);
 }
 
-/** Is sending the callsign to Log4OM switched on? For pages that only act on clicks when a logger wants them. */
-export async function loggerCallsignEnabled() {
+/**
+ * Which loggers take a clicked call ("Log4OM", "N3FJP"); empty when none.
+ * Apps whose answer has no "loggers" list (Log4OM only) still work.
+ */
+export async function loggerCallsignTargets() {
     try {
         const r = await fetch('/api/loggers/callsign', { cache: 'no-store' });
-        if (!r.ok) return false;
+        if (!r.ok) return [];
         const body = await r.json();
-        return !!body.log4om;
+        if (Array.isArray(body.loggers)) return body.loggers.map(String);
+        return body.log4om ? ['Log4OM'] : [];
     } catch {
-        return false;
+        return [];
     }
+}
+
+/** Is sending the callsign to a logger switched on? For pages that only act on clicks when a logger wants them. */
+export async function loggerCallsignEnabled() {
+    return (await loggerCallsignTargets()).length > 0;
 }
