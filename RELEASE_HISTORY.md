@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-11 - v2.5.7-pre32 (pre-release)
+
+*DXKeeper and SpotCollector follow the radio, and a clicked spot fills in DXKeeper and N3FJP. Everything in v2.5.7-pre31 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**DXLab** *(Rick W2JAZ's idea)*
+
+- **DXKeeper and SpotCollector follow the radio.** They get the radio's frequency and mode from DXLab Commander, which needs the radio's COM port, and YWC already has it. YWC can now stand in for Commander, so DXKeeper's Capture window fills in the frequency and mode, and clicking a spot in SpotCollector tunes the radio. Off unless you turn on **Stand in for DXLab Commander** in **Settings, DXLab DXKeeper**. Don't start the real Commander at the same time: untick it in the DXLab Launcher. Windows only. Frequency and mode only: anything DXLab sends that would transmit is refused and written to the log. Tested here with DXKeeper 18.7.7 and SpotCollector 10.4.3. See **How-to > DXKeeper** in the manual.
+- **A clicked spot goes into DXKeeper's Capture window**, with the callsign, frequency and mode, the way SpotCollector does it. Untick **Send a clicked spot's call to DXKeeper** if you don't want it.
+
+**N3FJP**
+
+- **A clicked spot's call goes into N3FJP's Call box**, and N3FJP looks it up. YWC never presses Enter in N3FJP, so nothing gets logged by mistake. Untick **Send a clicked spot's call to N3FJP** in **Settings, N3FJP Amateur Contact Log** if you don't want it.
+
+If you use DXLab or N3FJP, please say on GitHub how it goes, and send the log from the **Diagnostics** page if something doesn't work.
+
 ## 2026-12-11 - v2.5.7-pre31 (pre-release)
 
 *Buttons that open your logger, and fixes for N3FJP and the Radio page's spots. Everything in v2.5.7-pre30 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
