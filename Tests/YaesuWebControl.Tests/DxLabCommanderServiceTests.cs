@@ -95,6 +95,32 @@ public class DxLabCommanderServiceTests
         }
     }
 
+    [Fact]
+    public void ASpotCall_TakesTheRadiosFrequencyAndMode()
+    {
+        // On the bench DXKeeper filled no mode when it got the call alone.
+        var s = new ApplicationSettings { DxLabCommanderEnabled = true };
+        var service = new DxLabCommanderService(new StillRadio(), new FakeSettings(s), NullLogger<DxLabCommanderService>.Instance);
+        var radio = service.SafeSnapshot();
+        Assert.Equal(
+            "004newentry<entrycallsign:5>W2JAZ<entryfreq:9>14025.000<entrymode:2>CW",
+            CommanderDde.NewEntryCommand("W2JAZ", radio.RxHz, radio.Mode));
+    }
+
+    [Fact]
+    public void ARadioThatThrows_StillLetsTheCallGo()
+    {
+        var s = new ApplicationSettings { DxLabCommanderEnabled = true };
+        var service = new DxLabCommanderService(new ThrowingRadio(), new FakeSettings(s), NullLogger<DxLabCommanderService>.Instance);
+        Assert.Equal(CommanderSnapshot.Empty, service.SafeSnapshot());
+    }
+
+    private sealed class ThrowingRadio : ICommanderRadio
+    {
+        public CommanderSnapshot Snapshot() => throw new InvalidOperationException("radio gone");
+        public void RequestTune(long hz, string? appMode) => throw new InvalidOperationException("no tuning in this test");
+    }
+
     private sealed class StillRadio : ICommanderRadio
     {
         public CommanderSnapshot Snapshot() => new(14_025_000, 0, false, "CW-U", "FTdx101MP", false, DateTime.UtcNow);
