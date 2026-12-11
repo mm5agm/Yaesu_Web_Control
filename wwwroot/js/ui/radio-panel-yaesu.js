@@ -64,6 +64,10 @@ const WINDOW_MODE = { cw: { mode: 'CW-U', is: /^CW/ }, rtty: { mode: 'RTTY-L', i
 const STEPS_HZ = [10, 50, 100, 500, 1000, 5000, 10000];
 const STEP_KEY = 'ywc.radioPanel.stepHz';
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const WSJTX_POLL_MS = 3000;
 const TX_BEEP_MS = 3000;
 
@@ -1027,7 +1031,7 @@ export function startYaesuRadioPanel(root, cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40));
+        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT));
     }
     setInterval(publishSpots, 60_000);
 

@@ -15,7 +15,7 @@
 // pointer naming the frequency a click would send.
 
 import { SpectrumView } from './spectrum-view.js';
-import { axisLabels, dialPercent, formatFrequency, holdView, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt } from './panel-math.js';
+import { axisLabels, dialPercent, formatFrequency, holdView, layoutSpotLabels, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt, spotLabelRows } from './panel-math.js';
 import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 function h(tag, cls, text) {
@@ -378,13 +378,12 @@ export class SpectrumPane {
         const s = this._st;
         this._spots.textContent = '';
         if (!s.showSpots || !(s.spanHz > 0) || !(s.hz > 0)) return;
-        let row = 0;
-        for (const sp of s.spots) {
-            const pos = 50 + (sp.hz - s.hz - s.view) / s.spanHz * 100;
-            if (pos < 2 || pos > 98) continue;
+        const box = this._spots.parentElement;
+        const rows = spotLabelRows(box?.clientHeight ?? 0);
+        for (const { sp, pos, row } of layoutSpotLabels(s.spots, p => 50 + (p.hz - s.hz - s.view) / s.spanHz * 100, box?.clientWidth ?? 0, rows)) {
             const el = h('div', 'rp-spot', sp.call);
             el.style.left = pos + '%';
-            el.style.top = (30 + (row++ % 4) * 28) + 'px';
+            el.style.top = (30 + row * 28) + 'px';
             this._spots.append(el);
         }
     }
