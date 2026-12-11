@@ -66,6 +66,42 @@ public sealed class AcLogClientTests
     public void Modes_map_to_N3FJP_names(string ywc, string n3fjp) => Assert.Equal(n3fjp, AcLogProtocol.MapMode(ywc));
 
     [Fact]
+    public void With_no_rig_interface_band_mode_and_frequency_box_are_set()
+    {
+        Assert.Equal("<CMD><CHANGEBM><BAND>20</BAND><MODE>CW</MODE></CMD>\r\n", AcLogProtocol.ChangeBandMode(14_040_000, "CW-U"));
+        Assert.Equal("<CMD><CHANGEBM><BAND>40</BAND><MODE>LSB</MODE></CMD>\r\n", AcLogProtocol.ChangeBandMode(7_150_000, "LSB"));
+        Assert.Null(AcLogProtocol.ChangeBandMode(9_000_000, "AM"));
+        Assert.Equal("<CMD><UPDATE><CONTROL>TXTENTRYFREQUENCY</CONTROL><VALUE>14.040000</VALUE></CMD>\r\n",
+            AcLogProtocol.UpdateFrequency(14_040_000));
+        Assert.Equal("<CMD><RIGENABLED></CMD>\r\n", AcLogProtocol.RigEnabled);
+    }
+
+    [Theory]
+    [InlineData(1_840_000L, "160")]
+    [InlineData(3_573_000L, "80")]
+    [InlineData(5_357_000L, "60")]
+    [InlineData(10_136_000L, "30")]
+    [InlineData(18_100_000L, "17")]
+    [InlineData(21_074_000L, "15")]
+    [InlineData(24_915_000L, "12")]
+    [InlineData(28_074_000L, "10")]
+    [InlineData(50_313_000L, "6")]
+    [InlineData(144_174_000L, "2")]
+    [InlineData(432_100_000L, "70CM")]
+    public void Bands_follow_the_frequency(long hz, string band) => Assert.Equal(band, AcLogProtocol.BandOf(hz));
+
+    [Fact]
+    public void Rig_response_says_whether_N3FJP_has_a_rig()
+    {
+        Assert.True(AcLogProtocol.TryParseRigResponse("<CMD><RIGRESPONSE><RIG>None</RIG></CMD>", out var none));
+        Assert.True(AcLogProtocol.IsNoRig(none));
+        Assert.True(AcLogProtocol.TryParseRigResponse("<CMD><RIGRESPONSE><RIG>Icom</RIG></CMD>", out var icom));
+        Assert.False(AcLogProtocol.IsNoRig(icom));
+        Assert.True(AcLogProtocol.IsNoRig(null));
+        Assert.False(AcLogProtocol.TryParseRigResponse("<CMD><CHANGEFREQ><VALUE>7.0</VALUE></CMD>", out _));
+    }
+
+    [Fact]
     public void Change_freq_parses_to_hertz()
     {
         Assert.True(AcLogProtocol.TryParseChangeFreq("<CMD><CHANGEFREQ><VALUE>21.446</VALUE></CMD>", out var hz));
@@ -165,9 +201,13 @@ public sealed class AcLogClientTests
             var s = conn.GetStream();
             var seen = new StringBuilder();
 
-            // The radio as it is, straight away.
-            Assert.Contains("<CMD><SENDRIGPOLL><FREQ>14.074000</FREQ><MODE>DIG</MODE></CMD>",
-                await ReadUntil(s, "</CMD>", seen, TimeSpan.FromSeconds(5)));
+            // Asks about N3FJP's rig interface, then the radio as it is, straight away;
+            // with no answer yet, N3FJP's band, mode and frequency boxes are filled too.
+            var first = await ReadUntil(s, "TXTENTRYFREQUENCY</CONTROL><VALUE>14.074000</VALUE></CMD>", seen, TimeSpan.FromSeconds(5));
+            Assert.StartsWith("<CMD><RIGENABLED></CMD>\r\n", first);
+            Assert.Contains("<CMD><SENDRIGPOLL><FREQ>14.074000</FREQ><MODE>DIG</MODE></CMD>", first);
+            Assert.Contains("<CMD><CHANGEBM><BAND>20</BAND><MODE>DIG</MODE></CMD>", first);
+            Assert.DoesNotContain("ENTER", first.Replace("TXTENTRY", ""));
             await WaitFor(() => presence.AcLog == 1, TimeSpan.FromSeconds(2));
             Assert.Equal(1, presence.AcLog);
             Assert.StartsWith("127.0.0.1:", client.Status.ConnectedTo);
@@ -184,6 +224,18 @@ public sealed class AcLogClientTests
             radio.ModeA = "CW-U";
             Assert.Contains("<FREQ>3.573000</FREQ><MODE>CW</MODE>",
                 await ReadUntil(s, "<FREQ>3.573000</FREQ>", seen, TimeSpan.FromSeconds(5)));
+            Assert.Contains("<CMD><CHANGEBM><BAND>80</BAND><MODE>CW</MODE></CMD>",
+                await ReadUntil(s, "<VALUE>3.573000</VALUE>", seen, TimeSpan.FromSeconds(5)));
+
+            // N3FJP has its own rig interface: rig polls only.
+            await s.WriteAsync(Encoding.ASCII.GetBytes("<CMD><RIGRESPONSE><RIG>Icom</RIG></CMD>\r\n"));
+            await Task.Delay(300);
+            radio.FrequencyA = 7_030_000;
+            var after = await ReadUntil(s, "<FREQ>7.030000</FREQ>", seen, TimeSpan.FromSeconds(5));
+            await Task.Delay(400);
+            after = seen.ToString();
+            Assert.DoesNotContain("<BAND>40</BAND>", after);
+            Assert.DoesNotContain("<VALUE>7.030000</VALUE>", after);
 
             // Turned off: YWC hangs up.
             settings.AcLogEnabled = false;

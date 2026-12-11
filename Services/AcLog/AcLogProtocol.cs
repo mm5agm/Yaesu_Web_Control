@@ -13,6 +13,12 @@ namespace Yaesu_Web_Control.Services.AcLog
     /// YWC sends SENDRIGPOLL ("our software will behave just as if it was
     /// doing the polling"), and N3FJP sends CHANGEFREQ back when the user
     /// clicks a DX spot or types a frequency, once it has had a SENDRIGPOLL.
+    ///
+    /// SENDRIGPOLL only fills N3FJP's boxes when N3FJP's own rig interface
+    /// is on, and beside YWC it's usually off (Rick W2JAZ, 2026-12-11: no
+    /// frequency or mode in CW). So YWC asks RIGENABLED and, unless N3FJP
+    /// names a rig, also sets band and mode with CHANGEBM and writes the
+    /// frequency box with UPDATE, as the API says for that case.
     /// </summary>
     public static class AcLogProtocol
     {
@@ -21,6 +27,56 @@ namespace Yaesu_Web_Control.Services.AcLog
         /// <summary>"&lt;CMD&gt;&lt;SENDRIGPOLL&gt;&lt;FREQ&gt;14.074000&lt;/FREQ&gt;&lt;MODE&gt;DIG&lt;/MODE&gt;&lt;/CMD&gt;" + CR LF.</summary>
         public static string SendRigPoll(long hz, string ywcMode) =>
             "<CMD><SENDRIGPOLL><FREQ>" + FormatMhz(hz) + "</FREQ><MODE>" + MapMode(ywcMode) + "</MODE></CMD>\r\n";
+
+        /// <summary>"&lt;CMD&gt;&lt;RIGENABLED&gt;&lt;/CMD&gt;": N3FJP answers RIGRESPONSE with its rig interface, or None.</summary>
+        public const string RigEnabled = "<CMD><RIGENABLED></CMD>\r\n";
+
+        /// <summary>
+        /// CHANGEBM: sets N3FJP's band and mode boxes. The API says it works
+        /// only when N3FJP's own rig interface is off, which is the usual
+        /// case beside YWC, as YWC holds the radio's COM port. Null for a
+        /// frequency outside N3FJP's bands.
+        /// </summary>
+        public static string? ChangeBandMode(long hz, string ywcMode)
+        {
+            var band = BandOf(hz);
+            return band is null ? null : "<CMD><CHANGEBM><BAND>" + band + "</BAND><MODE>" + MapMode(ywcMode) + "</MODE></CMD>\r\n";
+        }
+
+        /// <summary>Writes the frequency box (MHz). Never followed by ENTER, which would log a QSO.</summary>
+        public static string UpdateFrequency(long hz) =>
+            "<CMD><UPDATE><CONTROL>TXTENTRYFREQUENCY</CONTROL><VALUE>" + FormatMhz(hz) + "</VALUE></CMD>\r\n";
+
+        private static readonly (long Lo, long Hi, string Band)[] Bands =
+        {
+            (135_700, 137_800, "2190"), (472_000, 479_000, "630"),
+            (1_800_000, 2_000_000, "160"), (3_500_000, 4_000_000, "80"), (5_250_000, 5_450_000, "60"),
+            (7_000_000, 7_300_000, "40"), (10_100_000, 10_150_000, "30"), (14_000_000, 14_350_000, "20"),
+            (18_068_000, 18_168_000, "17"), (21_000_000, 21_450_000, "15"), (24_890_000, 24_990_000, "12"),
+            (28_000_000, 29_700_000, "10"), (50_000_000, 54_000_000, "6"), (70_000_000, 71_000_000, "4"),
+            (144_000_000, 148_000_000, "2"), (222_000_000, 225_000_000, "1.25"), (420_000_000, 450_000_000, "70CM"),
+        };
+
+        /// <summary>The amateur band N3FJP names for a frequency ("20", "6", "70CM"), or null.</summary>
+        public static string? BandOf(long hz)
+        {
+            foreach (var b in Bands)
+                if (hz >= b.Lo && hz <= b.Hi) return b.Band;
+            return null;
+        }
+
+        /// <summary>A RIGRESPONSE: the rig N3FJP's own interface uses ("None" when it's off).</summary>
+        public static bool TryParseRigResponse(string message, out string rig)
+        {
+            rig = "";
+            if (MessageId(message) != "RIGRESPONSE") return false;
+            rig = Tag(message, "RIG") ?? "";
+            return true;
+        }
+
+        /// <summary>True when a RIGRESPONSE says N3FJP has no rig interface of its own.</summary>
+        public static bool IsNoRig(string? rig) =>
+            string.IsNullOrWhiteSpace(rig) || rig.Trim().Equals("NONE", StringComparison.OrdinalIgnoreCase);
 
         public static string FormatMhz(long hz) => (hz / 1_000_000m).ToString("0.000000", CultureInfo.InvariantCulture);
 
