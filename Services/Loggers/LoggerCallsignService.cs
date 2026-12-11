@@ -1,6 +1,7 @@
 using RadioWebControl.Core.Services.Loggers;
 using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services.AcLog;
+using Yaesu_Web_Control.Services.DxLab;
 
 namespace Yaesu_Web_Control.Services.Loggers
 {
@@ -8,7 +9,8 @@ namespace Yaesu_Web_Control.Services.Loggers
     /// Sends a clicked spot's call to Log4OM's callsign box (Rick W2JAZ,
     /// 2026-12-06), through Log4OM's UDP Remote Control interface (core
     /// Log4omRemoteControl), and to N3FJP's Call box through the N3FJP link
-    /// (AcLogClient, 2026-12-11). The pages call it through
+    /// (AcLogClient, 2026-12-11), and to DXKeeper's Capture window through
+    /// the DXLab Commander stand-in (DxLabCommanderService). The pages call it through
     /// POST api/loggers/callsign whenever a spot is clicked; it does nothing
     /// unless one of them is switched on in Settings. Never touches the radio:
     /// the loggers follow the radio's frequency and mode themselves.
@@ -19,41 +21,68 @@ namespace Yaesu_Web_Control.Services.Loggers
         private readonly ILogger<LoggerCallsignService> _logger;
         private readonly Log4omClient _client;
         private readonly AcLogClient? _acLog;
+        private readonly DxLabCommanderService? _dxLab;
 
-        public LoggerCallsignService(ISettingsService settings, ILogger<LoggerCallsignService> logger, AcLogClient? acLog = null, Log4omClient? client = null)
+        public LoggerCallsignService(ISettingsService settings, ILogger<LoggerCallsignService> logger, AcLogClient? acLog = null,
+            Log4omClient? client = null, DxLabCommanderService? dxLab = null)
         {
             _settings = settings;
             _logger = logger;
             _acLog = acLog;
             _client = client ?? new Log4omClient();
+            _dxLab = dxLab;
         }
 
         public bool Log4omEnabled => _settings.GetCachedSettings().Log4omCallsignEnabled;
         public bool AcLogEnabled => _acLog?.SpotCallsWanted ?? false;
+        public bool DxKeeperEnabled
+        {
+            get
+            {
+                var s = _settings.GetCachedSettings();
+                return _dxLab is not null && s.DxLabCommanderEnabled && s.DxKeeperSendSpotCalls;
+            }
+        }
 
         public record Result(bool Sent, string Message);
 
-        /// <summary>Sends the call to Log4OM and N3FJP, whichever are switched on.</summary>
+        /// <summary>Sends the call to Log4OM, N3FJP and DXKeeper, whichever are switched on.</summary>
         public async Task<Result> SendCallsignAsync(string? call, CancellationToken ct = default)
         {
             var s = _settings.GetCachedSettings();
             bool acl = AcLogEnabled;
-            if (!s.Log4omCallsignEnabled && !acl) return new Result(false, "Sending calls to a logger is off (Settings, Log4OM or N3FJP)");
+            bool dxk = s.DxLabCommanderEnabled && s.DxKeeperSendSpotCalls && _dxLab is not null;
+            if (!s.Log4omCallsignEnabled && !acl && !dxk)
+                return new Result(false, "Sending calls to a logger is off (Settings, Log4OM, N3FJP or DXLab)");
             var clean = Log4omRemoteControl.CleanCallsign(call);
             if (clean is null) return new Result(false, "That doesn't look like a callsign");
-            Result? aclResult = null;
+
+            var results = new List<Result>();
             if (acl)
             {
-                aclResult = _acLog!.SendSpotCall(clean) switch
+                var r = _acLog!.SendSpotCall(clean) switch
                 {
                     true => new Result(true, $"Sent {clean} to N3FJP"),
                     false => new Result(false, "N3FJP isn't connected"),
                     null => null
                 };
+                if (r is not null) results.Add(r);
             }
-            if (!s.Log4omCallsignEnabled) return aclResult ?? new Result(false, "Sending calls to N3FJP is off");
-            var log4om = await SendToLog4omAsync(s, clean, ct);
-            return aclResult is null ? log4om : new Result(log4om.Sent || aclResult.Sent, log4om.Message + "; " + aclResult.Message);
+            if (dxk)
+            {
+                var r = _dxLab!.SendSpotCall(clean) switch
+                {
+                    true => new Result(true, $"Sent {clean} to DXKeeper"),
+                    false => new Result(false, "The DXLab Commander stand-in isn't running"),
+                    null => null
+                };
+                if (r is not null) results.Add(r);
+            }
+            if (s.Log4omCallsignEnabled) results.Add(await SendToLog4omAsync(s, clean, ct));
+            if (results.Count == 0) return new Result(false, "Sending calls to a logger is off");
+            return results.Count == 1
+                ? results[0]
+                : new Result(results.Any(r => r.Sent), string.Join("; ", results.Select(r => r.Message)));
         }
 
         private async Task<Result> SendToLog4omAsync(ApplicationSettings s, string clean, CancellationToken ct)

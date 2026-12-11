@@ -506,6 +506,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.
 // DXKeeper link: each QSO WSJT-X logs goes to DXLab DXKeeper's TCP port. Off by default.
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient>());
+// Stand-in for DXLab Commander (DDE): DXKeeper and SpotCollector follow the radio. Off by default.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxLab.DxLabCommanderService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxLab.DxLabCommanderService>());
 // Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());

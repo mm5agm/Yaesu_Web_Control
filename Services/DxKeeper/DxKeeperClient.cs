@@ -12,8 +12,9 @@ namespace Yaesu_Web_Control.Services.DxKeeper
     /// DXKeeper's TCP port instead ("externallog", DXKeeper TCP/IP
     /// Directives). Asked for by Rick W2JAZ, 2026-12-08.
     ///
-    /// Only logging: DXKeeper and SpotCollector get the radio's frequency
-    /// from DXLab Commander over Windows DDE, which this doesn't do.
+    /// Only logging. DXKeeper and SpotCollector get the radio's frequency
+    /// from DXLab Commander over Windows DDE; YWC answers as Commander in
+    /// Services/DxLab/DxLabCommanderService.
     ///
     /// DXKeeper closes its port after each directive, so YWC connects once
     /// per QSO. A QSO logged while DXKeeper is closed waits (up to 50) and
