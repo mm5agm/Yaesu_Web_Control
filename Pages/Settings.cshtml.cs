@@ -128,6 +128,11 @@ namespace Yaesu_Web_Control.Pages
             HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient))
                 is Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient d ? d.Status : null;
 
+        /// <summary>The DXLab Commander stand-in's state, for the DXKeeper section.</summary>
+        public (bool Running, int Clients, string? Error)? DxLabCommanderStatus =>
+            HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.DxLab.DxLabCommanderService))
+                is Yaesu_Web_Control.Services.DxLab.DxLabCommanderService c ? c.Status : null;
+
         /// <summary>The N1MM spot feed's state, for its Settings section.</summary>
         public (bool Listening, int Port, int Clients)? N1mmSpotFeedStatus =>
             HttpContext?.RequestServices.GetService(typeof(Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed))
@@ -352,6 +357,9 @@ namespace Yaesu_Web_Control.Pages
                 current.DxKeeperEnabled           = Settings.DxKeeperEnabled;
                 current.DxKeeperHost              = Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient.CleanHost(Settings.DxKeeperHost);
                 current.DxKeeperPort              = Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient.ClampPort(Settings.DxKeeperPort);
+                current.DxLabCommanderEnabled     = Settings.DxLabCommanderEnabled;
+                current.DxLabCommanderAllowTune   = Settings.DxLabCommanderAllowTune;
+                current.DxKeeperSendSpotCalls     = Settings.DxKeeperSendSpotCalls;
                 current.N1mmSpotFeedEnabled       = Settings.N1mmSpotFeedEnabled;
                 current.N1mmSpotFeedPort          = Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
                 current.N1mmSpotFeedRelayCluster  = Settings.N1mmSpotFeedRelayCluster;

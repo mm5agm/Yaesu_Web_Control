@@ -5,7 +5,7 @@ namespace Yaesu_Web_Control.Controllers;
 
 /// <summary>
 /// A clicked spot's call for the logger (core js/loggers/logger-callsign.js).
-/// Sends text to Log4OM and N3FJP; never touches the radio.
+/// Sends text to Log4OM, N3FJP and DXKeeper; never touches the radio.
 /// </summary>
 [ApiController]
 [Route("api/loggers")]
@@ -15,20 +15,21 @@ public class LoggersController : ControllerBase
 
     public LoggersController(LoggerCallsignService service) => _service = service;
 
-    // GET api/loggers/callsign: is sending clicked calls to Log4OM or N3FJP on.
+    // GET api/loggers/callsign: is sending clicked calls to Log4OM, N3FJP or DXKeeper on.
     // "loggers" names each one that is, for the CW Reader's tooltip.
     [HttpGet("callsign")]
     public IActionResult Status()
     {
         Response.Headers.CacheControl = "no-store";
-        bool log4om = _service.Log4omEnabled, n3fjp = _service.AcLogEnabled;
+        bool log4om = _service.Log4omEnabled, n3fjp = _service.AcLogEnabled, dxkeeper = _service.DxKeeperEnabled;
         var loggers = new List<string>();
         if (log4om) loggers.Add("Log4OM");
         if (n3fjp) loggers.Add("N3FJP");
-        return Ok(new { log4om, n3fjp, loggers });
+        if (dxkeeper) loggers.Add("DXKeeper");
+        return Ok(new { log4om, n3fjp, dxkeeper, loggers });
     }
 
-    // POST api/loggers/callsign { "call": "DL1ABC" }: put the call in Log4OM's callsign box and N3FJP's Call box.
+    // POST api/loggers/callsign { "call": "DL1ABC" }: put the call in Log4OM's callsign box, N3FJP's Call box and DXKeeper's Capture window.
     // Always 200: a click on a spot never shows an error because a logger is off.
     [HttpPost("callsign")]
     public async Task<IActionResult> Callsign([FromBody] CallRequest request, CancellationToken ct)

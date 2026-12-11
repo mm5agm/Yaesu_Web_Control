@@ -113,6 +113,23 @@
         public int DxKeeperPort { get; set; } = 52001;
 
         /// <summary>
+        /// Stand in for DXLab Commander (Services/DxLab/DxLabCommanderService):
+        /// YWC answers to Commander's DDE name, so DXKeeper and SpotCollector
+        /// get the radio's frequency and mode from YWC while it holds the COM
+        /// port (Rick W2JAZ, 2026-12-08: a 20 m CW QSO logged as 40 m).
+        /// Windows only. Off by default; real Commander must not be running.
+        /// </summary>
+        public bool DxLabCommanderEnabled { get; set; } = false;
+
+        /// <summary>Let DXLab tune the radio through the stand-in (a spot
+        /// clicked in SpotCollector, Commander's QSY). Frequency and mode only.</summary>
+        public bool DxLabCommanderAllowTune { get; set; } = true;
+
+        /// <summary>Put a spot clicked in YWC into DXKeeper's Capture window
+        /// (DXKeeper's newentry, as SpotCollector does), while the stand-in is on.</summary>
+        public bool DxKeeperSendSpotCalls { get; set; } = true;
+
+        /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
         /// calls clicked in the CW Reader, and the DX cluster's spots when
         /// RelayCluster is on, land in N1MM's band map. Off by default. Uses

@@ -192,7 +192,7 @@ Adjust these to match where you have installed each program. GridTracker and Fld
 | HRD Logbook | `"C:\Program Files (x86)\HRD Software LLC\Ham Radio Deluxe\HRDLogbook.exe"` |
 | N3FJP ACL | `"C:\Program Files (x86)\Affirmatech\N3FJP Software\ACLog\ACLog.exe"` |
 
-The DXLab button starts the DXLab Launcher, which opens DXKeeper, Commander and whichever other DXLab programs you set it to start. If DXKeeper is already open, the button brings it to the front.
+The DXLab button starts the DXLab Launcher, which opens DXKeeper, Commander and whichever other DXLab programs you set it to start. If DXKeeper is already open, the button brings it to the front. With the Commander stand-in on ([Use DXKeeper](../how-to/dxkeeper.md)), untick Commander in the Launcher, as YWC takes its place.
 
 A logger button is green when the logger is running, red when it isn't, and grey when YWC can't find the program at that command line. (On the Radio page the lamp beside the name shows the same: green, red, or dark for not set up.) Clicking a grey button offers to open Application Setup in a new tab so you can fix the path, or untick **Show** to hide it. The command lines follow the same rules as the five application buttons: they can only be changed in a browser on the PC running YWC, and paths with spaces need double quotes.
 

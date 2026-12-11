@@ -2372,7 +2372,6 @@
                 YWC sends to its base port + 1 (52001 with the default base port 52000).
             </p>
             <p class="form-text">
-                Only logging: DXKeeper and SpotCollector get the radio's frequency from DXLab Commander, which YWC can't stand in for.
                 Untick it if JTAlert already logs your WSJT-X QSOs to DXKeeper, or they'll go in twice.
             </p>
             <div class="mb-3 form-check form-switch">
@@ -2393,6 +2392,42 @@
                     {
                         <br /><span id="dxkeeperStatus">@(dks.LastFailure is { } why ? $"Can't reach DXKeeper: {why}. {dks.Waiting} QSO(s) waiting; YWC tries again every few seconds." : dks.LastSent is { } sent ? $"Last QSO logged in DXKeeper: {sent}." : "No WSJT-X QSO sent yet.")</span>
                     }
+                </div>
+            </div>
+            <h3 class="h6 mt-4">Band, mode and frequency (Commander stand-in)</h3>
+            <p class="form-text mt-0">
+                DXKeeper and SpotCollector take the radio's band, mode and frequency only from DXLab Commander, which can't open the radio while YWC has it.
+                With this on, YWC answers DXLab as Commander would, so a QSO logs on the band and mode the radio is on.
+                <strong>Close Commander first</strong> (or untick it in the DXLab Launcher); YWC won't stand in while Commander is running.
+                Windows only.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxLabCommanderEnabled" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderEnabled">Stand in for DXLab Commander</label>
+                <div class="form-text">
+                    @if (Model.DxLabCommanderStatus is { } dlc && Model.Settings.DxLabCommanderEnabled)
+                    {
+                        <span id="dxlabCommanderStatus">@(dlc.Running ? $"Standing in for Commander; {dlc.Clients} DXLab link(s) open." : $"Not standing in{(dlc.Error is { } why ? $": {why}" : "")}.")</span>
+                    }
+                    else
+                    {
+                        <span>DXKeeper and SpotCollector link up by themselves within about 10 seconds, whichever starts first.</span>
+                    }
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxLabCommanderAllowTune" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderAllowTune">Let DXLab tune the radio</label>
+                <div class="form-text">
+                    A spot clicked in SpotCollector or DXView tunes the radio and sets its mode. DXLab can never make the radio transmit through YWC.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxKeeperSendSpotCalls" />
+                <label class="form-check-label" asp-for="Settings.DxKeeperSendSpotCalls">Send a clicked spot's call to DXKeeper</label>
+                <div class="form-text">
+                    Click a spot anywhere in YWC and its call goes into DXKeeper's Capture window, which looks it up. Nothing is logged until you log it in DXKeeper.
+                    Needs the Commander stand-in on.
                 </div>
             </div>
             <div class="form-text mt-2">Takes effect after Save Settings, no restart needed.</div>
