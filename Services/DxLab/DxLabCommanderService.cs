@@ -48,8 +48,9 @@ namespace Yaesu_Web_Control.Services.DxLab
         /// <summary>
         /// A clicked spot's call for DXKeeper's Capture window. Null when not
         /// wanted (stand-in or the option off), false when the stand-in isn't
-        /// running. Only the call goes: DXKeeper takes frequency and mode from
-        /// Commander, which is YWC.
+        /// running. The radio's frequency and mode go with the call: on the
+        /// bench (2026-12-11) DXKeeper filled no mode from Commander when it got
+        /// the call alone.
         /// </summary>
         public bool? SendSpotCall(string call)
         {
@@ -57,8 +58,15 @@ namespace Yaesu_Web_Control.Services.DxLab
             if (!s.DxLabCommanderEnabled || !s.DxKeeperSendSpotCalls) return null;
             var server = _server;
             if (server is null || !server.Running) return false;
-            server.SendNewEntry(call, 0, null);
+            var radio = SafeSnapshot();
+            server.SendNewEntry(call, radio.RxHz, radio.Mode);
             return true;
+        }
+
+        internal CommanderSnapshot SafeSnapshot()
+        {
+            try { return _radio.Snapshot() ?? CommanderSnapshot.Empty; }
+            catch { return CommanderSnapshot.Empty; }
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -180,8 +188,12 @@ namespace Yaesu_Web_Control.Services.DxLab
             {
                 try
                 {
-                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
+                    // Mode first: the FTdx101 moves the dial by the CW pitch
+                    // when it changes between CW and SSB, so a frequency set
+                    // before the mode ends up 600-odd Hz off (seen on the bench
+                    // 2026-12-11: 14200.000 USB from CW landed on 14199.370).
                     if (mode is not null) await _radio.SetModeAsync(mode, CancellationToken.None);
+                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {

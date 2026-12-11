@@ -187,6 +187,32 @@ public class CommanderDdeTests
         Assert.Equal("004newentry<entrycallsign:6>VP8PJ/<entryfreq:9>14025.000<entrymode:2>CW",
             CommanderDde.NewEntryCommand(" vp8pj/ ", 14_025_000, "CW-U", Uk));
 
+    [Theory]
+    [InlineData("USB", "SSB")]
+    [InlineData("LSB", "SSB")]
+    [InlineData("CW-U", "CW")]
+    [InlineData("CW-L", "CW")]
+    [InlineData("RTTY-L", "RTTY")]
+    [InlineData("RTTY-U", "RTTY")]
+    [InlineData("AM", "AM")]
+    [InlineData("FM", "FM")]
+    [InlineData("WFM", "FM")]
+    [InlineData("DATA-U", null)]
+    [InlineData("DATA-L", null)]
+    [InlineData(null, null)]
+    public void AdifMode_IsWhatDxKeeperLogs(string? app, string? adif) =>
+        Assert.Equal(adif, CommanderDde.AdifMode(app));
+
+    [Fact]
+    public void NewEntryCommand_SendsSsbNotUsb() =>
+        Assert.Equal("004newentry<entrycallsign:5>W2JAZ<entryfreq:9>14199.370<entrymode:3>SSB",
+            CommanderDde.NewEntryCommand("W2JAZ", 14_199_370, "USB", Uk));
+
+    [Fact]
+    public void NewEntryCommand_LeavesOutDataModes() =>
+        Assert.Equal("004newentry<entrycallsign:5>W2JAZ<entryfreq:9>14074.000",
+            CommanderDde.NewEntryCommand("W2JAZ", 14_074_000, "DATA-U", Uk));
+
     [Fact]
     public void NewEntryCommand_LeavesOutWhatItDoesntHave() =>
         Assert.Equal("004newentry<entrycallsign:5>G4POP",
