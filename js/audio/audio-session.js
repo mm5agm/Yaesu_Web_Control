@@ -24,7 +24,7 @@ export class AudioSession {
   get running() { return this._running; }
 
   /**
-   * @param {{ deviceId?: string, preferredCodec?: 'opus'|'pcm16' }} [opts]
+   * @param {{ deviceId?: string, preferredCodec?: 'opus'|'pcm16', jitter?: { maxFrames?: number, prefillFrames?: number } }} [opts]
    */
   async start(opts = {}) {
     if (this._running) return;
@@ -53,7 +53,7 @@ export class AudioSession {
     const ready = await this._waitReady();
     this._codec = ready.codec || 'pcm16';
 
-    this._playback = new AudioPlayback();
+    this._playback = new AudioPlayback(opts.jitter);
     await this._playback.start(this._codec);
 
     this._capture = new AudioCapture({
