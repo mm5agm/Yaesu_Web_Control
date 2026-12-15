@@ -20,9 +20,13 @@ public static class TxMeterBorrow
     public const string CompAndSwr = "13";
     public const string PowerAndSwr = "03";
 
-    /// <summary>The MS digits to borrow for a TX VFO in this mode.</summary>
-    public static string SelectionFor(string? mode) =>
-        UsesSpeechProcessor(mode) ? CompAndSwr : PowerAndSwr;
+    /// <summary>
+    /// The MS digits to borrow for a TX VFO in this mode. While the PC voice
+    /// keyer is sending, POW + SWR: its audio comes in on the USB input, where
+    /// the COMP needle pins at full scale and looks like PO on the panel.
+    /// </summary>
+    public static string SelectionFor(string? mode, bool pcVoiceKeyerSending = false) =>
+        !pcVoiceKeyerSending && UsesSpeechProcessor(mode) ? CompAndSwr : PowerAndSwr;
 
     /// <summary>
     /// True when RM0's left-hand value is a compression reading. False means

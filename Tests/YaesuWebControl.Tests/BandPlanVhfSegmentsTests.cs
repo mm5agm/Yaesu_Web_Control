@@ -46,7 +46,7 @@ namespace YaesuWebControl.Tests
         [Fact]
         public void TheJsDefaultsHaveThemToo()
         {
-            string js = File.ReadAllText(LocateRepoPath("wwwroot/js/ui/band-plan.js"));
+            string js = File.ReadAllText(LocateRepoPath("core/js/ui/band-plan.js"));
             string plans = js.Substring(0, js.IndexOf("export const BAND_EDGES", StringComparison.Ordinal));
 
             Assert.Equal(Regions.Length, Regex.Matches(plans, @"'2m':\s*\{").Count);

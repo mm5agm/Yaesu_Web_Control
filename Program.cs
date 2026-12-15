@@ -41,7 +41,7 @@ if (!createdNew)
     catch { others = Array.Empty<Process>(); }
 
     int existingPort = LoadConfiguredHttpPort();
-    string url = LaunchPage.At($"http://localhost:{existingPort}");
+    string url = LaunchPage.At($"http://{LoadConfiguredUrlHost()}:{existingPort}");
     string who = others.Length > 0
         ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
         : "(its window may be minimised to the system tray)";
@@ -108,6 +108,19 @@ if (!createdNew)
 AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+#if WINDOWS
+// Host to put in the URL of the running copy: its bound address when it is a specific IP
+// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
+// "already running" box uses it.
+static string LoadConfiguredUrlHost()
+{
+    var path = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost"; // same fallback as the running copy
+}
+#endif
+
 static bool IsPortInUseException(Exception ex)
 {
     var full = ex.ToString();
@@ -148,36 +161,6 @@ static string? GetPortOwner(int port)
     }
     catch { }
     return null;
-}
-
-// Probe a TCP port to see if YWC can bind to it. Uses Socket.Bind on
-// IPAddress.Any so we catch the full set of "port unavailable" cases:
-//   - port already in use by another listener
-//   - port in a Windows excluded range (WSL / Hyper-V / Docker)
-//   - "socket access permissions" denial (some antivirus winsock hooks)
-// All of these surface as a SocketException at bind time. We open and
-// immediately close — there's a small race between this probe and Kestrel's
-// real bind a few milliseconds later, but in practice that race window is
-// short enough not to matter.
-static bool IsPortFree(int port)
-{
-    // Enumerate every TCP port currently in LISTENING state on the system.
-    // Way more reliable than trying to Bind() a probe socket: on Windows,
-    // a second `Bind` to a port that another process is already listening
-    // on can silently succeed (both end up in LISTENING; only one actually
-    // receives traffic — the other "shadows" the first). SO_EXCLUSIVEADDRUSE
-    // is supposed to prevent this but its semantics depend on flags both
-    // sockets were created with, so we don't trust it. The active-listeners
-    // enumeration sees the OS truth directly.
-    var listeners = System.Net.NetworkInformation.IPGlobalProperties
-        .GetIPGlobalProperties()
-        .GetActiveTcpListeners();
-    foreach (var endpoint in listeners)
-    {
-        if (endpoint.Port == port)
-            return false;
-    }
-    return true;
 }
 
 // Pre-startup helper: read the user's configured HTTP port from
@@ -516,9 +499,77 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<RigctldServer>());
 // TCP CAT port for N1MM Logger+ (off until turned on in Settings).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmCatServer>());
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Hrd.HrdServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.Hrd.HrdServer>());
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.AcLog.AcLogClient>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.AcLog.AcLogClient>());
+// DXKeeper link: each QSO WSJT-X logs goes to DXLab DXKeeper's TCP port. Off by default.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxKeeper.DxKeeperClient>());
+// Stand-in for DXLab Commander (DDE): DXKeeper and SpotCollector follow the radio. Off by default.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxLab.DxLabCommanderService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxLab.DxLabCommanderService>());
 // Spot feed for N1MM's telnet window: clicked CW Reader calls and cluster spots (off until turned on).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// A clicked spot's call for Log4OM's callsign box (Rick W2JAZ, 2026-12-06).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Loggers.LoggerCallsignService>();
+// Optional web page password (#552): the rules are in core, the hash in web-access.json.
+builder.Services.AddSingleton(_ => new RadioWebControl.Core.Services.WebAccess.WebAccessGate(
+    new RadioWebControl.Core.Services.WebAccess.WebAccessStore(Yaesu_Web_Control.Services.WebAccessEndpoints.DefaultStorePath()),
+    Yaesu_Web_Control.Services.WebAccessEndpoints.CookieName));
+// Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    return new RadioWebControl.Core.Services.Propagation.SolarDataCache(http);
+});
+
+// Callsign lookup (core): HamQTH or QRZ.com, login kept in its own file
+// beside the app's other files. A plain HttpClient, so no request logging
+// can write the login URL to the log.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "callsign-lookup.json"));
+    return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
+});
+
+// Rotator (core, GS-232): its COM port and baud rate in a file of their own.
+// Made on the first /api/rotator request, so no port is opened until the
+// Rotator page or a Turn rotator button asks. Disposed (port closed) at exit.
+builder.Services.AddSingleton(sp =>
+{
+    var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "rotator.json"));
+    var rotatorLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Yaesu_Web_Control.Rotator");
+    var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Yaesu_Web_Control.Services.Rotator.SerialRotatorPort.Open,
+        log: line => rotatorLog.LogInformation("{Line}", line));
+    rotator.Start();
+    return rotator;
+});
+
+// QSO recorder: the radio's RX audio to .wav files in Music\Yaesu Web
+// Control Recordings. Holds the audio capture only while recording.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.QsoRecorderService>(sp =>
+    new Yaesu_Web_Control.Services.Audio.QsoRecorderService(
+        sp.GetRequiredService<Yaesu_Web_Control.Services.Audio.RadioAudioBridgeService>(),
+        sp.GetRequiredService<Yaesu_Web_Control.Services.RadioStateService>(),
+        sp.GetRequiredService<ILogger<Yaesu_Web_Control.Services.Audio.QsoRecorderService>>()));
+
+// PC voice keyer: voice messages as .wav files on this computer, played to
+// the radio's USB sound device while YWC keys it with CAT.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceMessageStore>();
+#if WINDOWS
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Yaesu_Web_Control.Services.Voice.NAudioPcVoiceAudio>();
+#else
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Yaesu_Web_Control.Services.VoiceKeyer.UnavailablePcVoiceAudio>();
+#endif
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>());
 
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
@@ -610,6 +661,10 @@ builder.Services.AddHostedService<MeterPollingService>();
 // High SWR / high ALC pop-up (Discussion #257): watches the meters above, serves /api/txalert.
 builder.Services.AddSingleton<TxAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
+// Web/voice TX keep-alive, last-browser and 10-minute unkey (review 2026-12-10 item 1).
+builder.Services.AddSingleton<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
+builder.Services.AddSingleton<TxWatchdogService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TxWatchdogService>());
 
 // What the scope controls know of the AF-FFT / oscilloscope settings when the radio doesn't answer the read (#396).
 // Kept on disk: the FTDX10 can't be asked for these, so after a restart the
@@ -618,6 +673,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>())
 // macOS too (inside #if WINDOWS the scope API failed there).
 builder.Services.AddSingleton(_ => new Yaesu_Web_Control.Services.ScopeAfFftMemory(
     Yaesu_Web_Control.Services.ScopeAfFftMemory.DefaultPath));
+
+// On every platform: /ws/spectrum is mapped on all targets (Linux/macOS/Docker too),
+// so SpectrumStreamService must be registered outside #if WINDOWS; on non-Windows
+// hosts it simply accepts the socket and sends no frames.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Sdr.SpectrumStreamService>();
 
 #if WINDOWS
 // SDR spectrum display — reads IQ samples, computes FFT, broadcasts via SignalR
@@ -663,7 +723,27 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
     o => o.MaxModelBindingCollectionSize = Yaesu_Web_Control.WebFormLimits.ModelBindingCollectionSize);
 
-// ── HTTP port resolution ────────────────────────────────────────────────────
+// ── Web bind address & HTTP port resolution ─────────────────────────────────
+// Honour the user's configured WebAddress (default "0.0.0.0", or "localhost",
+// or a specific IPv4/IPv6 interface address). On the first run after upgrading
+// from a version that ignored WebAddress, reset any non-0.0.0.0 value once so
+// existing users keep network access. Unparseable values log a warning and fall
+// back to 0.0.0.0 for that run instead of aborting startup.
+var userSettingsPath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
+if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
+if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
+
+bindAddress = bindAddress.ResolveForStartup(out var bindFallbackWarning);
+if (bindFallbackWarning is not null) Log.Warning("{Message}", bindFallbackWarning);
+
+if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
+{
+    Log.Warning("WebAddress is set to \"localhost\" inside a container; published container ports will not be reachable from the host");
+}
+
 // Pick the port BEFORE Kestrel binds, so we can fall back gracefully if the
 // user's configured port (default 8080) is held by another program. We try
 // the configured port plus the nine above it; whichever is free first wins.
@@ -675,7 +755,7 @@ var triedPorts = new List<int>();
 for (int candidate = basePort; candidate < basePort + 10 && candidate <= 65535; candidate++)
 {
     triedPorts.Add(candidate);
-    if (IsPortFree(candidate))
+    if (bindAddress.IsPortFree(candidate))
     {
         chosenPort = candidate;
         break;
@@ -700,8 +780,8 @@ if (chosenPort < 0)
     return;
 }
 
-// Force the web host to use the chosen port on all interfaces.
-// Optional HTTPS (self-signed) dual-binds when enabled and a cert exists.
+// Bind the web host to the configured WebAddress and chosen port.
+// Optional HTTPS (self-signed) dual-binds on the same WebAddress when enabled and a cert exists.
 var (httpsWanted, httpsPortCfg) = LoadConfiguredHttps();
 bool httpsActive = false;
 int? httpsListenPort = null;
@@ -709,7 +789,7 @@ if (httpsWanted)
 {
     if (Yaesu_Web_Control.Services.Audio.HttpsCertificateService.CertificateExists)
     {
-        if (IsPortFree(httpsPortCfg) || httpsPortCfg == chosenPort)
+        if (bindAddress.IsPortFree(httpsPortCfg) || httpsPortCfg == chosenPort)
         {
             httpsActive = true;
             httpsListenPort = httpsPortCfg;
@@ -729,20 +809,21 @@ if (httpsWanted)
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(chosenPort);
+    bindAddress.ConfigureListener(options, chosenPort);
+    Log.Information("HTTP listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, chosenPort);
     if (httpsActive && httpsListenPort is int hp)
     {
-        options.ListenAnyIP(hp, listen =>
+        bindAddress.ConfigureListener(options, hp, listen =>
         {
             listen.UseHttps(Yaesu_Web_Control.Services.Audio.HttpsCertificateService.CertificatePath,
                 Yaesu_Web_Control.Services.Audio.HttpsCertificateService.PfxPassword);
         });
-        Log.Information("HTTPS listening on 0.0.0.0:{Port}", hp);
+        Log.Information("HTTPS listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, hp);
     }
 });
 
-// Publish the chosen port so every consumer reads from one source of truth.
-builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, httpsActive));
+// Publish the chosen port and bind host so every consumer reads from one source of truth.
+builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, httpsActive, bindAddress.UrlHost));
 
 builder.Services.AddSingleton<BrowserLauncher>();
 #if WINDOWS
@@ -759,6 +840,9 @@ builder.Services.AddSingleton<MacSystemTrayService>();
 builder.Services.AddSingleton<AppExitService>();
 
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
+// Each QSO WSJT-X logs, passed on to loggers that can't hear WSJT-X
+// themselves because YWC holds its UDP port (the N3FJP link).
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Wsjtx.WsjtxLoggedQsoFeed>();
 builder.Services.AddSingleton<WsjtxUdpService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WsjtxUdpService>());
 
@@ -779,6 +863,23 @@ builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBank
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
+// DX cluster credentials live in their own file (dxcluster-credentials.json),
+// separate from appsettings.user.json so settings exports, full backups and
+// diagnostic logs never include the password. On the first run after upgrading,
+// move any legacy DxClusterPassword out of appsettings.user.json into this store.
+var dxClusterCredentials = new Yaesu_Web_Control.Services.DxClusterCredentialsStore(
+    Yaesu_Web_Control.Services.DxClusterCredentialsStore.DefaultPath());
+{
+    var legacySettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    if (dxClusterCredentials.MigrateFromSettingsFile(legacySettingsPath, out var dxMigErr))
+        Log.Information("[DxCluster] Migrated legacy password out of appsettings.user.json into {File}",
+            Yaesu_Web_Control.Services.DxClusterCredentialsStore.FileName);
+    else if (dxMigErr is not null)
+        Log.Warning("{Message}", dxMigErr);
+}
+builder.Services.AddSingleton(dxClusterCredentials);
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxClusterService>());
 
@@ -793,6 +894,9 @@ builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VCTuneRecognizer>
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.IntentDispatcher>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoiceTtsService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoicePhraseStore>();
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoiceSetupProgressStore>();
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoiceSetupHiddenStore>();
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoiceSetupClipStore>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Voice.VoiceControlService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.Voice.VoiceControlService>());
 #endif
@@ -804,6 +908,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.
 builder.Logging.ClearProviders();
 builder.Host.UseSerilog();
 
+// Set once the app has started. An exception after that is a shutdown
+// problem, not a startup failure, so it must not show "Startup Error".
+var appStarted = false;
 
 try
 {
@@ -855,6 +962,44 @@ try
     // .bin is added for the paddle adapter's firmware (wwwroot/firmware), which
     // the CW Paddle page's Install / Update box fetches: an unknown type is
     // otherwise a 404.
+    // Host (DNS rebinding) guard: first in the pipeline, ahead of static files and of
+    // UseForwardedHeaders, so a page cannot pass a rebound name off as localhost with
+    // X-Forwarded-Host. Extra names come from Settings and are re-read per request.
+    var settingsForGuard = app.Services.GetRequiredService<ISettingsService>();
+    var browserGuard = new Yaesu_Web_Control.Services.BrowserRequestGuard(
+        Yaesu_Web_Control.Services.BrowserRequestGuard.ParseHostList(builder.Configuration["AllowedHosts"] is string ah && ah != "*" ? ah : null),
+        extraHostsSource: () =>
+        {
+            var s = settingsForGuard.GetCachedSettings();
+            return string.Concat(s.AllowedHostNames, " ", s.HttpsSanHosts);
+        });
+    static async Task RejectBrowserRequestAsync(HttpContext ctx, Yaesu_Web_Control.Services.BrowserRequestGuard.GuardVerdict verdict)
+    {
+        Log.Warning("Blocked browser request {Method} {Path} (Host={Host}, Origin={Origin}): {Reason}",
+            ctx.Request.Method, ctx.Request.Path, ctx.Request.Host.Value,
+            ctx.Request.Headers.Origin.ToString(), verdict.Reason);
+        ctx.Response.StatusCode = verdict.StatusCode;
+        ctx.Response.ContentType = "text/plain; charset=utf-8";
+        ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        var body = verdict.StatusCode == StatusCodes.Status400BadRequest
+            ? "YWC doesn't recognise the name in the address bar.\n" +
+              "Open YWC by its IP address, or on this PC, and add the name under Settings -> Network -> Additional host names."
+            : "Request rejected.";
+        await ctx.Response.WriteAsync(body);
+    }
+    app.Use(async (ctx, next) =>
+    {
+        var verdict = browserGuard.EvaluateHost(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
+        await next();
+    });
+
+    // Web page password (#552): right after the Host check and before static files
+    // and UseForwardedHeaders, so it sees the real connection, not a forwarded address.
+    Yaesu_Web_Control.Services.WebAccessEndpoints.UseWebAccessGate(app);
+    Yaesu_Web_Control.Services.RadioMenu.TrayExitSave.InternalKey =
+        app.Services.GetRequiredService<RadioWebControl.Core.Services.WebAccess.WebAccessGate>().InternalKey;
+
     var staticTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
     staticTypes.Mappings[".bin"] = "application/octet-stream";
     app.UseStaticFiles(new StaticFileOptions
@@ -880,6 +1025,25 @@ try
             }
         });
     }
+    // Trust X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host only from loopback
+    // reverse proxies (ASP.NET Core default KnownProxies = 127.0.0.1 / ::1).
+    // The Host check ran BEFORE this (above), on the Host the client really sent.
+    app.UseForwardedHeaders(new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost,
+    });
+
+    // Origin / Sec-Fetch-Site (CSRF / CSWSH) across HTTP APIs, Razor Pages, SignalR /radioHub
+    // and WebSockets (/audio, etc.); needs the forwarded scheme / host, so it runs after them.
+    app.Use(async (ctx, next) =>
+    {
+        var verdict = browserGuard.EvaluateOrigin(ctx);
+        if (!verdict.Allowed) { await RejectBrowserRequestAsync(ctx, verdict); return; }
+        await next();
+    });
+
     app.UseWebSockets();
     app.UseRouting();
     app.UseAuthorization();
@@ -887,9 +1051,33 @@ try
 
     app.MapRazorPages();
     app.MapControllers();
+    Yaesu_Web_Control.Services.WebAccessEndpoints.MapWebAccessEndpoints(app);
+
+    // The view the operator last used (ApplicationSettings.LastView). This is
+    // what the app opens at start-up and from the tray, so it comes back up in
+    // Classic, Experimental, Radio or RTTY Contest, whichever was open last.
+    // As in IWC.
+    app.MapGet(Yaesu_Web_Control.Services.LaunchPage.StartPath, async (Yaesu_Web_Control.Services.ISettingsService settingsService) =>
+        Results.Redirect(Yaesu_Web_Control.Models.AppViews.For((await settingsService.GetSettingsAsync()).LastView).Path));
 
     // MAP SIGNALR HUB:
     app.MapHub<Yaesu_Web_Control.Hubs.RadioHub>("/radioHub");
+
+    // Binary SDR spectrum WebSocket (int16 LE frames, per-client latest-frame coalescing).
+    // Scope X-Forwarded-Host / X-Forwarded-Proto to /ws/spectrum only (default loopback
+    // KnownProxies = 127.0.0.1 / ::1) so same-origin WebSocket checks work behind a local
+    // TLS-terminating reverse proxy without altering Request.Scheme/Host on other routes.
+    app.Map("/ws/spectrum", branch =>
+    {
+        branch.UseForwardedHeaders(new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost
+                             | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+        });
+        branch.Run(ctx => ctx.RequestServices
+            .GetRequiredService<Yaesu_Web_Control.Services.Sdr.SpectrumStreamService>()
+            .HandleWebSocketAsync(ctx));
+    });
 
     // Remote audio WebSocket (binary Opus/PCM frames) — not SignalR.
     app.Map("/audio", async (HttpContext ctx, Yaesu_Web_Control.Services.Audio.RadioAudioBridgeService bridge) =>
@@ -897,7 +1085,17 @@ try
         await bridge.HandleWebSocketAsync(ctx);
     });
 
-    app.MapGet("/api/status/init", () => new { status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus });
+    app.MapGet("/api/status/init", () => new
+    {
+        status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus,
+        message = Yaesu_Web_Control.Services.AppStatus.InitializationMessage,
+    });
+    // The pages' Reconnect now key (#460): try the port again at once.
+    app.MapPost("/api/status/reconnect", (Yaesu_Web_Control.Services.RadioInitializationService init) =>
+    {
+        init.ReconnectNow();
+        return Results.Ok(new { status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus });
+    });
 
     app.MapGet("/api/ports", () =>
     {
@@ -963,22 +1161,37 @@ try
         if (Yaesu_Web_Control.Services.Sdr.AccScope.IsAccKey(key))
         {
             if (Yaesu_Web_Control.Services.Sdr.AccScope.SpanDigit(hz) is not char digit)
-                return Results.Conflict("The radio's scope spans are 1 kHz to 1 MHz; 15 kHz, 30 kHz, 40 kHz and 2 MHz are for an SDR.");
+                return Results.Conflict("The radio's scope spans are 1 kHz to 1 MHz; 15 kHz, 30 kHz, 40 kHz and 2 MHz to 8 MHz are for an SDR.");
             return await sdr.TrySetAccSpanAsync(key!, digit)
                 ? Results.Ok()
                 : Results.Problem("Couldn't set the radio's scope span: the radio isn't connected or is busy.", statusCode: 503);
+        }
+
+        var previousSpan = target == "A" ? s.SdrSampleRateHzA : s.SdrSampleRateHzB;
+
+        // Between two software-zoom spans the running worker is retasked
+        // in place without restarting or saving first; anything else changes
+        // the hardware rate and needs this VFO's worker respawned.
+        if (await sdr.TrySetSpanAsync(target, hz))
+        {
+            if (target == "A") s.SdrSampleRateHzA = hz;
+            else               s.SdrSampleRateHzB = hz;
+            await settings.SaveSettingsAsync(s);
+            return Results.Ok();
         }
 
         if (target == "A") s.SdrSampleRateHzA = hz;
         else               s.SdrSampleRateHzB = hz;
         await settings.SaveSettingsAsync(s);
 
-        // Between two software-zoom spans the running worker is retasked
-        // in place; anything else changes the hardware rate and needs this
-        // VFO's worker respawned. The other VFO's worker is left alone.
-        if (!await sdr.TrySetSpanAsync(target, hz))
-            sdr.RequestRestart(target);
-        return Results.Ok();
+        if (await sdr.RestartAndWaitAsync(target) is not { } error)
+            return Results.Ok();
+        s = await settings.GetSettingsAsync();
+        if (target == "A") s.SdrSampleRateHzA = previousSpan;
+        else               s.SdrSampleRateHzB = previousSpan;
+        await settings.SaveSettingsAsync(s);
+        sdr.RequestRestart(target);
+        return Results.Conflict(error);
     });
 
     // The Refine slider on a panel showing the FTdx101's ACC scope: how much
@@ -1058,7 +1271,8 @@ try
     // when each shutdown phase fires. Helps diagnose "what's the framework
     // doing for 30 s between ApplicationStopping and the first hosted-service
     // StopAsync" — see project todo memory.
-    lifetime.ApplicationStopping.Register(() => Log.Information("[Lifecycle] ApplicationStopping fired"));
+    lifetime.ApplicationStarted.Register(() => appStarted = true);
+    lifetime.ApplicationStopping.Register(() => { appStarted = true; Log.Information("[Lifecycle] ApplicationStopping fired"); });
     lifetime.ApplicationStopped.Register(()  => Log.Information("[Lifecycle] ApplicationStopped fired"));
 
     lifetime.ApplicationStarted.Register(() =>
@@ -1099,6 +1313,13 @@ try
     app.Run();
 #endif
     Log.Information("app.Run() returned cleanly — flushing logs and exiting");
+    Log.CloseAndFlush();
+}
+catch (Exception ex) when (appStarted)
+{
+    // Something threw while YWC was closing. The radio side has already been
+    // handled by each service's StopAsync; log it and exit quietly.
+    Log.Warning(ex, "Error while shutting down");
     Log.CloseAndFlush();
 }
 catch (Exception ex)

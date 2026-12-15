@@ -63,24 +63,38 @@
         border: 1px solid #dee2e6; border-radius: .5rem; background: var(--bs-tertiary-bg, #f8f9fa); color: var(--bs-body-color, #212529); font-weight: 600; }
     .settings-link-tile i { font-size: 1.5rem; }
     .settings-link-tile:hover { background: rgba(13,110,253,.12); }
+    /* Setup wizard: a link shaped like a tab, before the tab row, so it's
+       the first thing on Settings. Not inside the tab list: it opens a page. */
+    .settings-tabs-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .15rem;
+        border-bottom: 1px solid var(--bs-border-color, #dee2e6); margin-bottom: 1rem; }
+    .settings-tabs-row .settings-tabs { flex: 1 1 auto; border-bottom: 0; margin-bottom: 0; }
+    .settings-wizard-tab { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem;
+        border-radius: .375rem .375rem 0 0; background: #198754; color: #fff !important; font-weight: 700;
+        line-height: 1.2; white-space: nowrap; text-decoration: none; }
+    .settings-wizard-tab:hover { background: #157347; }
+    .settings-wizard-tab:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
 </style>
 
 <div class="@(settingsWindow ? "mt-0" : "mt-4")">
     @* Settings tabs: each section below says which tab it's under with
        data-tab; core/js/settings/settings-tabs.js does the rest. Hidden until
        that script runs, so without it the page is the long one. *@
-    <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
-        <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
-        <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
-        <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
-        <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
-        <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
-        <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
-        <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
-        <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
-        <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
-        <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
-    </nav>
+    <div class="settings-tabs-row">
+        <a href="/setup" id="settingsSetupWizardTab" class="settings-wizard-tab" title="Choose the radio, port, baud rate and band plan one step at a time, and test the connection"><i class="bi bi-magic" aria-hidden="true"></i><span>Setup wizard</span></a>
+        <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
+            <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
+            <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
+            <button type="button" class="settings-tab" data-show-tab="audio"><i class="bi bi-soundwave" aria-hidden="true"></i><span>Audio &amp; SDR</span></button>
+            <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
+            <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
+            <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+            <button type="button" class="settings-tab" data-show-tab="rotator"><i class="bi bi-compass" aria-hidden="true"></i><span>Rotator</span></button>
+            <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
+            <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
+            <button type="button" class="settings-tab" data-show-tab="developer"><i class="bi bi-tools" aria-hidden="true"></i><span>Developer</span></button>
+            <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
+        </nav>
+    </div>
 
     <div id="settingsSearch"></div>
 
@@ -242,6 +256,21 @@
         </div>
     </div>
 
+    @* Rotator: saved at once through /api/rotator, not by Save Settings, so it
+       sits outside the settings form. core/js/rotator/rotator-settings.js. *@
+    <div class="card mb-4" data-tab="rotator" id="rotatorSettings">
+        <div class="card-header"><h4 class="mb-0"><i class="bi bi-compass" aria-hidden="true"></i> Rotator</h4></div>
+        <div class="card-body">
+            <p class="text-muted small">A GS-232 rotator controller on a COM port. Turn it from the
+                <a href="/rotator" target="ywc-rotator">Rotator page</a> (Setup menu on the Radio page).</p>
+            <div id="rotatorSetup"></div>
+        </div>
+    </div>
+    <script type="module">
+        import { startRotatorSettings } from "/js/rotator/rotator-settings.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startRotatorSettings(document.getElementById('rotatorSetup'), { api: '/api/rotator' });
+    </script>
+
     <form method="post" id="settingsForm">
 
     <!-- Accessibility section -->
@@ -318,6 +347,12 @@
                 command, release. The recognised text is interpreted as a CAT action (set frequency,
                 change band, set mode, swap VFO, tune up/down).
             </p>
+            <p class="mb-3">
+                <a class="btn btn-outline-primary btn-sm" href="/voice-setup">
+                    <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>&nbsp;Open Voice Setup
+                </a>
+                <span class="form-text ms-2">Test each voice word with your own voice and mic, one big tile per word. Nothing is sent to the radio.</span>
+            </p>
             <div class="mb-3 form-check form-switch">
                 <input class="form-check-input" type="checkbox" role="switch"
                        id="voiceControlEnabled" asp-for="Settings.VoiceControlEnabled" />
@@ -329,6 +364,14 @@
                     and shows the mic button in the navbar. Disable to hide the button and free the
                     recogniser. Requires the active language's speech pack (below) to be installed in
                     Windows (Settings → Time &amp; Language → Speech).
+                </div>
+                <div class="form-text text-body">
+                    <strong>Required: teach Windows your voice.</strong> Voice control mishears words,
+                    numbers above all, until Windows' speech training has learned how you speak. It takes
+                    about 15 minutes. Press Win + R and run
+                    <code>C:\Windows\System32\Speech\SpeechUX\SpeechUXWiz.exe UserTraining</code>,
+                    using the mic you'll use for voice control. Windows 10: Control Panel → Ease of Access →
+                    Speech Recognition → Train your computer to better understand you. Manual §17.2, step 6.
                 </div>
             </div>
             <div class="mb-3">
@@ -1152,7 +1195,10 @@
                 html += row('Trigger phrases', 'setMode.triggers', phrasesToStr(cfg.setMode?.triggers));
                 html += '</tbody></table>';
                 html += `<table class="table table-sm table-bordered mb-3">${thead2}<tbody>`;
-                const modeLabels = { USB:'USB', LSB:'LSB', 'CW-U':'CW', AM:'AM', FM:'FM', 'DATA-U':'DATA-U', 'DATA-L':'DATA-L', 'RTTY-L':'RTTY' };
+                // Every mode in the mode dropdown, in its order and with its labels (VoiceModeWords).
+                const modeLabels = { LSB:'LSB', USB:'USB', 'CW-U':'CW-U', 'CW-L':'CW-L', FM:'FM', 'FM-N':'FM-N', AM:'AM', 'AM-N':'AM-N',
+                    'RTTY-L':'RTTY-L', 'RTTY-U':'RTTY-U', 'DATA-L':'DATA-L', 'DATA-U':'DATA-U', 'DATA-FM':'DATA-FM', 'DATA-FM-N':'D-FM-N',
+                    PSK:'PSK', C4FM:'C4FM (FT-991A)' };
                 for (const [key, label] of Object.entries(modeLabels))
                     html += row(label, `setMode.vocab.${key}`, phrasesToStr(cfg.setMode?.vocabulary?.[key]));
                 html += '</tbody></table>';
@@ -1839,6 +1885,7 @@
         <summary><i class="bi bi-broadcast" aria-hidden="true"></i>&nbsp;Radio &amp; CAT</summary>
         <div class="section-body">
                 <h5 class="mb-3">Radio Connection</h5>
+                <p class="form-text mt-n2 mb-3">Setting up for the first time? The <a href="/setup" id="openSetupWizard">setup wizard</a> asks for the radio, port, baud rate and band plan one at a time and tests the connection.</p>
                         <div class="mb-3">
                             <label asp-for="Settings.RadioModel" class="form-label">Radio Model</label>
                             <select asp-for="Settings.RadioModel" class="form-select">
@@ -1847,6 +1894,7 @@
                                 <option value="FTdx10">FTdx10</option>
                                 <option value="FT-710">FT-710</option>
                                 <option value="FTDX3000">FTDX3000</option>
+                                <option value="FTDX1200">FTDX1200</option>
                                 <option value="FTDX5000MP">FTDX5000MP</option>
                                 <option value="FTDX5000D">FTDX5000D</option>
                                 <option value="FT-991A">FT-991A</option>
@@ -1862,6 +1910,7 @@
                                 <strong>FTdx10:</strong> 100W output, single receiver (VFO B for split/memory)<br />
                                 <strong>FT-710:</strong> 100W output, single receiver (VFO B for split/memory)<br />
                                 <strong>FTDX3000:</strong> 100W output, single receiver, SDR IF output available (9 MHz)<br />
+                                <strong>FTDX1200:</strong> 100W output (25W AM), single receiver, ANT 1 and 2, roofing filters AUTO / 15 / 6 / 3 kHz, no IF output for an SDR; new profile, testing in progress<br />
                                 <strong>FTDX5000MP:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
                                 <strong>FTDX5000D:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
                                 <strong>FT-991A:</strong> 100W output (50W on 2 m / 70 cm), single receiver, HF + 6 m + 2 m + 70 cm; new profile, testing in progress<br />
@@ -2100,7 +2149,7 @@
         </div>
     </details>
 
-    <!-- rigctld port for WSJT-X and loggers: its state only, nothing to set -->
+    <!-- rigctld port for WSJT-X and loggers: its state, and whether other PCs may use it -->
     <details class="settings-section" data-tab="programs" id="rigctldSettings">
         <summary><i class="bi bi-plug" aria-hidden="true"></i>&nbsp;WSJT-X and loggers (rigctld)</summary>
         <div class="section-body">
@@ -2123,6 +2172,15 @@
                     }
                 </p>
             }
+            <div class="mt-3 mb-0 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.RigctldAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.RigctldAllowNetwork">Allow WSJT-X and loggers on another PC</label>
+                <div class="form-text">
+                    Off: only programs on this PC can connect. On: any PC on your network can, and these programs
+                    can transmit, so leave it off unless WSJT-X or your logger runs on another PC. Then use this
+                    PC's address instead of localhost. Takes effect for the next connection, no restart needed.
+                </div>
+            </div>
         </div>
     </details>
 
@@ -2177,7 +2235,7 @@
                     Click a callsign in the <strong>CW Reader</strong> and it goes to N1MM as a spot on the radio's
                     frequency. It's in N1MM's band map and in the call-frame just above the callsign box: press the
                     space bar to pull it in. In N1MM, open the <strong>Telnet</strong> window, go to the
-                    <strong>Clusters</strong> tab, click <strong>Edit List</strong> and add <code>127.0.0.1:7373</code>
+                    <strong>Clusters</strong> tab, click <strong>Edit Favorites</strong> and add <code>127.0.0.1:7373</code>
                     (or the port below), as for CW Skimmer. Put your callsign in <strong>Logon with</strong>, choose
                     the entry and click <strong>Connect</strong>.
                 </p>
@@ -2209,6 +2267,245 @@
         </div>
     </details>
 
+    <!-- HRD Logbook: YWC answers as HRD Rig Control's IP server (Rick W2JAZ, 2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="hrdSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-bookmark" aria-hidden="true"></i>&nbsp;Ham Radio Deluxe Logbook</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Lets HRD Logbook show the radio's frequency and mode, and tune the radio when you click a spot in
+                its DX cluster pane, while Yaesu Web Control has the COM port. YWC answers in place of HRD Rig
+                Control, so don't run Rig Control. HRD Logbook looks for Rig Control on this PC
+                (<code>localhost</code>) at the port below.
+            </p>
+            <p class="form-text">
+                Frequency and mode only. This port never transmits and has no buttons: anything else HRD asks for
+                is refused and written to the log.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.HrdServerEnabled" />
+                <label class="form-check-label" asp-for="Settings.HrdServerEnabled">Turn on the port for HRD Logbook</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.HrdServerPort" class="form-label">Port</label>
+                <input asp-for="Settings.HrdServerPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 7809, HRD Rig Control's own port. If Rig Control is running it has that
+                    port, so close it.
+                    @if (Model.HrdStatus is { } hs)
+                    {
+                        <br /><span id="hrdStatus">@(hs.Listening ? $"Listening on port {hs.Port}. HRD connections: {hs.Clients}." : "Not listening.")</span>
+                    }
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.HrdServerAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.HrdServerAllowNetwork">Allow HRD Logbook on another PC</label>
+                <div class="form-text">
+                    Off: only HRD Logbook on this PC can connect. On: any PC on your network can, so leave it off
+                    unless Logbook runs elsewhere, and then use this PC's address instead of localhost.
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings the port changes within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
+    <!-- N3FJP Amateur Contact Log: YWC connects to its TCP API (2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="aclogSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;N3FJP Amateur Contact Log</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Sends the radio's frequency and mode to N3FJP's Amateur Contact Log (and N3FJP's contest loggers),
+                and tunes the radio when you click a spot there, while Yaesu Web Control has the COM port.
+                YWC connects to N3FJP's TCP API, so in N3FJP turn on <strong>Settings, Application Program
+                Interface, TCP API Enabled</strong>, and leave N3FJP's own rig interface off (it would want the COM port).
+            </p>
+            <p class="form-text">
+                Nothing from N3FJP can transmit: YWC only takes a frequency from it.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogEnabled" />
+                <label class="form-check-label" asp-for="Settings.AcLogEnabled">Connect to N3FJP</label>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogSendWsjtxQsos" />
+                <label class="form-check-label" asp-for="Settings.AcLogSendWsjtxQsos">Send WSJT-X QSOs to N3FJP</label>
+                <div class="form-text">
+                    Each QSO WSJT-X logs goes into N3FJP's log too. YWC listens to WSJT-X, so N3FJP can't hear it itself.
+                    Untick it if JTAlert or GridTracker already logs your WSJT-X QSOs to N3FJP, or they'll go in twice.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AcLogSendSpotCalls" />
+                <label class="form-check-label" asp-for="Settings.AcLogSendSpotCalls">Send a clicked spot's call to N3FJP</label>
+                <div class="form-text">
+                    Click a spot anywhere in YWC and its call goes into N3FJP's Call box, which N3FJP then looks up.
+                    The radio tunes to the spot, and N3FJP follows the radio for band, mode and frequency. Nothing is logged until you log it in N3FJP.
+                </div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogHost" class="form-label">N3FJP's address</label>
+                <input asp-for="Settings.AcLogHost" class="form-control" style="max-width: 16em" />
+                <div class="form-text"><strong>Default:</strong> 127.0.0.1, N3FJP on this PC.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogPort" class="form-label">Port</label>
+                <input asp-for="Settings.AcLogPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 1100, N3FJP's own API port.
+                    @if (Model.AcLogStatus is { } acs && Model.Settings.AcLogEnabled)
+                    {
+                        <br /><span id="aclogStatus">@(acs.ConnectedTo is { } to ? $"Connected to N3FJP at {to}." : $"Not connected{(acs.LastFailure is { } why ? $": {why}" : "")}. YWC tries again every few seconds.")</span>
+                    }
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings YWC connects within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
+    <!-- DXLab DXKeeper: WSJT-X QSOs go to its TCP port (Rick W2JAZ, 2026-12-08) -->
+    <details class="settings-section" data-tab="programs" id="dxkeeperSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;DXLab DXKeeper</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Logs each QSO you log in WSJT-X in DXLab's DXKeeper. YWC listens to WSJT-X, so DXLab can't hear it itself.
+                In DXKeeper, open <strong>Configuration, Defaults</strong> and check the <strong>Network Service</strong> panel:
+                YWC sends to its base port + 1 (52001 with the default base port 52000).
+            </p>
+            <p class="form-text">
+                Untick it if JTAlert already logs your WSJT-X QSOs to DXKeeper, or they'll go in twice.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxKeeperEnabled" />
+                <label class="form-check-label" asp-for="Settings.DxKeeperEnabled">Send WSJT-X QSOs to DXKeeper</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.DxKeeperHost" class="form-label">DXKeeper's address</label>
+                <input asp-for="Settings.DxKeeperHost" class="form-control" style="max-width: 16em" />
+                <div class="form-text"><strong>Default:</strong> 127.0.0.1, DXKeeper on this PC.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.DxKeeperPort" class="form-label">Port</label>
+                <input asp-for="Settings.DxKeeperPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 52001, DXKeeper's port with DXLab's default base port.
+                    @if (Model.DxKeeperStatus is { } dks && Model.Settings.DxKeeperEnabled)
+                    {
+                        <br /><span id="dxkeeperStatus">@(dks.LastFailure is { } why ? $"Can't reach DXKeeper: {why}. {dks.Waiting} QSO(s) waiting; YWC tries again every few seconds." : dks.LastSent is { } sent ? $"Last QSO logged in DXKeeper: {sent}." : "No WSJT-X QSO sent yet.")</span>
+                    }
+                </div>
+            </div>
+            <h3 class="h6 mt-4">Band, mode and frequency (Commander stand-in)</h3>
+            <p class="form-text mt-0">
+                DXKeeper and SpotCollector take the radio's band, mode and frequency only from DXLab Commander, which can't open the radio while YWC has it.
+                With this on, YWC answers DXLab as Commander would, so a QSO logs on the band and mode the radio is on.
+                <strong>Close Commander first</strong> (or untick it in the DXLab Launcher); YWC won't stand in while Commander is running.
+                Windows only.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxLabCommanderEnabled" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderEnabled">Stand in for DXLab Commander</label>
+                <div class="form-text">
+                    @if (Model.DxLabCommanderStatus is { } dlc && Model.Settings.DxLabCommanderEnabled)
+                    {
+                        <span id="dxlabCommanderStatus">@(dlc.Running ? $"Standing in for Commander; {dlc.Clients} DXLab link(s) open." : $"Not standing in{(dlc.Error is { } why ? $": {why}" : "")}.")</span>
+                    }
+                    else
+                    {
+                        <span>DXKeeper and SpotCollector link up by themselves within about 10 seconds, whichever starts first.</span>
+                    }
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxLabCommanderAllowTune" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderAllowTune">Let DXLab tune the radio</label>
+                <div class="form-text">
+                    A spot clicked in SpotCollector or DXView tunes the radio and sets its mode. DXLab can never make the radio transmit through YWC.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.DxKeeperSendSpotCalls" />
+                <label class="form-check-label" asp-for="Settings.DxKeeperSendSpotCalls">Send a clicked spot's call to DXKeeper</label>
+                <div class="form-text">
+                    Click a spot anywhere in YWC and its call goes into DXKeeper's Capture window, which looks it up. Nothing is logged until you log it in DXKeeper.
+                    Needs the Commander stand-in on.
+                </div>
+            </div>
+            <div class="form-text mt-2">Takes effect after Save Settings, no restart needed.</div>
+        </div>
+    </details>
+
+    <!-- Log4OM: a clicked spot's call goes to its callsign box (Rick W2JAZ, 2026-12-06) -->
+    <details class="settings-section" data-tab="programs" id="log4omSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;Log4OM</summary>
+        <div class="section-body">
+                <p class="form-text mt-0">
+                    Click a DX spot (in the DX Spots list, or on a spectrum or waterfall) or a callsign in the
+                    <strong>CW Reader</strong>, and its call goes into Log4OM's callsign box. Log4OM already follows the
+                    radio's frequency and mode through the rigctld port (see <strong>WSJT-X and loggers</strong> above),
+                    so after a click it shows the station, the frequency and the mode.
+                </p>
+                <p class="form-text">
+                    In Log4OM's Configuration, open <strong>Software integration, Connections</strong> and the
+                    <strong>Remote Control</strong> tab. Set <strong>Remote control port</strong> to <code>2241</code>
+                    (or the port below), tick <strong>Enable remote control</strong>, and click
+                    <strong>Save and apply</strong>. Then click <strong>Check connection</strong> here.
+                </p>
+                <p class="form-text">
+                    If you typed a callsign into Log4OM by hand, Log4OM keeps it and ignores the click: clear the box first.
+                </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.Log4omCallsignEnabled" />
+                    <label class="form-check-label" asp-for="Settings.Log4omCallsignEnabled">Send a clicked spot's call to Log4OM</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.Log4omHost" class="form-label">Log4OM's address</label>
+                    <input asp-for="Settings.Log4omHost" class="form-control" type="text" maxlength="253" style="max-width: 16em" />
+                    <div class="form-text"><strong>Default:</strong> 127.0.0.1, Log4OM on this PC. For Log4OM on another PC, that PC's address.</div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.Log4omPort" class="form-label">Remote Control port</label>
+                    <input asp-for="Settings.Log4omPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                    <div class="form-text"><strong>Default:</strong> 2241.</div>
+                </div>
+                <div class="mb-1">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="log4omCheck">Check connection</button>
+                    <span class="form-text ms-2" id="log4omCheckResult" role="status"></span>
+                </div>
+                <div class="form-text">Check connection asks Log4OM if it's there. It doesn't change Log4OM or the radio.
+                    Log4OM only answers when <strong>Enable data output through UDP</strong> is ticked on the same tab, so
+                    "listening, no answer" is normal: click a spot and look at Log4OM's callsign box.</div>
+        </div>
+    </details>
+    <script>
+        (() => {
+            const btn = document.getElementById('log4omCheck');
+            const out = document.getElementById('log4omCheckResult');
+            if (!btn || !out) return;
+            btn.addEventListener('click', async () => {
+                const host = document.getElementById('Settings_Log4omHost')?.value ?? '';
+                const port = parseInt(document.getElementById('Settings_Log4omPort')?.value ?? '', 10) || 0;
+                btn.disabled = true;
+                out.textContent = 'Checking...';
+                try {
+                    const r = await fetch('/api/loggers/log4om/check', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ host, port })
+                    });
+                    const body = await r.json().catch(() => ({}));
+                    out.textContent = body.message || (r.ok ? '' : 'Check failed.');
+                    out.classList.toggle('text-success', !!body.ok);
+                    out.classList.toggle('text-danger', !body.ok);
+                } catch {
+                    out.textContent = "Couldn't ask Yaesu Web Control.";
+                    out.classList.add('text-danger');
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        })();
+    </script>
+
     <!-- Web / HTTP -->
     <details class="settings-section" data-tab="network" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe" aria-hidden="true"></i>&nbsp;Web / HTTP</summary>
@@ -2234,6 +2531,111 @@
                             </div>
                             <span asp-validation-for="Settings.WebAddress" class="text-danger"></span>
                         </div>
+                        <div class="mb-3">
+                            <label asp-for="Settings.AllowedHostNames" class="form-label">Additional host names accepted</label>
+                            <textarea asp-for="Settings.AllowedHostNames" class="form-control" rows="2"
+                                      placeholder="e.g. ywc.example.net"></textarea>
+                            <div class="form-text">
+                                Browsers may only use localhost, this PC's own names and addresses, and the certificate names
+                                below. Add a DDNS name or reverse-proxy name here (one per line); other Host names are
+                                refused to block DNS rebinding. Applies immediately.
+                            </div>
+                        </div>
+                        <!-- Web page password (#552). Kept out of the main form: the fields have no
+                             name, the buttons call /api/access/*, and the hash lives in web-access.json,
+                             not appsettings.user.json, so backups never carry it. -->
+                        <div class="mb-3 border rounded p-3" id="webAccessBox">
+                            <h6 class="mb-2"><i class="bi bi-shield-lock" aria-hidden="true"></i> Web page password</h6>
+                            <p class="form-text mt-0" id="webAccessStatus" role="status">Checking...</p>
+                            <div class="form-text mb-2">
+                                Optional. With a password set, a phone, tablet or other PC must sign in before it can use
+                                Yaesu Web Control. Use it if other people share your network. It does not make YWC safe to
+                                open to the internet: for that, still use a VPN such as Tailscale, never a port forward.
+                            </div>
+                            <label for="webAccessPassword" class="form-label">New password</label>
+                            <input type="password" id="webAccessPassword" class="form-control mb-2" style="max-width: 20em;"
+                                   autocomplete="new-password" minlength="8" aria-describedby="webAccessPasswordHelp" />
+                            <label for="webAccessPassword2" class="form-label">Type it again</label>
+                            <input type="password" id="webAccessPassword2" class="form-control mb-1" style="max-width: 20em;"
+                                   autocomplete="new-password" minlength="8" />
+                            <div class="form-text mb-2" id="webAccessPasswordHelp">At least 8 characters.</div>
+                            <button type="button" class="btn btn-primary btn-sm" id="webAccessSet">Set password</button>
+                            <button type="button" class="btn btn-outline-danger btn-sm ms-2 d-none" id="webAccessClear">Turn password off</button>
+                            <div class="form-check form-switch mt-3 d-none" id="webAccessThisPcRow">
+                                <input class="form-check-input" type="checkbox" id="webAccessThisPc" />
+                                <label class="form-check-label" for="webAccessThisPc">A browser on this PC must sign in too</label>
+                                <div class="form-text">
+                                    Off (the default): this PC goes straight in, so you can't lock yourself out.
+                                    Turn it on if other people use this PC. If you forget the password, delete
+                                    <code>web-access.json</code> from the Yaesu Web Control data folder and restart YWC.
+                                </div>
+                            </div>
+                            <div class="mt-3 d-none" id="webAccessKeyRow">
+                                <strong>Key for scripts and Stream Deck style tools</strong>
+                                <div class="form-text mb-1">
+                                    A tool that can't sign in sends this key as <code>X-Api-Key: &lt;key&gt;</code> or
+                                    <code>Authorization: Bearer &lt;key&gt;</code>. It is shown once only.
+                                </div>
+                                <p class="mb-1" id="webAccessKeyState"></p>
+                                <code class="d-block mb-2 user-select-all" id="webAccessKeyNew"></code>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="webAccessKeyMake">Make a new key</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm ms-2 d-none" id="webAccessKeyDrop">Remove the key</button>
+                            </div>
+                            <p class="mt-2 mb-0" id="webAccessMsg" role="alert" aria-live="assertive"></p>
+                        </div>
+                        <script>
+                        (function () {
+                            const $ = id => document.getElementById(id);
+                            const msg = (text, ok) => { const m = $('webAccessMsg'); m.textContent = text || ''; m.className = 'mt-2 mb-0 ' + (ok ? 'text-success' : 'text-danger'); };
+                            async function call(method, url, body) {
+                                const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+                                const j = await r.json().catch(() => ({}));
+                                if (!r.ok) throw new Error(j.error || ('YWC answered ' + r.status + '.'));
+                                return j;
+                            }
+                            function show(s) {
+                                $('webAccessStatus').textContent = s.passwordSet
+                                    ? 'A password is set. Other devices must sign in.'
+                                    : 'No password: anyone who can reach this page can use it.';
+                                $('webAccessSet').textContent = s.passwordSet ? 'Change password' : 'Set password';
+                                $('webAccessClear').classList.toggle('d-none', !s.passwordSet);
+                                $('webAccessThisPcRow').classList.toggle('d-none', !s.passwordSet);
+                                $('webAccessKeyRow').classList.toggle('d-none', !s.passwordSet);
+                                $('webAccessThisPc').checked = !!s.thisPcNeedsPassword;
+                                $('webAccessKeyState').textContent = s.apiKeySet ? ('A key is set, ending ' + s.apiKeyHint + '.') : 'No key.';
+                                $('webAccessKeyDrop').classList.toggle('d-none', !s.apiKeySet);
+                            }
+                            async function refresh() { try { show(await call('GET', '/api/access/status')); } catch (e) { $('webAccessStatus').textContent = e.message; } }
+                            ['webAccessPassword', 'webAccessPassword2'].forEach(id => $(id).addEventListener('keydown', e => {
+                                if (e.key === 'Enter') { e.preventDefault(); $('webAccessSet').click(); }   // not the main Save
+                            }));
+                            $('webAccessSet').addEventListener('click', async () => {
+                                const p = $('webAccessPassword').value, p2 = $('webAccessPassword2').value;
+                                if (p.length < 8) return msg('The password needs at least 8 characters.');
+                                if (p !== p2) return msg("The two passwords don't match.");
+                                try {
+                                    await call('POST', '/api/access/password', { password: p });
+                                    $('webAccessPassword').value = $('webAccessPassword2').value = '';
+                                    msg('Password set. Other devices must sign in now.', true);
+                                    refresh();
+                                } catch (e) { msg(e.message); }
+                            });
+                            $('webAccessClear').addEventListener('click', async () => {
+                                if (!confirm('Turn the web page password off? Anyone on your network will be able to use YWC again.')) return;
+                                try { await call('DELETE', '/api/access/password'); msg('Password turned off.', true); $('webAccessKeyNew').textContent = ''; refresh(); } catch (e) { msg(e.message); }
+                            });
+                            $('webAccessThisPc').addEventListener('change', async e => {
+                                try { await call('POST', '/api/access/this-pc', { needsPassword: e.target.checked }); msg('Saved.', true); } catch (err) { msg(err.message); refresh(); }
+                            });
+                            $('webAccessKeyMake').addEventListener('click', async () => {
+                                try { const j = await call('POST', '/api/access/key'); $('webAccessKeyNew').textContent = j.key; msg('New key made. Copy it now: it won\'t be shown again.', true); refresh(); } catch (e) { msg(e.message); }
+                            });
+                            $('webAccessKeyDrop').addEventListener('click', async () => {
+                                try { await call('DELETE', '/api/access/key'); $('webAccessKeyNew').textContent = ''; msg('Key removed.', true); refresh(); } catch (e) { msg(e.message); }
+                            });
+                            refresh();
+                        })();
+                        </script>
                         <div class="mb-3">
                             <label asp-for="Settings.HttpPort" class="form-label">HTTP Port</label>
                             <input asp-for="Settings.HttpPort" type="number" min="1" max="65535" class="form-control" style="max-width: 12em;" />
@@ -2417,10 +2819,10 @@
         <summary><i class="bi bi-display" aria-hidden="true"></i>&nbsp;Radio Display</summary>
         <div class="section-body">
             <p class="text-muted">
-                Show the transceiver’s external video output in the browser via a USB webcam or
-                HDMI/DVI capture dongle. Device, capture size, frame rate, and image quality are chosen on the Index
-                <strong>Radio Display</strong> panel (or pop-out). The stream starts only when you click
-                <strong>Start</strong> (or enable <strong>Auto</strong>). Off by default.
+                Show the transceiver’s own screen in the browser through an HDMI/DVI-to-USB capture
+                dongle. Choose the dongle once here; YWC remembers it. The Radio Display is on the
+                Classic, Experimental and Radio pages, and each can pop it out into its own window.
+                Capture size, frame rate and image quality are on the Radio Display panel itself.
             </p>
             <div class="alert alert-warning" role="alert">
                 <strong>Electrical safety:</strong> verify that any DVI-D→HDMI cable or adapter is
@@ -2432,6 +2834,66 @@
                 <input class="form-check-input" type="checkbox" asp-for="Settings.VideoDisplayEnabled" id="videoDisplayEnabled" />
                 <label class="form-check-label" asp-for="Settings.VideoDisplayEnabled">Enable radio display</label>
             </div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-end mb-1">
+                    <label for="videoCaptureDevice" class="form-label mb-0">Capture device</label>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="videoDeviceRefreshBtn">
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+                    </button>
+                </div>
+                <select class="form-select" asp-for="Settings.VideoCaptureDeviceKey" id="videoCaptureDevice"
+                        style="max-width: 32rem;">
+                    <option value="">(None)</option>
+                    @if (!string.IsNullOrWhiteSpace(Model.Settings.VideoCaptureDeviceKey))
+                    {
+                        <option value="@Model.Settings.VideoCaptureDeviceKey" selected>Saved device</option>
+                    }
+                </select>
+                <div class="form-text" id="videoDeviceNote">
+                    Choose the HDMI capture dongle (often called “USB Video” or “USB3 Video”), not a webcam.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.VideoAutoStart" id="videoAutoStart" />
+                <label class="form-check-label" asp-for="Settings.VideoAutoStart">Start the picture automatically when a page shows it</label>
+                <div class="form-text">Needs a capture device. Off means pressing Start each time.</div>
+            </div>
+            <script>
+                (() => {
+                    const sel = document.getElementById('videoCaptureDevice');
+                    const note = document.getElementById('videoDeviceNote');
+                    const btn = document.getElementById('videoDeviceRefreshBtn');
+                    if (!sel) return;
+                    const saved = sel.value;
+                    // The plain list never opens a camera; Refresh probes, which
+                    // the server skips while the capture already holds the dongle.
+                    async function load(probe) {
+                        try {
+                            const r = await fetch('/api/video/devices' + (probe ? '?probe=1' : ''));
+                            if (!r.ok) return;
+                            const j = await r.json();
+                            const keep = sel.value || saved;
+                            sel.innerHTML = '';
+                            sel.add(new Option('(None)', ''));
+                            let found = false;
+                            for (const d of (j.devices || [])) {
+                                const o = new Option(d.label || d.key, d.key);
+                                if (d.key === keep) { o.selected = true; found = true; }
+                                sel.add(o);
+                            }
+                            if (keep && !found) {
+                                const o = new Option('Saved device (not plugged in)', keep);
+                                o.selected = true;
+                                sel.add(o);
+                            }
+                            if (!(j.devices || []).length && note)
+                                note.textContent = j.notes || 'No capture devices found. Plug in the dongle and press Refresh.';
+                        } catch { /* leave the saved option */ }
+                    }
+                    btn?.addEventListener('click', () => load(true));
+                    load(false);
+                })();
+            </script>
         </div>
     </details>
 
@@ -2548,6 +3010,36 @@
                             ELAD FDM-DUO via USB: set to match the device's IQ centre frequency.
                         </div>
                     </div>
+                    <div class="mb-3" id="ifModeOffsetsSection" style="display:@(Model.Settings.RadioModel == "FT-991A" ? "block" : "none")">
+                        <label class="form-label fw-bold">FT-991A IF OUT offset by mode (Hz)</label>
+                        <div class="row g-2">
+                            @foreach (var (label, prop) in new[] {
+                                ("LSB", "Lsb"), ("USB", "Usb"), ("DATA-L", "DataL"), ("DATA-U", "DataU"),
+                                ("RTTY-L", "RttyL"), ("RTTY-U", "RttyU"), ("CW-L", "CwL"), ("CW-U", "CwU"),
+                                ("AM", "Am"), ("FM", "Fm") })
+                            {
+                                var value = Model.Settings.IfModeOffsets?.GetType().GetProperty(prop)?.GetValue(Model.Settings.IfModeOffsets);
+                                <div class="col-6 col-sm-3">
+                                    <label for="Settings_IfModeOffsets_@prop" class="form-label small fw-semibold mb-1">@label</label>
+                                    <input id="Settings_IfModeOffsets_@prop" name="Settings.IfModeOffsets.@prop"
+                                           value="@value" class="form-control" type="number"
+                                           min="-10000" max="10000" step="1" placeholder="default" />
+                                </div>
+                            }
+                        </div>
+                        <div class="form-text">
+                            FT-991A with an IF tap only. Where a signal at the dial frequency sits in the raw IF, relative to
+                            the IF OUT frequency (positive = above it); blank uses the default. Defaults on the
+                            69.450 MHz tap (inverted): USB +1500, LSB -1500, RTTY -(shift / 2), DATA-U +064 and DATA-L -064 in OTHERS, CW, AM, FM and DATA in PSK 0.
+                            With menu 062 DATA MODE at OTHERS, menu 064 OTHER DISP (SSB) moves the DATA position
+                            1:1 (+ in DATA-U, - in DATA-L): the page reads 064 from the radio when a VFO enters
+                            DATA-U or DATA-L, and a value entered here overrides it (064 at +1500 is DATA-U +1500 and
+                            DATA-L -1500). Menus 063 PSK TONE and 065 OTHER SHIFT do not move it. These are the
+                            values at IF SHIFT 0; the radio's IF SHIFT is added on top in SSB, CW, DATA and RTTY.
+                            RTTY follows the radio's menu 100 RTTY SHIFT FREQ, which is read when RTTY is
+                            entered: -85 at 170 Hz, -425 at 850 Hz (read on the spectrum within 6 Hz of that).
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">SDR frequency trim (Hz)</label>
                         <div class="row g-2">
@@ -2570,6 +3062,131 @@
                             <em>above</em> the dial needs a <em>negative</em> trim. Leave at 0 unless
                             you see the offset.
                         </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Spur suppression profiles (display only)</label>
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <div class="small fw-semibold text-muted mb-1">VFO A — SDR profiles</div>
+                                @foreach (var p in Model.AvailableSdrSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurSdrProfilesA.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurSdrProfilesA" value="@p.Id" id="spurSdrA_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurSdrA_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                                <div class="small fw-semibold text-muted mt-2 mb-1">VFO A — Radio profiles</div>
+                                @foreach (var p in Model.AvailableRadioSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurRadioProfilesA.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurRadioProfilesA" value="@p.Id" id="spurRadioA_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurRadioA_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-sm-6">
+                                <div class="small fw-semibold text-muted mb-1">VFO B — SDR profiles</div>
+                                @foreach (var p in Model.AvailableSdrSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurSdrProfilesB.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurSdrProfilesB" value="@p.Id" id="spurSdrB_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurSdrB_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                                <div class="small fw-semibold text-muted mt-2 mb-1">VFO B — Radio profiles</div>
+                                @foreach (var p in Model.AvailableRadioSpurProfiles)
+                                {
+                                    bool isChecked = Model.Settings.SdrSpurRadioProfilesB.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="Settings.SdrSpurRadioProfilesB" value="@p.Id" id="spurRadioB_@p.Id" checked="@isChecked" />
+                                        <label class="form-check-label" for="spurRadioB_@p.Id">
+                                            @p.Name
+                                            <span class="badge @(p.IsBuiltIn ? "bg-secondary" : "bg-info text-dark") ms-1">@(p.IsBuiltIn ? "Built-in" : "Custom")</span>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                            <label class="btn btn-sm btn-outline-secondary mb-0">
+                                Import profile JSON
+                                <input type="file" accept=".json,application/json" class="d-none" id="spurProfileImportInput" />
+                            </label>
+                            @foreach (var p in Model.AvailableSdrSpurProfiles.Concat(Model.AvailableRadioSpurProfiles))
+                            {
+                                <a class="btn btn-sm btn-outline-secondary" href="/api/sdr/spur-profiles/@p.Id/export">Export @p.Id</a>
+                                @if (!p.IsBuiltIn)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger spur-profile-delete-btn" data-profile-id="@p.Id">Delete @p.Id</button>
+                                }
+                            }
+                            <span class="small text-muted" id="spurProfileActionStatus"></span>
+                        </div>
+                        @if (Model.InvalidSpurProfiles.Count > 0)
+                        {
+                            <div class="alert alert-warning mt-2 mb-0 py-2 small" role="alert">
+                                <strong>Skipped invalid custom spur profile(s):</strong>
+                                <ul class="mb-0 ps-3">
+                                    @foreach (var inv in Model.InvalidSpurProfiles)
+                                    {
+                                        <li><code>@inv.FileName</code>: @inv.Error</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        <div class="form-text">
+                            Removes known internal spurs from the displayed spectrum (raw IQ is untouched).
+                            Built-in profiles cover RSP1B (72 MHz clock, IQ image, ZIF/LIF tuning-dependent lines) and FT-991A (69 MHz 2nd LO and VFO-tracking 1st LO).
+                            Export a built-in JSON as a template to add custom profiles for other SDRs or transceivers.
+                        </div>
+                        <script>
+                            (function () {
+                                const input = document.getElementById('spurProfileImportInput');
+                                const status = document.getElementById('spurProfileActionStatus');
+                                if (input) {
+                                    input.addEventListener('change', async () => {
+                                        const f = input.files && input.files[0];
+                                        if (!f) return;
+                                        try {
+                                            const text = await f.text();
+                                            const r = await fetch('/api/sdr/spur-profiles/import', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ json: text })
+                                            });
+                                            const data = await r.json().catch(() => ({}));
+                                            if (!r.ok) {
+                                                if (status) status.textContent = data.error || 'Import failed.';
+                                                return;
+                                            }
+                                            location.reload();
+                                        } catch (e) {
+                                            if (status) status.textContent = 'Import error.';
+                                        }
+                                    });
+                                }
+                                document.querySelectorAll('.spur-profile-delete-btn').forEach(btn => {
+                                    btn.addEventListener('click', async () => {
+                                        const id = btn.getAttribute('data-profile-id');
+                                        if (!id) return;
+                                        const r = await fetch('/api/sdr/spur-profiles/' + encodeURIComponent(id), { method: 'DELETE' });
+                                        if (r.ok) location.reload();
+                                    });
+                                });
+                            })();
+                        </script>
                     </div>
                     <div class="mb-3 form-check form-switch">
                         <input class="form-check-input" type="checkbox" asp-for="Settings.ReleaseSdrWhenBrowsersClose" />
@@ -2677,9 +3294,11 @@
                             <option value="500000">500 kHz</option>
                             <option value="1000000">1 MHz</option>
                             <option value="2000000">2 MHz (recommended)</option>
+                            <option value="5000000">5 MHz (zero-IF)</option>
+                            <option value="8000000">8 MHz (zero-IF; the edges are those of the 8 MHz analogue filter)</option>
                         </select>
                         <div class="form-text">
-                            The same spans as the radio's own scope, plus 15 kHz, 30 kHz, 40 kHz and 2 MHz. Wider spans need
+                            The same spans as the radio's own scope, plus 15 kHz, 30 kHz, 40 kHz, 2 MHz, 5 MHz and 8 MHz. Wider spans need
                             a higher SDR sample rate and more CPU; not all devices
                             support all rates. Spans of 100 kHz and below all run the
                             SDR at 125 kHz and zoom in software, so switching between
@@ -2695,7 +3314,13 @@
                             <option value="512">512 — faster, less frequency resolution</option>
                             <option value="1024">1024 — recommended</option>
                             <option value="2048">2048 — higher resolution, more CPU</option>
+                            <option value="4096">4096 — finer bins at the wider spans, more CPU</option>
+                            <option value="8192">8192</option>
+                            <option value="16384">16384 — for the 5 and 8 MHz spans</option>
+                            <option value="32768">32768</option>
+                            <option value="65536">65536 — finest bins, most CPU</option>
                         </select>
+                        <div class="form-text">The FFT length of the spans above 100 kHz. The zoom spans (100 kHz and below) have their own, under the RX button on the spectrum.</div>
                     </div>
                     <div class="mb-3">
                         <button type="button" class="btn btn-outline-danger btn-sm"
@@ -2773,16 +3398,30 @@
                                 </div>
                             </div>
                             <div class="mb-3">
-                                <label asp-for="Settings.DxClusterPassword" class="form-label">
+                                <label asp-for="DxClusterPasswordInput" class="form-label">
                                     Password
+                                    @if (Model.DxClusterHasPassword)
+                                    {
+                                        <span class="badge bg-success ms-1">Saved</span>
+                                    }
                                 </label>
-                                <input asp-for="Settings.DxClusterPassword" class="form-control" type="password"
-                                       value="@Model.Settings.DxClusterPassword"
-                                       placeholder="Only if your cluster asks for one" autocomplete="off" />
+                                <input asp-for="DxClusterPasswordInput" class="form-control" type="password"
+                                       value=""
+                                       placeholder="@(Model.DxClusterHasPassword ? "Password saved — leave blank to keep, or enter a new one" : "Only if your cluster asks for one")"
+                                       autocomplete="new-password" />
+                                @if (Model.DxClusterHasPassword)
+                                {
+                                    <div class="form-check mt-1">
+                                        <input asp-for="ClearDxClusterPassword" class="form-check-input" type="checkbox" />
+                                        <label asp-for="ClearDxClusterPassword" class="form-check-label">
+                                            Clear saved password
+                                        </label>
+                                    </div>
+                                }
                                 <div class="form-text">
-                                    Sent after the callsign, for clusters that ask for a password. Leave blank
-                                    if yours doesn't. Cluster logins aren't encrypted, so don't reuse a password
-                                    from anywhere else.
+                                    Sent after the callsign, for clusters that ask for a password. Stored separately
+                                    from settings backups and never sent back to the browser. Cluster logins aren't
+                                    encrypted, so don't reuse a password from anywhere else.
                                 </div>
                             </div>
                             <div class="mb-3">
@@ -2940,7 +3579,7 @@
                     </select>
                     <div class="form-text">
                         Your radio is set to the nearest width it actually has, which is not always
-                        the number above - the FTDX3000's CW filters start at 500 Hz.
+                        the number above - the FTDX3000's and FTDX1200's CW filters start at 500 Hz.
                     </div>
                 </div>
                 <div class="col-md-8">
@@ -3146,16 +3785,24 @@
                     <i class="bi bi-save"></i> Export full backup
                 </button>
                 <label class="btn btn-outline-warning mb-0" for="backupImportFile">
-                    <i class="bi bi-upload"></i> Import full backup…
+                    <i class="bi bi-upload"></i> Import from another file…
                 </label>
                 <input type="file" id="backupImportFile" accept="application/zip,.zip" hidden>
                 <span id="backupImportStatus" class="ms-2 small" role="status"></span>
                 <a id="backupDownloadLink" class="small" href="#" hidden>Download a copy</a>
             </div>
+            <div class="mt-3">
+                <h3 class="h6 mb-1" id="backupSavedHeading">Saved backups</h3>
+                <p id="backupSavedNone" class="text-muted small mb-0" hidden>None yet: press Export full backup to make one.</p>
+                <table class="table table-sm align-middle mb-0 w-auto" id="backupSavedTable" aria-labelledby="backupSavedHeading" hidden>
+                    <thead><tr><th scope="col">File</th><th scope="col">Saved</th><th scope="col">Size</th><th scope="col"><span class="visually-hidden">Import</span></th></tr></thead>
+                    <tbody id="backupSavedRows"></tbody>
+                </table>
+            </div>
             <p class="text-muted small mt-2 mb-0">
                 The zip goes in <code>%APPDATA%\MM5AGM\Yaesu Web Control\Backups</code>, with YWC's other files.
                 <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="backupOpenFolderBtn">Open that folder</button>
-                To import one, pick it from that folder.
+                To import one, press <strong>Import this one</strong> beside it; use <strong>Import from another file…</strong> for a zip kept somewhere else.
             </p>
             <p class="text-muted small mt-2 mb-0">
                 Import overwrites the matching files in your user-data folder. Each replaced file is kept as a <code>.bak</code> so you can recover.
@@ -3914,6 +4561,7 @@
                 downloadLink.href = `/api/backup/files/${encodeURIComponent(data.name)}`;
                 downloadLink.setAttribute('download', data.name);
                 downloadLink.hidden = false;
+                listSaved();
             } catch (e) {
                 statusEl.textContent = `Not saved: ${e.message}`;
                 statusEl.className = 'ms-2 small text-danger';
@@ -3928,6 +4576,70 @@
                 : `Could not open the folder: ${data.error || r.statusText}`;
             statusEl.className = 'ms-2 small ' + (r.ok ? 'text-muted' : 'text-danger');
         });
+
+        // Saved backups in the Backups folder, newest first, each with Import this one (#459).
+        const savedTable = document.getElementById('backupSavedTable');
+        const savedRows  = document.getElementById('backupSavedRows');
+        const savedNone  = document.getElementById('backupSavedNone');
+        const sizeText = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+        async function listSaved() {
+            try {
+                const r = await fetch('/api/backup/files');
+                if (!r.ok) return;
+                const data = await r.json();
+                savedRows.replaceChildren(...data.files.map(f => {
+                    const tr = document.createElement('tr');
+                    const name = document.createElement('td'); name.textContent = f.name;
+                    const when = document.createElement('td'); when.textContent = f.modified;
+                    const size = document.createElement('td'); size.textContent = sizeText(f.size);
+                    const act  = document.createElement('td');
+                    const btn  = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-outline-warning btn-sm';
+                    btn.textContent = 'Import this one';
+                    btn.setAttribute('aria-label', `Import ${f.name}, saved ${f.modified}`);
+                    btn.addEventListener('click', () => importSaved(f.name));
+                    act.appendChild(btn);
+                    tr.append(name, when, size, act);
+                    return tr;
+                }));
+                savedTable.hidden = data.files.length === 0;
+                savedNone.hidden = data.files.length !== 0;
+            } catch { /* Import from another file still works */ }
+        }
+        listSaved();
+
+        function showImported(data) {
+            statusEl.textContent = `Imported ${data.restored} file${data.restored === 1 ? '' : 's'}. Please restart the app.`;
+            statusEl.className = 'ms-2 small text-success';
+            alert(data.message || 'Backup imported. Restart the app for all changes to take effect.');
+        }
+
+        async function importSaved(name) {
+            if (!confirm(`Replace YWC's user data with the contents of "${name}"?
+
+Matching files in your user-data folder will be overwritten. Each replaced file is kept as a .bak.`)) return;
+            statusEl.textContent = 'Importing…';
+            statusEl.className = 'ms-2 small text-muted';
+            try {
+                const r = await fetch('/api/backup/import-saved', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    statusEl.textContent = `Import failed: ${data.error || r.statusText}`;
+                    statusEl.className = 'ms-2 small text-danger';
+                    return;
+                }
+                showImported(data);
+            } catch (e) {
+                statusEl.textContent = `Import failed: ${e.message}`;
+                statusEl.className = 'ms-2 small text-danger';
+            }
+        }
+
         fileInput.addEventListener('change', async () => {
             if (!fileInput.files || fileInput.files.length === 0) return;
             const file = fileInput.files[0];
@@ -3947,9 +4659,7 @@
                     statusEl.className = 'ms-2 small text-danger';
                     return;
                 }
-                statusEl.textContent = `Imported ${data.restored} file${data.restored === 1 ? '' : 's'}. Please restart the app.`;
-                statusEl.className = 'ms-2 small text-success';
-                alert(data.message || 'Backup imported. Restart the app for all changes to take effect.');
+                showImported(data);
             } catch (e) {
                 statusEl.textContent = `Import failed: ${e.message}`;
                 statusEl.className = 'ms-2 small text-danger';
@@ -4688,7 +5398,10 @@
             const host = document.getElementById('Settings_DxClusterHost').value.trim();
             const port = parseInt(document.getElementById('Settings_DxClusterPort').value, 10);
             const callsign = document.getElementById('Settings_DxClusterLoginCallsign').value.trim();
-            const password = document.getElementById('Settings_DxClusterPassword').value.trim();
+            const passwordEl = document.getElementById('DxClusterPasswordInput');
+            const clearEl = document.getElementById('ClearDxClusterPassword');
+            const password = passwordEl ? passwordEl.value.trim() : '';
+            const clearPassword = clearEl ? clearEl.checked : false;
 
             const statusEl = document.getElementById('dxClusterTestStatus');
             const transcriptEl = document.getElementById('dxClusterTestTranscript');
@@ -4713,7 +5426,7 @@
                 const resp = await fetch('/api/dxcluster/test', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ host, port, loginCallsign: callsign, password }),
+                    body: JSON.stringify({ host, port, loginCallsign: callsign, password, clearPassword }),
                 });
                 const r = await resp.json();
                 statusEl.className = r.success ? 'alert alert-success' : 'alert alert-danger';
@@ -4833,6 +5546,8 @@
                 show(ft710Section,    v === 'FT-710');
                 show(ftdx3000Section, v === 'FTDX3000');
                 show(ft991aSection,   v === 'FT-991A');
+                const ifOffsets = document.getElementById('ifModeOffsetsSection');
+                if (ifOffsets) ifOffsets.style.display = v === 'FT-991A' ? 'block' : 'none';
             });
         })();
     </script>

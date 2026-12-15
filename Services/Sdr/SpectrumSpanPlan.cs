@@ -14,7 +14,8 @@
 //     device on the way (see project memory on SDRplayAPIService leaks).
 //
 //   * Above that: the hardware runs at the tightest rate SdrplayDevice.PlanFor
-//     can reach that still covers the span (250 k, 500 k, 1 M, 2 M), and
+//     can reach that still covers the span (250 k, 500 k, 1 M, 2 M, and the
+//     zero-IF 6 M and 8 M for the 5 M and 8 M spans), and
 //     the worker crops to the span where the two differ — 200 kHz is a crop
 //     of the 250 kHz stream; 500 kHz and up are the stream itself. A change
 //     of hardware rate is a worker respawn.
@@ -49,9 +50,9 @@ namespace Yaesu_Web_Control.Services.Sdr
 
         /// <summary>
         /// Every span the UI offers, in Hz — the FTdx101's own scope spans,
-        /// 2 MHz, 30 and 40 kHz to fill the jump from 20 to 50 (Bruce
+        /// 2, 5 and 8 MHz (the last two zero-IF only), 30 and 40 kHz to fill the jump from 20 to 50 (Bruce
         /// VK2RT, Discussion #257, 2026-10-29), and 15 kHz between 10 and
-        /// 20 (Bruce again, Discussion #250, 2026-11-14). All three are
+        /// 20 (Bruce again, Discussion #250, 2026-11-14). Those three are
         /// software zoom, so they cost nothing. Must agree with the Settings
         /// page select and the span lists in the JS views. Classic's span
         /// buttons (Index.cshtml) leave 15, 30 and 40 out for room; a span
@@ -60,7 +61,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         public static readonly double[] ValidSpans =
         [
             1_000, 2_000, 5_000, 10_000, 15_000, 20_000, 30_000, 40_000, 50_000, 100_000,
-            200_000, 500_000, 1_000_000, 2_000_000,
+            200_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 8_000_000,
         ];
 
         /// <summary>
@@ -68,7 +69,15 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// row of SdrplayDevice.PlanFor; a span is served by the first one
         /// that covers it.
         /// </summary>
-        private static readonly double[] WideRatesHz = [250_000, 500_000, 1_000_000, 2_000_000];
+        private static readonly double[] WideRatesHz = [250_000, 500_000, 1_000_000, 2_000_000, 6_000_000, 8_000_000];
+
+        /// <summary>A zoom FFT length: a power of two from 4096 (one hop) to 65536.</summary>
+        public static bool IsValidZoomFftSize(int n) =>
+            n >= ZoomHopSize && n <= 65536 && (n & (n - 1)) == 0;
+
+        /// <summary>A wide-regime FFT length: a power of two from 512 to 65536.</summary>
+        public static bool IsValidWideFftSize(int n) =>
+            n >= 512 && n <= 65536 && (n & (n - 1)) == 0;
 
         public static bool IsValid(double spanHz) => Array.IndexOf(ValidSpans, spanHz) >= 0;
 
@@ -107,6 +116,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// </summary>
         /// <param name="spanHz">A member of <see cref="ValidSpans"/>.</param>
         /// <param name="wideFftSize">FFT size for the hardware-rate regime (the SdrFftSize setting).</param>
+        /// <param name="zoomFftSize">FFT size for the software-zoom regime (the SdrZoomFftSize setting); the hop stays <see cref="ZoomHopSize"/>.</param>
         /// <param name="dialHz">
         /// Where the dial sits in the SDR's stream — the radio's IF OUT for
         /// this receiver plus its current LO slide (YaesuIfOutOffset), or the
@@ -115,12 +125,12 @@ namespace Yaesu_Web_Control.Services.Sdr
         /// would run off the edge of the stream back inside it, so a centre a
         /// few kHz off the SDR's tune point needs no clamping here.
         /// </param>
-        public static Plan For(double spanHz, int wideFftSize, long dialHz)
+        public static Plan For(double spanHz, int wideFftSize, long dialHz, int zoomFftSize = ZoomFftSize)
         {
             long centre = dialHz;
 
             if (IsZoom(spanHz))
-                return new Plan(ZoomRateHz, ZoomFftSize, ZoomHopSize, centre, (long)spanHz);
+                return new Plan(ZoomRateHz, zoomFftSize, ZoomHopSize, centre, (long)spanHz);
 
             double rate = WideRatesHz[^1];
             foreach (double r in WideRatesHz)

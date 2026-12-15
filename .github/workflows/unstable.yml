@@ -20,15 +20,15 @@ on:
   push:
     branches: [develop]
     # Doc-only merges don't change the program, so they don't make a snapshot.
-    # A push that touches anything else still builds. USER_MANUAL.md is the
-    # exception: it ships in the app for the /UserManual page. Order matters:
-    # the last pattern that matches a file wins.
+    # A push that touches anything else still builds. The manual (manual/)
+    # is the exception: it ships in the app at /docs. Order matters: the last
+    # pattern that matches a file wins.
     paths:
       - '**'
       - '!docs/**'
       - '!core/docs/**'
       - '!**/*.md'
-      - 'USER_MANUAL.md'
+      - 'manual/**'
   workflow_dispatch:
 
 concurrency:
@@ -57,6 +57,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Stamp unstable version
         env:
@@ -154,6 +158,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Stamp unstable version
         env:
           VERSION: ${{ needs.prep.outputs.version }}
@@ -189,6 +197,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Stamp unstable version
         env:

@@ -98,6 +98,21 @@ namespace Yaesu_Web_Control.Services.Voice
                 // "key transmitter" out.
                 if (config.Version < 9)
                     MigrateToV9(config);
+                // Version 10 added 2 m and 70 cm, and digit-by-digit whole MHz.
+                if (config.Version < 10)
+                    MigrateToV10(config);
+                // Version 11 took "oh" out of the decimal digits.
+                if (config.Version < 11)
+                    MigrateToV11(config);
+                // Version 12 took "mega hertz" out: it's the same sound as "megahertz".
+                if (config.Version < 12)
+                    MigrateToV12(config);
+                // Version 13 has every dropdown mode, "ritty", no "see double you".
+                if (config.Version < 13)
+                    MigrateToV13(config);
+                // Version 14 added 2 m and 70 cm band words.
+                if (config.Version < 14)
+                    MigrateToV14(config);
                 BackfillMissingCommands(config);
                 return config;
             }
@@ -388,13 +403,81 @@ namespace Yaesu_Web_Control.Services.Voice
             config.Version = 9;
         }
 
+        /// <summary>
+        /// v9 -> v10: frequencies on 2 m and 70 cm, and whole MHz said digit by
+        /// digit. Only adds phrases, and only to an English pack: see
+        /// <see cref="VoiceMhzWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV10(VoicePhrasesConfig config)
+        {
+            if (config.SetFrequency?.Mhz != null)
+                VoiceMhzWords.AddToEnglishPack(config.SetFrequency.Mhz);
+            config.Version = 10;
+        }
+
+        /// <summary>
+        /// v10 -> v11: "oh" leaves the decimal digits. The recogniser took "two"
+        /// for "oh" (Voice Setup, 2026-12-02), so it set a 0 where the user said
+        /// a 2. "zero" stays. A pack where "oh" was the only word for 0 keeps it,
+        /// because taking it out would leave no way to say a 0.
+        /// </summary>
+        public static void MigrateToV11(VoicePhrasesConfig config)
+        {
+            var digits = config.SetFrequency?.FracDigits;
+            if (digits != null && digits.Any(w => string.Equals(w?.Trim(), "zero", StringComparison.OrdinalIgnoreCase)))
+                digits.RemoveAll(w => string.Equals(w?.Trim(), "oh", StringComparison.OrdinalIgnoreCase));
+            config.Version = 11;
+        }
+
+        /// <summary>
+        /// v11 -> v12: "mega hertz" leaves the megahertz words. It sounds the same
+        /// as "megahertz", so it only gave Voice Setup a second tile for the same
+        /// word (Colin, 2026-12-02: both green). A pack where it was the only
+        /// megahertz word keeps it.
+        /// </summary>
+        public static void MigrateToV12(VoicePhrasesConfig config)
+        {
+            var words = config.SetFrequency?.Megahertz;
+            if (words != null && words.Any(w => string.Equals(w?.Trim(), "megahertz", StringComparison.OrdinalIgnoreCase)))
+                words.RemoveAll(w => string.Equals(w?.Trim(), "mega hertz", StringComparison.OrdinalIgnoreCase));
+            config.Version = 12;
+        }
+
+        /// <summary>
+        /// v12 -> v13: every mode in the mode dropdown, "ritty" for RTTY, and no
+        /// "see double you". English packs only: see
+        /// <see cref="VoiceModeWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV13(VoicePhrasesConfig config)
+        {
+            if (config.SetMode?.Vocabulary != null)
+                VoiceModeWords.AddToEnglishPack(config.SetMode.Vocabulary);
+            config.Version = 13;
+        }
+
+        /// <summary>
+        /// v13 -> v14: "two metres" and "seventy centimetres" band words. English
+        /// packs only: see <see cref="VoiceBandWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV14(VoicePhrasesConfig config)
+        {
+            if (config.SetBand?.Vocabulary != null)
+                VoiceBandWords.AddToEnglishPack(config.SetBand.Vocabulary);
+            config.Version = 14;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
             // v8 added the ATU tuner commands (AtuOn / AtuOff / AtuTune).
             // Existing v7 packs aren't reset — BackfillMissingCommands adds
             // just the new keys on load so a user's customisations survive.
             // v9 made transmit commands wait for "confirm": see MigrateToV9.
-            Version = 9,
+            // v10 added 2 m, 70 cm and digit-by-digit whole MHz: see MigrateToV10.
+            // v11 took "oh" out of the decimal digits: see MigrateToV11.
+            // v12 took "mega hertz" out (same sound as "megahertz"): see MigrateToV12.
+            // v13: every dropdown mode, "ritty", no "see double you": see MigrateToV13.
+            // v14: 2 m and 70 cm band words: see MigrateToV14.
+            Version = 14,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -422,17 +505,8 @@ namespace Yaesu_Web_Control.Services.Voice
             SetMode = new()
             {
                 Triggers   = ["mode", "set mode"],
-                Vocabulary = new()
-                {
-                    ["USB"]    = ["u s b", "upper sideband"],
-                    ["LSB"]    = ["l s b", "lower sideband"],
-                    ["CW-U"]   = ["c w", "see double you"],
-                    ["AM"]     = ["a m"],
-                    ["FM"]     = ["f m"],
-                    ["DATA-U"] = ["data", "digital"],
-                    ["DATA-L"] = ["data l"],
-                    ["RTTY-L"] = ["r t t y"],
-                },
+                // Every mode in the mode dropdown: see VoiceModeWords.
+                Vocabulary = VoiceModeWords.Defaults(),
             },
             SetBand = new()
             {
@@ -459,6 +533,8 @@ namespace Yaesu_Web_Control.Services.Voice
                     ["10"]  = ["ten metres",       "one zero metres"],
                     ["6"]   = ["six metres"],
                     ["4"]   = ["four metres"],
+                    ["2"]   = ["two metres"],
+                    ["70"]  = ["seventy centimetres"],
                 },
             },
             Macros = new()
@@ -545,24 +621,10 @@ namespace Yaesu_Web_Control.Services.Voice
             SetFrequency = new()
             {
                 Triggers   = ["tune to", "set frequency to", "set the frequency to", "tune tae"],
-                Megahertz  = ["megahertz", "mega hertz"],
+                Megahertz  = ["megahertz"],
                 Point      = ["point"],
-                FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
-                Mhz        = new()
-                {
-                    ["1"]  = ["one"],   ["2"]  = ["two"],   ["3"]  = ["three"],
-                    ["4"]  = ["four"],  ["5"]  = ["five"],  ["6"]  = ["six"],
-                    ["7"]  = ["seven"], ["8"]  = ["eight"], ["9"]  = ["nine"],
-                    ["10"] = ["ten"],   ["11"] = ["eleven"],["12"] = ["twelve"],
-                    ["13"] = ["thirteen"], ["14"] = ["fourteen"], ["15"] = ["fifteen"],
-                    ["16"] = ["sixteen"],  ["17"] = ["seventeen"],["18"] = ["eighteen"],
-                    ["19"] = ["nineteen"], ["20"] = ["twenty"],
-                    ["21"] = ["twenty one"],  ["24"] = ["twenty four"],
-                    ["28"] = ["twenty eight"],["29"] = ["twenty nine"],
-                    ["30"] = ["thirty"],
-                    ["50"] = ["fifty"],  ["51"] = ["fifty one"], ["52"] = ["fifty two"],
-                    ["70"] = ["seventy"],["71"] = ["seventy one"],
-                },
+                FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+                Mhz        = VoiceMhzWords.Defaults(),
             },
         };
     }

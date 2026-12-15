@@ -25,6 +25,15 @@ namespace RadioWebControl.Core.Services.Spectrum
         public readonly record struct View(float[] Bins, long CentreHz, long SpanHz);
 
         /// <summary>
+        /// Wraps an uncropped FFT-shifted bin array as a <see cref="View"/> using
+        /// the same bin-midpoint convention as <see cref="Crop"/>: bin <c>k</c> sits
+        /// at <c>tuneCentreHz + (k - N/2) * hzPerBin</c>, so the exact midpoint of
+        /// <c>[0 .. N-1]</c> is <c>tuneCentreHz - 0.5 * hzPerBin</c>.
+        /// </summary>
+        public static View FullView(float[] bins, double hzPerBin, long tuneCentreHz, long fullSpanHz) =>
+            new(bins, tuneCentreHz - (long)Math.Round(0.5 * hzPerBin), fullSpanHz);
+
+        /// <summary>
         /// Crop <paramref name="bins"/> to the window centred on
         /// <paramref name="viewCentreHz"/> and <paramref name="viewSpanHz"/> wide,
         /// then thin the result to at most <paramref name="maxBins"/> values.

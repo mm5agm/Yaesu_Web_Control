@@ -1,0 +1,78 @@
+/* radio-voice.css - the Radio page's VOICE window and voice command list.
+   The Radio page has no Bootstrap, so the colour classes voice-control.js
+   swaps on the mic key (btn-outline-danger, btn-danger, btn-success,
+   btn-warning) are drawn here. The hover, listening and pulse rules are
+   voice-mic.css, shared with Classic and Experimental. */
+
+.rp-voice { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 10px; }
+.rp-voice-row { display: flex; align-items: center; gap: 10px; }
+
+.rp-voice-step {
+    appearance: auto;
+    background: #1a1d22;
+    color: #e8e8e8;
+    border: 1px solid #555;
+    border-radius: 5px;
+    font: 600 20px system-ui, sans-serif;
+    padding: 6px 8px;
+}
+
+.rp-voice .voice-mic-btn {
+    width: 140px;
+    height: 120px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #dc3545;
+    border-radius: 8px;
+    background: transparent;
+    color: #ff6b78;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.rp-voice .voice-mic-btn.btn-danger  { background: #dc3545; border-color: #b02a37; color: #fff; }
+.rp-voice .voice-mic-btn.btn-success { background: #198754; border-color: #146c43; color: #fff; }
+.rp-voice .voice-mic-btn.btn-warning { background: #ffc107; border-color: #ffc107; color: #000; }
+.rp-voice .voice-mic-btn.voice-mic-listening > svg { animation: voiceMicIcon 1s ease-in-out infinite; }
+
+.rp-voice-heard {
+    min-height: 1.4em;
+    max-width: 320px;
+    font: 700 17px system-ui, sans-serif;
+    color: #f0f0f0;
+    text-align: center;
+    overflow-wrap: break-word;
+}
+
+.rp-voice-setup { display: inline-block; margin-top: 10px; text-decoration: none; }
+
+.rp-voice-help {
+    border: 1px solid #555;
+    border-radius: 8px;
+    background: #222;
+    color: #eee;
+    padding: 0;
+    min-width: 360px;
+    max-width: 560px;
+    font: 15px system-ui, sans-serif;
+    z-index: 10000;
+    position: fixed;
+    top: 8vh;
+}
+.rp-voice-help-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    border-bottom: 1px solid #444;
+}
+.rp-voice-help-head button {
+    background: transparent;
+    border: 0;
+    color: #eee;
+    font-size: 18px;
+    cursor: pointer;
+}
+.rp-voice-help #voiceHelpBody { padding: 14px; max-height: 70vh; overflow-y: auto; }
+.rp-voice-help #voiceHelpBody h6 { font-size: 0.8rem; }

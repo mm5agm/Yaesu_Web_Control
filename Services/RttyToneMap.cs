@@ -21,6 +21,7 @@ namespace Yaesu_Web_Control.Services
     ///   FTdx10       EX 01 05 07 POLARITY-RX,  15 MARK FREQUENCY, 16 SHIFT FREQUENCY
     ///   FT-710       EX 01 05    (no RX pol),  15 MARK FREQUENCY, 16 SHIFT FREQUENCY
     ///   FTDX3000     EX 094 POLARITY-RX, 097 SHIFT, 098 MARK   (flat addressing)
+    ///   FTDX1200     EX 094 POLARITY-R,  097 SHIFT, 098 MARK   (same numbers)
     ///   FT-991A      EX 097 POLARITY-RX, 100 SHIFT, 101 MARK   (flat addressing)
     ///
     /// The FT-710 CAT manual lists only POLARITY-TX in this group, so RX
@@ -44,6 +45,7 @@ namespace Yaesu_Web_Control.Services
             ["FTdx10"]    = new("010507", "010515", "010516"),
             ["FT-710"]    = new(null,     "010515", "010516"),
             ["FTDX3000"]  = new("094",    "098",    "097"),
+            ["FTDX1200"]  = new("094",    "098",    "097"),
             ["FT-991A"]   = new("097",    "101",    "100"),
         };
 

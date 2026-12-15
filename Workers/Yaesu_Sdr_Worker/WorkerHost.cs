@@ -13,6 +13,7 @@
 // a non-zero code; YWC's SdrManager (step 2 of the dual-SDR work) supervises
 // and restarts. Keeping the worker dumb keeps the supervisor sensible.
 
+using System.Buffers;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -40,7 +41,74 @@ internal sealed class WorkerHost
     // message to every client, so a 16k-point FFT must be thinned before it
     // leaves here. SpectrumZoom keeps the peak of each group, so a CW carrier
     // survives the thinning.
-    private const int MaxWireBins = 2048;
+    private const int MaxWireBins = 65536;
+
+    // May arrive before the device is open; kept and applied after Configure.
+    private readonly object _gainLock = new();
+    private GainSettingsPayload? _gain;
+    private ISdrDevice? _gainDevice;
+
+    private void OnGainReceived(GainSettingsPayload g)
+    {
+        ISdrDevice? dev;
+        lock (_gainLock) { _gain = g; dev = _gainDevice; }
+        if (dev is not null) Report("gain", dev.ApplyGain(g));
+    }
+
+    private Action<string, string?> _report = (_, _) => { };
+    private void Report(string kind, string? error) => _report(kind, error);
+
+    private void AttachGainDevice(ISdrDevice device)
+    {
+        GainSettingsPayload? g;
+        CorrectionSettingsPayload? c;
+        lock (_gainLock) { _gainDevice = device; g = _gain; c = _correction; }
+        if (g is { } v) Report("gain", device.ApplyGain(v));
+        if (c is { } w) Report("correction", device.ApplyCorrection(w));
+    }
+
+    private CorrectionSettingsPayload? _correction;
+
+    private void OnCorrectionReceived(CorrectionSettingsPayload c)
+    {
+        ISdrDevice? dev;
+        lock (_gainLock) { _correction = c; dev = _gainDevice; }
+        if (dev is not null) Report("correction", dev.ApplyCorrection(c));
+    }
+
+    // Settings may arrive before the device is open; rebuilt when either side changes.
+    // SDR profiles are evaluated synchronously in the worker against the live device
+    // tune/rate/IF state so span, IF mode, or reconnect never applies a stale frequency model.
+    private readonly object _spurLock = new();
+    private readonly SpurProfileStore _spurStore = new();
+    private string[] _spurSdrProfileIds = Array.Empty<string>();
+    private SpurModel.RfLine[] _spurExternal = Array.Empty<SpurModel.RfLine>();
+    private SpurFilter? _spurs;
+    private string _deviceLabel = string.Empty;
+    private int    _activeIfKHz;
+    private double _activeHardwareRateHz;
+    private double _tuneHz;
+
+    private void RebuildSpurs(bool reloadStore = false)
+    {
+        lock (_spurLock)
+        {
+            var spurs = _spurs;
+            if (spurs is null) return;
+            if (reloadStore) _spurStore.Reload();
+            var sdrProfiles = _spurSdrProfileIds
+                .Select(id => _spurStore.TryGet(id))
+                .OfType<SpurProfileDefinition>()
+                .ToArray();
+            var sdrCtx = new SpurSdrContext(
+                _deviceLabel, _opts.DeviceKey, _tuneHz,
+                spurs.SampleRateHz, _activeHardwareRateHz, _activeIfKHz);
+            var sdrLines = SpurProfileEvaluator.EvaluateSdrProfiles(sdrProfiles, sdrCtx);
+            var extLines = SpurModel.ToBaseband(_spurExternal, _tuneHz);
+            spurs.SetLines(sdrLines.Concat(extLines));
+            Log($"spur filter: {spurs.Lines.Count} line(s) in band (sdrProfiles={sdrProfiles.Length}, if={_activeIfKHz}kHz, external={_spurExternal.Length})");
+        }
+    }
 
     public WorkerHost(WorkerOptions opts) => _opts = opts;
 
@@ -97,9 +165,26 @@ internal sealed class WorkerHost
             _processor.GainLinear = s.GainLinear;
             _processor.DbFloor    = s.DbFloor;
             _processor.DbCeiling  = s.DbCeiling;
-            // EMA history is from the previous render scale — drop it so the
-            // new clamp/gain values land cleanly without a smear-in.
-            _processor.ResetSmoothing();
+        };
+        _report = (kind, error) => _ = writer.WriteApplyResultAsync(kind, error, stoppingToken)
+            .ContinueWith(t => Log($"apply result not sent: {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
+        controlReader.GainSettingsReceived += OnGainReceived;
+        controlReader.CorrectionSettingsReceived += OnCorrectionReceived;
+        controlReader.FftSettingsReceived += f =>
+        {
+            var nextWindow = (SpectrumWindowKind)f.Window;
+            if (_processor.Window != nextWindow)
+            {
+                _processor.Window = nextWindow;
+                _processor.ResetSmoothing();
+            }
+            _processor.AverageSeconds = f.AverageMs / 1000.0;
+            Log($"fft settings -> window {nextWindow}, average {f.AverageMs} ms");
+        };
+        controlReader.SpurSettingsReceived += s =>
+        {
+            lock (_spurLock) { _spurSdrProfileIds = s.SdrProfileIds; _spurExternal = s.Lines; }
+            RebuildSpurs(reloadStore: true);
         };
         controlReader.ViewWindowReceived += v =>
         {
@@ -132,6 +217,7 @@ internal sealed class WorkerHost
             await writer.WriteStatusAsync("connecting", stoppingToken).ConfigureAwait(false);
 
             device = CreateDevice(_opts.DeviceKey);
+            if (device is SdrplayDevice sdrplay) sdrplay.Tune = SdrTuneOverride.Parse(_opts.Tune);
             // The device delivers one hop of samples per read; the FFT runs
             // over a sliding window of FftSize samples that each hop advances.
             // With hop == FftSize this is exactly the old one-FFT-per-frame
@@ -141,11 +227,37 @@ internal sealed class WorkerHost
             // crystal error, and every frame is still labelled nominal.
             device.Configure(_opts.IfFrequencyHz + _opts.TrimHz, _opts.SampleRateHz, _opts.HopSize);
             device.StartStreaming();
+            // After the start, so a value the API refuses is reported and does not stop the stream.
+            AttachGainDevice(device);
+
+            lock (_spurLock)
+            {
+                _tuneHz               = _opts.IfFrequencyHz + _opts.TrimHz;
+                _deviceLabel          = device.Label;
+                _activeIfKHz          = device is SdrplayDevice sdrDev ? sdrDev.ActiveIfKHz : 0;
+                _activeHardwareRateHz = device is SdrplayDevice sdrDev2 ? sdrDev2.ActiveHardwareRateHz : device.ActualSampleRateHz;
+                _spurs                = new SpurFilter(device.ActualSampleRateHz);
+                _processor.Spurs      = _spurs;
+            }
+            RebuildSpurs();
 
             await writer.WriteStatusAsync("streaming", stoppingToken).ConfigureAwait(false);
             Log($"streaming '{device.Label}'");
 
+            // Reported on start and on change (the overload guard moves the gain).
+            string? lastInfo = null;
+            var     infoClock = System.Diagnostics.Stopwatch.StartNew();
+            async Task ReportDeviceAsync()
+            {
+                string? now = device.DescribeState();
+                if (now is null || now == lastInfo) return;
+                lastInfo = now;
+                await writer.WriteDeviceInfoAsync(now, stoppingToken).ConfigureAwait(false);
+            }
+            await ReportDeviceAsync().ConfigureAwait(false);
+
             float[] iqBuffer = new float[_opts.HopSize * 2];
+            long    samplesPushed = 0;   // stream position, for the spur tone trackers
             var     window   = new SpectrumZoom.OverlapBuffer(_opts.FftSize);
             double  hzPerBin = device.ActualSampleRateHz / _opts.FftSize;
 
@@ -168,11 +280,7 @@ internal sealed class WorkerHost
             // read loop never blocks, which means nothing upstream was applying
             // back-pressure and the client simply drowned.
             //
-            // ComputeSpectrum still runs on every frame. That is the point: its
-            // EMA then averages the whole IQ stream rather than the sparse subset
-            // we happen to send, so throttling here improves the trace instead of
-            // thinning it. The cost is ~20 us of FFT per frame — under 5% of one
-            // core even at the widest span.
+            // AddFrame runs on every frame so the average covers the whole stream.
             const int maxSendsPerSecond = 25;
 
             // Which FFTs go out is decided by signal time, not the PC's clock:
@@ -182,29 +290,46 @@ internal sealed class WorkerHost
             // jumped about ten times a second. The chosen frames go to a
             // sender that spaces them evenly. Its queue holds three; if it
             // ever fills, the oldest goes, so the delay stays bounded.
+            // Stream time one FFT frame advances: the hop, not the FFT length.
+            double frameSeconds   = _opts.HopSize / device.ActualSampleRateHz;
             long samplesPerSend   = Math.Max(1L, (long)(device.ActualSampleRateHz / maxSendsPerSecond));
             long samplesSinceSend = samplesPerSend;
-            var  outbox = Channel.CreateBounded<SpectrumZoom.View>(new BoundedChannelOptions(3)
-            {
-                FullMode     = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-                SingleWriter = true,
-            });
+            var  outbox = Channel.CreateBounded<QueuedFrame>(
+                new BoundedChannelOptions(3)
+                {
+                    FullMode     = BoundedChannelFullMode.DropOldest,
+                    SingleReader = true,
+                    SingleWriter = true,
+                },
+                static dropped => ArrayPool<short>.Shared.Return(dropped.Bins));
             using var sendStop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             Task sender = SendSpacedAsync(writer, outbox.Reader, sendStop.Token);
+            float[]? snapBuf = null;
 
             while (!stoppingToken.IsCancellationRequested && !sender.IsCompleted)
             {
+                if (infoClock.ElapsedMilliseconds >= 1000)
+                {
+                    infoClock.Restart();
+                    await ReportDeviceAsync().ConfigureAwait(false);
+                }
                 bool got = await device.TryReadIqFrameAsync(iqBuffer, frameTimeoutMs, stoppingToken)
                     .ConfigureAwait(false);
                 if (!got) continue;
 
                 window.Push(iqBuffer);
+                samplesPushed += _opts.HopSize;
                 if (!window.IsFull) continue;
 
-                float[] bins = _processor.ComputeSpectrum(window.Window, _opts.FftSize);
+                // Screen edges as offsets from the tuned centre, to skip invisible spurs.
+                var    shown = _view;
+                double hzHalf = device.ActualSampleRateHz / 2;
+                double visLo = shown is { } vw ? vw.CentreHz - _opts.IfFrequencyHz - vw.SpanHz / 2.0 : -hzHalf;
+                double visHi = shown is { } vw2 ? vw2.CentreHz - _opts.IfFrequencyHz + vw2.SpanHz / 2.0 : hzHalf;
 
-                // After ComputeSpectrum, so the probe subtracts the same DC
+                _processor.AddFrame(window.Window, _opts.FftSize, frameSeconds, samplesPushed - _opts.FftSize, visLo, visHi);
+
+                // After AddFrame, so the probe subtracts the same DC
                 // estimate the display just used and therefore measures the
                 // corrected stream rather than the raw one.
                 var (dcI, dcQ) = _processor.DcEstimate;
@@ -216,6 +341,9 @@ internal sealed class WorkerHost
                 if (samplesSinceSend < samplesPerSend) continue;
                 samplesSinceSend = Math.Min(samplesSinceSend - samplesPerSend, samplesPerSend);
 
+                float[]? bins = _processor.SnapshotDb(ref snapBuf);
+                if (bins is null) continue;
+
                 // Cut the wanted window out of the full spectrum, or thin the
                 // full spectrum to the wire cap when no window is set. Either
                 // way the frame carries the centre and width of what it
@@ -226,17 +354,18 @@ internal sealed class WorkerHost
                 SpectrumZoom.View cut = view is { } w
                     ? SpectrumZoom.Crop(bins, hzPerBin, tuneHz, w.CentreHz, w.SpanHz, MaxWireBins)
                     : bins.Length <= MaxWireBins
-                        ? new SpectrumZoom.View(bins, tuneHz, fullSpan)
+                        ? SpectrumZoom.FullView(bins, hzPerBin, tuneHz, fullSpan)
                         : SpectrumZoom.Crop(bins, hzPerBin, tuneHz, tuneHz, fullSpan, MaxWireBins);
 
-                // A copy, because the frame now waits in the queue while the
-                // next FFT is computed. Rounded to 1 dp (same precision as the
-                // SignalR path, keeps frames small).
-                float[] wire = new float[cut.Bins.Length];
-                for (int i = 0; i < wire.Length; i++)
-                    wire[i] = MathF.Round(cut.Bins[i], 1);
+                // Quantise into a pooled int16 tenths-of-dB buffer (exact 0.1 dB wire
+                // precision, zero per-frame LOH allocation, half the IPC bandwidth).
+                int nBins = cut.Bins.Length;
+                short[] wire = ArrayPool<short>.Shared.Rent(nBins);
+                for (int i = 0; i < nBins; i++)
+                    wire[i] = FrameWriter.QuantizeDbToTenths(cut.Bins[i]);
 
-                outbox.Writer.TryWrite(cut with { Bins = wire });
+                if (!outbox.Writer.TryWrite(new QueuedFrame(wire, nBins, cut.CentreHz, cut.SpanHz)))
+                    ArrayPool<short>.Shared.Return(wire);
             }
 
             outbox.Writer.TryComplete();
@@ -264,6 +393,7 @@ internal sealed class WorkerHost
         }
         finally
         {
+            lock (_gainLock) _gainDevice = null;   // no live gain writes into a closing device
             try { device?.Stop(); } catch { }
             device?.Dispose();
             try { stream.Dispose(); } catch { }
@@ -297,7 +427,9 @@ internal sealed class WorkerHost
     /// The schedule (not "38 ms after the last send") keeps the average right
     /// even though Task.Delay on Windows can overshoot by up to ~15 ms.
     /// </summary>
-    private static async Task SendSpacedAsync(FrameWriter writer, ChannelReader<SpectrumZoom.View> frames, CancellationToken ct)
+    private readonly record struct QueuedFrame(short[] Bins, int Count, long CentreHz, long SpanHz);
+
+    private static async Task SendSpacedAsync(FrameWriter writer, ChannelReader<QueuedFrame> frames, CancellationToken ct)
     {
         long  spacing  = Stopwatch.Frequency * 38 / 1000;
         long  slack    = Stopwatch.Frequency * 16 / 1000;
@@ -306,13 +438,20 @@ internal sealed class WorkerHost
         ulong sequence = 0;
         await foreach (var cut in frames.ReadAllAsync(ct).ConfigureAwait(false))
         {
-            long now = clock.ElapsedTicks;
-            if (next > now)
-                await Task.Delay(TimeSpan.FromSeconds((double)(next - now) / Stopwatch.Frequency), ct).ConfigureAwait(false);
-            // Never closer than spacing less the timer's overshoot, so a bunch
-            // can't go out together, and never drifting late on overshoot.
-            next = Math.Max(next + spacing, clock.ElapsedTicks + spacing - slack);
-            await writer.WriteSpectrumAsync(++sequence, cut.CentreHz, cut.SpanHz, cut.Bins, ct).ConfigureAwait(false);
+            try
+            {
+                long now = clock.ElapsedTicks;
+                if (next > now)
+                    await Task.Delay(TimeSpan.FromSeconds((double)(next - now) / Stopwatch.Frequency), ct).ConfigureAwait(false);
+                // Never closer than spacing less the timer's overshoot, so a bunch
+                // can't go out together, and never drifting late on overshoot.
+                next = Math.Max(next + spacing, clock.ElapsedTicks + spacing - slack);
+                await writer.WriteSpectrum16Async(++sequence, cut.CentreHz, cut.SpanHz, cut.Bins.AsMemory(0, cut.Count), ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                ArrayPool<short>.Shared.Return(cut.Bins);
+            }
         }
     }
 
@@ -431,4 +570,5 @@ internal sealed record WorkerOptions(
     int    FftSize,
     int    HopSize,        // samples read per FFT; == FftSize means no overlap
     long   ViewCentreHz,   // initial crop window; 0/0 sends the whole span
-    long   ViewSpanHz);
+    long   ViewSpanHz,
+    string Tune = "");      // SDRplay only: investigation override (SdrTuneOverride.ToArg)

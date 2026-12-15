@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -90,10 +91,50 @@ namespace Yaesu_Web_Control.Controllers
             return Ok(new { running });
         }
 
-        private async Task<IActionResult> LaunchExternalApp(string appName, string processName, Func<Task<string>> getCommandLine)
+        // Logger buttons (Rick W2JAZ, 2026-12-10): N1MM Logger+, DXLab, HRD
+        // Logbook, N3FJP ACL. One route each for launch and status, keyed by
+        // the id in Models/LoggerApps.cs. Starts only the command line saved
+        // in Application Setup, which only a browser on this PC can change.
+        public const string LoggerSetupUrl = "/ApplicationSetup#loggerButtons";
+
+        [HttpPost("apps/{id}/launch")]
+        public async Task<IActionResult> LaunchLogger(string id)
+        {
+            var app = LoggerApps.Find(id);
+            if (app is null) return NotFound(new { error = "Unknown program." });
+            var settings = await _settingsService.GetSettingsAsync();
+            var commandLine = LoggerApps.CommandLine(settings, app);
+            if (!IsRunning(app) && !CommandLineFound(commandLine))
+                return BadRequest(new
+                {
+                    error = $"{app.Name} isn't set up yet: YWC can't find the program it starts. Set its command line in Application Setup.",
+                    setup = LoggerSetupUrl,
+                });
+            return await LaunchExternalApp(app.Name, app.ProcessNames, () => Task.FromResult(commandLine));
+        }
+
+        [HttpGet("apps/{id}/status")]
+        public async Task<IActionResult> LoggerStatus(string id)
+        {
+            var app = LoggerApps.Find(id);
+            if (app is null) return NotFound(new { error = "Unknown program." });
+            var settings = await _settingsService.GetSettingsAsync();
+            return Ok(new { running = IsRunning(app), configured = CommandLineFound(LoggerApps.CommandLine(settings, app)) });
+        }
+
+        private bool IsRunning(LoggerApp app) => app.ProcessNames.Any(_processStatusCache.IsProcessRunning);
+
+        /// <summary>True when the command line names a program that exists on this PC.</summary>
+        internal static bool CommandLineFound(string? commandLine)
+            => !string.IsNullOrWhiteSpace(commandLine) && System.IO.File.Exists(ParseCommandLine(commandLine).exe);
+
+        private Task<IActionResult> LaunchExternalApp(string appName, string processName, Func<Task<string>> getCommandLine)
+            => LaunchExternalApp(appName, [processName], getCommandLine);
+
+        private async Task<IActionResult> LaunchExternalApp(string appName, string[] processNames, Func<Task<string>> getCommandLine)
         {
             // Check if the app is already running
-            var existingProcesses = Process.GetProcessesByName(processName);
+            var existingProcesses = processNames.SelectMany(Process.GetProcessesByName).ToArray();
             if (existingProcesses.Length > 0)
             {
                 // Bring existing window to front (no debug logging)
@@ -154,7 +195,7 @@ namespace Yaesu_Web_Control.Controllers
                         catch { /* Suppress diagnostics */ }
                     });
                 }
-                _processStatusCache.InvalidateCache(processName);
+                foreach (var name in processNames) _processStatusCache.InvalidateCache(name);
                 return Ok(new { launched = true, alreadyRunning = false });
             }
             catch (Exception ex)
@@ -199,7 +240,7 @@ namespace Yaesu_Web_Control.Controllers
         // creates more confusion than it removes. Users with spaces in their
         // path must quote it themselves — SettingsService migrates legacy
         // unquoted paths on read, and the USER_MANUAL documents the rule.
-        private static (string exe, string args) ParseCommandLine(string commandLine)
+        internal static (string exe, string args) ParseCommandLine(string commandLine)
         {
             commandLine = commandLine.Trim();
 

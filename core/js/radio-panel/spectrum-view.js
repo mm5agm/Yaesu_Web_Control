@@ -209,7 +209,7 @@ export class SpectrumView {
         if (this._peaks.length > PEAK_FRAMES) this._peaks.shift();
         this._last = cols;
         this._draw();
-        if (this._frames++ % this._set.speed === 0) this._waterfallRow(bins);
+        if (this._frames++ % this._set.speed === 0) this._waterfallRow(bins, sw === ww ? cols : null);
     }
 
     // The trace's window: FLOOR_MARGIN_DB of it below the floor, as a share
@@ -306,12 +306,12 @@ export class SpectrumView {
         ctx.restore();
     }
 
-    _waterfallRow(bins) {
+    _waterfallRow(bins, sharedCols = null) {
         const w = this._wf.width, h = this._wf.height;
         if (w < 2 || h < 2) return;
         const rowH = Math.max(1, Math.round(window.devicePixelRatio || 1));
         this._wctx.drawImage(this._wf, 0, 0, w, h - rowH, 0, rowH, w, h - rowH);
-        const cols = binsToColumns(bins, w);
+        const cols = sharedCols ?? binsToColumns(bins, w);
         // Classic: a fixed 60 dB of colour from just under the floor. Sharp
         // ('audio'): black just under the noise floor, as the audio waterfall
         // does, and white at the top of the trace's window. The floor, not the
@@ -323,7 +323,9 @@ export class SpectrumView {
         } else {
             lo = (this._floor ?? -100) - FLOOR_MARGIN_DB - this._set.bright; hi = lo + WATERFALL_DB;
         }
-        const img = this._wctx.createImageData(w, rowH);
+        if (!this._wfRowImg || this._wfRowImg.width !== w || this._wfRowImg.height !== rowH)
+            this._wfRowImg = this._wctx.createImageData(w, rowH);
+        const img = this._wfRowImg;
         const d = img.data, pal = this._palette;
         for (let x = 0; x < w; x++) {
             const t = Math.max(0, Math.min(255, Math.round((cols[x] - lo) / (hi - lo) * 255)));

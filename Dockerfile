@@ -37,6 +37,8 @@ COPY . .
 # The git tag being built (release.yml passes it); empty for a local build.
 ARG YWC_BUILD_TAG=
 # Publish the CAT-only TFM only (WinForms / voice / SDR worker stay out).
+# The manual (wwwroot/docs) is built by CI before docker build, so it is
+# already in the context; the SDK image has no Python to build it here.
 RUN arch="$TARGETARCH"; \
     if [ "$arch" = "amd64" ]; then arch=x64; fi; \
     dotnet publish Yaesu_Web_Control.csproj \
@@ -48,6 +50,7 @@ RUN arch="$TARGETARCH"; \
       -o /app/publish \
       /p:UseAppHost=true \
       "/p:YwcBuildTag=$YWC_BUILD_TAG" \
+      /p:YWC_SKIP_MANUAL=true \
     && test -f /app/publish/libOpenCvSharpExtern.so
 
 # ── Runtime ──────────────────────────────────────────────────────────────────

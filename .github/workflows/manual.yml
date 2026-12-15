@@ -1,0 +1,48 @@
+# Publishes the manual (manual/, built by MkDocs) to GitHub Pages at
+# https://mm5agm.co.uk/Yaesu_Web_Control/ whenever a release or pre-release
+# is published, so the online copy matches what people have installed.
+# The same pages are built into the app (wwwroot/docs) for offline use.
+# Run it by hand from the Actions tab to republish after a doc-only fix.
+name: Manual
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Unstable snapshots are not releases people install by choice.
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'unstable-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: wwwroot/docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -23,13 +23,21 @@ namespace Yaesu_Web_Control.Controllers
         private readonly VoicePhraseStore _phraseStore;
         private readonly ISettingsService _settings;
         private readonly ILogger<VoiceController> _logger;
+        private readonly VoiceSetupProgressStore _setupProgress;
+        private readonly VoiceSetupClipStore _setupClips;
+        private readonly VoiceSetupHiddenStore _setupHidden;
 
-        public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings, ILogger<VoiceController> logger)
+        public VoiceController(VoiceControlService voice, VoicePhraseStore phraseStore, ISettingsService settings,
+            ILogger<VoiceController> logger, VoiceSetupProgressStore setupProgress, VoiceSetupClipStore setupClips,
+            VoiceSetupHiddenStore setupHidden)
         {
             _voice = voice;
             _phraseStore = phraseStore;
             _settings = settings;
             _logger = logger;
+            _setupProgress = setupProgress;
+            _setupClips = setupClips;
+            _setupHidden = setupHidden;
         }
 
         /// <summary>
@@ -193,11 +201,183 @@ namespace Yaesu_Web_Control.Controllers
             if (request?.Phrases == null || request.Phrases.Count == 0)
                 return BadRequest(new { error = "No phrases to test." });
 
-            var (matched, heard, confidence, error) = await _voice.TryPhraseAsync(request.Phrases, TimeSpan.FromSeconds(3));
+            var (matched, heard, confidence, error, _) = await _voice.TryPhraseAsync(request.Phrases, TimeSpan.FromSeconds(3));
             if (error != null)
                 return StatusCode(503, new { error });
 
             return Ok(new { matched, heard, confidence });
+        }
+
+        // ── Voice Setup page (docs/design/voice-setup-tiles.md) ───────────────
+        // Word tiles the user tests one by one. Every endpoint here only
+        // listens, or reads and writes the setup files: nothing is ever sent
+        // to the radio from the Voice Setup page.
+
+        public const int SetupGridMin = 1, SetupGridMax = 6;
+        private static readonly TimeSpan SetupTryTimeout = TimeSpan.FromSeconds(8);
+
+        public record SetupTryRequest(string Group, string Word);
+        public record SetupResultRequest(string Group, string Word, List<VoiceSetupTry> Tries);
+        public record SetupGridRequest(int Columns, int Rows);
+        public record SetupHideRequest(string? Group, string? Word, bool Undo = false);
+
+        private IReadOnlyList<VoiceSetupGroup> SetupGroups()
+        {
+            var model = _settings.GetCachedSettings().RadioModel ?? "";
+            var all = VoiceSetupCatalog.Build(_phraseStore.Load(_voice.ActiveCulture),
+                hz => RadioCapabilities.IsTunableFrequency(model, hz), model);
+            return VoiceSetupCatalog.WithoutHidden(all, _setupHidden.Get(_voice.ActiveCulture));
+        }
+
+        // Saves the active language's pack after "Not for me" or Show hidden,
+        // and reloads the live grammar so the change counts straight away.
+        private void SaveSetupPack(VoicePhrasesConfig config)
+        {
+            _phraseStore.Save(config, _voice.ActiveCulture);
+            _voice.ReloadGrammar();
+        }
+
+        private string SetupMic() => _settings.GetCachedSettings().VoiceInputDeviceName ?? "";
+
+        /// <summary>The tile groups from the active pack, the grid size and the saved results.</summary>
+        [HttpGet("setup/catalog")]
+        public IActionResult SetupCatalog()
+        {
+            var s = _settings.GetCachedSettings();
+            var mic = SetupMic();
+            return Ok(new
+            {
+                culture = _voice.ActiveCulture,
+                microphone = string.IsNullOrWhiteSpace(mic) ? "Windows default" : mic,
+                radioModel = s.RadioModel,
+                columns = Math.Clamp(s.VoiceSetupGridColumns, SetupGridMin, SetupGridMax),
+                rows = Math.Clamp(s.VoiceSetupGridRows, SetupGridMin, SetupGridMax),
+                groups = SetupGroups().Select(g => new
+                {
+                    id = g.Id, title = g.Title, hint = g.Hint,
+                    tiles = g.Tiles.Select(t => new { word = t.Word, uses = t.Uses, label = t.Label }),
+                }),
+                progress = _setupProgress.Get(_voice.ActiveCulture, mic),
+                clips = _setupClips.Words(_voice.ActiveCulture, mic),
+                hidden = _setupHidden.Get(_voice.ActiveCulture).Select(h => new { group = h.Group, word = h.Word }),
+            });
+        }
+
+        /// <summary>
+        /// "Not for me": the user won't say this tile's word. Its phrases leave
+        /// the voice pack where something else still says the same thing
+        /// (VoiceSetupNotForMe), and the tile is hidden. Show hidden puts it back.
+        /// </summary>
+        [HttpPost("setup/not-for-me")]
+        public IActionResult SetupNotForMe([FromBody] SetupHideRequest request)
+        {
+            var group = VoiceSetupCatalog.Find(SetupGroups(), request?.Group);
+            var word = group?.Words.FirstOrDefault(w => string.Equals(w, request?.Word?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (group == null || word == null)
+                return BadRequest(new { error = "That word isn't on the page any more. Reload the page." });
+
+            var config = _phraseStore.Load(_voice.ActiveCulture);
+            var result = VoiceSetupNotForMe.Remove(config, group.Id, word);
+            if (result.Removed.Count > 0) SaveSetupPack(config);
+            _setupHidden.Add(_voice.ActiveCulture, group.Id, word, result.Removed);
+            _logger.LogInformation("[Voice] Setup: \"{Word}\" ({Group}) not for me, {Count} phrase(s) out of the pack",
+                word, group.Id, result.Removed.Count);
+            return Ok(new { word, removed = result.Removed.Count, note = result.Note });
+        }
+
+        /// <summary>
+        /// Brings hidden tiles back and puts their phrases back in the pack:
+        /// one tile (group and word), the newest (undo), or all of them.
+        /// </summary>
+        [HttpPost("setup/show-hidden")]
+        public IActionResult SetupShowHidden([FromBody] SetupHideRequest? request)
+        {
+            var tiles = _setupHidden.Take(_voice.ActiveCulture, request?.Group, request?.Word, request?.Undo == true);
+            var removed = tiles.SelectMany(t => t.Removed).ToList();
+            if (removed.Count > 0)
+            {
+                var config = _phraseStore.Load(_voice.ActiveCulture);
+                VoiceSetupNotForMe.Restore(config, removed);
+                SaveSetupPack(config);
+            }
+            return Ok(new { shown = tiles.Select(t => new { group = t.Group, word = t.Word }) });
+        }
+
+        /// <summary>
+        /// One try at a tile: listens once, up to 8 s, against a grammar of
+        /// every word in the tile's group, so a near miss comes back as the
+        /// other word. Recognise only: TryPhraseAsync never dispatches.
+        /// </summary>
+        [HttpPost("setup/try")]
+        public async Task<IActionResult> SetupTry([FromBody] SetupTryRequest request)
+        {
+            var group = VoiceSetupCatalog.Find(SetupGroups(), request?.Group);
+            var word = group?.Words.FirstOrDefault(w => string.Equals(w, request?.Word?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (group == null || word == null)
+                return BadRequest(new { error = "That word isn't in the voice pack any more. Reload the page." });
+
+            var (clear, heardText, confidence, error, audio) = await _voice.TryPhraseAsync(group.Words, SetupTryTimeout);
+            if (error == VoiceControlService.TryStopped)
+                return Ok(new { stopped = true });
+            if (error != null)
+                return StatusCode(503, new { error });
+
+            _setupClips.Put(_voice.ActiveCulture, SetupMic(), group.Id, word, audio);
+            var t = VoiceSetupCatalog.Judge(word, clear, heardText, confidence);
+            return Ok(new { heard = t.Heard, heardText = t.HeardText, confidence = t.Confidence, wrongWord = t.WrongWord, nearly = t.Nearly, clip = audio != null });
+        }
+
+        /// <summary>Stop: ends the try that's listening now. That try isn't saved.</summary>
+        [HttpPost("setup/stop")]
+        public IActionResult SetupStop()
+        {
+            _voice.CancelTry();
+            return Ok(new { stopped = true });
+        }
+
+        /// <summary>
+        /// Plays back what the engine heard on a tile's last try. Kept in memory
+        /// only, so it's gone after a restart. 404 when there's nothing to play.
+        /// </summary>
+        [HttpGet("setup/clip")]
+        public IActionResult SetupClip([FromQuery] string? group, [FromQuery] string? word)
+        {
+            if (string.IsNullOrWhiteSpace(group) || string.IsNullOrWhiteSpace(word))
+                return BadRequest(new { error = "Group and word are needed." });
+            var wav = _setupClips.Get(_voice.ActiveCulture, SetupMic(), group, word);
+            if (wav == null) return NotFound(new { error = "Nothing was recorded for that word's last try." });
+            Response.Headers.CacheControl = "no-store";
+            return File(wav, "audio/wav");
+        }
+
+        /// <summary>Saves a tile's three tries for this language and microphone.</summary>
+        [HttpPost("setup/result")]
+        public IActionResult SetupResult([FromBody] SetupResultRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request?.Group) || string.IsNullOrWhiteSpace(request.Word) || request.Tries == null)
+                return BadRequest(new { error = "Group, word and tries are needed." });
+            var saved = _setupProgress.Save(_voice.ActiveCulture, SetupMic(), request.Group, request.Word, request.Tries);
+            return Ok(saved);
+        }
+
+        /// <summary>Start again: clears the results for this language and microphone. The pack is not changed.</summary>
+        [HttpPost("setup/clear")]
+        public IActionResult SetupClear()
+        {
+            _setupProgress.Clear(_voice.ActiveCulture, SetupMic());
+            _setupClips.Clear(_voice.ActiveCulture, SetupMic());
+            return Ok(new { cleared = true });
+        }
+
+        [HttpPost("setup/grid")]
+        public async Task<IActionResult> SetupGrid([FromBody] SetupGridRequest request)
+        {
+            if (request == null) return BadRequest(new { error = "Columns and rows are needed." });
+            var settings = await _settings.GetSettingsAsync();
+            settings.VoiceSetupGridColumns = Math.Clamp(request.Columns, SetupGridMin, SetupGridMax);
+            settings.VoiceSetupGridRows = Math.Clamp(request.Rows, SetupGridMin, SetupGridMax);
+            await _settings.SaveSettingsAsync(settings);
+            return Ok(new { columns = settings.VoiceSetupGridColumns, rows = settings.VoiceSetupGridRows });
         }
 
         /// <summary>

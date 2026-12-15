@@ -92,6 +92,22 @@ const INSTRUMENT = String.raw`(() => {
             return invoke.call(this, name, ...args);
         };
     };
+    // The binary spectrum stream (/ws/spectrum) carries a real SDR's frames
+    // straight to the page, past SignalR. Mute it like SignalR above, so a
+    // test's own SpectrumUpdate frames are the only ones the page sees.
+    const RealWS = window.WebSocket;
+    if (RealWS) {
+        const onmsg = Object.getOwnPropertyDescriptor(RealWS.prototype, 'onmessage');
+        window.WebSocket = class extends RealWS {
+            constructor(url, protocols) {
+                super(url, protocols);
+                if (!/\/ws\/spectrum/i.test(String(url)) || !onmsg) return;
+                let fn = null;
+                onmsg.set.call(this, ev => { if (T.simOnly && !T.inEmit) return; if (fn) fn.call(this, ev); });
+                Object.defineProperty(this, 'onmessage', { configurable: true, get: () => fn, set: v => { fn = v; } });
+            }
+        };
+    }
     let sr;
     Object.defineProperty(window, 'signalR', {
         configurable: true, enumerable: true,

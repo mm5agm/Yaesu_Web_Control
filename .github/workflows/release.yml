@@ -64,6 +64,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
@@ -73,6 +77,16 @@ jobs:
         # SerialTiming tests (FT-817/847/857/897 emulators) fail now and then on
         # the shared runners for timing reasons alone; they run locally instead.
         run: dotnet test Tests/YaesuWebControl.Tests/YaesuWebControl.Tests.csproj --configuration Release --verbosity normal --filter "Category!=SerialTiming"
+
+      # The shared core's JavaScript tests (core/tests/js), which no .NET test runs.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Run core JS tests
+        working-directory: core
+        run: node --test "tests/js/*.test.mjs"
 
       # Links in USER_MANUAL.md, README.md and RELEASE_HISTORY.md that go
       # nowhere, and manual sections missing from the contents.
@@ -93,6 +107,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Setup .NET 10
         run: |
@@ -248,6 +266,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
@@ -292,6 +314,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

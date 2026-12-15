@@ -12,6 +12,8 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class RttyContestModel : IndexModel
     {
+        protected override string? ViewKey => Models.AppViews.RttyContest;
+
         public bool IsDual => RadioCapabilities.IsDualReceiver(RadioModel);
         public int MaxPower => RadioCapabilities.MaxPowerWatts(RadioModel);
         public long MinHz => RadioCapabilities.FrequencyRangeHz(RadioModel).MinHz;

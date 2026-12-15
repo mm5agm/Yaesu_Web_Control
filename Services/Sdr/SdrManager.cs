@@ -101,7 +101,7 @@ public sealed class SdrManager : BackgroundService
     // settings can be applied to the running worker as one ViewWindow
     // message, anything else is a respawn. WideFftSize is the SdrFftSize
     // setting the plan was made from, needed to plan the next span.
-    private sealed record WriterSlot(FrameWriter Writer, SemaphoreSlim Lock, SpectrumSpanPlan.Plan Plan, int WideFftSize);
+    private sealed record WriterSlot(FrameWriter Writer, SemaphoreSlim Lock, SpectrumSpanPlan.Plan Plan, int WideFftSize, int ZoomFftSize);
 
     private readonly object _activeLock = new();
 
@@ -141,6 +141,8 @@ public sealed class SdrManager : BackgroundService
             return _activeDeviceKeys.ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
+    private readonly SpectrumStreamService? _spectrumStream;
+
     public SdrManager(
         ISettingsService             settings,
         IHubContext<RadioHub>        hub,
@@ -148,15 +150,17 @@ public sealed class SdrManager : BackgroundService
         ICatClient                   cat,
         ILogger<SdrManager>          logger,
         BrowserPresence              presence,
-        AccScopeService              acc)
+        AccScopeService              acc,
+        SpectrumStreamService?       spectrumStream = null)
     {
-        _acc      = acc;
-        _settings = settings;
-        _hub      = hub;
-        _state    = state;
-        _cat      = cat;
-        _logger   = logger;
-        _presence = presence;
+        _acc            = acc;
+        _settings       = settings;
+        _hub            = hub;
+        _state          = state;
+        _cat            = cat;
+        _logger         = logger;
+        _presence       = presence;
+        _spectrumStream = spectrumStream;
         _presence.Changed += OnPresenceChanged;
 
         // The dial moves through the IF OUT as the operator works the
@@ -168,11 +172,19 @@ public sealed class SdrManager : BackgroundService
 
     private void OnRadioStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is "FrequencyA" or "ModeA" or "IfShiftA") _ = PushSpurIfFollowingRadioAsync("A");
+        else if (e.PropertyName is "FrequencyB" or "ModeB" or "IfShiftB") _ = PushSpurIfFollowingRadioAsync("B");
+        else if (e.PropertyName is "RttyShiftHz" or "DataOffsetHz" or "RttyShiftKnown" or "DataOffsetKnown")
+        {
+            _ = PushSpurIfFollowingRadioAsync("A");
+            _ = PushSpurIfFollowingRadioAsync("B");
+        }
+
         switch (e.PropertyName)
         {
             case "ModeA" or "IfWidthA" or "IfShiftA": _ = RecentreViewAsync("A"); break;
             case "ModeB" or "IfWidthB" or "IfShiftB": _ = RecentreViewAsync("B"); break;
-            case "CwPitch" or "DataShiftHz": _ = RecentreViewAsync("A"); _ = RecentreViewAsync("B"); break;
+            case "CwPitch" or "DataShiftHz" or "RttyShiftHz" or "DataOffsetHz": _ = RecentreViewAsync("A"); _ = RecentreViewAsync("B"); break;
         }
     }
 
@@ -186,17 +198,21 @@ public sealed class SdrManager : BackgroundService
     private long DialCentreHz(string vfo, ApplicationSettings config)
     {
         bool b = vfo == "B";
-        long? dial = YaesuIfOutOffset.ViewIfHz(
+        long set = b ? config.SdrIfFrequencyHzB : config.SdrIfFrequencyHzA;
+        long? dial = !YaesuIfOutOffset.IfOutTapInUse(config.RadioModel, vfo, set) ? null : YaesuIfOutOffset.ViewIfHz(
             config.RadioModel, vfo,
             mode:        b ? _state.ModeB    : _state.ModeA,
             ifWidthCode: b ? _state.IfWidthB : _state.IfWidthA,
             ifShiftHz:   b ? _state.IfShiftB : _state.IfShiftA,
             cwPitchCode: _state.CwPitch,
-            dataShiftHz: _state.DataShiftHz);
+            dataShiftHz: _state.DataShiftHz,
+            offsets:     config.IfModeOffsets,
+            rttyShiftHz: _state.RttyShiftHz,
+            dataOffsetHz: _state.DataOffsetHz);
         // The IF OUT is inverted (higher RF is lower IF), so a hold above
         // the usual centre moves the crop down the stream.
         long hold = b ? Interlocked.Read(ref _holdRfB) : Interlocked.Read(ref _holdRfA);
-        return (dial ?? (b ? config.SdrIfFrequencyHzB : config.SdrIfFrequencyHzA)) - hold;
+        return (dial ?? set) - hold;
     }
 
     // FIXED on RTTY Contest: the RF offset of the held picture from the usual
@@ -312,13 +328,22 @@ public sealed class SdrManager : BackgroundService
     private CancellationToken RestartTokenFor(string vfo) =>
         (vfo == "B" ? _restartCtsB : _restartCtsA).Token;
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+    private volatile bool _running;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
         // Each VFO is supervised on its own loop so a restart of one never
         // touches the other. The two share nothing below this point: each
         // has its own worker process, TCP connection and device.
-        Task.WhenAll(
-            SuperviseAsync("A", stoppingToken),
-            SuperviseAsync("B", stoppingToken));
+        _running = true;
+        try
+        {
+            await Task.WhenAll(
+                SuperviseAsync("A", stoppingToken),
+                SuperviseAsync("B", stoppingToken)).ConfigureAwait(false);
+        }
+        finally { _running = false; }
+    }
 
     private async Task SuperviseAsync(string vfo, CancellationToken stoppingToken)
     {
@@ -334,6 +359,8 @@ public sealed class SdrManager : BackgroundService
             string? deviceKey = vfo == "B" ? config.SdrDeviceKeyB : config.SdrDeviceKeyA;
             if (string.IsNullOrWhiteSpace(deviceKey))
             {
+                lock (_activeLock)
+                    if (_starting.Remove(vfo, out var st)) st.TrySetResult(null);
                 // Tell the frontend explicitly so the panel can clear itself
                 // rather than show a stale state, then wait for a device to
                 // be configured (a settings save cuts the wait short).
@@ -368,12 +395,16 @@ public sealed class SdrManager : BackgroundService
         // worker would take any key it doesn't know for a SoapySDR device.
         if (AccScope.IsAccKey(deviceKey))
         {
+            lock (_activeLock)
+                if (_starting.Remove(vfo, out var st)) st.TrySetResult(null);
             await RunAccSessionAsync(vfo, deviceKey, config, stoppingToken).ConfigureAwait(false);
             return;
         }
 
         WorkerProcess? worker = null;
         TcpClient?     client = null;
+        TaskCompletionSource<string?>? starting;   // a request waiting for this session's outcome
+        lock (_activeLock) _starting.Remove(vfo, out starting);
 
         // The radio's own scope rather than an SDR on the IF tap. Its frames
         // arrive unplaced and are placed here from the radio's SS settings.
@@ -410,26 +441,38 @@ public sealed class SdrManager : BackgroundService
             var    plan = SpectrumSpanPlan.For(
                 spanHz,
                 wideFftSize: config.SdrFftSize,
+                zoomFftSize: ZoomFftSizeFor(config),
                 dialHz:      DialCentreHz(vfo, config));
 
-            worker = WorkerProcess.Start(
-                _logger,
-                vfo:           vfo,
-                deviceKey:     deviceKey,
-                ifFrequencyHz: ifFrequencyHz,
-                trimHz:        trimHz,
-                sampleRateHz:  plan.HardwareRateHz,
-                fftSize:       plan.FftSize,
-                hopSize:       plan.HopSize,
-                viewCentreHz:  plan.ViewCentreHz,
-                viewSpanHz:    plan.ViewSpanHz);
+            NetworkStream stream;
+            if (WorkerConnector is { } connect)
+            {
+                lock (_activeLock) _activeDeviceKeys[vfo] = deviceKey;
+                stream = await connect(vfo, deviceKey, plan, TuneFor(vfo), stoppingToken).ConfigureAwait(false);
+            }
+            else
+            {
+                worker = WorkerProcess.Start(
+                    _logger,
+                    vfo:           vfo,
+                    deviceKey:     deviceKey,
+                    ifFrequencyHz: ifFrequencyHz,
+                    trimHz:        trimHz,
+                    sampleRateHz:  plan.HardwareRateHz,
+                    fftSize:       plan.FftSize,
+                    hopSize:       plan.HopSize,
+                    viewCentreHz:  plan.ViewCentreHz,
+                    viewSpanHz:    plan.ViewSpanHz,
+                    tune:          TuneFor(vfo)?.ToArg() ?? "");
 
-            lock (_activeLock) _activeDeviceKeys[vfo] = deviceKey;
+                lock (_activeLock) _activeDeviceKeys[vfo] = deviceKey;
 
-            client = await ConnectToWorkerAsync(worker.Port, stoppingToken).ConfigureAwait(false);
-            _logger.LogInformation("SDR {Vfo}: connected to worker on localhost:{Port}", vfo, worker.Port);
+                client = await ConnectToWorkerAsync(worker.Port, stoppingToken).ConfigureAwait(false);
+                _logger.LogInformation("SDR {Vfo}: connected to worker on localhost:{Port}", vfo, worker.Port);
+                stream = client.GetStream();
+            }
 
-            using var stream = client.GetStream();
+            using var _stream = stream;
             var reader = new FrameReader(stream);
             var writer = new FrameWriter(stream);
 
@@ -451,10 +494,45 @@ public sealed class SdrManager : BackgroundService
                 _logger.LogWarning(ex, "SDR {Vfo}: initial DSP push failed — worker will run with defaults", vfo);
             }
 
+            // A stored value outside the wire format becomes the default; the device may still
+            // refuse one, which it reports (ApplyResult).
+            if (IsSdrplay(deviceKey))
+            {
+                try
+                {
+                    await writer.WriteGainSettingsAsync(GainFor(vfo, config), stoppingToken).ConfigureAwait(false);
+                    await writer.WriteCorrectionSettingsAsync(CorrectionFor(vfo, config), stoppingToken).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "SDR {Vfo}: initial gain / correction push failed — worker will run with the defaults", vfo);
+                }
+            }
+
+            try { await writer.WriteFftSettingsAsync(FftFor(config), stoppingToken).ConfigureAwait(false); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SDR {Vfo}: initial FFT settings push failed — worker will run with the defaults", vfo);
+            }
+
+            // FT-991A lines depend on radio state, so they are computed here, not in the worker.
+            var spurCfg = MakeSpurConfig(vfo, config, plan);
+            var spurNow = BuildSpurSettings(vfo, spurCfg);
+            try
+            {
+                await writer.WriteSpurSettingsAsync(spurNow, stoppingToken).ConfigureAwait(false);
+                _spurCfg[SpurIndex(vfo)]  = spurCfg;
+                _spurSent[SpurIndex(vfo)] = spurNow;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SDR {Vfo}: initial spur settings push failed — worker will run without spur suppression", vfo);
+            }
+
             // Now safe to expose the writer to the controller. The per-slot
             // semaphore serialises any subsequent slider POSTs.
             var writeLock = new SemaphoreSlim(1, 1);
-            lock (_activeLock) _writers[vfo] = new WriterSlot(writer, writeLock, plan, config.SdrFftSize);
+            lock (_activeLock) _writers[vfo] = new WriterSlot(writer, writeLock, plan, config.SdrFftSize, ZoomFftSizeFor(config));
 
             if (radioScope)
             {
@@ -508,7 +586,9 @@ public sealed class SdrManager : BackgroundService
                             long centre = _state.FrequencyA + (placement.ScopeCtrFilter
                                 ? Ft710ScopePlacement.FilterCentreOffsetHz(_state.ModeA) : 0);
                             var placed = sf with { CentreHz = centre, SpanHz = where.SpanHz!.Value };
-                            Dispatch(BroadcastFrame(vfo, placed, stoppingToken, rfOrdered: true), vfo);
+                            PublishFloatToStream(vfo, placed, rfOrdered: true);
+                            if (RadioHub.HasSpectrumSubscribers(vfo))
+                                Dispatch(BroadcastFrame(vfo, placed, stoppingToken, rfOrdered: true), vfo);
                         }
                         else if (where.Problem != placement.ShownProblem)
                         {
@@ -527,8 +607,26 @@ public sealed class SdrManager : BackgroundService
                         }
                         break;
 
+                    case SpectrumFrame16Msg sf16:
+                        starting?.TrySetResult(null);
+                        _spectrumStream?.Publish(vfo, sf16.CentreHz, sf16.SpanHz, rfOrdered: false, sf16.PackedBins.AsSpan(0, sf16.ByteLength));
+                        if (RadioHub.HasSpectrumSubscribers(vfo))
+                            Dispatch(BroadcastFrame16(vfo, sf16, stoppingToken), vfo);
+                        else
+                            sf16.ReturnToPool();
+
+                        if (++heartbeatCounter >= StatusHeartbeatFrames)
+                        {
+                            heartbeatCounter = 0;
+                            Dispatch(BroadcastStatus(vfo, "streaming", stoppingToken), vfo);
+                        }
+                        break;
+
                     case SpectrumFrameMsg sf:
-                        Dispatch(BroadcastFrame(vfo, sf, stoppingToken), vfo);
+                        starting?.TrySetResult(null);
+                        PublishFloatToStream(vfo, sf, rfOrdered: false);
+                        if (RadioHub.HasSpectrumSubscribers(vfo))
+                            Dispatch(BroadcastFrame(vfo, sf, stoppingToken), vfo);
 
                         if (++heartbeatCounter >= StatusHeartbeatFrames)
                         {
@@ -543,7 +641,25 @@ public sealed class SdrManager : BackgroundService
                         Dispatch(BroadcastStatus(vfo, s.Status, stoppingToken), vfo);
                         break;
 
+                    case ApplyResultMsg ar:
+                        if (ar.Error is not null) _logger.LogWarning("SDR {Vfo}: {Kind} refused — {Error}", vfo, ar.Kind, ar.Error);
+                        lock (_activeLock)
+                        {
+                            // A waiting request gets the answer; only an unasked refusal (at start-up) is kept.
+                            bool asked = _applying.TryGetValue((vfo, ar.Kind), out var waiting) && waiting.TrySetResult(ar.Error);
+                            if (ar.Error is null) _refused.Remove((vfo, ar.Kind));
+                            else if (!asked)      _refused[(vfo, ar.Kind)] = ar.Error;
+                        }
+                        break;
+
+                    case DeviceInfoMsg di:
+                        starting?.TrySetResult(null);
+                        lock (_activeLock) _deviceInfo[vfo] = di.Json;
+                        Dispatch(BroadcastInfo(vfo, di.Json, stoppingToken), vfo);
+                        break;
+
                     case ErrorReportMsg er:
+                        starting?.TrySetResult(er.Error);
                         _logger.LogWarning("SDR {Vfo}: worker error — {Error}", vfo, er.Error);
                         Dispatch(BroadcastDetail(vfo, er.Error, stoppingToken), vfo);
                         break;
@@ -562,16 +678,24 @@ public sealed class SdrManager : BackgroundService
         }
         catch (Exception ex)
         {
+            starting?.TrySetResult(ex.Message);
             _logger.LogError(ex, "SDR {Vfo}: session error — {Message}", vfo, ex.Message);
             await BroadcastStatus(vfo, "disconnected", stoppingToken).ConfigureAwait(false);
             await BroadcastDetail(vfo, ex.Message, stoppingToken).ConfigureAwait(false);
         }
         finally
         {
+            starting?.TrySetResult("The SDR did not start.");
             WriterSlot? removedSlot = null;
             lock (_activeLock)
             {
+                foreach (var key in _refused.Keys.Where(k => k.Vfo == vfo).ToList()) _refused.Remove(key);
+                foreach (var (key, waiting) in _applying)
+                    if (key.Vfo == vfo) waiting.TrySetResult("The SDR stopped before answering.");
                 _activeDeviceKeys.Remove(vfo);
+                _deviceInfo.Remove(vfo);
+                _spurCfg[SpurIndex(vfo)]  = null;
+                _spurSent[SpurIndex(vfo)] = null;
                 if (_writers.Remove(vfo, out var slot)) removedSlot = slot;
             }
             removedSlot?.Lock.Dispose();
@@ -680,7 +804,9 @@ public sealed class SdrManager : BackgroundService
                 }
 
                 Show("streaming", null);
-                Dispatch(BroadcastFrame(vfo, spectrum, ct, rfOrdered: true), vfo);
+                PublishFloatToStream(vfo, spectrum, rfOrdered: true);
+                if (RadioHub.HasSpectrumSubscribers(vfo))
+                    Dispatch(BroadcastFrame(vfo, spectrum, ct, rfOrdered: true), vfo);
 
                 if (++heartbeat >= StatusHeartbeatFrames)
                 {
@@ -739,6 +865,134 @@ public sealed class SdrManager : BackgroundService
         finally { ScopeCatGate.Instance.Release(); }
     }
 
+    // ── Spur suppression (profiles: SpurProfile.cs; embedded JSON under Services/Sdr/SpurProfiles) ───
+
+    /// <summary>Built-in (embedded JSON) and user custom spur profiles.</summary>
+    public SpurProfileStore SpurProfiles { get; } = new();
+
+    private sealed record SpurConfig(
+        string[] SdrProfileIds, string[] RadioProfileIds,
+        string? Model, long IfSetHz, double TuneHz, double RateHz);
+
+    // Last config per VFO (A = 0, B = 1), so a retune needs no settings read.
+    private readonly SpurConfig?[]          _spurCfg  = new SpurConfig?[2];
+    private readonly SpurSettingsPayload?[] _spurSent = new SpurSettingsPayload?[2];
+
+    private static int SpurIndex(string vfo) => vfo == "B" ? 1 : 0;
+
+    private static SpurConfig MakeSpurConfig(string vfo, ApplicationSettings c, SpectrumSpanPlan.Plan plan)
+    {
+        bool b = vfo == "B";
+        long set = b ? c.SdrIfFrequencyHzB : c.SdrIfFrequencyHzA;
+        int  trim = b ? c.SdrFrequencyTrimHzB : c.SdrFrequencyTrimHzA;
+        var sdrIds   = (b ? c.SdrSpurSdrProfilesB   : c.SdrSpurSdrProfilesA)?.Where(SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? Array.Empty<string>();
+        var radioIds = (b ? c.SdrSpurRadioProfilesB : c.SdrSpurRadioProfilesA)?.Where(SpurProfileValidator.IsValidId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? Array.Empty<string>();
+        return new SpurConfig(sdrIds, radioIds, c.RadioModel, set, set + trim, plan.HardwareRateHz);
+    }
+
+    private SpurSettingsPayload BuildSpurSettings(string vfo, SpurConfig cfg)
+    {
+        var lines = Array.Empty<SpurModel.RfLine>();
+        if (cfg.RadioProfileIds.Length > 0)
+        {
+            var profiles = cfg.RadioProfileIds
+                .Select(id => SpurProfiles.TryGet(id))
+                .OfType<SpurProfileDefinition>()
+                .ToArray();
+            if (profiles.Length > 0)
+            {
+                bool b = vfo == "B";
+                long vfoHz = b ? _state.FrequencyB : _state.FrequencyA;
+                string? mode = b ? _state.ModeB : _state.ModeA;
+                int ifShift = b ? _state.IfShiftB : _state.IfShiftA;
+                bool tapInUse = YaesuIfOutOffset.IfOutTapInUse(cfg.Model, vfo, cfg.IfSetHz);
+                var radioCtx = new SpurRadioContext(
+                    cfg.Model, vfo, tapInUse, vfoHz, mode, ifShift,
+                    _state.RttyShiftHz, _state.DataOffsetHz,
+                    _state.DataOffsetKnown, _state.RttyShiftKnown,
+                    () => YaesuIfOutOffset.DialIfHz(cfg.Model ?? string.Empty, vfo, mode, null, ifShift, 0,
+                        rttyShiftHz: _state.RttyShiftHz, dataOffsetHz: _state.DataOffsetHz));
+                double half = 0.45 * cfg.RateHz;
+                lines = SpurProfileEvaluator.EvaluateRadioProfiles(profiles, radioCtx)
+                    .Where(l => Math.Abs(l.Hz - cfg.TuneHz) <= half)
+                    .ToArray();
+            }
+        }
+        return new SpurSettingsPayload(cfg.SdrProfileIds, lines);
+    }
+
+    private static bool SameSpur(SpurSettingsPayload a, SpurSettingsPayload b) =>
+        a.SdrProfileIds.AsSpan().SequenceEqual(b.SdrProfileIds) && a.Lines.AsSpan().SequenceEqual(b.Lines);
+
+    private async Task PushSpurAsync(string vfo, SpurConfig cfg, CancellationToken ct = default, bool force = false)
+    {
+        int i = SpurIndex(vfo);
+        WriterSlot? slot;
+        lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+        if (slot == null) return;
+        try { await slot.Lock.WaitAsync(ct).ConfigureAwait(false); }
+        catch (ObjectDisposedException) { return; }
+        try
+        {
+            // Built under the lock, from the newest config: pushes triggered by a retune and by a
+            // profile edit can overlap, and the one that writes last must carry the latest state.
+            var payload = BuildSpurSettings(vfo, _spurCfg[i] ?? cfg);
+            if (!force && _spurSent[i] is { } last && SameSpur(last, payload)) return;
+            await slot.Writer.WriteSpurSettingsAsync(payload, ct).ConfigureAwait(false);
+            _spurSent[i] = payload;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: failed to push spur settings — {Message}", vfo, ex.Message);
+        }
+        finally
+        {
+            try { slot.Lock.Release(); } catch (ObjectDisposedException) { /* session ended mid-write */ }
+        }
+    }
+
+    private async Task PushSpurIfFollowingRadioAsync(string vfo)
+    {
+        try
+        {
+            if (_spurCfg[SpurIndex(vfo)] is { RadioProfileIds.Length: > 0 } cfg)
+            {
+                var profiles = cfg.RadioProfileIds.Select(id => SpurProfiles.TryGet(id)).OfType<SpurProfileDefinition>();
+                if (SpurProfileEvaluator.HasRadioLoRules(profiles))
+                    await PushSpurAsync(vfo, cfg).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: spur update failed — {Message}", vfo, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Push the selected spur profiles to running workers; no restart. The profile store is
+    /// re-read only when <paramref name="reloadProfiles"/> is set (import and delete have already reloaded it).
+    /// </summary>
+    public async Task RefreshSpurSettingsAsync(bool forcePush = false, bool reloadProfiles = false)
+    {
+        try
+        {
+            if (reloadProfiles) SpurProfiles.Reload();
+            var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
+            foreach (string vfo in new[] { "A", "B" })
+            {
+                WriterSlot? slot;
+                lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+                if (slot == null) continue;
+                var cfg = MakeSpurConfig(vfo, config, slot.Plan);
+                _spurCfg[SpurIndex(vfo)] = cfg;
+                await PushSpurAsync(vfo, cfg, force: forcePush).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR: could not refresh spur settings — {Message}", ex.Message);
+        }
+    }
     /// <summary>
     /// Push a live DSP-knob update (gain + dB clamp) to the worker holding
     /// the given VFO. Returns false if no worker is currently connected for
@@ -778,6 +1032,223 @@ public sealed class SdrManager : BackgroundService
         }
     }
 
+    // ── Applied or refused ───────────────────────────────────────────────────
+
+    internal Func<string, string, SpectrumSpanPlan.Plan, SdrTuneOverride?, CancellationToken, Task<NetworkStream>>? WorkerConnector { get; set; }
+    internal int ApplyTimeoutMs { get; set; } = 3000;
+    internal int StartTimeoutMs { get; set; } = 15000;
+
+    private readonly Dictionary<(string Vfo, string Kind), TaskCompletionSource<string?>> _applying = new();
+    private readonly Dictionary<(string Vfo, string Kind), string> _refused = new();
+    private readonly Dictionary<string, TaskCompletionSource<string?>> _starting = new();
+    private readonly Dictionary<string, SdrTuneOverride> _tune = new();
+    private readonly SemaphoreSlim _applyOneAtATime = new(1, 1);
+
+    internal static bool IsSdrplay(string? deviceKey) =>
+        deviceKey?.StartsWith(SdrplayDevice.KeyPrefix, StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Investigation override of the receiver settings; gone when YWC exits.</summary>
+    public SdrTuneOverride? TuneFor(string vfo) { lock (_activeLock) return _tune.GetValueOrDefault(vfo); }
+
+    public void SetTune(string vfo, SdrTuneOverride? tune)
+    {
+        lock (_activeLock)
+            if (tune is null) _tune.Remove(vfo); else _tune[vfo] = tune;
+    }
+
+    /// <summary>Settings the device refused when its worker started, still not applied.</summary>
+    public string[] Refusals(string vfo)
+    {
+        lock (_activeLock) return _refused.Where(r => r.Key.Vfo == vfo).Select(r => r.Value).ToArray();
+    }
+
+    /// <summary>
+    /// Sends a setting and waits for the device's answer. Sent=false: no worker holds the VFO.
+    /// Error=null with Sent=true: the device took it.
+    /// </summary>
+    public async Task<(bool Sent, string? Error)> ApplyAsync(string vfo, string kind, Func<FrameWriter, CancellationToken, Task> write)
+    {
+        await _applyOneAtATime.WaitAsync().ConfigureAwait(false);
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            lock (_activeLock)
+            {
+                if (!_writers.ContainsKey(vfo)) return (false, null);
+                if (!_deviceInfo.ContainsKey(vfo)) return (true, "The SDR is still starting. Try again.");
+                _applying[(vfo, kind)] = answer;
+            }
+            if (!await TrySendControlAsync(vfo, kind, write, default).ConfigureAwait(false))
+                return (true, "The SDR stopped before the setting reached it.");
+            return await Task.WhenAny(answer.Task, Task.Delay(ApplyTimeoutMs)).ConfigureAwait(false) == answer.Task
+                ? (true, answer.Task.Result)
+                : (true, "The SDR did not answer.");
+        }
+        finally
+        {
+            lock (_activeLock) _applying.Remove((vfo, kind));
+            _applyOneAtATime.Release();
+        }
+    }
+
+    /// <summary>Restarts a worker and waits for it. Null when it streams, or none is configured.</summary>
+    public async Task<string?> RestartAndWaitAsync(string vfo)
+    {
+        var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
+        string? deviceKey = vfo == "B" ? config.SdrDeviceKeyB : config.SdrDeviceKeyA;
+        bool parked;
+        lock (_parkLock) parked = _parked;
+        bool willRunWorker = _running && !parked
+            && !string.IsNullOrWhiteSpace(deviceKey)
+            && !AccScope.IsAccKey(deviceKey);
+
+        TaskCompletionSource<string?>? outcome = null;
+        lock (_activeLock)
+        {
+            if (willRunWorker || _activeDeviceKeys.ContainsKey(vfo))
+            {
+                if (_starting.TryGetValue(vfo, out var prev)) prev.TrySetResult("Restart superseded.");
+                _starting[vfo] = outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+        RequestRestart(vfo);
+        if (outcome is null) return null;
+        return await Task.WhenAny(outcome.Task, Task.Delay(StartTimeoutMs)).ConfigureAwait(false) == outcome.Task
+            ? outcome.Task.Result
+            : "The SDR did not start in time.";
+    }
+
+    /// <summary>Applies gain live when a worker runs, and persists only if the device did not refuse it.</summary>
+    public async Task<(bool Applied, string? Error)> ApplyGainAsync(string vfo, GainSettingsPayload gain)
+    {
+        var (sent, error) = await ApplyAsync(vfo, "gain", (w, c) => w.WriteGainSettingsAsync(gain, c)).ConfigureAwait(false);
+        if (error is not null) return (false, error);
+
+        var settings = await _settings.GetSettingsAsync().ConfigureAwait(false);
+        if (vfo == "B") (settings.SdrGainModeB, settings.SdrGrDbB, settings.SdrLnaStateB) = ((int)gain.Mode, gain.GrDb, gain.LnaState);
+        else            (settings.SdrGainModeA, settings.SdrGrDbA, settings.SdrLnaStateA) = ((int)gain.Mode, gain.GrDb, gain.LnaState);
+        await _settings.SaveSettingsAsync(settings).ConfigureAwait(false);
+        return (sent, null);
+    }
+
+    /// <summary>Applies DC/IQ correction live when a worker runs, and persists only if the device did not refuse it.</summary>
+    public async Task<(bool Applied, string? Error)> ApplyCorrectionAsync(string vfo, CorrectionSettingsPayload c)
+    {
+        var (sent, error) = await ApplyAsync(vfo, "correction", (w, t) => w.WriteCorrectionSettingsAsync(c, t)).ConfigureAwait(false);
+        if (error is not null) return (false, error);
+
+        var settings = await _settings.GetSettingsAsync().ConfigureAwait(false);
+        if (vfo == "B") (settings.SdrDcEnableB, settings.SdrIqEnableB, settings.SdrDcCalB) = (c.DcEnable, c.IqEnable, c.DcCal);
+        else            (settings.SdrDcEnableA, settings.SdrIqEnableA, settings.SdrDcCalA) = (c.DcEnable, c.IqEnable, c.DcCal);
+        await _settings.SaveSettingsAsync(settings).ConfigureAwait(false);
+        return (sent, null);
+    }
+
+    /// <summary>Applies FFT settings; rolls back all FFT fields if a required worker restart fails.</summary>
+    public async Task<(bool Applied, bool Restarted, int WideFftSize, string? Error)> ApplyFftAsync(
+        FftSettingsPayload fft, int zoomFftSize, int wideFftSize)
+    {
+        var settings = await _settings.GetSettingsAsync().ConfigureAwait(false);
+        int previousWide = settings.SdrFftSize, previousZoom = settings.SdrZoomFftSize;
+        int previousWindow = settings.SdrFftWindow, previousAverageMs = settings.SdrAverageMs;
+        bool zoomMoved = ZoomFftSizeFor(settings) != zoomFftSize;
+        bool wideMoved = wideFftSize != 0 && settings.SdrFftSize != wideFftSize;
+        if (wideMoved) settings.SdrFftSize = wideFftSize;
+        settings.SdrFftWindow   = fft.Window;
+        settings.SdrAverageMs   = fft.AverageMs;
+        settings.SdrZoomFftSize = zoomFftSize;
+        await _settings.SaveSettingsAsync(settings).ConfigureAwait(false);
+
+        if (zoomMoved || wideMoved)
+        {
+            var outcomes = await Task.WhenAll(RestartAndWaitAsync("A"), RestartAndWaitAsync("B")).ConfigureAwait(false);
+            if (outcomes.FirstOrDefault(e => e is not null) is { } error)
+            {
+                settings = await _settings.GetSettingsAsync().ConfigureAwait(false);
+                (settings.SdrFftSize, settings.SdrZoomFftSize, settings.SdrFftWindow, settings.SdrAverageMs) =
+                    (previousWide, previousZoom, previousWindow, previousAverageMs);
+                await _settings.SaveSettingsAsync(settings).ConfigureAwait(false);
+                RequestRestart();
+                return (false, true, previousWide, error);
+            }
+        }
+        bool applied = await TrySendFftSettingsAsync("A", fft).ConfigureAwait(false);
+        applied     |= await TrySendFftSettingsAsync("B", fft).ConfigureAwait(false);
+        return (applied, zoomMoved || wideMoved, settings.SdrFftSize, null);
+    }
+
+    /// <summary>Applies a tune override and rolls back if the worker fails to restart.</summary>
+    public async Task<string?> ApplyTuneAsync(string vfo, SdrTuneOverride? tune)
+    {
+        var previous = TuneFor(vfo);
+        SetTune(vfo, tune);
+        if (await RestartAndWaitAsync(vfo).ConfigureAwait(false) is not { } error) return null;
+        SetTune(vfo, previous);
+        RequestRestart(vfo);
+        return error;
+    }
+
+    private readonly Dictionary<string, string> _deviceInfo = new();
+
+    public string? DeviceInfo(string vfo) { lock (_activeLock) return _deviceInfo.GetValueOrDefault(vfo); }
+
+    internal static int ZoomFftSizeFor(ApplicationSettings config) =>
+        SpectrumSpanPlan.IsValidZoomFftSize(config.SdrZoomFftSize) ? config.SdrZoomFftSize : SpectrumSpanPlan.ZoomFftSize;
+
+    internal static GainSettingsPayload GainFor(string vfo, ApplicationSettings config)
+    {
+        bool b = vfo == "B";
+        var g = new GainSettingsPayload(
+            (GainMode)(b ? config.SdrGainModeB : config.SdrGainModeA),
+            b ? config.SdrGrDbB : config.SdrGrDbA,
+            b ? config.SdrLnaStateB : config.SdrLnaStateA);
+        return g.IsValid ? g : GainSettingsPayload.Default;
+    }
+
+    internal static CorrectionSettingsPayload CorrectionFor(string vfo, ApplicationSettings config)
+    {
+        bool b = vfo == "B";
+        var c = new CorrectionSettingsPayload(
+            b ? config.SdrDcEnableB : config.SdrDcEnableA,
+            b ? config.SdrIqEnableB : config.SdrIqEnableA,
+            b ? config.SdrDcCalB : config.SdrDcCalA);
+        return c.IsValid ? c : CorrectionSettingsPayload.Default;
+    }
+
+    internal static FftSettingsPayload FftFor(ApplicationSettings config)
+    {
+        var f = new FftSettingsPayload(config.SdrFftWindow, config.SdrAverageMs);
+        return f.IsValid ? f : FftSettingsPayload.Default;
+    }
+
+    public Task<bool> TrySendFftSettingsAsync(string vfo, FftSettingsPayload fft, CancellationToken ct = default) =>
+        TrySendControlAsync(vfo, "FFT settings", (w, c) => w.WriteFftSettingsAsync(fft, c), ct);
+
+    private async Task<bool> TrySendControlAsync(
+        string vfo, string what, Func<FrameWriter, CancellationToken, Task> write, CancellationToken ct)
+    {
+        WriterSlot? slot;
+        lock (_activeLock) _writers.TryGetValue(vfo, out slot);
+        if (slot == null) return false;
+
+        try { await slot.Lock.WaitAsync(ct).ConfigureAwait(false); }
+        catch (ObjectDisposedException) { return false; }
+        try
+        {
+            await write(slot.Writer, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SDR {Vfo}: failed to push {What} — {Message}", vfo, what, ex.Message);
+            return false;
+        }
+        finally
+        {
+            try { slot.Lock.Release(); } catch (ObjectDisposedException) { /* session ended mid-write */ }
+        }
+    }
+
     /// <summary>
     /// Change the span of a running worker without restarting it. Only
     /// possible when the new span's plan runs the hardware exactly as the
@@ -793,7 +1264,7 @@ public sealed class SdrManager : BackgroundService
         if (slot == null) return false;
 
         var config = await _settings.GetSettingsAsync().ConfigureAwait(false);
-        var plan   = SpectrumSpanPlan.For(spanHz, slot.WideFftSize, DialCentreHz(vfo, config));
+        var plan   = SpectrumSpanPlan.For(spanHz, slot.WideFftSize, DialCentreHz(vfo, config), slot.ZoomFftSize);
         if (!plan.SameHardwareAs(slot.Plan)) return false;
 
         return await PushViewAsync(vfo, slot, plan, $"span {spanHz} Hz", ct).ConfigureAwait(false);
@@ -976,16 +1447,89 @@ public sealed class SdrManager : BackgroundService
             TaskScheduler.Default);
     }
 
-    private async Task BroadcastFrame(string vfo, SpectrumFrameMsg sf, CancellationToken ct, bool rfOrdered = false)
+    // Long frames go as int16 tenths of a dB (a byte[] is base64 on the wire; see spectrum-bins.js).
+    internal static object PackBins(float[] bins)
+    {
+        if (bins.Length <= 2048)
+        {
+            for (int i = 0; i < bins.Length; i++) bins[i] = MathF.Round(bins[i] * 10f) / 10f;
+            return bins;
+        }
+        var packed = new byte[bins.Length * 2];
+        for (int i = 0; i < bins.Length; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(
+                packed.AsSpan(i * 2), FrameWriter.QuantizeDbToTenths(bins[i]));
+        return packed;
+    }
+
+    private void PublishFloatToStream(string vfo, SpectrumFrameMsg sf, bool rfOrdered)
+    {
+        var stream = _spectrumStream;
+        if (stream is null || !stream.HasSubscribers(vfo)) return;
+        int byteLen = sf.Bins.Length * 2;
+        byte[] packed = System.Buffers.ArrayPool<byte>.Shared.Rent(byteLen);
+        try
+        {
+            for (int i = 0; i < sf.Bins.Length; i++)
+                System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(
+                    packed.AsSpan(i * 2), FrameWriter.QuantizeDbToTenths(sf.Bins[i]));
+            stream.Publish(vfo, sf.CentreHz, sf.SpanHz, rfOrdered, packed.AsSpan(0, byteLen));
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(packed);
+        }
+    }
+
+    private async Task BroadcastFrame16(string vfo, SpectrumFrame16Msg sf, CancellationToken ct)
     {
         try
         {
-            await _hub.Clients.All.SendAsync(
+            object bins;
+            if (sf.BinCount <= 2048)
+            {
+                var floats = new float[sf.BinCount];
+                for (int i = 0; i < sf.BinCount; i++)
+                    floats[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(sf.PackedBins.AsSpan(i * 2)) / 10f;
+                bins = floats;
+            }
+            else
+            {
+                var exact = new byte[sf.ByteLength];
+                Buffer.BlockCopy(sf.PackedBins, 0, exact, 0, sf.ByteLength);
+                bins = exact;
+            }
+            await _hub.Clients.Group(RadioHub.SpectrumGroup(vfo)).SendAsync(
                 "RadioStateUpdate",
                 new
                 {
                     property = "SpectrumUpdate",
-                    value    = new { sdrId = vfo, bins = sf.Bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered },
+                    value    = new { sdrId = vfo, bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered = false },
+                },
+                ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "SDR {Vfo}: spectrum frame broadcast dropped", vfo);
+        }
+        finally
+        {
+            sf.ReturnToPool();
+        }
+    }
+
+    private async Task BroadcastFrame(string vfo, SpectrumFrameMsg sf, CancellationToken ct, bool rfOrdered = false)
+    {
+        try
+        {
+            object bins = PackBins(sf.Bins);
+            await _hub.Clients.Group(RadioHub.SpectrumGroup(vfo)).SendAsync(
+                "RadioStateUpdate",
+                new
+                {
+                    property = "SpectrumUpdate",
+                    value    = new { sdrId = vfo, bins, centreHz = sf.CentreHz, spanHz = sf.SpanHz, rfOrdered },
                 },
                 ct).ConfigureAwait(false);
         }
@@ -1010,6 +1554,19 @@ public sealed class SdrManager : BackgroundService
         {
             _logger.LogDebug(ex, "SDR {Vfo}: failed to broadcast status '{Status}'", vfo, status);
         }
+    }
+
+    private async Task BroadcastInfo(string vfo, string json, CancellationToken ct)
+    {
+        try
+        {
+            await _hub.Clients.All.SendAsync(
+                "RadioStateUpdate",
+                new { property = "SdrInfo", value = new { sdrId = vfo, info = System.Text.Json.JsonDocument.Parse(json).RootElement } },
+                ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch { }
     }
 
     private async Task BroadcastDetail(string vfo, string error, CancellationToken ct)

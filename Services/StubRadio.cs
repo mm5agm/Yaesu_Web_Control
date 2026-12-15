@@ -73,7 +73,7 @@ namespace Yaesu_Web_Control.Services
         {
             PortName = portName;
             BaudRate = baudRate;
-            _eightDigitFrequency = radioModel == "FTDX3000";
+            _eightDigitFrequency = RadioCapabilities.IsFtdx3000Family(radioModel);
 
             foreach (var answer in Defaults)
                 _values[Key(answer)] = answer;
@@ -272,6 +272,7 @@ namespace Yaesu_Web_Control.Services
             "FTdx10" => "0761",
             "FT-710" => "0800",
             "FTDX3000" => "0460",
+            "FTDX1200" => "0583",
             "FTDX5000MP" or "FTDX5000D" => "0362",
             "FT-991A" => "0670",
             _ => "0682",

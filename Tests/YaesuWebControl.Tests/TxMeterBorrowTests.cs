@@ -42,4 +42,16 @@ public class TxMeterBorrowTests
     {
         Assert.Equal("13", TxMeterBorrow.SelectionFor(mode));
     }
+
+    [Theory]
+    [InlineData("USB")]
+    [InlineData("LSB")]
+    [InlineData("AM")]
+    [InlineData("FM")]
+    [InlineData(null)]
+    public void Pc_voice_keyer_sending_borrows_power_and_swr(string? mode)
+    {
+        // Its audio is on the USB input, where COMP pins and looks like PO.
+        Assert.Equal("03", TxMeterBorrow.SelectionFor(mode, pcVoiceKeyerSending: true));
+    }
 }

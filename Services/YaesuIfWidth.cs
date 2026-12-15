@@ -147,6 +147,8 @@
                 ["FTdx10"]    = (Dx10Ssb,  Dx10Cw),
                 ["FT-710"]    = (Ft710Ssb, Ft710Cw),
                 ["FTDX3000"]  = (Dx3000Ssb, Dx3000Cw),
+                // Hamlib: the FTDX1200 width tables are "shared with FTDX-3000".
+                ["FTDX1200"]  = (Dx3000Ssb, Dx3000Cw),
                 ["FT-991A"]   = (Ft991aSsb, Ft991aCw),
             };
 

@@ -460,6 +460,7 @@ if ($script:RadioOnline) {
     Test-Ok "POST /api/cat/mode/a USB" -Method POST -Path "/api/cat/mode/a" -Body @{ mode = "2" }
     Test-Ok "POST /api/cat/mode/b LSB" -Method POST -Path "/api/cat/mode/b" -Body @{ mode = "1" }
     Test-Status "Invalid receiver returns 400" -Method POST -Path "/api/cat/mode/z" -Body @{ mode = "2" } -ExpectedStatus 400
+    Test-Status "Mode name instead of a CAT code returns 400" -Method POST -Path "/api/cat/mode/a" -Body @{ mode = "USB" } -ExpectedStatus 400
 } else {
     Skip "Mode tests" "Radio offline"
 }

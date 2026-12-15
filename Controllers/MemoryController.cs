@@ -287,7 +287,7 @@ namespace Yaesu_Web_Control.Controllers
             CancellationToken cancellationToken)
         {
             var settings = await _settingsService.GetSettingsAsync();
-            bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+            bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
             bool hasMt = !isFtdx3000;
 
             // Disable Auto-Information so responses are direct query replies,
@@ -379,7 +379,7 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> ExportToRadio(CancellationToken cancellationToken)
         {
             var settings = await _settingsService.GetSettingsAsync();
-            bool hasMt = settings.RadioModel != "FTDX3000";
+            bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
             var memories = _memoryService.GetAll();
             int written = 0;
             for (int i = 0; i < Math.Min(memories.Count, 99); i++)
@@ -395,7 +395,7 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> ExportToRadioAdd(CancellationToken cancellationToken)
         {
             var settings = await _settingsService.GetSettingsAsync();
-            bool hasMt = settings.RadioModel != "FTDX3000";
+            bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
             // Scan rig to find empty channels
             var emptyChannels = new List<int>();

@@ -69,8 +69,9 @@ namespace Yaesu_Web_Control.Services
                 string message = bufferContent.Substring(0, semicolonIndex + 1);
                 _buffer.Remove(0, semicolonIndex + 1);
 
-                // Minimum: "XX;"
-                if (message.Length >= 3)
+                // Minimum: "XX;". The radio's "?;" (it refused a command) is the
+                // one shorter message that matters: SendSetAsync counts it.
+                if (message.Length >= 3 || message == "?;")
                 {
                     messages.Add(message);
                 }

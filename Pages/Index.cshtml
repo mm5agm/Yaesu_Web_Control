@@ -9,13 +9,13 @@
         "DATA-L", "DATA-U", "DATA-FM", "DATA-FM-N",
         // MD code E: C4FM on the FT-991A, PSK on every other model.
         Model.RadioModel == "FT-991A" ? "C4FM" : "PSK"
-    };
+    }.Where(m => Yaesu_Web_Control.Services.RadioCapabilities.HasMode(Model.RadioModel, m)).ToArray();
     // Display label shown in the dropdown — value stays as the CAT mode string.
     string ModeLabel(string m) => m == "DATA-FM-N" ? "D-FM-N" : m;
 
     bool isFtdx10  = Model.RadioModel == "FTdx10";
     bool isFt710   = Model.RadioModel == "FT-710";
-    bool isFtdx3000 = Model.RadioModel == "FTDX3000";
+    bool isFtdx3000 = Yaesu_Web_Control.Services.RadioCapabilities.IsFtdx3000Family(Model.RadioModel);
     bool isFtdx5000 = Model.RadioModel == "FTDX5000MP" || Model.RadioModel == "FTDX5000D";
 
     // Single- vs dual-receiver layout gates (RX/TX selectors, S-meter B, etc.)
@@ -143,10 +143,11 @@
             .ToArray();
 
     // FTDX3000 roofing filter options (codes 0-5; always show standard 0-3, optional 4-5 if fitted).
+    // The FTDX1200 uses the same codes but has no 600 / 300 Hz filters.
     var roofingOptions3000 = new (string Value, string Label)[]
             { ("0","Auto"), ("1","15 kHz"), ("2","6 kHz"), ("3","3 kHz"), ("4","600 Hz"), ("5","300 Hz") }
             .Where(o => o.Value == "0" || o.Value == "1" || o.Value == "2" || o.Value == "3"
-                     || Model.InstalledRoofingFilters.Contains(o.Value))
+                     || (Model.RadioModel == "FTDX3000" && Model.InstalledRoofingFilters.Contains(o.Value)))
             .ToArray();
 
     // CTCSS tones — these codes go on the wire as CN's P3, so they must be
@@ -208,18 +209,6 @@
         transition: opacity 0.25s ease, filter 0.25s ease;
     }
 
-    /* Voice command help popup (right-click a mic button). */
-    #voiceHelpBody .vh-intro   { color: #bbb; font-size: 0.85rem; margin-bottom: 0.75rem; }
-    #voiceHelpBody .vh-group   { margin-bottom: 0.85rem; }
-    #voiceHelpBody .vh-group h6 { color: #4db8ff; font-size: 0.8rem; text-transform: uppercase;
-                                  letter-spacing: 0.04em; margin: 0 0 0.35rem 0; }
-    #voiceHelpBody .vh-item    { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem;
-                                 align-items: baseline; padding: 0.15rem 0; }
-    #voiceHelpBody .vh-what    { flex: 0 0 auto; min-width: 190px; }
-    #voiceHelpBody .vh-ex      { color: #ffd47a; font-size: 0.85rem; }
-    #voiceHelpBody .vh-ex code { color: #ffd47a; background: #333; border-radius: 3px;
-                                 padding: 1px 5px; margin-right: 4px; white-space: nowrap; }
-
     #remoteAudioBar .remote-audio-icon-btn {
         width: 2rem;
         height: 2rem;
@@ -234,48 +223,8 @@
         line-height: 1;
     }
 
-    /* Voice PTT button — three visually distinct states so the operator can
-       always tell whether it's listening:
-         1. Rest / hover (armed, NOT listening) -> amber outline. Bootstrap
-            normally fills btn-outline-danger solid RED on hover, which was
-            indistinguishable from the pressed/listening red; we override that
-            to amber so "hovering" never looks like "listening".
-         2. Pressed / listening -> solid red, pressed *in* (scaled down), with a
-            bright pulsing ring and a breathing icon. Impossible to mistake.
-         3. Release (pointer still on the button) -> snaps back to the amber
-            hover look, so the red->amber change is proof the release registered.
-       The pressed-in scale means the shape changes too, not just colour, which
-       helps a partially-sighted operator. */
-
-    /* Armed hover — amber, deliberately not red. :not(.voice-mic-listening)
-       so it never fights the pressed state. */
-    .voice-mic-btn.btn-outline-danger:hover:not(.voice-mic-listening) {
-        background-color: #ffe69c;
-        border-color: #ffc107;
-        color: #664d03;
-    }
-
-    /* Pressed / listening — wins over every other state. */
-    .voice-mic-btn.voice-mic-listening,
-    .voice-mic-btn.voice-mic-listening:hover {
-        background-color: #dc3545 !important;
-        border-color: #b02a37 !important;
-        color: #fff !important;
-        transform: scale(0.94);
-        animation: voiceMicPulse 1s ease-in-out infinite;
-    }
-    .voice-mic-btn.voice-mic-listening > i {
-        animation: voiceMicIcon 1s ease-in-out infinite;
-    }
-    @@keyframes voiceMicPulse {
-        0%   { box-shadow: 0 0 0 0    rgba(220, 53, 69, 0.75); }
-        70%  { box-shadow: 0 0 0 18px rgba(220, 53, 69, 0);    }
-        100% { box-shadow: 0 0 0 0    rgba(220, 53, 69, 0);    }
-    }
-    @@keyframes voiceMicIcon {
-        0%, 100% { transform: scale(1);    opacity: 1;   }
-        50%      { transform: scale(1.12); opacity: 0.85; }
-    }
+    /* The voice mic button and command list styles are in voice-mic.css,
+       shared with Experimental and the Radio page. */
 
     /* The dialog close (✕) button style is in site.css, so the pop-out
        windows, which do not load this page, get it too. */
@@ -457,6 +406,18 @@
                 <button id="fldigiBtn" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
                         onclick="launchFldigi()" title="Launch @Model.App5Name" aria-label="Launch @Model.App5Name">
                     @Model.App5Name
+                </button>
+            </div>
+        }
+        @* Logger buttons (Rick W2JAZ, 2026-12-10): ticked in Application Setup.
+           Clicks and status: /js/apps/logger-apps.js. *@
+        @foreach (var logger in Model.LoggerButtons)
+        {
+            <div class="col-auto">
+                <button id="@(logger.Id)Btn" type="button" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
+                        data-logger-app="@logger.Id" data-logger-name="@logger.Name"
+                        title="Open @logger.Name" aria-label="Open @logger.Name">
+                    @logger.Name
                 </button>
             </div>
         }
@@ -918,18 +879,6 @@
                 <div class="card-header bg-dark text-white d-flex flex-wrap align-items-center gap-2 py-2">
                     <strong class="me-1"><i class="bi bi-display" aria-hidden="true"></i> Radio Display</strong>
                     <span id="radioDisplayBadge" class="badge bg-secondary">Idle</span>
-                    <select id="radioDisplayDeviceSelect" class="form-select form-select-sm"
-                            style="width:14rem; max-width:min(14rem, 40vw); min-width:0;"
-                            aria-label="Capture device">
-                        <option value="">(None)</option>
-                    </select>
-                    <span class="d-inline-block radio-display-tip" data-bs-toggle="tooltip" data-bs-placement="top"
-                          data-bs-title="Refresh capture device list" aria-label="Refresh capture device list">
-                        <button type="button" class="btn btn-sm btn-outline-light" id="radioDisplayRefreshDevicesBtn"
-                                aria-label="Refresh capture device list">
-                            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                        </button>
-                    </span>
                     <span class="d-inline-block radio-display-tip" id="radioDisplaySizeWrap"
                           data-bs-toggle="tooltip" data-bs-placement="top"
                           data-bs-title="Capture size. Auto picks the best mode for this dongle. Larger modes are usually the dongle upscaling the same picture — no more detail, softer, and about twice the bandwidth."
@@ -1112,6 +1061,8 @@
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 500_000 ? "active" : "")" data-hz="500000" data-vfo="A" data-a11y-key="spectrum.spanA500k" aria-label="VFO A span 500 kHz" title="VFO A span 500 kHz">500k</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 1_000_000 ? "active" : "")" data-hz="1000000" data-vfo="A" data-a11y-key="spectrum.spanA1m" aria-label="VFO A span 1 MHz" title="VFO A span 1 MHz">1M</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 2_000_000 ? "active" : "")" data-hz="2000000" data-vfo="A" data-a11y-key="spectrum.spanA2m" aria-label="VFO A span 2 MHz" title="VFO A span 2 MHz">2M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 5_000_000 ? "active" : "")" data-hz="5000000" data-vfo="A" data-a11y-key="spectrum.spanA5m" aria-label="VFO A span 5 MHz" title="VFO A span 5 MHz">5M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzA == 8_000_000 ? "active" : "")" data-hz="8000000" data-vfo="A" data-a11y-key="spectrum.spanA8m" aria-label="VFO A span 8 MHz" title="VFO A span 8 MHz">8M</button>
                             </div>
                             <button type="button" class="btn btn-outline-light btn-sm spectrum-hold-btn" data-vfo="A" title="Freeze this spectrum at the current frame so you can study it. Click again to resume live streaming.">Hold</button>
                             <span id="spectrumStatusBadgeA" class="badge bg-secondary small">—</span>
@@ -1151,7 +1102,7 @@
                             <option value="10000">10 kHz</option>
                             <option value="100000">100 kHz</option>
                             <option value="1000000">1 MHz</option>
-                            <option value="10000000">10 MHz</option>
+                            <option value="8000000">8 MHz</option>
                         </select>
                         <div class="form-check form-check-inline mb-0 ms-2 text-nowrap" title="Shades the slice of RF the receiver is actually listening to, from the current IF Width, IF Shift and roofing filter. The dial is at the edge of that band, not in the middle of it, so this shows where a signal has to sit to be heard - and in CW and RTTY, why click-to-tune lands beside the signal rather than on it.">
                             <input class="form-check-input spectrum-passband-toggle" type="checkbox" data-vfo="A" id="spectrumPassbandToggleA" checked
@@ -1208,6 +1159,8 @@
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 500_000 ? "active" : "")" data-hz="500000" data-vfo="B" data-a11y-key="spectrum.spanB500k" aria-label="VFO B span 500 kHz" title="VFO B span 500 kHz">500k</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 1_000_000 ? "active" : "")" data-hz="1000000" data-vfo="B" data-a11y-key="spectrum.spanB1m" aria-label="VFO B span 1 MHz" title="VFO B span 1 MHz">1M</button>
                                 <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 2_000_000 ? "active" : "")" data-hz="2000000" data-vfo="B" data-a11y-key="spectrum.spanB2m" aria-label="VFO B span 2 MHz" title="VFO B span 2 MHz">2M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 5_000_000 ? "active" : "")" data-hz="5000000" data-vfo="B" data-a11y-key="spectrum.spanB5m" aria-label="VFO B span 5 MHz" title="VFO B span 5 MHz">5M</button>
+                                <button type="button" class="btn btn-outline-light btn-sm span-btn @(Model.SdrSampleRateHzB == 8_000_000 ? "active" : "")" data-hz="8000000" data-vfo="B" data-a11y-key="spectrum.spanB8m" aria-label="VFO B span 8 MHz" title="VFO B span 8 MHz">8M</button>
                             </div>
                             <button type="button" class="btn btn-outline-light btn-sm spectrum-hold-btn" data-vfo="B" title="Freeze this spectrum at the current frame so you can study it. Click again to resume live streaming.">Hold</button>
                             <span id="spectrumStatusBadgeB" class="badge bg-secondary small">—</span>
@@ -1247,7 +1200,7 @@
                             <option value="10000">10 kHz</option>
                             <option value="100000">100 kHz</option>
                             <option value="1000000">1 MHz</option>
-                            <option value="10000000">10 MHz</option>
+                            <option value="8000000">8 MHz</option>
                         </select>
                         <div class="form-check form-check-inline mb-0 ms-2 text-nowrap" title="Shades the slice of RF the receiver is actually listening to, from the current IF Width, IF Shift and roofing filter. The dial is at the edge of that band, not in the middle of it, so this shows where a signal has to sit to be heard - and in CW and RTTY, why click-to-tune lands beside the signal rather than on it.">
                             <input class="form-check-input spectrum-passband-toggle" type="checkbox" data-vfo="B" id="spectrumPassbandToggleB" checked
@@ -1366,7 +1319,7 @@
                                             aria-label="VFO A antenna"
                                             title="VFO A antenna"
                                             onchange="window.radioControl.setAntenna('A', this.value)">
-                                        @foreach (var ant in new[] { "1", "2", "3" })
+                                        @foreach (var ant in Yaesu_Web_Control.Services.RadioCapabilities.AntennaPorts(Model.RadioModel))
                                         {
                                             @if (Model.RadioState.AntennaA == ant)
                                             {
@@ -1819,7 +1772,7 @@
                                             aria-label="VFO B antenna"
                                             title="VFO B antenna"
                                             onchange="window.radioControl.setAntenna('B', this.value)">
-                                        @foreach (var ant in new[] { "1", "2", "3" })
+                                        @foreach (var ant in Yaesu_Web_Control.Services.RadioCapabilities.AntennaPorts(Model.RadioModel))
                                         {
                                             @if (Model.RadioState.AntennaB == ant)
                                             {
@@ -2571,6 +2524,7 @@
                 onclick="document.getElementById('voiceHelpDialog').close()"
                 aria-label="Close voice command help">✕</button>
     </div>
+    <a class="vh-setup" href="/voice-setup" title="Say each word and see whether it was heard">Voice Setup: test each word with your own voice</a>
     <div id="voiceHelpBody" class="p-3" style="max-height:70vh; overflow-y:auto;">
         <div class="text-muted small">Loading…</div>
     </div>
@@ -2741,18 +2695,20 @@
         import { SMeterHistoryPanel }   from "/js/guages/smeter-history-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FTdx101Meters }        from "/js/orchestrators/FTdx101Meters.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { shown } from "/js/sdr/spectrum-subscribe.js";
         import { SpectrumPanel }        from "/js/sdr/spectrum-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { tuningStep }           from "/js/ui/tuning-step.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { formatTuningStep }     from "/js/tuning/tuning-step-store.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { axisOffsetHz }         from "/js/sdr/if-out-offset.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FilterScopePanel }    from "/js/ui/filter-scope-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import "/js/ui/if-width-tables.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz, autoModeForSpot } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { attachSliderWheel }    from "/js/controls/slider-wheel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import "/js/apps/logger-apps.js?v=@Yaesu_Web_Control.AppVersion.Current";
         // Side-effect import: publishes window.radioFeatureSetup, which the
         // shared CW panel calls if the host app provides it. Loaded before
         // the panels that offer it so the global is there when they render.
@@ -2811,7 +2767,7 @@
             attachSliderWheel(document, { focusOnly: ['powerSlider', 'powerSliderA', 'powerSliderB',
                 'micGainSlider', 'procLevelSlider', 'monLevelSlider', 'voxGainSlider', 'voxDelaySlider',
                 'antiVoxSlider', 'remoteAudioTxGain'] });
-            initMemoriesPanel();
+            initMemoriesPanel({ appShort: 'YWC', appName: 'Yaesu Web Control' });
 
             // Radio-scope CAT controls. Bind each host (standalone card and/or
             // Radio Display Controls dialog) so SignalR updates reach every
@@ -3270,9 +3226,11 @@
             // The shared panel doesn't import the band plan itself (a second
             // URL would load a second copy of it), so the gated lookup is
             // handed in: off in Settings means no mode change on a spot click.
-            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz });
+            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz, autoModeForSpot });
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Yaesu_Web_Control.AppVersion.Current').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'ywc-rotator' })).catch(() => {});
             // The list can live in a window of its own too (/DxSpots), which
             // keeps its own SignalR feed. While it is out, DX Spots brings
             // that window to the front instead of opening the dialog.
@@ -3547,6 +3505,18 @@
                 window.filterScopePanelA?.setState({ cwPitchHz: hz });
                 window.filterScopePanelB?.setState({ cwPitchHz: hz });
             });
+            spectrumPipeline.onDataOffsetHz(hz => {
+                window.filterScopePanelA?.setState({ dataOffsetHz: hz });
+                window.filterScopePanelB?.setState({ dataOffsetHz: hz });
+            });
+            spectrumPipeline.onDataShiftHz(hz => {
+                window.filterScopePanelA?.setState({ dataShiftHz: hz });
+                window.filterScopePanelB?.setState({ dataShiftHz: hz });
+            });
+            spectrumPipeline.onRttyShiftHz(hz => {
+                window.filterScopePanelA?.setState({ rttyShiftHz: hz });
+                window.filterScopePanelB?.setState({ rttyShiftHz: hz });
+            });
             spectrumPipeline.onModeA(mode => {
                 spectrumPanelA?.setMode(mode);
                 readerModeA = mode || '';
@@ -3563,10 +3533,10 @@
             // RTTY click-to-tune needs the mark and shift frequencies the
             // decoder is listening for, exactly as CW needs the pitch. They
             // live in the radio's extended menu rather than in any polled
-            // state, so read them once, the first time a VFO actually lands in
-            // RTTY — they are menu settings that change about never, and there
-            // is no point spending a CAT read on an operator who never leaves
-            // SSB.
+            // state, so read them each time a VFO lands in RTTY: one CAT read
+            // per mode change, which picks up an operator who has changed
+            // menu 100 in between, and none for one who never leaves SSB. A
+            // read still in flight is not repeated.
             let rttyTonesRequested = false;
             function ensureRttyTones(mode) {
                 if (rttyTonesRequested) return;
@@ -3590,8 +3560,8 @@
                     .catch(() => {
                         // Leaving the Yaesu defaults in place is a better
                         // outcome than disabling the offset, so swallow this.
-                        rttyTonesRequested = false;
-                    });
+                    })
+                    .finally(() => { rttyTonesRequested = false; });
             }
             ensureRttyTones('@Model.RadioState.ModeA');
             ensureRttyTones('@Model.RadioState.ModeB');
@@ -3609,8 +3579,8 @@
                     .then(d => {
                         const hz = Number(d?.dataShiftHz);
                         if (!Number.isFinite(hz)) return;
-                        window.filterScopePanelA?.setState({ dataShiftHz: hz });
-                        window.filterScopePanelB?.setState({ dataShiftHz: hz });
+                        window.filterScopePanelA?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
+                        window.filterScopePanelB?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
                     })
                     .catch(() => { /* 1500 stays in place */ });
             }
@@ -3674,7 +3644,7 @@
                 })
                 .catch(() => { /* ignore */ });
 
-            spectrumPipeline.connect();
+            spectrumPipeline.connect(() => ['A', 'B'].filter(v => shown(document.getElementById('spectrumContainer' + v))));
             // Drop the spectrum SignalR connection the instant we navigate away or
             // get frozen into the bfcache. If we don't, the frozen page's socket
             // stays half-open and the server still treats it as a live client; when
@@ -3913,6 +3883,12 @@
                 }));
                 ['A', 'B'].forEach(vfo => addSourceTo(document.querySelector(`.spectrum-title[data-vfo="${vfo}"]`), vfo));
             }).catch(err => console.warn('Refine:', err));
+            import('/js/sdr/sdr-receiver-controls.js').then(({ receiverButton }) => {
+                ['A', 'B'].forEach(vfo => {
+                    const hold = document.querySelector(`.spectrum-hold-btn[data-vfo="${vfo}"]`);
+                    if (hold) hold.parentNode.insertBefore(receiverButton(vfo, 'btn btn-outline-light btn-sm'), hold);
+                });
+            }).catch(err => console.warn('Receiver controls:', err));
 
             // Tuning step — how far one mouse-wheel notch on the spectrum moves
             // the dial (Bruce VK2RT, discussion #168: the old 1 kHz was hard-coded,

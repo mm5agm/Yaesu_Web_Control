@@ -21,14 +21,18 @@ namespace Yaesu_Web_Control.Services.Voice
         private readonly RadioStateService _state;
         private readonly ISettingsService _settings;
         private readonly IHubContext<RadioHub> _hub;
+        // Long-stop and last-browser unkey for voice TX (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
 
         public IntentDispatcher(
             ILogger<IntentDispatcher> logger,
             ICatClient catClient,
             RadioStateService state,
             ISettingsService settings,
-            IHubContext<RadioHub> hub)
+            IHubContext<RadioHub> hub,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _logger = logger;
             _catClient = catClient;
             _state = state;
@@ -173,6 +177,8 @@ namespace Yaesu_Web_Control.Services.Voice
             [10]  = 28_074_000,
             [6]   = 50_313_000,
             [4]   = 70_154_000,
+            [2]   = 144_174_000,
+            [70]  = 432_174_000,   // 70 cm
         };
 
         private async Task<DispatchResult> SetBandAsync(
@@ -183,10 +189,16 @@ namespace Yaesu_Web_Control.Services.Voice
                 _logger.LogWarning("[Voice] SetBand missing/invalid metres parameter");
                 return new DispatchResult(false, "Change band");
             }
-            var phrase = $"Move to {metres} metres";
+            var phrase = $"Move to {VoiceBandWords.Spoken(metres)}";
             if (!BandDefaultsHz.TryGetValue(metres, out var hz))
             {
                 _logger.LogWarning("[Voice] SetBand: no default frequency for {Metres}m", metres);
+                return new DispatchResult(false, phrase);
+            }
+            // 2 m and 70 cm only on a radio that has them (the FT-991A, not the FTdx101).
+            if (!RadioCapabilities.IsTunableFrequency((await _settings.GetSettingsAsync()).RadioModel ?? "", hz))
+            {
+                _logger.LogWarning("[Voice] SetBand: {Metres} is not on this radio", VoiceBandWords.Name(metres.ToString()));
                 return new DispatchResult(false, phrase);
             }
             var command = $"{(VfoIsB ? "FB" : "FA")}{hz:D9};";
@@ -406,6 +418,8 @@ namespace Yaesu_Web_Control.Services.Voice
             // Keying therefore needs TX1; -- TX0; would just assert receive.
             await SendCommand("TX1;", ct);
             _state.IsTransmitting = true;
+            if (!_dryRun.Value)
+                _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.Voice, DateTimeOffset.UtcNow);
             _logger.LogInformation("[Voice] TxOn");
             return new DispatchResult(true, "Transmitting");
         }
@@ -416,6 +430,7 @@ namespace Yaesu_Web_Control.Services.Voice
             // command in the FTdx101MP / FTdx10 / FT-710 CAT sets.
             await SendCommand("TX0;", ct);
             _state.IsTransmitting = false;
+            _txWatchdog?.Unkeyed();
             _logger.LogInformation("[Voice] TxOff");
             return new DispatchResult(true, "Receive");
         }

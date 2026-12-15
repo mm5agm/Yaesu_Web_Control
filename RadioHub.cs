@@ -40,6 +40,9 @@ namespace Yaesu_Web_Control.Hubs
         // log says so once rather than every 30 s.
         private static bool _keptForCatClients;
 
+        // Told when browsers come and go, so web/voice TX unkeys when the last one closes.
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
+
         public RadioHub(
             ILogger<RadioHub> logger,
             IHostApplicationLifetime lifetime,
@@ -53,6 +56,7 @@ namespace Yaesu_Web_Control.Hubs
             _accAudio = services.GetService<Services.Sdr.AccAudioService>();
             _audioWaterfall = services.GetService<AudioWaterfallService>();
             _catClients = services.GetService<CatClientPresence>();
+            _txWatchdog = services.GetService<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
             _presence = presence;
             _cwKeying = cwKeying;
             _logger   = logger;
@@ -104,6 +108,33 @@ namespace Yaesu_Web_Control.Hubs
             return await _filterSpectrum.SubscribeAsync(Context.ConnectionId);
         }
 
+        private static readonly ConcurrentDictionary<string, byte> _spectrumSubsA = new();
+        private static readonly ConcurrentDictionary<string, byte> _spectrumSubsB = new();
+
+        public static string SpectrumGroup(string sdrId) => "spectrum-" + sdrId;
+
+        public static bool HasSpectrumSubscribers(string sdrId) =>
+            sdrId == "B" ? !_spectrumSubsB.IsEmpty : !_spectrumSubsA.IsEmpty;
+
+        /// <summary>The SDR streams this connection draws: SpectrumUpdate goes to these only.</summary>
+        public async Task SubscribeSpectrum(string[] sdrIds)
+        {
+            foreach (var id in new[] { "A", "B" })
+            {
+                var set = id == "B" ? _spectrumSubsB : _spectrumSubsA;
+                if (sdrIds.Contains(id))
+                {
+                    set.TryAdd(Context.ConnectionId, 0);
+                    await Groups.AddToGroupAsync(Context.ConnectionId, SpectrumGroup(id));
+                }
+                else
+                {
+                    set.TryRemove(Context.ConnectionId, out _);
+                    await Groups.RemoveFromGroupAsync(Context.ConnectionId, SpectrumGroup(id));
+                }
+            }
+        }
+
         /// <summary>
         /// Ask for the FTdx101's audio scope from the ACC board (the MULTI
         /// group's AF-FFT and oscilloscope). Returns null when frames will
@@ -148,7 +179,8 @@ namespace Yaesu_Web_Control.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            _connections.TryAdd(Context.ConnectionId, 0);
+            if (_connections.TryAdd(Context.ConnectionId, 0))
+                _txWatchdog?.BrowserConnected();
             _presence.Report(true);
             CancelShutdown("browser connected");
 
@@ -184,7 +216,10 @@ namespace Yaesu_Web_Control.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            _connections.TryRemove(Context.ConnectionId, out _);
+            if (_connections.TryRemove(Context.ConnectionId, out _))
+                _txWatchdog?.BrowserDisconnected();
+            _spectrumSubsA.TryRemove(Context.ConnectionId, out _);
+            _spectrumSubsB.TryRemove(Context.ConnectionId, out _);
             _filterSpectrum.Unsubscribe(Context.ConnectionId);
             _accAudio?.Unsubscribe(Context.ConnectionId);
             _audioWaterfall?.Unsubscribe(Context.ConnectionId);

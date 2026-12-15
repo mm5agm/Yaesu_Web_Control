@@ -294,7 +294,7 @@ namespace Yaesu_Web_Control.Services.Cw
         /// </summary>
         private async Task SetApfAsync(ApplicationSettings settings, string p1, bool on, int hz, CancellationToken ct)
         {
-            if (settings.RadioModel == "FTDX3000")
+            if (RadioCapabilities.IsFtdx3000Family(settings.RadioModel))
             {
                 await _cat.SendCommandAsync($"CO00{(on ? "02" : "00")};", "CwReader", ct);
                 int vv3000 = Math.Clamp((hz / 25) + 10, 0, 20);
@@ -317,7 +317,7 @@ namespace Yaesu_Web_Control.Services.Cw
             // into ApfOnA, so afterwards that field is the radio's answer
             // and not our own.
             await _mux.SendCommandAndDispatchAsync(
-                settings.RadioModel == "FTDX3000" ? "CO00;" : $"CO{p1}2;", "CwReader", ct);
+                RadioCapabilities.IsFtdx3000Family(settings.RadioModel) ? "CO00;" : $"CO{p1}2;", "CwReader", ct);
 
             if (_state.ApfOnA != on)
                 _logger.LogWarning("Reader Mode: asked for APF {Wanted}, radio reports {Actual}",
@@ -335,7 +335,7 @@ namespace Yaesu_Web_Control.Services.Cw
             await _mux.SendCommandAndDispatchAsync($"MD{RadioCapabilities.ModeP1("A")};", "CwReader", ct);
             await _mux.SendCommandAndDispatchAsync($"SH{p1};", "CwReader", ct);
 
-            if (settings.RadioModel == "FTDX3000")
+            if (RadioCapabilities.IsFtdx3000Family(settings.RadioModel))
             {
                 await _mux.SendCommandAndDispatchAsync("CO00;", "CwReader", ct);
                 await _mux.SendCommandAndDispatchAsync("CO02;", "CwReader", ct);

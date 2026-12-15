@@ -1,0 +1,194 @@
+@page "/setup"
+@model Yaesu_Web_Control.Pages.SetupModel
+@using Yaesu_Web_Control.Services
+@{
+    Layout = null;
+    ViewData["Title"] = "Set up";
+    var opts = new
+    {
+        models = SetupWizardOptions.Models.Select(m => new { value = m.Value, label = m.Label, note = m.Note }),
+        bauds = SetupWizardOptions.Bauds.Select(b => new { value = b, label = b == 38400 ? "38400 (Default)" : b.ToString() }),
+        bandPlans = SetupWizardOptions.BandPlans.Select(b => new { value = b.Value, label = b.Label }),
+        baudFor = SetupWizardOptions.Models.ToDictionary(m => m.Value, m => SetupWizardOptions.SuggestedBaud(m.Value)),
+    };
+}
+<!DOCTYPE html>
+<html lang="en" data-app="ywc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Set up - Yaesu Web Control</title>
+</head>
+<body>
+    <main id="setupWizard"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    @* This page has no _Layout, so it keeps the host running itself. *@
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script id="setupOptions" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(opts))</script>
+    <script type="module">
+        import { startSetupWizard } from "/js/setup/setup-wizard-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        const opts = JSON.parse(document.getElementById('setupOptions').textContent);
+        // The CAT RATE menu on each radio, where the manuals give it.
+        const rateMenu = {
+            'FT-847': 'menu 37', 'FT-817': 'menu 14', 'FT-818': 'menu 14', 'FT-857': 'menu 019', 'FT-897': 'menu 019',
+        };
+        startSetupWizard(document.getElementById('setupWizard'), Object.assign(opts, {
+            api: '/api/setup-wizard',
+            portsApi: '/api/ports',
+            testApi: '/api/cat/reinitialize',
+            appName: 'Yaesu Web Control',
+            baudFallback: 38400,
+            catRole: 'yaesu-cat',
+            standardRole: 'yaesu-standard',
+            portHelp: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(OperatingSystem.IsWindows()
+                ? "A radio with a USB socket has two COM ports. Choose the Enhanced one, marked with a star; the Standard one is not for CAT. If the radio isn't listed, install the Silicon Labs CP210x driver from Yaesu's website."
+                : "Choose the radio's CAT port. On a Mac prefer cu.* over tty.*.")),
+            baudNote: m => rateMenu[m]
+                ? `Set the same rate in the radio's CAT RATE (${rateMenu[m]}); 4800 is its default.`
+                : 'Set the same rate in the radio’s CAT RATE menu.',
+            doneHref: '/radio',
+            settingsHref: '/Settings',
+            extras: extras(),
+        }));
+
+        // The features the wizard offers after the band plan. Each page's
+        // fields are the only ones POST api/setup-wizard/extras/<id> accepts
+        // (SetupWizardController.SaveExtra).
+        function extras() {
+            const manual = a => '/UserManual#' + a;  // the built-in manual; old anchors are mapped to its pages
+            return [
+                {
+                    id: 'ft8', label: 'FT8 and other data modes with WSJT-X',
+                    note: 'WSJT-X (or WSJT-Z, JTDX) shares the radio through YWC.',
+                    install: {
+                        title: 'YWC does not download or install WSJT-X',
+                        text: 'If you want to use WSJT-X, WSJT-Z or JTDX, download it from its own website and install it yourself. YWC does not fill in its settings either: you type them into WSJT-X yourself, as the steps on this page say. Ticking the box here only turns on YWC’s side.',
+                        short: 'You download, install and set up WSJT-X yourself. YWC does not.',
+                        links: [
+                            { href: 'https://wsjt.sourceforge.io/wsjtx.html', label: 'Download WSJT-X' },
+                            { href: 'https://github.com/sq9fve/wsjt-z', label: 'WSJT-Z' },
+                            { href: 'https://www.jtdx.tech/en/', label: 'JTDX' },
+                        ],
+                    },
+                    intro: 'WSJT-X talks to the radio through YWC, so both can run at once. YWC also reads WSJT-X’s decodes for the FT8 Tiles and the Spot Map.',
+                    fields: [{ key: 'WsjtxIntegrationEnabled', type: 'checkbox', label: 'Read WSJT-X’s decodes (FT8 Tiles, Spot Map)' }],
+                    how: [
+                        'In WSJT-X, File, Settings, Radio: Rig Hamlib NET rigctl, Network Server localhost:4532, PTT Method CAT, Split Operation Fake It. Press Test CAT.',
+                        'Audio: Input the radio’s USB CODEC, Output the radio’s USB CODEC, channel Both.',
+                        'Reporting: UDP Server 239.255.0.1, port 2237, tick Accept UDP requests.',
+                        'On the radio: set the data source menu to USB (DATA MOD SOURCE and REAR SELECT on the FTdx101 and FT-710, MOD SOURCE / DATA on the FTdx10, DATA IN SELECT on the FTDX3000). Without it the radio keys up with no power.',
+                    ],
+                    links: [
+                        { href: manual('91-wsjt-x'), label: 'Manual: WSJT-X' },
+                        { href: manual('151-wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode'), label: 'Data menus for each radio' },
+                        { href: '/ft8-tiles', label: 'FT8 Tiles' },
+                    ],
+                },
+                {
+                    id: 'spots', label: 'DX spots from a DX cluster',
+                    note: 'Spots on the spectrum, a spot list and a watch list.',
+                    isOn: v => !!v.DxClusterEnabled,
+                    intro: 'YWC logs in to a DX cluster with your callsign and shows its spots. Pick a cluster near you; any DX Spider or AR-Cluster node works.',
+                    fields: [
+                        { key: 'DxClusterEnabled', type: 'checkbox', label: 'Connect to a DX cluster' },
+                        { key: 'DxClusterHost', type: 'text', label: 'Cluster address', placeholder: 'e.g. dxc.nc7j.com' },
+                        { key: 'DxClusterPort', type: 'number', label: 'Port', help: 'Usually 7300, 7373 or 8000. The cluster’s web page says which.' },
+                    ],
+                    links: [{ href: manual('66-dx-cluster'), label: 'Manual: DX cluster' }, { href: '/spot-map', label: 'Spot Map' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
+                },
+                {
+                    id: 'logger', label: 'A logging program',
+                    note: 'Log4OM, N1MM Logger+, HRD Logbook, N3FJP, DXKeeper or any program that speaks Hamlib rigctld.',
+                    install: {
+                        title: 'YWC does not download or install any logging program',
+                        text: 'Download the logger you want from its own website and install it yourself. YWC does not fill in the logger’s settings either: you type them into the logger yourself, as the steps on this page say. Ticking a box here only turns on YWC’s side of the link.',
+                        short: 'You download, install and set up the logger yourself. YWC does not.',
+                        links: [
+                            { href: 'https://www.log4om.com/', label: 'Log4OM' },
+                            { href: 'https://n1mmwp.hamdocs.com/', label: 'N1MM Logger+' },
+                            { href: 'https://www.hamradiodeluxe.com/', label: 'HRD Logbook' },
+                            { href: 'https://www.n3fjp.com/', label: 'N3FJP' },
+                            { href: 'https://www.dxlabsuite.com/', label: 'DXLab (DXKeeper)' },
+                        ],
+                    },
+                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmCatServerEnabled || v.N1mmSpotFeedEnabled || v.HrdServerEnabled || v.AcLogEnabled || v.DxKeeperEnabled),
+                    intro: 'Loggers share the radio through YWC. Log4OM and most others use YWC’s Hamlib rigctld port 4532, which is always on. N1MM Logger+ needs a CAT port of its own.',
+                    fields: [
+                        { key: 'Log4omCallsignEnabled', type: 'checkbox', label: 'Log4OM: a spot I click puts its call in Log4OM' },
+                        { key: 'N1mmCatServerEnabled', type: 'checkbox', label: 'N1MM Logger+: turn on its CAT port (TCP 4535)' },
+                        { key: 'N1mmSpotFeedEnabled', type: 'checkbox', label: 'N1MM Logger+: a call I click in the CW Reader goes to its band map (port 7373)' },
+                        { key: 'HrdServerEnabled', type: 'checkbox', label: 'HRD Logbook: frequency and mode, in place of HRD Rig Control (port 7809)' },
+                        { key: 'AcLogEnabled', type: 'checkbox', label: 'N3FJP Amateur Contact Log: frequency and mode through its TCP API (port 1100)' },
+                        { key: 'DxKeeperEnabled', type: 'checkbox', label: 'DXLab DXKeeper: log my WSJT-X QSOs in it (port 52001)' },
+                    ],
+                    how: [
+                        'Log4OM: in Hardware Configuration, CAT interface, set CAT Engine to Hamlib, then on the Hamlib tab RIG Model Hamlib NET rigctl Stable, tick Network connected radio, address 127.0.0.1, port 4532. Don’t use Omni-Rig.',
+                        'Log4OM, for the clicked-spot call: in its Connections, Remote Control tab, tick Enable remote control, port 2241.',
+                        'N1MM: in Configure Ports set the radio line to Port TCP, your radio model, IP Addr:Port 127.0.0.1:4535. Start YWC first, then N1MM.',
+                        'HRD Logbook: close HRD Rig Control and start YWC; Logbook finds YWC where it looks for Rig Control (localhost, port 7809).',
+                        'N3FJP: in Settings, Application Program Interface, tick TCP API Enabled (port 1100), and leave its rig interface off.',
+                        'DXKeeper: in Configuration, Defaults, Network Service, leave the base port at 52000 (or set YWC to base port + 1). Only logging: DXLab\u2019s frequency display needs Commander.',
+                    ],
+                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('95-n1mm-logger'), label: 'Manual: N1MM Logger+' }, { href: manual('911-ham-radio-deluxe-logbook'), label: 'Manual: HRD Logbook' }, { href: manual('912-n3fjp-amateur-contact-log'), label: 'Manual: N3FJP' }, { href: '/Settings#tab-programs', label: 'Settings: Programs & Spots' }],
+                },
+                {
+                    id: 'audio', label: 'Remote Audio',
+                    note: 'Hear the radio in the browser on a tablet or another PC, and talk through it.',
+                    isOn: v => !!v.AudioStreamingEnabled,
+                    intro: 'Choose the radio’s own USB sound devices (marked ★), not the PC’s speakers or microphone.',
+                    fields: [
+                        { key: 'AudioStreamingEnabled', type: 'checkbox', label: 'Turn on Remote Audio' },
+                        { key: 'AudioRadioRxDevice', type: 'select', list: 'inputs', label: 'Radio’s USB recording device (what you hear)' },
+                        { key: 'AudioRadioTxDevice', type: 'select', list: 'outputs', label: 'Radio’s USB playback device (your voice to the radio)' },
+                    ],
+                    links: [{ href: manual('18-remote-audio'), label: 'Manual: Remote Audio' }, { href: '/Settings#tab-audio', label: 'Settings: Audio & SDR' }],
+                },
+                {
+                    id: 'spectrum', label: 'A spectrum and waterfall',
+                    note: 'An SDR on the radio’s IF output, the FT-710’s own scope, or the ACC board on an FTdx101.',
+                    intro: 'Each way needs its own hardware, so this one is set up in Settings. Read the SDR safety warning before you connect an SDR: a wrong connection can destroy it.',
+                    links: [{ href: 'https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/README.md#sdr-safety', label: 'SDR safety' }, { href: manual('63-sdr-spectrum-display'), label: 'Manual: SDR spectrum' }, { href: '/Settings#tab-audio', label: 'Settings: Audio & SDR' }],
+                },
+                {
+                    id: 'display', label: 'Radio Display (the radio’s own screen)',
+                    note: 'See the radio’s screen in the browser through an HDMI to USB capture dongle.',
+                    isOn: v => !!v.VideoDisplayEnabled,
+                    intro: 'Plug the capture dongle into this PC first. Watch the safety video in the manual before you connect anything to the radio’s DVI-D socket. The display shows on the Classic, Experimental and Radio pages, and each can pop it out into its own window.',
+                    fields: [
+                        { key: 'VideoDisplayEnabled', type: 'checkbox', label: 'Turn on Radio Display' },
+                        { key: 'VideoCaptureDeviceKey', type: 'select', list: 'videoDevices', label: 'HDMI capture device',
+                          help: 'Usually called “USB Video”. Not a webcam. Not listed? Plug it in and reload this page.' },
+                        { key: 'VideoAutoStart', type: 'checkbox', label: 'Start the picture automatically when a page shows it' },
+                    ],
+                    links: [{ href: manual('19-radio-display'), label: 'Manual: Radio Display' }, { href: '/Settings', label: 'Settings: Radio Display' }],
+                },
+                {
+                    id: 'cw', label: 'CW',
+                    note: 'Read CW, send it from the keyboard, or key with your own paddle.',
+                    intro: 'The CW Reader decodes the radio’s audio. CW Send and CW Paddle key the radio on its second (Standard) COM port; set the radio’s PC KEYING menu to match.',
+                    links: [{ href: '/CwReader', label: 'CW Reader' }, { href: manual('20-cw-reader'), label: 'Manual: CW Reader' }, { href: manual('21-cw-send'), label: 'Manual: CW Send' }, { href: '/CwPaddle', label: 'CW Paddle' }, { href: '/Settings#tab-cw', label: 'Settings: CW & RTTY' }],
+                },
+                {
+                    id: 'voice', label: 'Voice control',
+                    note: 'Speak commands such as “twenty metres” or “mode USB”.',
+                    intro: 'Voice control listens on a PC microphone. Voice Setup lets you try your words before you use them.',
+                    links: [{ href: '/voice-setup', label: 'Voice Setup' }, { href: manual('17-voice-control'), label: 'Manual: Voice control' }, { href: '/Settings#tab-voice', label: 'Settings: Voice & Accessibility' }],
+                },
+                {
+                    id: 'rotator', label: 'Rotator',
+                    note: 'See where the beam points and turn it from the browser.',
+                    intro: 'The rotator needs its own serial port and protocol, chosen in Settings. Your grid square from About you gives the beam headings.',
+                    links: [{ href: '/Settings#tab-rotator', label: 'Settings: Rotator' }, { href: '/rotator', label: 'Rotator page' }, { href: manual('910-rotator'), label: 'Manual: Rotator' }],
+                },
+            ];
+        }
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>

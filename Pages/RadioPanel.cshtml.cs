@@ -10,6 +10,8 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class RadioPanelModel : IndexModel
     {
+        protected override string? ViewKey => Models.AppViews.Radio;
+
         public bool IsDual => RadioCapabilities.IsDualReceiver(RadioModel);
         public int MaxPower => RadioCapabilities.MaxPowerWatts(RadioModel);
         // Click-to-tune on the Radio screen needs the radio's scope span (SS).
@@ -40,6 +42,11 @@ namespace Yaesu_Web_Control.Pages
                     case "FTDX3000":
                         all = new[] { ("0", "Auto"), ("1", "15 kHz"), ("2", "6 kHz"), ("3", "3 kHz"), ("4", "600 Hz"), ("5", "300 Hz") };
                         standard = c => c is "0" or "1" or "2" or "3";
+                        break;
+                    case "FTDX1200":
+                        // AUTO, 15, 6 and 3 kHz only: no 600 / 300 Hz options.
+                        all = new[] { ("0", "Auto"), ("1", "15 kHz"), ("2", "6 kHz"), ("3", "3 kHz") };
+                        standard = _ => true;
                         break;
                     default:
                         all = new[] { ("A", "300 Hz"), ("9", "600 Hz"), ("8", "1.2 kHz"), ("7", "3 kHz"), ("6", "12 kHz") };

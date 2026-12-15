@@ -12,6 +12,13 @@
         public int MeterPollIntervalMs { get; set; } = 200;
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
+        /// <summary>
+        /// Set after the one-time startup migration that resets any pre-existing
+        /// non-0.0.0.0 WebAddress (which was previously ignored) back to 0.0.0.0,
+        /// and on every Settings save thereafter so user choices persist.
+        /// </summary>
+        public bool WebAddressMigrated { get; set; } = false;
+
         // HTTP port the web server listens on. Default 8080. If that port is
         // already in use, the app tries 8081…8089 in turn at startup and uses
         // the first one that's free. User can pin a specific port here if they
@@ -56,6 +63,73 @@
         public bool N1mmCatServerAllowNetwork { get; set; } = false;
 
         /// <summary>
+        /// Lets programs on other PCs use the rigctld port (4532). Off by
+        /// default: rigctld can key the transmitter, so only programs on this
+        /// PC may connect unless this is on. Ignored in Docker.
+        /// </summary>
+        public bool RigctldAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The port for HRD Logbook (Services/Hrd/HrdServer): YWC answers as
+        /// HRD Rig Control's IP server, frequency and mode only, never
+        /// transmit. Off by default. 7809 is Rig Control's own port.
+        /// AllowNetwork listens on every interface instead of this PC only.
+        /// </summary>
+        public bool HrdServerEnabled { get; set; } = false;
+        public int HrdServerPort { get; set; } = 7809;
+        public bool HrdServerAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The link to N3FJP's Amateur Contact Log (Services/AcLog/AcLogClient):
+        /// YWC connects to N3FJP's TCP API and sends the radio's frequency and
+        /// mode; a spot clicked in N3FJP tunes the radio. Off by default.
+        /// 1100 is N3FJP's default API port; the host is where N3FJP runs.
+        /// </summary>
+        public bool AcLogEnabled { get; set; } = false;
+        public string AcLogHost { get; set; } = "127.0.0.1";
+        public int AcLogPort { get; set; } = 1100;
+        /// <summary>
+        /// Each QSO WSJT-X logs goes to N3FJP too (ADDADIFRECORD), while the
+        /// N3FJP link is on. On by default: YWC holds WSJT-X's UDP port, so
+        /// N3FJP can't hear WSJT-X itself. Untick if another program (JTAlert,
+        /// GridTracker) already logs them to N3FJP, or they'll go in twice.
+        /// </summary>
+        public bool AcLogSendWsjtxQsos { get; set; } = true;
+        /// <summary>
+        /// A clicked spot's call goes into N3FJP's Call box (Rick W2JAZ,
+        /// 2026-12-11), while the N3FJP link is on. N3FJP follows the radio
+        /// for frequency and mode, and the click has already tuned the radio.
+        /// </summary>
+        public bool AcLogSendSpotCalls { get; set; } = true;
+
+        /// <summary>
+        /// The DXKeeper link (Services/DxKeeper/DxKeeperClient): each QSO WSJT-X
+        /// logs goes into DXLab DXKeeper through its TCP port (DXKeeper,
+        /// Configuration, Defaults, Network Service). Off by default. 52001 is
+        /// DXKeeper's port with DXLab's default base port 52000.
+        /// </summary>
+        public bool DxKeeperEnabled { get; set; } = false;
+        public string DxKeeperHost { get; set; } = "127.0.0.1";
+        public int DxKeeperPort { get; set; } = 52001;
+
+        /// <summary>
+        /// Stand in for DXLab Commander (Services/DxLab/DxLabCommanderService):
+        /// YWC answers to Commander's DDE name, so DXKeeper and SpotCollector
+        /// get the radio's frequency and mode from YWC while it holds the COM
+        /// port (Rick W2JAZ, 2026-12-08: a 20 m CW QSO logged as 40 m).
+        /// Windows only. Off by default; real Commander must not be running.
+        /// </summary>
+        public bool DxLabCommanderEnabled { get; set; } = false;
+
+        /// <summary>Let DXLab tune the radio through the stand-in (a spot
+        /// clicked in SpotCollector, Commander's QSY). Frequency and mode only.</summary>
+        public bool DxLabCommanderAllowTune { get; set; } = true;
+
+        /// <summary>Put a spot clicked in YWC into DXKeeper's Capture window
+        /// (DXKeeper's newentry, as SpotCollector does), while the stand-in is on.</summary>
+        public bool DxKeeperSendSpotCalls { get; set; } = true;
+
+        /// <summary>
         /// The spot feed for N1MM's telnet window (Services/N1mm/N1mmSpotFeed):
         /// calls clicked in the CW Reader, and the DX cluster's spots when
         /// RelayCluster is on, land in N1MM's band map. Off by default. Uses
@@ -64,6 +138,16 @@
         public bool N1mmSpotFeedEnabled { get; set; } = false;
         public int N1mmSpotFeedPort { get; set; } = 7373;
         public bool N1mmSpotFeedRelayCluster { get; set; } = true;
+
+        /// <summary>
+        /// A clicked DX spot's call goes to Log4OM's callsign box through its
+        /// UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
+        /// Rick W2JAZ, 2026-12-06). Off by default. Log4OM follows frequency
+        /// and mode through rigctld already.
+        /// </summary>
+        public bool Log4omCallsignEnabled { get; set; } = false;
+        public string Log4omHost { get; set; } = "127.0.0.1";
+        public int Log4omPort { get; set; } = 2241;
 
         /// <summary>
         /// When true, the SDR workers stop about 3 s after the last browser
@@ -80,6 +164,12 @@
         /// yourself. Docker / containers always skip auto-open regardless.
         /// </summary>
         public bool OpenBrowserOnStartup { get; set; } = true;
+
+        // The view last opened (an AppViews key: "classic", "experimental",
+        // "radio" or "rtty-contest"). Written when one of those pages loads;
+        // read by /start, which the app opens at start-up and from the tray,
+        // so the operator lands back where they were. Classic until then.
+        public string LastView { get; set; } = AppViews.Classic;
 
         public string RadioModel { get; set; } = "FTdx101MP"; // MP = dual receiver, D = single receiver
 
@@ -135,21 +225,38 @@
         // Default off — most users won't have Fldigi installed
         public bool ShowFldigiButton { get; set; } = false;
 
+        // Logger buttons (Rick W2JAZ, 2026-12-10): open the logger from the
+        // top of Home / Experimental. Off until ticked in Application Setup.
+        // Same quoting rule and this-PC-only rule as the command lines above.
+        // See Models/LoggerApps.cs.
+        public string N1mmCommandLine { get; set; } = LoggerApps.N1mm.DefaultCommandLine;
+        public string DxlabCommandLine { get; set; } = LoggerApps.Dxlab.DefaultCommandLine;
+        public string HrdLogCommandLine { get; set; } = LoggerApps.HrdLog.DefaultCommandLine;
+        public string AclogCommandLine { get; set; } = LoggerApps.Aclog.DefaultCommandLine;
+        public bool ShowN1mmButton { get; set; } = false;
+        public bool ShowDxlabButton { get; set; } = false;
+        public bool ShowHrdLogButton { get; set; } = false;
+        public bool ShowAclogButton { get; set; } = false;
+
         // WSJT-X UDP Settings
         // Default: Use the same multicast address as configured in WSJT-X
         // Common values: 224.0.0.1, 239.255.0.1, or 127.0.0.1 for unicast
         public string WsjtxUdpAddress { get; set; } = "239.255.0.1";
         public int WsjtxUdpPort { get; set; } = 2237;
 
+        // Off: WSJT-X UDP packets are only believed from this PC (a Status packet
+        // moves the radio's frequency). On: any PC on the network. Review 2026-12-10 item 3.
+        public bool WsjtxOnAnotherPc { get; set; } = false;
+
         // When false, YWC does NOT bind the WSJT-X UDP port at startup, leaving
         // it free for another WSJT-X tool. Default true (unchanged behaviour) —
         // see WsjtxUdpService, which returns early when this is off.
         public bool WsjtxIntegrationEnabled { get; set; } = true;
 
-        // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off by default:
-        // its tiles ask WSJT-Z to answer stations, so an operator turns it on
-        // knowingly. While off, the menu item is hidden and the page's actions
-        // are refused.
+        // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off until the
+        // operator confirms on the page itself, the first time it's opened: its
+        // tiles ask WSJT-Z to answer stations. While off, the page's actions are
+        // refused. The menus always list the page.
         public bool Ft8TilesEnabled { get; set; } = false;
 
         // FT8 Tiles Call CQ stops by itself after this many CQs in a row with
@@ -239,6 +346,7 @@
         public long SdrIfFrequencyHzA { get; set; } = 0;
         public long SdrIfFrequencyHzB { get; set; } = 0;
 
+
         // Per-VFO frequency trim (added 2026-09-12). Added to where the SDR
         // is physically tuned and nowhere else: the frame centre, the zoom
         // crop and the browser axis all keep using the nominal frequency.
@@ -249,6 +357,17 @@
         // the dial line.
         public int SdrFrequencyTrimHzA { get; set; } = 0;
         public int SdrFrequencyTrimHzB { get; set; } = 0;
+
+        // Display-only spur suppression: selected built-in or custom profile IDs per VFO
+        // (empty = off by default). SDR and radio profiles are applied independently.
+        public List<string> SdrSpurSdrProfilesA   { get; set; } = new();
+        public List<string> SdrSpurSdrProfilesB   { get; set; } = new();
+        public List<string> SdrSpurRadioProfilesA { get; set; } = new();
+        public List<string> SdrSpurRadioProfilesB { get; set; } = new();
+
+        // Per-mode IF OUT offsets, operator-set (FT-991A on a 69.450 MHz tap).
+        // Null fields use the built-in default; see IfModeOffsets.
+        public IfModeOffsets IfModeOffsets { get; set; } = new();
 
         // Legacy single IF frequency. KEPT as a hidden migration anchor:
         // SettingsService reads this and fills A/B from it, then writes 0
@@ -265,6 +384,28 @@
         //             this are pinned. Default -120 = full SDR range.
         //   HighDb  — display clamp upper bound (SDR Console "High"). Default
         //             0 = full SDR range.
+        // RSP gain per VFO: 0 guard, 1 fixed, 2 AGC (GainMode).
+        public int SdrGainModeA   { get; set; } = 0;
+        public int SdrGainModeB   { get; set; } = 0;
+        public int SdrGrDbA       { get; set; } = 40;
+        public int SdrGrDbB       { get; set; } = 40;
+        public int SdrLnaStateA   { get; set; } = 0;
+        public int SdrLnaStateB   { get; set; } = 0;
+
+        // SDRplay API DC / IQ correction and DC calibration mode per VFO.
+        public bool SdrDcEnableA  { get; set; } = true;
+        public bool SdrDcEnableB  { get; set; } = true;
+        public bool SdrIqEnableA  { get; set; } = true;
+        public bool SdrIqEnableB  { get; set; } = true;
+        public int  SdrDcCalA     { get; set; } = 3;
+        public int  SdrDcCalB     { get; set; } = 3;
+
+        // Window: 0 Hann, 1 Hamming, 2 Blackman-Harris. Average time constant 0-5000 ms.
+        public int SdrFftWindow  { get; set; } = 0;
+        public int SdrAverageMs  { get; set; } = 100;
+        // FFT length for spans of 100 kHz and below (4096-65536, power of two).
+        public int SdrZoomFftSize { get; set; } = 16384;
+
         public float SdrSpectrumGainA   { get; set; } = 1.0f;
         public float SdrSpectrumGainB   { get; set; } = 1.0f;
         public float SdrSpectrumLowDbA  { get; set; } = -120f;
@@ -314,8 +455,6 @@
         public string? DxClusterHost { get; set; } = "";
         public int DxClusterPort { get; set; } = 7300;
         public string? DxClusterLoginCallsign { get; set; } = "";
-        // Some clusters ask for a password after the callsign. Blank = none.
-        public string? DxClusterPassword { get; set; } = "";
         public int DxSpotAgeMinutes { get; set; } = 15;
 
         // Cluster commands to send each time we log in. One per line.
@@ -498,6 +637,12 @@
         // plays it via NAudio (see Services/Voice/AudioOutput.cs, VoiceTtsService).
         public string VoiceOutputDeviceName { get; set; } = "";
 
+        // Voice Setup page (docs/design/voice-setup-tiles.md §2): how many word
+        // tiles across and down, each 1 to 6. 3 x 3 gives big tiles for a
+        // switch or eye-gaze user; 5 x 5 suits a big monitor.
+        public int VoiceSetupGridColumns { get; set; } = 3;
+        public int VoiceSetupGridRows { get; set; } = 3;
+
         // ── Remote Audio (browser ↔ radio USB) ─────────────────────────────
         // Opt-in Opus/PCM bridge so a remote browser can hear radio RX and send
         // mic audio into radio TX over the existing LAN/VPN path. Off by default.
@@ -519,6 +664,12 @@
         /// format as <see cref="AudioRadioRxDevice"/>.
         /// </summary>
         public string? AudioRadioTxDevice { get; set; } = "";
+
+        /// <summary>PC voice keyer: the PC microphone it records from (WinMM name). Blank = the Windows default that isn't the radio.</summary>
+        public string? PcVoiceKeyerInputDeviceName { get; set; } = "";
+
+        /// <summary>PC voice keyer: the radio's USB sound device it plays messages to (WinMM name). Blank = found automatically.</summary>
+        public string? PcVoiceKeyerOutputDeviceName { get; set; } = "";
 
         /// <summary>
         /// Let the Filter Function Display on the main page show the spectrum
@@ -543,6 +694,14 @@
         /// (<c>index:N</c>, or macOS <c>uid:…</c>). Empty = no device selected.
         /// </summary>
         public string? VideoCaptureDeviceKey { get; set; } = "";
+
+        /// <summary>
+        /// Start the Radio Display stream as soon as a page showing it opens,
+        /// when a capture device is chosen. On by default: an operator has one
+        /// HDMI capture dongle, so there is nothing to pick each time. Set in
+        /// Settings, the Setup Wizard, or the Auto box on the panel.
+        /// </summary>
+        public bool VideoAutoStart { get; set; } = true;
 
         /// <summary>
         /// Downscale frames wider than this before JPEG encode. 0 = no downscale.
@@ -582,6 +741,13 @@
         /// self-signed cert — e.g. WireGuard IP or LAN hostname.
         /// </summary>
         public string? HttpsSanHosts { get; set; } = "";
+
+        /// <summary>
+        /// Extra Host names (newline, comma or space separated) the browser guard accepts, beyond
+        /// localhost, this PC's own names and addresses, and <see cref="HttpsSanHosts"/> - e.g. a
+        /// DDNS name or the public name of a reverse proxy. Applies without a restart.
+        /// </summary>
+        public string? AllowedHostNames { get; set; } = "";
     }
 
     public class RadioState

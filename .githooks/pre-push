@@ -14,8 +14,9 @@
 #
 #   * a release merge -- the commit finish-release.ps1 makes, whose subject is
 #     "Release vX.Y.Z"
-#   * a documentation-only change -- see DOC_PATHS below. README corrections
-#     have always reached main this way between releases, by cherry-pick.
+#   * a documentation-only change -- see DOC_PATHS below. Manual and README
+#     corrections have always reached main this way between releases, by
+#     cherry-pick.
 #
 # Anything else is the accident this exists to catch. If you genuinely mean it,
 # push again with --no-verify.
@@ -41,7 +42,7 @@ ZERO='0000000000000000000000000000000000000000'
 
 # Anchored at the repo root. Anything matching may reach main on its own;
 # anything else needs a release merge.
-DOC_PATHS='^(README\.md|RELEASE_HISTORY\.md|USER_MANUAL\.md|docs/|pictures/)'
+DOC_PATHS='^(README\.md|RELEASE_HISTORY\.md|USER_MANUAL\.md|manual/|mkdocs\.yml|docs/|pictures/)'
 
 status=0
 

@@ -128,7 +128,7 @@ namespace YaesuWebControl.Tests
             var ch = Assert.Single(changes);
             Assert.Equal("in USB", ch.Where);
             Assert.Contains("2 days ago", message);
-            Assert.Contains("MIC GAIN changed from 50 to 10 in USB", message);
+            Assert.Contains("Mic gain changed from 50 to 10 in USB", message);
         }
 
         [Fact]

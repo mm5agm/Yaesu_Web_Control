@@ -15,7 +15,7 @@
 #   STAGING_DIR=…           intermediate publish / .app staging (default under OUT_DIR)
 #
 # No Apple Developer ID — ad-hoc codesign only. Gatekeeper will warn on download;
-# see USER_MANUAL §2.2.
+# see the manual, Getting started > Install (macOS).
 
 set -euo pipefail
 

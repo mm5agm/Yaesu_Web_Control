@@ -102,6 +102,30 @@ public sealed record RadioKnobReading(RadioKnobMode? Mode, RadioKnob Knob, int? 
 /// </summary>
 public static class RadioKnobs
 {
+    /// <summary>
+    /// A knob's name in words, for messages people read, such as the box on
+    /// closing YWC: "Noise reduction", not "NR". The file keeps the radio's names.
+    /// </summary>
+    public static string PlainName(string name) => PlainNames.TryGetValue(name, out var n) ? n : name;
+
+    private static readonly Dictionary<string, string> PlainNames = new()
+    {
+        ["RF GAIN"] = "RF gain", ["SQUELCH"] = "Squelch", ["AGC"] = "Automatic gain control",
+        ["IPO"] = "Preamp", ["ATT"] = "Attenuator",
+        ["NB"] = "Noise blanker", ["NB LEVEL"] = "Noise blanker level",
+        ["NR"] = "Noise reduction", ["NR LEVEL"] = "Noise reduction level",
+        ["NAR"] = "Narrow filter", ["WIDTH"] = "Filter width", ["DNF"] = "Digital notch filter",
+        ["NOTCH"] = "Manual notch", ["NOTCH FREQ"] = "Notch frequency",
+        ["CONTOUR"] = "Contour", ["CONTOUR FREQ"] = "Contour frequency",
+        ["APF"] = "Audio peak filter", ["APF FREQ"] = "Audio peak filter frequency",
+        ["MIC GAIN"] = "Mic gain", ["AMC LEVEL"] = "Automatic mic gain control level",
+        ["PROC"] = "Speech processor", ["PROC LEVEL"] = "Speech processor level", ["MIC EQ"] = "Mic equaliser",
+        ["RF POWER"] = "RF power", ["MONITOR"] = "Monitor", ["MONITOR LEVEL"] = "Monitor level",
+        ["VOX GAIN"] = "VOX gain", ["VOX DELAY"] = "VOX delay", ["ANTI VOX"] = "Anti-VOX",
+        ["KEY SPEED"] = "Key speed", ["KEY PITCH"] = "Key pitch", ["KEYER"] = "Keyer",
+        ["BREAK-IN"] = "Break-in", ["BREAK-IN DELAY"] = "Break-in delay",
+    };
+
     /// <summary>The section for settings that are not kept per mode: "[Front panel]".</summary>
     public const string SectionName = "Front panel";
 

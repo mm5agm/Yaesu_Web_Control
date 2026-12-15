@@ -38,6 +38,17 @@ namespace Yaesu_Web_Control.Services
 
         public bool IsConnected => _link?.IsOpen ?? false;
 
+        /// <summary>Why the last ConnectAsync didn't open the port; None after a good one (#460).</summary>
+        public ConnectFailure LastConnectFailure { get; private set; }
+
+        // For tests: a scripted link in place of the port (see ConnectAsync).
+        internal void AttachTransport(ICatTransport link)
+        {
+            _link = link;
+            _link.DataReceived += data => _messageBuffer.AppendData(data);
+            _link.Open();
+        }
+
         public CatMultiplexerService(
             ILogger<CatMultiplexerService> logger,
             CatMessageBuffer messageBuffer,
@@ -111,21 +122,41 @@ namespace Yaesu_Web_Control.Services
                 return; // Do not fall through to _pendingResponses
             }
 
+            // The radio's "?;" says it refused a command but not which one.
+            // SendSetAsync watches this count (see there).
+            if (message == "?;")
+            {
+                // A refusal comes alone. A "?;" after other unsolicited
+                // messages is part of the radio's own burst: the FT-991A
+                // answers MD03; with "... MD03; ?; NA01; ..." and applies it
+                // (bench, 2026-12-06).
+                if (Interlocked.Read(ref _unsolicitedCount) == Interlocked.Read(ref _unsolicitedAtWrite))
+                    Interlocked.Increment(ref _rejectCount);
+                return; // nothing for the dispatcher or a waiting read
+            }
+
             if (!_pendingResponses.TryAnswer(prefix, message.TrimEnd(';')))
             {
+                if (prefix != "RM") Interlocked.Increment(ref _unsolicitedCount);
                 _messageDispatcher.DispatchMessage(message);
             }
         }
 
-        public async Task<bool> ConnectAsync(string portName, int baudRate = 38400)
+        public Task<bool> ConnectAsync(string portName, int baudRate = 38400) => ConnectAsync(portName, baudRate, quiet: false);
+
+        /// <param name="quiet">Background retries (#460): failures go to Debug, not Error,
+        /// so a port that stays busy doesn't fill the log.</param>
+        public async Task<bool> ConnectAsync(string portName, int baudRate, bool quiet)
         {
             if (!await _serialSemaphore.WaitAsync(5000))
             {
                 _logger.LogError("ConnectAsync: timed out waiting for serial semaphore — possible deadlock");
+                LastConnectFailure = ConnectFailure.Other;
                 return false;
             }
             try
             {
+                LastConnectFailure = ConnectFailure.None;
                 if (_link?.IsOpen == true)
                 {
                     if (string.Equals(_link.PortName, portName, StringComparison.OrdinalIgnoreCase)
@@ -165,7 +196,9 @@ namespace Yaesu_Web_Control.Services
                         var ports = SerialPort.GetPortNames();
                         if (!SerialPortPaths.IsPresent(portName, ports))
                         {
-                            _logger.LogError("Port {PortName} not found", portName);
+                            if (quiet) _logger.LogDebug("Port {PortName} not found", portName);
+                            else _logger.LogError("Port {PortName} not found", portName);
+                            LastConnectFailure = ConnectFailure.PortMissing;
                             return false;
                         }
                         ft847Port = new SerialFt847Port(portName, baudRate);
@@ -183,11 +216,13 @@ namespace Yaesu_Web_Control.Services
                 else
                 {
                     var availablePorts = SerialPort.GetPortNames();
-                    _logger.LogInformation("Available COM ports: {Ports}", string.Join(", ", availablePorts));
+                    if (!quiet) _logger.LogInformation("Available COM ports: {Ports}", string.Join(", ", availablePorts));
 
                     if (!SerialPortPaths.IsPresent(portName, availablePorts))
                     {
-                        _logger.LogError("Port {PortName} not found", portName);
+                        if (quiet) _logger.LogDebug("Port {PortName} not found", portName);
+                        else _logger.LogError("Port {PortName} not found", portName);
+                        LastConnectFailure = ConnectFailure.PortMissing;
                         return false;
                     }
 
@@ -207,7 +242,14 @@ namespace Yaesu_Web_Control.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to connect to {PortName}", portName);
+                LastConnectFailure = ConnectFailureText.Classify(ex);
+                if (quiet) _logger.LogDebug("Failed to connect to {PortName}: {Message}", portName, ex.Message);
+                else _logger.LogError(ex, "Failed to connect to {PortName}", portName);
+                // The port never opened: drop the half-made link so the next
+                // try starts clean and nothing listens on a dead handler.
+                var dead = _link;
+                _link = null;
+                try { dead?.Dispose(); } catch { /* it never opened */ }
                 return false;
             }
             finally
@@ -307,6 +349,45 @@ namespace Yaesu_Web_Control.Services
                 return Task.CompletedTask;
             _pendingResponses.NoteSet();
             return SendToSerialPortAsync(command, cancellationToken);
+        }
+
+        // A set command whose refusal is reported: the radio answers a refused
+        // command with "?;" (FT-991A, 6-26 ms after the write; accepted sets
+        // give no direct reply), so a "?;" counted during the write and the
+        // observation window, with no unsolicited message before it, is taken
+        // as this set's refusal (see OnMessageReceived). One checked set
+        // at a time, so two of them cannot blame each other. shortcut: a "?;"
+        // caused by an unrelated read in the same window is also blamed on
+        // the set; the meter and state reads YWC sends are all supported
+        // commands. Radios that never say "?;" show every set as accepted.
+        public const int SetObservationMs = 45;
+        private long _rejectCount;
+        private long _unsolicitedCount;     // messages no read was waiting for, RM meter pushes excluded
+        private long _unsolicitedAtWrite;   // _unsolicitedCount when the last checked set was written
+        private readonly SemaphoreSlim _checkedSetGate = new(1, 1);
+
+        public async Task SendSetAsync(string command, CancellationToken cancellationToken = default)
+        {
+            if (_link?.IsOpen != true)
+                return;
+            await _checkedSetGate.WaitAsync(cancellationToken);
+            try
+            {
+                var before = Interlocked.Read(ref _rejectCount);
+                _pendingResponses.NoteSet();
+                Interlocked.Exchange(ref _unsolicitedAtWrite, Interlocked.Read(ref _unsolicitedCount));
+                await SendToSerialPortAsync(command, cancellationToken);
+                await Task.Delay(SetObservationMs, cancellationToken);
+                if (Interlocked.Read(ref _rejectCount) != before)
+                {
+                    _logger.LogWarning("The radio refused {Command} (answered \"?;\")", command.Trim());
+                    throw new CatRejectedException(command.Trim());
+                }
+            }
+            finally
+            {
+                _checkedSetGate.Release();
+            }
         }
 
         // The key that pairs a reply with the read waiting for it. Most commands

@@ -22,7 +22,7 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>
         /// True when this start found no settings file: a new installation.
-        /// YWC then opens on the Settings page so the person can choose the
+        /// YWC then opens on the setup wizard so the person can choose the
         /// radio's port before anything else.
         /// </summary>
         bool IsFirstRun => false;

@@ -117,6 +117,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 enabled = s.VideoDisplayEnabled,
                 deviceKey = s.VideoCaptureDeviceKey ?? "",
+                autoStart = s.VideoAutoStart,
                 status = _capture.Status,
                 halted = _capture.IsHaltedAfterDisconnect,
                 error = _capture.LastError,
@@ -164,6 +165,26 @@ namespace Yaesu_Web_Control.Controllers
             _logger.LogInformation("Radio Display device set to {Key}", string.IsNullOrEmpty(key) ? "(none)" : key);
             var rates = VideoDeviceFpsCaps.RatesFor(key, allowDeviceOpen: !_capture.IsCapturing);
             return Ok(new { deviceKey = s.VideoCaptureDeviceKey, status = _capture.Status, maxFps = VideoFpsOptions.Max(rates), rates });
+        }
+
+        public sealed class AutoStartRequest
+        {
+            public bool On { get; set; }
+        }
+
+        /// <summary>
+        /// Persist whether the stream starts by itself when a page showing the
+        /// Radio Display opens. Shared by every browser and GUI, unlike the old
+        /// per-browser localStorage flag.
+        /// </summary>
+        [HttpPost("auto-start")]
+        public async Task<IActionResult> SetAutoStart([FromBody] AutoStartRequest? body)
+        {
+            var s = await _settings.GetSettingsAsync();
+            s.VideoAutoStart = body?.On ?? false;
+            await _settings.SaveSettingsAsync(s);
+            _logger.LogInformation("Radio Display auto start {State}", s.VideoAutoStart ? "on" : "off");
+            return Ok(new { autoStart = s.VideoAutoStart });
         }
 
         public sealed class FpsRequest

@@ -12,6 +12,629 @@ a different and much older format.
 
 ---
 
+## 2026-12-15 - v2.5.7
+
+*Your logger follows the radio with no COM port splitter, YWC turns your rotator, a setup wizard gets you started, the Radio panel works with a screen reader, and transmit turns itself off if the page goes away. Everything in the v2.5.7 pre-releases is included; their notes are below this entry. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Check these after you update**
+
+- **WSJT-X or a logger on another PC:** YWC now takes WSJT-X packets and rigctld connections from this PC only. To allow another PC, tick **WSJT-X runs on another PC** in **Settings > Application Setup** and restart YWC, and tick **Allow WSJT-X and loggers on another PC** in **Settings > Programs & Spots**.
+- **Opening YWC by a DDNS or NAS name, or through a reverse proxy:** add the name under **Settings > Network > Additional host names accepted**. An IP address, this PC's name and `localhost` work as before.
+- **A saved DX cluster password:** older versions put it in settings exports, full backups and detailed logs. It now has its own file. If you have shared any of those, change your cluster password. [Advisory](https://github.com/mm5agm/Yaesu_Web_Control/security/advisories/GHSA-f8r6-3c46-5jmh), found and fixed by krisfail JL1LYE.
+
+**Safety and security** [manual](https://mm5agm.co.uk/Yaesu_Web_Control/)
+
+- If you key the radio from a web page and the page closes, the browser crashes or the network drops, YWC drops back to receive within about 10 seconds. After 10 minutes keyed it drops back however it was keyed.
+- You can set a password for YWC's web pages. It is off until you set one, and the PC running YWC never asks.
+- The command lines YWC starts for other programs can be changed only from the PC running YWC.
+
+**Loggers, with no COM port splitter**
+
+- **[Ham Radio Deluxe Logbook](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/hrd-logbook.html)** shows the frequency and mode, and a spot clicked in it tunes the radio.
+- **[N3FJP Amateur Contact Log](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/n3fjp.html)** follows the radio, gets the call of a spot you click in YWC, and logs your WSJT-X QSOs.
+- **[DXKeeper and SpotCollector](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/dxkeeper.html)** follow the radio, with YWC standing in for DXLab Commander. A clicked spot fills in DXKeeper's Capture window, and WSJT-X QSOs go into its log.
+- **[Log4OM](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/log4om.html)** gets the call when you click a spot.
+- **Logger buttons** open N1MM Logger+, DXLab, HRD Logbook or N3FJP from YWC, and show whether each is running.
+- All of them are off until you turn them on. The HRD, N3FJP and DXLab links carry frequency and mode only, so nothing those programs send can make the radio transmit. Thanks to Rick W2JAZ for the ideas and the testing.
+
+**New pages**
+
+- **[Rotator](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/rotator.html):** turns the beam through a Yaesu GS-232A/B controller, or a box that copies one. Type a bearing or a callsign, or click a station on the Spot Map. It turns only when you ask.
+- **[Propagation](https://mm5agm.co.uk/Yaesu_Web_Control/reference/propagation.html)** and **[Callsign Lookup](https://mm5agm.co.uk/Yaesu_Web_Control/reference/callsign-lookup.html):** both open as panels on the Spot Map.
+- **[QSO Recorder](https://mm5agm.co.uk/Yaesu_Web_Control/reference/qso-recorder.html):** records what the radio receives to .wav files on this PC.
+- **[Voice Keyer](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/voice-keyer.html):** one page for messages kept on this computer and messages kept in the radio.
+
+**Getting started**
+
+- A **setup wizard** asks for the radio, port, baud rate and band plan one at a time, tests the connection, then offers tick boxes for FT8, DX spots, a logger, Remote Audio and more. It is the first tab in **Settings**.
+- A new **[user manual](https://mm5agm.co.uk/Yaesu_Web_Control/)** with a search box and numbered pictures of the main screens. **User Manual** in YWC opens it from your own PC, with no internet needed.
+- YWC waits for a busy COM port, says when another program has it, and connects as soon as it is free.
+- YWC opens on the page you used last.
+
+**Accessibility**
+
+- **[Screen readers](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/screen-readers.html)** now work on the Radio panel and the RTTY Contest page as well as Classic, and the dial and knobs work from the keyboard.
+- **[FT8 Tiles](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/ft8-tiles.html)** is in the menu of every view. The first time you open it, it says that it can make the radio transmit, and you press **Use FT8 Tiles** to carry on. There is no setting to hunt for.
+- **[Voice control](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/voice-control.html)** works on the Experimental and Radio pages too. A new **Voice Setup** page tests each word with your own voice, on tiles as big as you need. 2 m and 70 cm can be said on radios that have them.
+
+**Radio page**
+
+- A **TX** key, the same as the one on Classic.
+- Changing to CW or RTTY opens that window, and changing away closes it. One press of a lit window key closes everything it opened.
+- More spot callsigns, in rows, so they no longer cover each other.
+
+**Spots and WSJT-X**
+
+- Clicking a spot sets the mode the spot gives, and Region 2 has the US CW segments.
+- You can chase CW or SSB with WSJT-X still open: the radio no longer jumps back to FT8 or to DATA-U.
+- WSJT-X built on Hamlib 4.7 no longer stalls for 20 seconds on a mode change (krisfail).
+- Spot Map lines follow the great circle, by the short or the long path.
+
+**SDR spectrum, by krisfail JL1LYE** [manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spectrum.html)
+
+- A truer noise floor, much lower CPU use, 5 MHz and 8 MHz spans, receiver settings under a new **RX** button, and removal of the receiver's own spurs.
+- The FT-991A with a 69.450 MHz IF OUT board lines up with the dial in every mode.
+
+**Radio Display** [manual](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/radio-display.html)
+
+- Choose the capture dongle once, in Settings or the wizard, and the picture starts by itself. It can have a window of its own on every view, and it starts reliably with slower dongles.
+
+**Other changes**
+
+- **FTDX1200** added. It is built from the CAT manual, so testers are wanted.
+- Saved backups are listed in Settings with **Import this one** beside each.
+- The RTTY tuner no longer freezes on start, the CW Paddle port list is no longer empty, and closing YWC no longer shows "A task was canceled".
+
+---
+
+## 2026-12-11 - v2.5.7-pre32 (pre-release)
+
+*DXKeeper and SpotCollector follow the radio, and a clicked spot fills in DXKeeper and N3FJP. Everything in v2.5.7-pre31 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**DXLab** *(Rick W2JAZ's idea)*
+
+- **DXKeeper and SpotCollector follow the radio.** They get the radio's frequency and mode from DXLab Commander, which needs the radio's COM port, and YWC already has it. YWC can now stand in for Commander, so DXKeeper's Capture window fills in the frequency and mode, and clicking a spot in SpotCollector tunes the radio. Off unless you turn on **Stand in for DXLab Commander** in **Settings, DXLab DXKeeper**. Don't start the real Commander at the same time: untick it in the DXLab Launcher. Windows only. Frequency and mode only: anything DXLab sends that would transmit is refused and written to the log. Tested here with DXKeeper 18.7.7 and SpotCollector 10.4.3. See **How-to > DXKeeper** in the manual.
+- **A clicked spot goes into DXKeeper's Capture window**, with the callsign, frequency and mode, the way SpotCollector does it. Untick **Send a clicked spot's call to DXKeeper** if you don't want it.
+
+**N3FJP**
+
+- **A clicked spot's call goes into N3FJP's Call box**, and N3FJP looks it up. YWC never presses Enter in N3FJP, so nothing gets logged by mistake. Untick **Send a clicked spot's call to N3FJP** in **Settings, N3FJP Amateur Contact Log** if you don't want it.
+
+If you use DXLab or N3FJP, please say on GitHub how it goes, and send the log from the **Diagnostics** page if something doesn't work.
+
+## 2026-12-11 - v2.5.7-pre31 (pre-release)
+
+*Buttons that open your logger, and fixes for N3FJP and the Radio page's spots. Everything in v2.5.7-pre30 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Logger buttons** *(Rick W2JAZ's idea)*
+
+- **Open your logger from YWC.** In **Application Setup**, **Logger Buttons** has a box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home, a lamp key in the top row of the Radio page, and an entry in the Experimental view's **Apps** key. A button is green when the logger is running, red when it isn't, and grey when YWC can't find it at the command line given. All four are off until you tick them. See **Reference > Settings > Logger buttons** in the manual.
+- Clicking a grey button opens a dialog that takes you to Application Setup to fix the path, or hides the button. It replaces the browser's own pop-up.
+
+**Fixes**
+
+- **N3FJP Amateur Contact Log now shows the frequency and mode.** YWC was telling ACL about the radio in a way ACL only acts on when its own rig interface is on. Beside YWC that interface is off, because YWC holds the radio's COM port. YWC now asks ACL whether it has a rig interface. If it hasn't, YWC sets ACL's band, mode and frequency boxes directly. YWC never presses Enter in ACL, so nothing gets logged by mistake. The log says which way YWC is talking to ACL. (Rick W2JAZ)
+- **Spot callsigns on the Radio page.** The Radio page kept only the 40 newest spots from all bands, so on a busy cluster a spot on your band could drop off within minutes while the Classic page still showed it. The Radio page now keeps 500, as Classic does. Spots close together used to be drawn over each other; now each callsign goes in the first row where it fits, with up to 8 rows on a tall spectrum. The spectrum pop-out works the same way. (Rick W2JAZ)
+
+If you use N3FJP, please say on GitHub whether the band, mode and frequency now follow the radio.
+
+---
+
+## 2026-12-10 - v2.5.7-pre30 (pre-release)
+
+*A new numbered picture of the Radio panel in the manual. Everything in v2.5.7-pre29 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The numbered picture of the Radio panel, in **Reference > Radio panel**, is new and shows the **TX** key.
+
+**Keyboard shortcuts**
+
+- The Classic page's shortcuts now use the same code as IWC. They work as before, including the **?** list. If any key behaves differently, please say on GitHub.
+
+---
+
+## 2026-12-10 - v2.5.7-pre29 (pre-release)
+
+*Screen readers on the Radio panel and the RTTY Contest page. Everything in v2.5.7-pre28 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Accessibility**
+
+- **Screen readers on the Radio panel.** The Radio panel now works with a screen reader such as NVDA, JAWS or Narrator, as the Classic page already does. Each VFO is read as one item, for example "MAIN, 14.075 megahertz, upper sideband", and the S meter is read too. The dial, clarifier and turnable knobs work from the keyboard: the arrow keys move one step, Page Up and Page Down move ten, and Shift turns the outer ring of a double knob. Keys, band buttons and mode buttons say whether they are on. The screen reader tells you when the frequency changes (once the dial stops), when the mode changes, when the radio goes into transmit and back to receive (not in CW, as on the Classic page), when you select the other receiver, when split goes on or off, and when you tune out of band.
+- **Screen readers on the RTTY Contest page.** The main page reads out the frequency, the mode, transmit, and changes of receiver tab, and its tabs and band keys say whether they are on. Parts you open in their own windows stay quiet, so you don't hear everything twice.
+
+If you use a screen reader, please say on GitHub what works and what doesn't.
+
+---
+
+## 2026-12-10 - v2.5.7-pre28 (pre-release)
+
+*A TX key on the Radio page. Everything in v2.5.7-pre27 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page**
+
+- **TX key.** The Radio page now has a **TX** key, the same as the TX button on the Classic page: press it to transmit, press it again to go back to receive. It glows red while the radio transmits, whatever keyed it. In CW, AM or FM it sends a steady carrier, for tuning an amplifier or an external tuner into a dummy load; unlike **TUNE**, it doesn't start the radio's tuner. Like every other way of keying from a web page, YWC drops back to receive if the page closes or loses its connection for 8 seconds, and after 10 minutes. Tested on a dummy load with the FTdx101MP.
+
+---
+
+## 2026-12-10 - v2.5.7-pre27 (pre-release)
+
+*Safety and security: transmit turns itself off if the page goes away, and WSJT-X packets are taken from this PC only. Everything in v2.5.7-pre26 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Safety and security**
+
+- **Transmit turns itself off.** If you key the radio from a web page and the page closes, the browser crashes or the network drops, YWC drops back to receive within about 10 seconds. A normal TX click stays keyed while the page is open, up to 10 minutes. After 10 minutes keyed, YWC drops back to receive however it was keyed, voice commands included.
+- **WSJT-X packets from this PC only.** YWC now ignores WSJT-X packets sent from other computers on your network. If WSJT-X runs on a different PC, tick **WSJT-X runs on another PC** in **Settings > Application Setup > WSJT-X UDP Settings**, then restart YWC.
+- **Only this PC can change what YWC runs.** The command lines YWC starts for other programs can now be changed only from a browser on the PC running YWC.
+- **The user manual starts with "Your safety comes first"**: a short box on the first page listing what YWC does to keep you and your radio safe.
+
+---
+
+## 2026-12-09 - v2.5.7-pre26 (pre-release)
+
+*An optional password for the web pages, rigctld for this PC only by default, and the FTDX1200. Everything in v2.5.7-pre25 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Security**
+
+- **Web page password (optional).** In **Settings > Network > Web Server** you can now set a password for YWC's web pages. It is off until you set one. With a password set, each phone, tablet or other PC signs in once and stays signed in. The PC running YWC never asks. Scripts and other programs can use an API key instead.
+- **rigctld now listens to this PC only.** WSJT-X, loggers and other programs on the same PC work as before. If yours run on a different PC, tick **Allow WSJT-X and loggers on another PC** in **Settings > Programs & Spots > WSJT-X and loggers (rigctld)**.
+- The manual and a new SECURITY.md explain the risk of opening YWC to the internet with no password.
+
+**Radios**
+
+- **FTDX1200** added as a radio model. Testers wanted: if you have one, please tell us on GitHub Discussions how it goes.
+
+**Fixes**
+
+- **CW Paddle:** the key-port list was always empty. It now lists your COM ports again.
+- **Firefox:** the meter needles no longer lag behind the reading.
+- Screen readers now hear the right labels on the VFO frequency readouts.
+- **SDRplay:** the **Browse** folder dialog now opens in front of the browser, and works when you use YWC by its LAN address. Auto-detect finds SDRplay from the installer's registry entry first.
+- The setup wizard says plainly that YWC doesn't install WSJT-X or loggers; you install those yourself.
+
+**User manual**
+
+- A numbered picture of the Radio Scope controls, in **Reference > Radio panel**.
+
+---
+
+## 2026-12-09 - v2.5.7-pre25 (pre-release)
+
+*Numbered pictures of the main screens in the user manual. Everything in v2.5.7-pre24 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The Radio page, the top of the Classic page, the Classic VFOs and the Experimental page each have a picture with numbered labels on the keys, dials and readouts. A list under each picture says what every number is and what it does. You'll find them in **Reference > Radio panel** and **Reference > Classic page**.
+- Example logs, names and decodes in the manual now use made-up callsigns such as AA9ZZZ. Spot lists and the Spot Map still show real calls, because those come from public spot data.
+
+---
+
+## 2026-12-09 - v2.5.7-pre24 (pre-release)
+
+*A new user manual: searchable, in four parts, and built into YWC so it works with no internet. Everything in v2.5.7-pre23 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**User manual**
+
+- The manual is no longer one very long page. It is now a small website in four parts: **Getting started** (install, first setup, a first session), **How-to** (WSJT-X, each logger, the rotator, backups, Remote Audio, screen readers, troubleshooting), **Reference** (every screen, tool and setting) and **Explanation** (how YWC works, and why it does things the way it does).
+- A **Search** box at the top of every page finds any word in the manual. Press **/** or **S** to jump to it.
+- **User Manual** in YWC opens the manual from your own PC, so it works in a shack with no internet. Search works offline too.
+- The same manual is online at [mm5agm.co.uk/Yaesu_Web_Control](https://mm5agm.co.uk/Yaesu_Web_Control/), updated with each release.
+- The help links in YWC, and links to the old manual in posts and emails, still go to the right section.
+
+---
+
+## 2026-12-09 - v2.5.7-pre23 (pre-release)
+
+*Radio screen in its own window on the Radio page, YWC waits for a busy COM port, and Import this one for saved backups. Everything in v2.5.7-pre22 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page**
+
+- The Radio screen (the picture of the radio's own display) has a **⧉** key in its top right corner. It puts the Radio screen in a window of its own and the board goes back to the SDR spectrum, so you can see the SDRs and the radio's screen at the same time, on a second monitor or side by side.
+- While it is out, the board says so and has a **BRING BACK** key, which returns the Radio screen to the board and closes the window. Closing the window, or its **Reattach** key, brings it back too.
+- **POP OUT** in the SCOPE window now does the same.
+
+**Connecting to the radio**
+
+- If another program has the radio's COM port open when YWC starts (WSJT-X, a logger, HRD...), YWC no longer gives up after one try. It says the port is in use by another program, and connects by itself as soon as the port is free. It no longer mistakes a busy port for the radio being switched off. ([#460](https://github.com/mm5agm/Yaesu_Web_Control/issues/460))
+- The same happens when the port isn't there (radio switched off, USB cable out): YWC keeps trying and connects when the port appears. If the port opens but the radio doesn't answer, YWC keeps checking and connects when you switch the radio on at the radio.
+- The message shows on the Classic, Experimental and Radio pages, with a **Reconnect now** key to try at once.
+
+**Settings: Backup & Restore**
+
+- **Saved backups** lists the zips in YWC's Backups folder, newest first, with the date and size. **Import this one** beside each imports it straight from the folder, so you no longer have to find the folder in a file picker. ([#459](https://github.com/mm5agm/Yaesu_Web_Control/issues/459))
+- The file picker is still there as **Import from another file…**, for a zip kept somewhere else. Each replaced file is still kept as a `.bak`, and you still restart YWC afterwards.
+
+---
+
+## 2026-12-09 - v2.5.7-pre22 (pre-release)
+
+*Tidier Radio Display panel. Everything in v2.5.7-pre21 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display**
+
+- The capture device list and its Refresh button are gone from the Radio Display panel on the Classic and Experimental pages and from the pop-out window. The device is chosen once in **Settings → Radio Display** or the Setup Wizard, so the panel doesn't need them.
+- The panel's messages now point to Settings when no device is chosen, and say to check the dongle is plugged in when it disconnects.
+
+---
+
+## 2026-12-09 - v2.5.7-pre21 (pre-release)
+
+*Radio Display set up once. Everything in v2.5.7-pre20 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display**
+
+- Choose your HDMI capture dongle once, in **Settings → Radio Display** or on the new **Radio Display** page of the Setup Wizard. You no longer pick it on each page.
+- **Start the picture automatically** is on by default: when a page shows the Radio Display and the dongle is plugged in, the picture starts by itself. It's one saved setting, so the panel's **Auto** box now applies on every page and browser.
+- The Radio Display is on the Classic, Experimental and Radio pages. Experimental now has a **Pop out** button too, so on every one of them you can put the display in a window of its own, on another monitor if you like.
+
+---
+
+## 2026-12-08 - v2.5.7-pre20 (pre-release)
+
+*Security fix for the DX cluster password. Everything in v2.5.7-pre19 is included. Install it over v2.5.6 or any pre-release; your settings are kept. If you use a DX cluster password, please update.*
+
+**DX cluster password kept private** [advisory GHSA-f8r6-3c46-5jmh](https://github.com/mm5agm/Yaesu_Web_Control/security/advisories/GHSA-f8r6-3c46-5jmh)
+
+- Before this version, a saved DX cluster password could be read by anyone who could reach YWC's web page: in the settings export, in full backups, in the Settings page itself, and in detailed logs.
+- The password now lives in its own file, like the QRZ.com and HamQTH passwords. It is never sent back to the browser, and is left out of settings exports, full backups and logs.
+- Your saved password moves over by itself the first time this version starts. Importing an older backup won't overwrite it.
+- The Settings box stays empty and shows **Saved**. Leave it blank to keep the password, type a new one to replace it, or tick **Clear saved password**.
+- If you've shared a backup, a settings export or a detailed log with anyone, change your cluster password.
+- Found and fixed by krisfail (JL1LYE).
+
+---
+
+## 2026-12-08 - v2.5.7-pre19 (pre-release)
+
+*WSJT-X QSOs into DXLab's DXKeeper. Everything in v2.5.7-pre18 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**WSJT-X QSOs into DXKeeper** [§9.13](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre19/USER_MANUAL.md#913-dxlab-dxkeeper)
+
+- Each QSO you log in WSJT-X goes into DXLab's DXKeeper through its TCP port (52001 with DXLab's default base port).
+- DXKeeper fills in country, zones and name, and uploads it if DXKeeper is set to.
+- Off by default. Tick **Send WSJT-X QSOs to DXKeeper** in Settings, or on the setup wizard's logging page. Leave it off if JTAlert already logs them to DXKeeper.
+- Logging only for now: DXKeeper's frequency display and SpotCollector's spot clicks need DXLab Commander.
+
+---
+
+## 2026-12-08 - v2.5.7-pre18 (pre-release)
+
+*Chase CW with WSJT-X still open, WSJT-X QSOs into N3FJP's log, and rotator problems in the log. Everything in v2.5.7-pre17 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Chase CW and SSB with WSJT-X open** [§9.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#91-wsjt-x)
+
+- Tuning away from FT8 (a spot click, a band button, the knob) no longer jumps back. YWC used to copy WSJT-X's frequency to the radio while WSJT-X was still catching up with the radio. Now it copies only when you change the frequency in WSJT-X.
+- WSJT-X no longer turns the radio to DATA-U behind you. When the radio is more than 5 kHz from where WSJT-X last tuned it, YWC keeps your mode, and the log says so. Change band in WSJT-X, or go back near its frequency, and it works as before.
+- No need to close WSJT-X or set its Mode to None. Reported by Rick W2JAZ.
+
+**WSJT-X QSOs into N3FJP's log** [§9.12](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#912-n3fjp-amateur-contact-log)
+
+- Each QSO you log in WSJT-X goes into N3FJP's Amateur Contact Log through its TCP API.
+- On by default. Untick **Send WSJT-X QSOs to N3FJP** in Settings if JTAlert or GridTracker already logs them.
+
+**Rotator problems in the log** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre18/USER_MANUAL.md#910-rotator)
+
+- The log now says when the rotator controller stops answering or its COM port can't be opened, and when it comes back.
+
+---
+
+## 2026-12-08 - v2.5.7-pre17 (pre-release)
+
+*WSJT-X built on Hamlib 4.7 no longer stalls on mode changes, contributed by krisfail. Everything in v2.5.7-pre16 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**WSJT-X with Hamlib 4.7: no more 20-second stall** [§9.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre17/USER_MANUAL.md#91-wsjt-x)
+
+- WSJT-X built on Hamlib 4.7 asks rigctld (port 4532) about the radio's lock around each mode change. YWC now answers at once, where WSJT-X used to wait 20 seconds.
+- YWC tells rigctld programs that it can set the data modes (PKTUSB, PKTLSB, PKTFM), and it answers `chk_vfo` the way Hamlib's own rigctld does.
+- Nothing new transmits. Checked against Hamlib 4.7.1's own rigctld by krisfail.
+
+---
+
+## 2026-12-08 - v2.5.7-pre16 (pre-release)
+
+*A faster, more accurate SDR spectrum with two wider spans, receiver settings and spur removal, contributed by krisfail. Everything in v2.5.7-pre15 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**SDR spectrum, for testing** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- **More accurate noise floor.** Averaging is now done on power, so the floor no longer reads about 2.5 dB low. **Average ms** (default 100) sets how much it is smoothed.
+- **Much lower CPU.** A faster FFT, with a choice of window: Hann (the default), Hamming or Blackman-Harris, which keeps a strong carrier from lifting the floor around it.
+- **Faster drawing.** The spectrum reaches the browser in a compact binary stream, and a page that is hidden gets no frames at all. Older browsers fall back to the previous route.
+- **5M and 8M spans** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#the-5-mhz-and-8-mhz-spans), and FFTs up to 65536 points (1.9 Hz per bin on the zoomed spans).
+- **RX button** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#receiver-settings--the-rx-button) on every SDR spectrum: gain mode (Guard, Fixed or AGC), IF gain reduction, LNA state and the SDRplay API's DC and IQ correction, plus the FFT window and length. A setting the receiver refuses is not saved and the panel goes back to the value in use.
+- **Spur suppression** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#spur-suppression) removes the receiver's and radio's own lines from the picture only. Profiles for the RSP1B and for an FT-991A on its IF come with YWC, ticked per VFO; none is ticked by default. You can add your own as JSON files.
+- Settings now keeps your SDR choice when the receiver is unplugged.
+- Please report how it looks on your receiver, and the CPU use before and after if you can.
+
+**Security:** Yaesu Web Control now refuses requests addressed to a host name it doesn't know, and requests from other web sites, to block DNS rebinding and cross-site attacks. Opening it by IP address, by this PC's name or by `localhost` works as before. If you use a DDNS name, a NAS name or a reverse proxy, add the name under **Settings, Network, Additional host names accepted** [§6.2](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre16/USER_MANUAL.md#62-web-server-settings).
+
+**Fix:** closing Yaesu Web Control could show "Startup Error: A task was canceled". The voice keyer now always releases the radio on close, and a problem while closing is only logged.
+
+## 2026-12-08 - v2.5.7-pre15 (pre-release)
+
+*N3FJP's Amateur Contact Log can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre14 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**N3FJP Amateur Contact Log, for testing** [§9.12](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre15/USER_MANUAL.md#912-n3fjp-amateur-contact-log)
+
+- Yaesu Web Control connects to N3FJP's TCP API and tells it the radio's frequency and mode, so ACL shows them without its own rig interface. A spot clicked in ACL tunes the radio. N3FJP's contest loggers share the API and should work too.
+- In ACL tick **Settings, Application Program Interface, TCP API Enabled** (port 1100) and leave its rig interface off. In Yaesu Web Control tick **Connect to N3FJP** in **Settings, N3FJP Amateur Contact Log**, or on the setup wizard's **A logging program** page.
+- Frequency and mode only: nothing from ACL can transmit. Anything else ACL sends is written to the log, so please send the log if something doesn't work.
+
+**HRD Logbook:** the manual now names Logbook's own connection settings (Radio pane, Connection tab: localhost, 7809, Automatically connect).
+
+## 2026-12-08 - v2.5.7-pre14 (pre-release)
+
+*HRD Logbook can follow and tune the radio while Yaesu Web Control has the COM port. Everything in v2.5.7-pre13 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Ham Radio Deluxe Logbook, for testing** [§9.11](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre14/USER_MANUAL.md#911-ham-radio-deluxe-logbook)
+
+- HRD Logbook gets the radio from HRD Rig Control, which needs the COM port. Yaesu Web Control can now answer on Rig Control's port (7809) instead, so Logbook shows the radio's frequency and mode, and a spot double-clicked in its DX cluster pane tunes the radio. Close Rig Control; no splitter is needed.
+- Off unless you tick it in **Settings, Ham Radio Deluxe Logbook**, or on the setup wizard's **A logging program** page.
+- Frequency and mode only: the port never transmits and presses no buttons. Anything else HRD asks for is written to the log, so please send the log if something doesn't work.
+- The manual also shows how WSJT-X contacts can go straight to HRD Logbook over UDP port 2333.
+
+## 2026-12-08 - v2.5.7-pre13 (pre-release)
+
+*Radio Display starts reliably on slower capture boxes, and on the Radio panel one press of a lit key closes all its windows. Everything in v2.5.7-pre12 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio Display** [§19.6](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/USER_MANUAL.md#196-troubleshooting)
+
+- Some capture boxes take about a second to send their first picture. YWC allowed 0.75 s, so it took the slow start for an unplug and showed **Disconnected** straight after **Start**. It now ignores the first picture's timing and only gives the device up after 4 late pictures in a row. Thanks to Rick W2JAZ for the log.
+
+**Radio panel: window keys close everything at once** [§5.23](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/USER_MANUAL.md#523-radio-panel)
+
+- The keys under the meter (**CW**, **RTTY**, **MEMORIES** and the rest) stay lit while anything they opened is showing, torn-off parts included. Press a lit key to close all of them at once, instead of closing each part with **×**. Press it again and they come back as you left them, torn-off parts still torn off. A window opened in a browser window of its own with **⇱** stays open. Suggested by Rick W2JAZ.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre13/RELEASE_HISTORY.md).
+
+## 2026-12-07 - v2.5.7-pre12 (pre-release)
+
+*Setup wizard fixes from the first-install test. Everything in v2.5.7-pre11 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Setup wizard fixes** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/USER_MANUAL.md#31-setup-wizard)
+
+- **Remote Audio** now stars only the Yaesu's own USB sound devices: the ones on the same USB hub as its COM ports, as the Settings page does. Before, any device with "USB Audio" in its name got a star, so another radio's sound card (an Icom's, for example) could be picked by mistake.
+- An error from pressing **Next** now goes as soon as you change a field, instead of staying under choices that have put it right.
+- The **CW** page links the CW Reader page and the CW Reader and CW Send manual sections.
+- The [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/QUICK_START.md) has pictures of the port and connection test steps.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre12/RELEASE_HISTORY.md).
+
+## 2026-12-07 - v2.5.7-pre11 (pre-release)
+
+*The setup wizard now asks your callsign and grid square, and offers tick boxes for FT8, DX spots, a logger, Remote Audio and more. Everything in v2.5.7-pre10 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Setup wizard: About you and tick boxes** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/USER_MANUAL.md#31-setup-wizard)
+
+- After the band plan, **About you** asks your callsign and grid square. Both are optional. The callsign is used for the DX cluster login; the grid square is used by the Spot Map and Callsign Lookup.
+- **What else do you want to use?** has a tick box for each of FT8 (WSJT-X), DX spots, a logger (Log4OM, N1MM Logger+), Remote Audio, a spectrum, CW, voice control and the rotator. Tick nothing and the wizard finishes as before.
+- Each ticked feature gets one short page. FT8, DX spots, the logger and Remote Audio have their main settings on the page and save them; the others explain what to do and link to the right Settings tab and manual section.
+- The last page lists what you set up, with links.
+- The [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/QUICK_START.md) shows the two new steps.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre11/RELEASE_HISTORY.md).
+
+## 2026-12-07 - v2.5.7-pre10 (pre-release)
+
+*Easier to get started: the setup wizard is one click from Settings, and YWC opens it when it can't reach the radio. YWC now opens on the page you used last. Everything in v2.5.7-pre9 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**The setup wizard is easy to find** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/USER_MANUAL.md#31-setup-wizard)
+
+- A green **Setup wizard** tab is the first thing in the tab row on **Settings**. The wizard asks for the radio, port, baud rate and band plan one at a time and tests the connection.
+- If YWC can't open the radio's COM port when it starts (no port chosen, the wrong port, or another program has it), the browser opens the wizard instead of the long Settings page.
+- The **COM port error** message over the Classic and Experimental pages now says **Run the setup wizard**, with Settings beside it.
+- The tray icon has a **Setup wizard** item too, on Windows and on the Mac menu bar.
+- A radio that is switched off still opens Settings: the port works, and you switch the radio on from the power button.
+
+**YWC opens on the page you used last** [§4](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/USER_MANUAL.md#4-starting-the-application)
+
+- Classic, Experimental, Radio or RTTY Contest, whichever you used last. Classic until you open another. Pop-out windows don't count, and a page named on the shortcut still wins. IWC already did this.
+
+**Quick start**
+
+- A new one-page [Quick start](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/QUICK_START.md): install, connect the radio, check two radio menus, run the wizard, and which page to open first.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre10/RELEASE_HISTORY.md).
+
+## 2026-12-07 - v2.5.7-pre9 (pre-release)
+
+*Clicking a DX spot now sets the mode the spot says. Everything in v2.5.7-pre8 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**DX spot click: the right mode** [§5.17](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre9/USER_MANUAL.md#517-dx-spots-list)
+
+- A spot that says its mode (CW, SSB, FT8, RTTY and so on, in the mode column or the comment) now sets that mode when you click it, in the DX Spots list and the DX Spots window. SSB means LSB below 10 MHz (USB on 60 m) and USB above.
+- With no mode in the spot, the band plan picks it as before. Region 2 now has CW on the US CW-only segments: 7.100-7.125, 14.099-14.150, 21.149-21.200 and 28.190-28.300 MHz. They used to give LSB or USB.
+- The Radio and Spectrum pop-out windows now use your band plan region too.
+- Reported by Rick W2JAZ: a CW spot click left the radio, and so Log4OM, on LSB.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre9/RELEASE_HISTORY.md).
+
+## 2026-12-06 - v2.5.7-pre8 (pre-release)
+
+*Click a spot and its call goes into Log4OM; the rotator can turn when you call a station; FT-991A IF tap corrected. Everything in v2.5.7-pre7 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Log4OM: click a spot, and its call goes into Log4OM** [§9.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#93-log4om)
+
+- Switch on **Send a clicked spot's call to Log4OM** in **Settings, Programs, Log4OM** (off by default; `127.0.0.1`, port `2241`), and tick **Enable remote control** in Log4OM (Connections, Remote Control tab).
+- Clicking a spot in the DX Spots list, on any spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM's callsign box. Log4OM already follows the frequency and mode through rigctld.
+- **Check connection** tests it. Asked for by Rick W2JAZ.
+
+**Rotator: turn the beam when I call a station** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#910-rotator)
+
+- A new tick box in **Settings, Rotator**, off by default. When it's ticked, calling a station from the Spot Map turns the beam to its short-path heading. A single click never turns it.
+- The rotator has now been tested on a real one: Rick W2JAZ's Yaesu G-800DXA.
+
+**FT-991A IF tap corrected** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- The USB and LSB offsets from v2.5.7-pre6 were the wrong way round, so signals were drawn 3 kHz from the dial. Fixed and checked on the radio, mode by mode, by krisfail.
+- RTTY follows the radio's RTTY SHIFT FREQ, DATA follows menu 064 OTHER DISP, and the axis now moves with IF SHIFT.
+
+**Fixes**
+
+- A CAT set the radio refuses is now reported as an error instead of looking like it worked (krisfail). After a mode change, APF is set again only in CW, so the log no longer fills with refusals.
+- Spot Map: the Bands panel and the band column were empty with WS, because WS reports its dial as 0 when it controls the radio through YWC. YWC now uses the radio's frequency.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre8/RELEASE_HISTORY.md).
+
+---
+
+## 2026-12-05 - v2.5.7-pre7 (pre-release)
+
+*One Voice Keyer page for both kinds of message: those kept on this computer and those in the radio's own memories. Everything in v2.5.7-pre6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice Keyer: one page, two places to keep messages** [§25](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre7/USER_MANUAL.md#25-voice-keyer)
+
+- The PC Voice Keyer and the radio's Voice Keyer are now one **Voice Keyer** page. A switch at the top, **Messages kept in**, chooses **This computer** or **The radio (PB1–PB5)**. It opens on This computer and remembers your choice.
+- **This computer:** messages recorded in YWC and kept as .wav files on the shack PC. YWC keys the radio and plays them over its USB audio.
+- **The radio:** the messages recorded into the radio's own voice memories, played from the radio.
+- Open it with **Voice Keyer** in the Classic page's menu bar, or **MENU → PHONE → Voice Keyer** on the Radio page. The old PC Voice Keyer address opens the new page.
+- **Play to (the radio)** now finds the sound device inside the Yaesu. It no longer picks the first USB AUDIO CODEC it sees, which on a desk with two radios could be the wrong radio's sound card. If it can't find the Yaesu's sound device it says so, and you can choose the device under Setup.
+
+Earlier versions: [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre7/RELEASE_HISTORY.md).
+
+---
+
+## 2026-12-05 - v2.5.7-pre6 (pre-release)
+
+*FT-991A spectrum from the 69.450 MHz IF OUT tap, and the rotator moves to its own Settings tab with Propagation and Lookup as Spot Map panels. Everything in v2.5.7-pre5 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**FT-991A: SDR spectrum from a 69.450 MHz IF tap (testers wanted)** [§6.3](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#63-sdr-spectrum-display)
+
+- With an IF OUT board fitted to the FT-991A (for example a PAT-70M) and the SDR set to 69.450 MHz, the SDR spectrum now lines up with the dial in every mode: LSB, USB, DATA, RTTY, CW, AM and FM.
+- The offset for each mode can be fine-tuned under **Settings → SDR**. That box shows only when the radio is an FT-991A.
+- The tap is used only when the SDR is set within 1 MHz of 69.450 MHz, so other set-ups are unchanged.
+- Contributed by krisfail. Please report how it goes on your FT-991A.
+
+**Rotator in Settings** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#910-rotator)
+
+- The rotator's COM port and baud rate move to a new **Rotator** tab in Settings. The Rotator page's Setup keeps only your grid.
+- On the Radio page Menu, Rotator moves to SETUP.
+
+**Spot Map: Propagation and Lookup panels** [§9.6](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre6/USER_MANUAL.md#96-spot-map-psk-reporter)
+
+- Propagation and Callsign Lookup open in panels over the Spot Map that you can drag, resize or pop out to their own window. They leave the Radio page Menu and the Classic nav bar.
+- Right-click a station on the map, in the list or in Best DX to look it up.
+- The waiting notice says why spots can take a few minutes, and Propagation shows its figures in a table.
+- Keys and clicks in the Colours box and the panels no longer reach the map, and Colours always lists all six colours.
+
+---
+
+## 2026-12-03 - v2.5.7-pre5 (pre-release)
+
+*Rotator control for GS-232 rotator controllers, plus four new pages: Propagation, Callsign Lookup, QSO Recorder and a setup wizard. Everything in v2.5.7-pre4 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Rotator control (testers wanted)** [§9.10](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#910-rotator)
+
+- A new **Rotator** page shows where the beam points and turns it, through a Yaesu GS-232A/B controller on a COM port, or a box that copies one (ERC and others).
+- Choose the controller's COM port under **Setup**. Saving only reads the heading: **the rotator turns only when you press a Turn button**. STOP, or Esc, stops it at once.
+- Type a bearing or a callsign; short path and long path buttons for a callsign.
+- Once it is set up, the Callsign Lookup page gets **Turn rotator** buttons, each DX spot gets a compass button, and on the **Spot Map** a click on a station, or on any empty part of the map, gives **Turn rotator** and **Long path** buttons for that heading.
+- The Spot Map's hover text now shows the beam heading to each station, short and long path, with or without a rotator, and a click no longer has to be exactly on the dot.
+- It has been tested with a simulated controller, not yet with a real rotator. Please report how it goes on your rotator.
+
+**Propagation page** [§9.7](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#97-propagation)
+
+- Solar and band-condition figures from N0NBH's free feed at hamqsl.com, each with a few words on what it means. Made for a second monitor.
+
+**Callsign Lookup page** [§9.8](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#98-callsign-lookup)
+
+- Type a callsign for its country, distance and beam heading, with no account needed. With a QRZ or HamQTH login it adds the name, grid and QTH.
+
+**QSO Recorder** [§9.9](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#99-qso-recorder)
+
+- Records what the radio receives to .wav files on this PC. Type their call if you like, press **Record**, and **Stop** when the QSO is over.
+
+**Setup wizard** [§3.1](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#31-setup-wizard)
+
+- The first time YWC starts on a computer it opens a wizard that asks one question at a time: radio, port, baud rate, a connection test (nothing is transmitted) and band plan. Run it again from the link at the top of **Settings → Radio Connection**.
+
+**N1MM Logger+: a clicked call stays on top** [§9.5](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#95-n1mm-logger)
+
+- When you click a call in the CW Reader, other spots close by no longer push it off N1MM's band map while the radio stays on that frequency. They go to N1MM as soon as you tune away.
+- The Settings help now says **Edit Favorites**, N1MM's own name for the button.
+
+**Voice Setup link** [§17.8](https://github.com/mm5agm/Yaesu_Web_Control/blob/v2.5.7-pre5/USER_MANUAL.md#178-voice-setup-test-your-words)
+
+- The voice command list starts with a link to the Voice Setup page.
+
+---
+
+## 2026-12-03 - v2.5.7-pre4 (pre-release)
+
+*On the Radio page the mode now opens and closes the CW and RTTY windows, and the front panel reminder spells settings out in words. Everything in v2.5.7-pre3 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Radio page: the mode opens the CW and RTTY windows** [§5.23](USER_MANUAL.md#523-radio-panel)
+
+- Changing to CW or CW-R opens the CW window; changing to RTTY or RTTY-R opens the RTTY window.
+- Changing to any other mode closes that window again, so pressing **USB** while the RTTY window is open closes it and changes the mode.
+- It follows the radio's own mode, so the radio's mode keys and voice control do the same. Torn-off pieces are left as they are.
+
+**Front panel reminder in plain words** [Radio Menu](USER_MANUAL.md#radio-menu)
+
+- The reminder now says *Mic gain changed from 50 to 0 in USB* rather than *MIC GAIN*, and the same for every setting: *Squelch*, *Automatic gain control*, *Preamp* (IPO), *Digital notch filter*, *Speech processor* and so on. Only RF and VOX stay as letters.
+- Saved files are unchanged, so older files still load.
+
+**Radio page: the SDR light says it's a light**
+
+- Its hover text now says it's a light, not a switch: green while the spectrum source is sending, amber while it starts, red for a fault.
+
+---
+
+## 2026-12-02 - v2.5.7-pre3 (pre-release)
+
+*Voice control now works on the Experimental UI and the Radio page, not just Classic. Everything in v2.5.7-pre2 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice control on every view** [§17.2](USER_MANUAL.md#172-enabling-voice-control)
+
+- **Experimental UI:** the mic buttons in the VFO A and VFO B panels now work. Before, they stayed hidden.
+- **Radio:** a new **VOICE** key under WINDOWS opens a window with a mic for MAIN and, on dual-receiver radios, SUB. Each has its step size and shows what was last heard. There is a **VOICE SETUP** link too. The key only appears when voice control is on in Settings.
+- Right-click any mic, on any view, for the list of commands you can say.
+
+---
+
+## 2026-12-02 - v2.5.7-pre2 (pre-release)
+
+*A new Voice Setup page tests each voice word one by one, voice can now reach 2 m and 70 cm on radios that have them, and the RTTY tuner no longer freezes on start. Everything in v2.5.7-pre1 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Voice Setup: test your words** [§17.8](USER_MANUAL.md#178-voice-setup-test-your-words)
+
+- A new page, opened from Settings → Voice Control. Every word you can say is a big tile: tap it, say the word up to 3 times, and the tile goes green (**Works**), red (**Not heard**, with what it heard instead, such as "heard: forty") or orange (**Nearly**, the right word but not sure enough to act on).
+- Groups: **Numbers**, **Whole frequencies**, **Modes** (in the same order as the mode list) and **Bands**. Only the bands and MHz your radio can tune are shown.
+- Choose the grid size, from 1 × 1 up to 6 × 6 tiles. Big tiles suit switch and eye-gaze users.
+- Results are saved after every try, so you can stop and carry on later.
+- **Hear tries** plays back what the program heard on a tile's last try. **Test this page** listens for any word on the page.
+- **Not for me** hides a tile for a word you'd never say, and takes it out of your voice words so it can't be heard by mistake. A word stays if it's the only way to say something. **Undo** and **Show hidden** bring tiles back.
+
+**Teach Windows your voice first** [§17.2](USER_MANUAL.md#172-enabling-voice-control)
+
+- Voice control works much better after Windows Speech Recognition training, which takes about 15 minutes. The manual, Settings and the Voice Setup page now say how to start it. Without it, the speech engine mishears number words such as fifteen and thirteen.
+
+**Voice words** [§17.1](USER_MANUAL.md#171-what-you-can-say)
+
+- Frequencies on 2 m and 70 cm can now be said, such as "tune to one four four point one seven four megahertz", and the bands as "two metres" and "seventy centimetres". Only on a radio that tunes them, such as the FT-991A.
+- Whole MHz can be said digit by digit too: "one four point zero seven four" for 14.074.
+- Only whole MHz in the ham bands are listened for, so fewer numbers get mixed up.
+- New mode words, so every mode in the mode list can be said, including "ritty" for RTTY.
+- "oh" for zero and "mega hertz" are gone; they were heard by mistake. Use "zero" and "megahertz".
+- The band command won't send a band the radio can't tune.
+
+**Fixes**
+
+- The RTTY tuner could freeze after starting, until YWC was restarted. The capture device was opened twice at once. Thanks to Bruce VK2RT, whose log showed it.
+
+---
+
+## 2026-12-01 - v2.5.7-pre1 (pre-release)
+
+*Spot Map lines follow the great circle, the short or the long way round. Everything in v2.5.6 is included. Install it over v2.5.6 or any pre-release; your settings are kept.*
+
+**Spot Map: short or long path** [§9.6](USER_MANUAL.md#96-spot-map-psk-reporter)
+
+- Each line from you to a station now follows the great circle, the way a signal really travels, so on the flat map it curves. Before, lines ran straight across the map, so a path from Australia to the USA could go the wrong way round the world.
+- **Path** at the top picks **Short** (the start) or **Long**, and the page remembers it. PSK Reporter doesn't say which way a signal went, so pick the one you think it took. With **Long**, the tooltip also gives the long path distance; the list and Best DX stay short path.
+- The same feature as Icom Web Control v1.7.0. Thanks to Paul, who spotted the lines on IWC.
+
+---
+
 ## 2026-11-29 - v2.5.6
 
 *A Spot Map for a second monitor, FT8 Tiles for one-click FT8, N1MM Logger+ sharing the radio, an audio waterfall for every radio, the radio menu file saving the front panel, four more radios, and Settings in a window of its own with tabs. Everything in the v2.5.6 pre-releases is included; their notes are below this entry. Install it over v2.5.5 or any pre-release; your settings are kept.*

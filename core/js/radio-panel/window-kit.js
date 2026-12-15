@@ -14,7 +14,7 @@
 // (panel-windows.js, or the stand-in on a /RadioWindow page), and shows maps
 // 'group/panel' to fn(shown), which the app calls from its onShow.
 
-import { PopoutHost } from '/js/popout/popout.js';
+import { PopoutHost } from '../popout/popout.js';
 
 export const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 export const on = v => v === true || v === 'true' || v === 1 || (typeof v === 'string' && v !== '' && v !== '0' && v !== 'false');

@@ -9,15 +9,19 @@
 // through the same /api/cat endpoints Classic uses, aimed at the SELECTED
 // receiver (the radio's VS state - click a VFO to change it). TUNE keys the
 // radio, so it takes two presses (the TX SETUP window's tune); VOX switches
-// as Classic's does, and is lit while on.
+// as Classic's does, and is lit while on. TX is Classic's TX button: one press
+// keys, the next unkeys, lit while the radio transmits. The page loads
+// tx-keepalive.js, so the server unkeys 8 s after this page goes away.
 //
 // The bottom row is one group per receiver (MAIN | SHARED · TX | SUB). On a
 // dual-receiver radio each group's keys write to their own receiver whichever
 // is selected; on a single-receiver radio there is one group and it follows
 // the active VFO. The concentric knobs show values and turn (wheel or drag).
 //
-// No WSJT-X / JTAlert / Log4OM launcher links on this page, and no
-// accessibility layer: both were Colin's call on 2026-10-13. Classic keeps them.
+// No WSJT-X / JTAlert / Log4OM launcher links on this page: Colin's call on
+// 2026-10-13, Classic keeps them. The logger buttons are the exception (Rick
+// W2JAZ asked, Colin agreed 2026-12-10); each is hidden until ticked Show. Screen-reader speech and labels come from
+// core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 // The WSJT-X TX chip is status only: it lights while WSJT-X reports it is
 // transmitting (polled from /api/wsjtx/status, which the hub does not carry).
 //
@@ -25,15 +29,18 @@
 // the board. It warns; it never unkeys the radio.
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
-import { YAESU_WINDOWS, startYaesuWindows } from '/js/ui/radio-panel-yaesu-windows.js';
+import { YAESU_WINDOWS, voiceWindow, startYaesuWindows } from '/js/ui/radio-panel-yaesu-windows.js';
 import { alignBins, txMeterFraction, rangeLegends } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
 import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
+import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
+import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
+import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
 import { RadioDisplayHotspots } from '/js/video/radio-display-hotspots.js';
 import { PopoutHost } from '/js/popout/popout.js';
 import { txTimeoutBeep, txTimeoutWarning } from '/js/radio-panel/tx-timeout.js';
@@ -57,6 +64,10 @@ const WINDOW_MODE = { cw: { mode: 'CW-U', is: /^CW/ }, rtty: { mode: 'RTTY-L', i
 const STEPS_HZ = [10, 50, 100, 500, 1000, 5000, 10000];
 const STEP_KEY = 'ywc.radioPanel.stepHz';
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const WSJTX_POLL_MS = 3000;
 const TX_BEEP_MS = 3000;
 
@@ -120,7 +131,7 @@ export function startYaesuRadioPanel(root, cfg) {
         views: cfg.views ?? [],
         menu: cfg.menu ?? [],
         audioUrl: cfg.audioUrl,
-        lamps: [{ id: 'cat', label: 'CAT', click: true, title: "The radio's CAT link: click to disconnect or connect, as Classic's Connect key" }, { id: 'sdr', label: 'SDR' }, { id: 'dx', label: 'DX' }],
+        lamps: [{ id: 'cat', label: 'CAT', click: true, title: "The radio's CAT link: click to disconnect or connect, as Classic's Connect key" }, { id: 'sdr', label: 'SDR', title: 'Light, not a switch: green while the spectrum source is sending, amber while it starts, red for a fault, dark with none set up. The spectrum is in the middle of the panel; its source is chosen in Settings > SDR Spectrum Display' }, { id: 'dx', label: 'DX' }],
         statusChips: [{ id: 'wsjtx', label: 'WSJT-X TX', title: 'Lit while WSJT-X is transmitting through YWC' }],
         keys: limitedCat ? (cfg.vfoSelect ? [mainsubKey] : []) : [
             mainsubKey,
@@ -128,6 +139,7 @@ export function startYaesuRadioPanel(root, cfg) {
             { id: 'vox', label: 'VOX', title: 'VOX on / off: while on, your microphone keys the transmitter. Gain and delay are in TX SETUP' },
             { id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' },
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
+            { id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In CW, AM or FM this sends a steady carrier, for tuning. YWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' },
         ],
         // With no groups the board draws its plain knob row, here empty.
         knobs: [],
@@ -199,9 +211,10 @@ export function startYaesuRadioPanel(root, cfg) {
             ? [{ id: 'A', tab: 'Main', name: 'MAIN · SDR A' }, { id: 'B', tab: 'Sub', name: 'SUB · SDR B' }]
             : [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SDR A' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SDR B' }],
         // The SDR's spans (SpectrumSpanPlan.ValidSpans).
-        spectrumSpans: [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6].map(hz => ({ hz })),
+        spectrumSpans: [1e3, 2e3, 5e3, 10e3, 15e3, 20e3, 30e3, 40e3, 50e3, 100e3, 200e3, 500e3, 1e6, 2e6, 5e6, 8e6].map(hz => ({ hz })),
         screenViews: [{ id: 'tft', label: 'Radio screen' }],
-        windows: YAESU_WINDOWS,
+        // VOICE only when voice control is on (Settings > Voice Control).
+        windows: cfg.voice ? [...YAESU_WINDOWS, voiceWindow(dual)] : YAESU_WINDOWS,
         onWindowPanel: (g, p, shown) => { win?.onShow(g, p, shown); windowMode(g, p, shown); },
         onWindowPopout: (g, p) => { win?.popout(g, p); windowMode(g, p, true, true); },
         onWindowLaunch: g => win?.launch(g) ?? false,
@@ -231,6 +244,7 @@ export function startYaesuRadioPanel(root, cfg) {
     }).start();
     // REFINE beside SPAN on a pane showing the FTdx101's ACC scope (spectrum-refine.js).
     for (const id of ['A', 'B']) addRefineTo(panel.spectrumTools(id), id, 'rp-select rp-spec-span', '.rp-spec-hold');
+    for (const id of ['A', 'B']) addReceiverTo(panel.spectrumTools(id), id, 'rp-wkey', '.rp-spec-hold');
     // The ACC scope has only the radio's spans: the list drops the SDR's 15, 30, 40 kHz and 2 MHz.
     for (const id of ['A', 'B']) limitSpansToSource(panel.spectrumTools(id)?.querySelector('select.rp-spec-span:not(.rwc-refine)'), id);
     // "MAIN · ACC SCOPE" in place of "MAIN · SDR A" on a pane showing the radio's own scope.
@@ -239,14 +253,19 @@ export function startYaesuRadioPanel(root, cfg) {
         const name = (dual ? (id === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + id) + ' · SDR ' + id;
         renameForSource(id, name, n => { sourceText[id] = ''; panel.setSpectrumName(id, n); panel.setSpectrumSource({ label: '' }, id); });
     }
-    radioScreen = startRadioScreen(panel.screenSlot('tft'), { model, dual, scopeCat: !!cfg.scopeCat, maxHz: num(cfg.maxHz) || undefined });
+    radioScreen = startRadioScreen(panel.screenSlot('tft'), {
+        model, dual, scopeCat: !!cfg.scopeCat, maxHz: num(cfg.maxHz) || undefined,
+        // Popped out, the board goes back to the SDR so both can be seen;
+        // brought back, it shows the radio screen again.
+        onAway: away => { if (away) { if (panel.screenView() === 'tft') panel.setScreenView('sdr'); } else panel.setScreenView('tft'); },
+    });
     if (panel.screenView() === 'tft') radioScreen.show();
 
     // ---- the slice of radio state the panel derives things from ----------
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
         ant: { A: '', B: '' }, roof: { A: '', B: '' },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, band: { A: '', B: '' },
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, dataOffsetHz: 0, band: { A: '', B: '' },
         att: { A: '00', B: '00' }, ipo: { A: '0', B: '0' }, nb: { A: '0', B: '0' }, nr: { A: '0', B: '0' },
         dnf: { A: '0', B: '0' }, notch: { A: '0', B: '0' }, contour: { A: false, B: false }, apf: { A: false, B: false },
         agc: { A: '', B: '' }, agcCode: { A: '', B: '' }, rxClar: false, txClar: false, clarHz: { A: 0, B: 0 },
@@ -268,6 +287,7 @@ export function startYaesuRadioPanel(root, cfg) {
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
         showScreen: () => panel.setScreenView('tft'),
+        popScreen: () => radioScreen?.popout(),
         onTxTimeout: s => txWarning(s),
         onAtuTune: s => { atuKey = s; refreshTune(); },
     });
@@ -286,6 +306,21 @@ export function startYaesuRadioPanel(root, cfg) {
         if (!win || !shown || (was && !popout)) return;
         const v = r.sel;
         if (!want.is.test(r.mode[v])) post(`/api/cat/mode/${v.toLowerCase()}`, { mode: MODE_CAT[want.mode] });
+    }
+
+    // And the other way: the selected receiver changing into CW or RTTY
+    // (CW-L and RTTY-U too), from a mode key, the radio or a voice command,
+    // opens that window, and changing out of it closes the window. Torn-off
+    // pieces and windows of their own are left as they are. The first mode
+    // read as the page loads, and a change of selected receiver, open and
+    // close nothing.
+    function modeWindows(vfo, was, now) {
+        if (vfo !== r.sel || !was || was === now || !win) return;
+        for (const [g, want] of Object.entries(WINDOW_MODE)) {
+            const before = want.is.test(was), after = want.is.test(now);
+            if (after && !before) panel.windows.open(g);
+            else if (before && !after && panel.windows.isOpen(g)) panel.windows.close(g);
+        }
     }
 
     // ---- TX timeout: the banner and a beep every few seconds while tripped --
@@ -316,6 +351,41 @@ export function startYaesuRadioPanel(root, cfg) {
     }
     pollWsjtx();
     setInterval(pollWsjtx, WSJTX_POLL_MS);
+
+    // ---- COM port busy or missing (#460) ------------------------------------
+    // YWC keeps trying in the background; this says why the radio isn't
+    // connected, with a key to try at once, and goes when it connects.
+    const portNote = document.createElement('div');
+    portNote.setAttribute('role', 'status');
+    portNote.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:1000;max-width:min(720px,94vw);'
+        + 'display:none;gap:12px;align-items:center;padding:10px 14px;border-radius:6px;background:#3a2a00;border:1px solid #c89b00;'
+        + 'color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    const portNoteText = document.createElement('span');
+    const portNoteKey = document.createElement('button');
+    portNoteKey.type = 'button';
+    portNoteKey.className = 'rp-wkey';
+    portNoteKey.textContent = 'RECONNECT NOW';
+    portNoteKey.style.flex = '0 0 auto';
+    portNoteKey.addEventListener('click', () => {
+        portNoteKey.disabled = true;
+        portNoteKey.textContent = 'TRYING…';
+        fetch('/api/status/reconnect', { method: 'POST' }).catch(() => { });
+        setTimeout(() => { portNoteKey.disabled = false; portNoteKey.textContent = 'RECONNECT NOW'; }, 4000);
+    });
+    portNote.append(portNoteText, portNoteKey);
+    document.body.append(portNote);
+    async function pollPort() {
+        let d = null;
+        try {
+            const res = await fetch('/api/status/init', { cache: 'no-store' });
+            if (res.ok) d = await res.json();
+        } catch { /* the next poll tries again */ }
+        const show = !!d && String(d.status || '').startsWith('port_') && !!d.message;
+        if (show) portNoteText.textContent = d.message;
+        portNote.style.display = show ? 'flex' : 'none';
+    }
+    pollPort();
+    setInterval(pollPort, 3000);
 
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
@@ -616,6 +686,7 @@ export function startYaesuRadioPanel(root, cfg) {
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
                     case 'tune': return win.atuTune();
                     case 'vox': return post('/api/cat/vox', { on: !r.vox });
+                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx });
                 }
                 return;
             case 'lamp':
@@ -899,6 +970,9 @@ export function startYaesuRadioPanel(root, cfg) {
         ifShiftHz: num(r.shift[vfo]),
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
+        ifModeOffsets: r.ifModeOffsets,
+        rttyShiftHz: r.rttyShiftHz,
+        dataOffsetHz: r.dataOffsetHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -923,8 +997,27 @@ export function startYaesuRadioPanel(root, cfg) {
         if (mode !== 'DATA-L' && mode !== 'DATA-U') return;
         fetch('/api/cat/datashift')
             .then(x => (x.ok ? x.json() : null))
-            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } })
+            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift(hz); } r.dataOffsetHz = Number(d?.dataOffsetHz) || 0; })
             .catch(() => { /* 1500 stays */ });
+    }
+
+    // FT-991A: the RTTY signal sits -(shift / 2) from the dial, so ask the radio for
+    // its RTTY SHIFT FREQ each time RTTY is entered. 170 stays until it answers.
+    function readRttyShift(mode) {
+        if (model !== 'FT-991A' || !String(mode).startsWith('RTTY')) return;
+        fetch('/api/cat/rtty')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { const hz = Number(d?.shiftHz); if (d?.fromRadio && hz > 0) r.rttyShiftHz = hz; })
+            .catch(() => { /* 170 stays */ });
+    }
+
+    // FT-991A: the operator's per-mode IF OUT offsets from Settings; the
+    // built-in defaults stand in until this arrives or when nothing is set.
+    if (model === 'FT-991A') {
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') r.ifModeOffsets = d; })
+            .catch(() => { /* defaults stay */ });
     }
 
     function addSpot(sp) {
@@ -938,7 +1031,7 @@ export function startYaesuRadioPanel(root, cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40));
+        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT));
     }
     setInterval(publishSpots, 60_000);
 
@@ -949,8 +1042,8 @@ export function startYaesuRadioPanel(root, cfg) {
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); },
         BandB: v => { if (v !== r.band.B) { r.band.B = v; panel.clearSpectrum('B'); } panel.setBand(r.band[r.sel]); refreshSeg('B'); },
-        ModeA: v => { r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); askRttyTones(r.mode.A); },
-        ModeB: v => { r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); askRttyTones(r.mode.B); },
+        ModeA: v => { const was = r.mode.A; r.mode.A = String(v ?? ''); panel.setMode('A', r.mode.A); refreshWidth('A'); readDataShift(r.mode.A); readRttyShift(r.mode.A); askRttyTones(r.mode.A); modeWindows('A', was, r.mode.A); },
+        ModeB: v => { const was = r.mode.B; r.mode.B = String(v ?? ''); panel.setMode('B', r.mode.B); refreshWidth('B'); readDataShift(r.mode.B); readRttyShift(r.mode.B); askRttyTones(r.mode.B); modeWindows('B', was, r.mode.B); },
         IfWidthA: v => { r.widthCode.A = v; refreshWidth('A'); },
         IfWidthB: v => { r.widthCode.B = v; refreshWidth('B'); },
         IfShiftA: v => { r.shift.A = num(v); refreshRxKnobs('A'); },
@@ -994,6 +1087,7 @@ export function startYaesuRadioPanel(root, cfg) {
             r.tx = on(v);
             if (!r.tx) { takePo(0); takeSwr(0); refreshTxMeters(); }
             panel.setTx(r.tx);
+            panel.setKey('ptt', { tx: r.tx });
         },
         AtuTuning: v => { r.atuTuning = on(v); refreshTune(); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
@@ -1006,6 +1100,9 @@ export function startYaesuRadioPanel(root, cfg) {
         SquelchA: v => { r.sql.A = num(v); refreshRxKnobs('A'); },
         SquelchB: v => { r.sql.B = num(v); refreshRxKnobs('B'); },
         CwPitch: v => { r.pitchCode = num(v); r.pitchKnown = true; refreshSharedKnobs(); },
+        DataOffsetHz: v => { const hz = num(v); if (Number.isFinite(hz)) r.dataOffsetHz = hz; },
+        DataShiftHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift?.(hz); } },
+        RttyShiftHz: v => { const hz = num(v); if (Number.isFinite(hz) && hz > 0) r.rttyShiftHz = hz; },
         CwSpeed: v => { r.speed = num(v); refreshSharedKnobs(); },
         Power: v => { r.power = num(v); refreshSharedKnobs(); },
         MicGain: v => { r.mic = num(v); refreshSharedKnobs(); },
@@ -1047,7 +1144,8 @@ export function startYaesuRadioPanel(root, cfg) {
             const span = num(v.spanHz);
             if (sdrState[vfo] !== 'streaming') { sdrState[vfo] = 'streaming'; refreshSdrLamp(); }
             panel.setSpectrumSource({ label: sourceText[vfo], spanHz: span, status: null }, vfo);
-            let bins = v.rfOrdered ? v.bins : Array.prototype.slice.call(v.bins).reverse();
+            const raw = decodeBins(v.bins);
+            let bins = v.rfOrdered ? raw : copyBins(raw, true);
             if (r.freq[vfo] > 0) {
                 const view = viewFor(vfo, v);
                 panel.setViewOffset(vfo, view);
@@ -1078,9 +1176,34 @@ export function startYaesuRadioPanel(root, cfg) {
     conn.onreconnecting(() => panel.setLamp('cat', 'warn'));
     conn.onclose(() => panel.setLamp('cat', 'bad'));
     panel.setLamp('cat', 'warn');
+    subscribeSpectrum(conn, () => ['A', 'B'].filter(v => !specAway && shown(panel.spectrumTools(v))), handlers.SpectrumUpdate);
     conn.start().catch(() => panel.setLamp('cat', 'bad'));
 
+    addLoggerKeys(root, cfg.loggers ?? []);
     return panel;
+}
+
+// Logger buttons (Rick W2JAZ, 2026-12-10): one lamp key per logger ticked
+// Show in Application Setup > Logger Buttons, beside the WSJT-X TX chip.
+// /js/apps/logger-apps.js (loaded by the page) colours the lamp and opens
+// the logger: green running, red not running, dark not set up.
+const LOGGER_SHORT = { n1mm: 'N1MM', dxlab: 'DXLab', hrdlog: 'HRD', aclog: 'N3FJP' };
+function addLoggerKeys(root, loggers) {
+    const lamps = root.querySelector('.rp-lamps');
+    if (!lamps) return;
+    for (const { id, name } of loggers) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rp-lampkey';
+        b.dataset.loggerApp = id;
+        b.dataset.loggerName = name;
+        b.title = `Open ${name}`;
+        b.setAttribute('aria-label', `Open ${name}`);
+        const dot = document.createElement('span');
+        dot.className = 'rp-lamp';
+        b.append(dot, document.createTextNode(LOGGER_SHORT[id] ?? name));
+        lamps.append(b);
+    }
 }
 
 // ---- Radio screen: the radio's own TFT, through the HDMI capture device ----
@@ -1097,7 +1220,7 @@ export function startYaesuRadioPanel(root, cfg) {
 // meters). It needs the radio's scope span for click-to-tune, so a
 // RadioScopeControl is kept here with no visible controls. It reads the
 // radio when the Radio screen is shown, not at page load.
-function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
+function startRadioScreen(slot, { model, dual, scopeCat, maxHz, onAway } = {}) {
     if (!slot) return null;
     const img = document.createElement('img');
     img.alt = '';
@@ -1115,7 +1238,7 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
     msg.append(msgText, startBtn);
     slot.append(img, msg);
 
-    let streaming = false, retryMs = 2000, retryTimer = null;
+    let streaming = false, attaching = false, retryMs = 2000, retryTimer = null;
     const say = (text, offerStart = false) => {
         msgText.textContent = text;
         startBtn.style.display = offerStart ? '' : 'none';
@@ -1124,14 +1247,18 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
 
     async function attach() {
         clearTimeout(retryTimer); retryTimer = null;
+        if (away || attaching) return;
+        attaching = true;
         let st;
         try {
             const res = await fetch('/api/video/status');
             st = res.ok ? await res.json() : null;
         } catch { st = null; }
+        attaching = false;
+        if (away) return;
         if (!st) { say('Cannot reach Radio Display'); return retry(); }
-        if (!st.enabled) return say('Radio Display is off. Turn it on in Settings, and choose the capture device on the Classic page.');
-        if (!st.deviceKey) return say('No capture device chosen. Choose it in the Radio Display panel on the Classic page.');
+        if (!st.enabled) return say('Radio Display is off. Turn it on in Settings, Radio Display, and choose your HDMI capture device there.');
+        if (!st.deviceKey) return say('No capture device chosen. Choose your HDMI capture device in Settings, Radio Display.');
         if (st.halted) return say(st.error || 'The capture device disconnected.', true);
         say('Connecting…');
         streaming = true;
@@ -1143,13 +1270,15 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
         retryMs = Math.min(retryMs * 1.5, 15000);
     }
     img.onload = () => { retryMs = 2000; img.style.display = ''; say(''); };
-    img.onerror = () => {
+    function onImgError() {
         streaming = false;
+        if (away) return;   // the board let go of it: the window has the picture
         img.style.display = 'none';
         img.removeAttribute('src');
         say('Lost the picture - retrying');
         retry();
-    };
+    }
+    img.onerror = onImgError;
     startBtn.addEventListener('click', async () => {
         try { await fetch('/api/video/start', { method: 'POST' }); } catch { /* attach() reports it */ }
         attach();
@@ -1168,8 +1297,79 @@ function startRadioScreen(slot, { model, dual, scopeCat, maxHz } = {}) {
     ensureHotspotStyle();
     const hotspots = new RadioDisplayHotspots(img, { debug: false, radioModel: model, dualReceiver: dual, maxHz, getScopeControl: () => scope });
 
+    // ⧉ puts the radio screen in a window of its own (/RadioDisplay), so the
+    // board can show the SDR spectrum beside it. The board lets go of its own
+    // picture only once the window says it has one: the server keeps the
+    // capture running across a short gap, but never needs to here.
+    const POPOUT_CHANNEL = 'ywc-radio-display';
+    let away = false, popWin = null, closedTimer = null, releaseTimer = null;
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(POPOUT_CHANNEL) : null;
+    const pop = document.createElement('button');
+    pop.type = 'button';
+    pop.className = 'rp-wkey rp-spec-pop';
+    pop.textContent = '⧉';
+    pop.title = 'Radio screen in its own window';
+    pop.addEventListener('click', () => popout());
+    const awayBox = document.createElement('div');
+    awayBox.className = 'rp-spec-away';
+    const awayText = document.createElement('span');
+    awayText.textContent = 'Radio screen is in its own window';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'rp-wkey';
+    backBtn.textContent = 'BRING BACK';
+    backBtn.addEventListener('click', () => bringBack(true));
+    awayBox.append(awayText, backBtn);
+    slot.append(pop, awayBox);
+
+    function stopLocal() {
+        clearTimeout(retryTimer); retryTimer = null;
+        streaming = false;
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        say('');
+    }
+    function setAway(on) {
+        if (away === on) return;
+        away = on;
+        awayBox.classList.toggle('on', on);
+        pop.style.display = on ? 'none' : '';
+        if (!on) { clearInterval(closedTimer); closedTimer = null; clearTimeout(releaseTimer); releaseTimer = null; }
+        onAway?.(on);
+    }
+    function popout() {
+        const w = window.open('/RadioDisplay', 'ywc-radio-display', 'popup,width=1000,height=640');
+        if (!w) { alert('The browser blocked the radio screen window. Allow pop-ups for this page and press the key again.'); return; }
+        popWin = w;
+        setAway(true);
+        // Let go once the window has its picture; a window that never says so
+        // (an older page) still frees the board after a few seconds.
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(() => { if (away) stopLocal(); }, 4000);
+        clearInterval(closedTimer);
+        closedTimer = setInterval(() => { if (popWin && popWin.closed) bringBack(false); }, 1000);
+    }
+    // closeWindow: the BRING BACK key also shuts the window, after the board
+    // has asked for its own picture, so the capture always has a viewer.
+    function bringBack(closeWindow) {
+        if (!away) return;
+        const w = popWin;
+        popWin = null;
+        setAway(false);
+        if (!streaming) attach();
+        if (closeWindow && w && !w.closed) setTimeout(() => { try { w.close(); } catch { /* not ours */ } }, 1500);
+    }
+    channel?.addEventListener('message', ev => {
+        const t = ev.data?.type;
+        if (t === 'popout-ready' && away) { clearTimeout(releaseTimer); releaseTimer = null; stopLocal(); }
+        // The window's own Reattach key: it waits for the board before it closes.
+        else if (t === 'reattach' && away) bringBack(false);
+    });
+
     return {
+        popout,
         show() {
+            if (away) return;
             if (!streaming && !retryTimer) attach();
             // Read the span now rather than on the first hover, which would
             // otherwise say "scope span unknown" while the read is out.

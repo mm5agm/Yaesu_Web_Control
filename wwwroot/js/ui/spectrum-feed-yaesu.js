@@ -12,12 +12,18 @@
 // may have handlers of its own to add first.
 
 import { alignBins } from '/js/radio-panel/panel-math.js';
+import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
+import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
 import { ifWidthHzFor } from '/js/ui/if-width-tables.js';
 import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
 
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const STATUS_TEXT = {
     streaming: null, connecting: 'SDR connecting…', unconfigured: 'No SDR configured',
     nodll: 'SDR driver not found', disconnected: 'SDR disconnected',
@@ -50,7 +56,7 @@ export function startYaesuSpectrumFeed(cfg) {
 
     const r = {
         freq: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthCode: { A: null, B: null },
-        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500,
+        shift: { A: 0, B: 0 }, pitchCode: 30, dataShiftHz: 1500, ifModeOffsets: null, rttyShiftHz: 170, dataOffsetHz: 0,
     };
     const pitchHz = () => 300 + num(r.pitchCode) * 10;
     const widthHz = vfo => (r.widthCode[vfo] == null ? null : ifWidthHzFor(model, r.mode[vfo], parseInt(r.widthCode[vfo], 10)));
@@ -64,6 +70,9 @@ export function startYaesuSpectrumFeed(cfg) {
         ifShiftHz: num(r.shift[vfo]),
         cwPitchHz: pitchHz(),
         dataShiftHz: r.dataShiftHz,
+        ifModeOffsets: r.ifModeOffsets,
+        rttyShiftHz: r.rttyShiftHz,
+        dataOffsetHz: r.dataOffsetHz,
     });
     function offsetFor(vfo, frame) {
         if (frame.rfOrdered) return num(frame.centreHz) - r.freq[vfo];
@@ -92,8 +101,28 @@ export function startYaesuSpectrumFeed(cfg) {
         if (mode !== 'DATA-L' && mode !== 'DATA-U') return;
         fetch('/api/cat/datashift')
             .then(x => (x.ok ? x.json() : null))
-            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) r.dataShiftHz = hz; vfos.forEach(refreshPassband); })
+            .then(d => { const hz = Number(d?.dataShiftHz); if (Number.isFinite(hz)) r.dataShiftHz = hz; r.dataOffsetHz = Number(d?.dataOffsetHz) || 0; vfos.forEach(refreshPassband); })
             .catch(() => { /* 1500 stays */ });
+    }
+
+    // FT-991A: the RTTY signal sits -(shift / 2) from the dial, so ask the radio for
+    // its RTTY SHIFT FREQ each time RTTY is entered. 170 stays until it answers.
+    function readRttyShift(mode) {
+        if (model !== 'FT-991A' || !String(mode).startsWith('RTTY')) return;
+        fetch('/api/cat/rtty')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { const hz = Number(d?.shiftHz); if (d?.fromRadio && hz > 0) r.rttyShiftHz = hz; })
+            .catch(() => { /* 170 stays */ });
+    }
+
+    // FT-991A: the operator's per-mode IF OUT offsets from Settings. The
+    // worker's crop uses the same numbers; the built-in defaults stand in
+    // until this arrives or when nothing is set.
+    if (model === 'FT-991A') {
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') r.ifModeOffsets = d; })
+            .catch(() => { /* defaults stay */ });
     }
 
     const spots = new Map();       // callsign -> { call, hz, at }
@@ -108,14 +137,14 @@ export function startYaesuSpectrumFeed(cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40);
+        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT);
         for (const v of vfos) pane(v)?.setSpots(list);
     }
     setInterval(publishSpots, 60_000);
 
     const perVfo = vfo => ({
         ['Frequency' + vfo]: v => { if (cfg.holds?.(vfo)) return; r.freq[vfo] = num(v); pane(vfo)?.setFrequency(r.freq[vfo]); },
-        ['Mode' + vfo]: v => { r.mode[vfo] = String(v ?? ''); refreshPassband(vfo); readDataShift(r.mode[vfo]); tuner.askTones(r.mode[vfo]); },
+        ['Mode' + vfo]: v => { r.mode[vfo] = String(v ?? ''); refreshPassband(vfo); readDataShift(r.mode[vfo]); readRttyShift(r.mode[vfo]); tuner.askTones(r.mode[vfo]); },
         ['IfWidth' + vfo]: v => { r.widthCode[vfo] = v; refreshPassband(vfo); },
         ['IfShift' + vfo]: v => { r.shift[vfo] = num(v); },
         ['Band' + vfo]: () => pane(vfo)?.clear(),
@@ -124,6 +153,9 @@ export function startYaesuSpectrumFeed(cfg) {
         ...perVfo('A'),
         ...perVfo('B'),
         CwPitch: v => { r.pitchCode = num(v); },
+        DataOffsetHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataOffsetHz = hz; vfos.forEach(refreshPassband); } },
+        DataShiftHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataShiftHz = hz; vfos.forEach(refreshPassband); } },
+        RttyShiftHz: v => { const hz = num(v); if (Number.isFinite(hz) && hz > 0) { r.rttyShiftHz = hz; vfos.forEach(refreshPassband); } },
         SdrStatus: v => {
             const p = pane(v?.sdrId);
             if (!p) return;
@@ -138,7 +170,8 @@ export function startYaesuSpectrumFeed(cfg) {
             p.setStatus(null);
             p.setSpan(span);
             cfg.onSpan?.(vfo, span);
-            let bins = v.rfOrdered ? v.bins : Array.prototype.slice.call(v.bins).reverse();
+            const raw = decodeBins(v.bins);
+            let bins = v.rfOrdered ? raw : copyBins(raw, true);
             if (r.freq[vfo] > 0) {
                 const usual = viewFor(vfo, v);
                 const view = p.viewFor(usual);
@@ -157,6 +190,8 @@ export function startYaesuSpectrumFeed(cfg) {
         const fn = handlers[msg?.property];
         if (fn) try { fn(msg.value); } catch (e) { console.warn('spectrum:', msg.property, e); }
     });
+
+    subscribeSpectrum(cfg.conn, () => ['A', 'B'].filter(v => shown(pane(v)?.tools)), handlers.SpectrumUpdate);
 
     return {
         /** What the feed has heard: freq, mode, ... per VFO. Read only. */

@@ -312,16 +312,16 @@ public sealed class WsjtxBigTileTests
         Assert.Null(WsjtxBands.BandOf(144_174_000));
     }
 
-    // The page asks WSJT-Z to transmit, so nobody gets it without turning it on.
+    // The page asks WSJT-Z to transmit, so nobody gets it without saying yes once.
     [Fact]
     public void Ft8TilesIsOffByDefault()
     {
         Assert.False(new Yaesu_Web_Control.Models.ApplicationSettings().Ft8TilesEnabled);
     }
 
-    // While off, every action but Stop is refused, and the menu item is hidden.
+    // Until the operator confirms on the page, every action but Stop is refused.
     [Fact]
-    public void Ft8TilesOffIsEnforcedByTheServerAndTheMenu()
+    public void Ft8TilesOffIsEnforcedByTheServer()
     {
         string root = FindRepoRoot();
         string controller = File.ReadAllText(Path.Combine(root, "Controllers", "WsjtxController.cs"));
@@ -333,10 +333,33 @@ public sealed class WsjtxBigTileTests
             string firstLine = controller.Substring(body, 120);
             Assert.Contains("if (!TilesEnabled) return Conflict", firstLine);
         }
-        string layout = File.ReadAllText(Path.Combine(root, "Pages", "Shared", "_Layout.cshtml"));
-        int link = layout.IndexOf("asp-page=\"/Ft8Tiles\"", StringComparison.Ordinal);
-        int gate = layout.LastIndexOf("@if (layoutFt8Tiles)", link, StringComparison.Ordinal);
-        Assert.True(link > 0 && gate > 0 && link - gate < 200);
+    }
+
+    // Easy to find (Colin, 2026-12-15): always in the menu bar and in the views
+    // lists, and nothing to look for in Settings.
+    [Fact]
+    public void Ft8TilesIsAlwaysInTheMenus()
+    {
+        string pages = Path.Combine(FindRepoRoot(), "Pages");
+        string layout = File.ReadAllText(Path.Combine(pages, "Shared", "_Layout.cshtml"));
+        Assert.Contains("asp-page=\"/Ft8Tiles\"", layout);
+        Assert.Contains("asp-page=\"/Ft8Tiles\"", File.ReadAllText(Path.Combine(pages, "Shared", "_FlexLayout.cshtml")));
+        Assert.DoesNotContain("Ft8TilesEnabled", layout);
+        foreach (string view in new[] { "RadioPanel.cshtml", "RttyContest.cshtml" })
+            Assert.Contains("{ label: 'FT8 Tiles', href: '/ft8-tiles' }", File.ReadAllText(Path.Combine(pages, view)));
+        // Application Setup must not own the answer, or saving it would undo it.
+        Assert.DoesNotContain("Ft8TilesEnabled", File.ReadAllText(Path.Combine(pages, "ApplicationSetup.cshtml")));
+        Assert.DoesNotContain("Ft8TilesEnabled", File.ReadAllText(Path.Combine(pages, "ApplicationSetup.cshtml.cs")));
+    }
+
+    // The page itself asks, with one button.
+    [Fact]
+    public void Ft8TilesAsksOnThePage()
+    {
+        string root = FindRepoRoot();
+        Assert.Contains("id=\"ftTurnOn\"", File.ReadAllText(Path.Combine(root, "Pages", "Ft8Tiles.cshtml")));
+        Assert.Contains("/api/wsjtx/tiles-on", File.ReadAllText(Path.Combine(root, "wwwroot", "js", "ft8-tiles", "ft8-tiles-page.js")));
+        Assert.Contains("[HttpPost(\"tiles-on\")]", File.ReadAllText(Path.Combine(root, "Controllers", "WsjtxController.cs")));
     }
 
     private static string FindRepoRoot()

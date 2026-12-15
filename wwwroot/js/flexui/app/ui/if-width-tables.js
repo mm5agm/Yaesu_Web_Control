@@ -126,6 +126,8 @@ const TABLES = {
         }
     },
 };
+// The FTDX1200 shares the FTDX3000 width codes (Hamlib newcat.c).
+TABLES['FTDX1200'] = TABLES['FTDX3000'];
 // FTdx101D shares the FTdx101MP tables.
 TABLES['FTdx101D'] = TABLES['FTdx101MP'];
 

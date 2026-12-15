@@ -15,7 +15,9 @@ namespace Yaesu_Web_Control.Services
         private readonly ILogger<RigctldServer> _logger;
         private readonly FrequencyRejectionNotifier _rejectionNotifier;
         private readonly CatClientPresence _presence;
+        private readonly ISettingsService? _settings;
         private TcpListener? _listener;
+        private bool _warnedRemote;
         private readonly List<TcpClient> _clients = new();
         private readonly object _clientsLock = new();
         public const int RigctldPort = 4532;
@@ -38,6 +40,10 @@ namespace Yaesu_Web_Control.Services
                 return (_listening, _notListeningWhy, clients);
             }
         }
+
+        // Keeps WSJT-X's set_mode PKTUSB from undoing the operator's CW/SSB
+        // after they tune away. See RigctldDataModeGuard.
+        private readonly RigctldDataModeGuard _dataModeGuard = new();
 
         // State for advanced commands
         private bool _splitEnabled = false;
@@ -108,9 +114,11 @@ namespace Yaesu_Web_Control.Services
             RadioStateService radioStateService,
             ILogger<RigctldServer> logger,
             FrequencyRejectionNotifier rejectionNotifier,
-            CatClientPresence presence)
+            CatClientPresence presence,
+            ISettingsService? settings = null)
         {
             _presence = presence;
+            _settings = settings;
             _multiplexer = multiplexer;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -130,6 +138,28 @@ namespace Yaesu_Web_Control.Services
                 {
                     var client = await _listener.AcceptTcpClientAsync(stoppingToken);
                     var clientEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+
+                    // rigctld can key the transmitter (set_ptt), so only
+                    // programs on this PC may connect unless the operator
+                    // ticks "Allow WSJT-X and loggers on another PC".
+                    var remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                    if (!MayConnect(remoteIp, AllowNetwork(), HostRuntime.IsContainer))
+                    {
+                        if (!_warnedRemote)
+                        {
+                            _warnedRemote = true;
+                            _logger.LogWarning(
+                                "rigctld refused a connection from {Endpoint}: only programs on this PC may connect. " +
+                                "To let another PC use it, tick Settings, WSJT-X and loggers (rigctld), Allow WSJT-X and loggers on another PC.",
+                                clientEndpoint);
+                        }
+                        else
+                        {
+                            _logger.LogDebug("rigctld refused a connection from {Endpoint}", clientEndpoint);
+                        }
+                        client.Close();
+                        continue;
+                    }
                     _logger.LogInformation("rigctld client connected: {Endpoint}", clientEndpoint);
 
                     lock (_clientsLock)
@@ -158,6 +188,26 @@ namespace Yaesu_Web_Control.Services
             }
 
         }
+
+        private bool AllowNetwork()
+        {
+            try { return _settings?.GetCachedSettings().RigctldAllowNetwork ?? false; }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "rigctld: settings not readable, so this PC only");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// True when a rigctld client at <paramref name="remote"/> may connect:
+        /// always from this PC (loopback, or one of this PC's own addresses),
+        /// from anywhere when <paramref name="allowNetwork"/> is on, and always
+        /// in a container, where Docker's port mapping is the gate and
+        /// connections from the host arrive from the bridge address.
+        /// </summary>
+        internal static bool MayConnect(IPAddress? remote, bool allowNetwork, bool inContainer) =>
+            allowNetwork || inContainer || ThisPc.Is(remote);
 
         /// <summary>
         /// Starts listening on the rigctld port, trying again every
@@ -276,6 +326,7 @@ namespace Yaesu_Web_Control.Services
                 // Safety net: never leave the radio keyed because a client that
                 // held PTT went away without releasing it.
                 await ReleasePttIfClientHeldAsync(clientId);
+                _dataModeGuard.Forget(clientId);
 
                 client.Close();
                 _logger.LogInformation("[{ClientId}] Client disconnected", clientId);
@@ -350,6 +401,7 @@ namespace Yaesu_Web_Control.Services
             ["get_xit"]        = new[] { "XIT" },
             ["get_vfo_info"]   = new[] { "Freq", "Mode", "Width", "Split", "SatMode" },
             ["get_powerstat"]  = new[] { "Power Status" },
+            ["get_lock_mode"]  = new[] { "Locked" },
             ["get_info"]       = new[] { "Info" },
         };
 
@@ -459,7 +511,9 @@ namespace Yaesu_Web_Control.Services
                 "get_info"       => GetInfo(),
                 "set_band"       => Arg(0) is { } band ? await SetBandAsync(band, clientId) : "RPRT -1",
                 "get_powerstat"  => "1",
-                "chk_vfo"        => "CHKVFO 0",
+                "get_lock_mode"  => "0\nRPRT 0",
+                "set_lock_mode"  => "RPRT 0",
+                "chk_vfo"        => "0",
                 "dump_state"     => GetDumpState(),
                 _                => "RPRT -1"
             };
@@ -551,6 +605,7 @@ namespace Yaesu_Web_Control.Services
                 return "RPRT -1";
             }
 
+            _dataModeGuard.NoteSetFrequency(clientId, freq, _radioStateService.FrequencyA);
             var command = CatCommands.FormatFrequencyA(freq);
             await _multiplexer.SendCommandAsync(command, clientId);
 
@@ -607,6 +662,18 @@ namespace Yaesu_Web_Control.Services
             var hamlibMode = mode.ToUpper();
             if (!SupportedModes.Contains(hamlibMode))
                 return "RPRT -1 // E_MODE: Unsupported mode for this rig.";
+
+            // The operator has tuned well away from where this client last put
+            // the radio (chasing a CW spot, say). Keep their mode. RPRT 0, not
+            // an error: WSJT-X shows a rig-control error dialog on RPRT -1.
+            if (_dataModeGuard.ShouldIgnoreMode(clientId, hamlibMode, _radioStateService.FrequencyA))
+            {
+                _logger.LogInformation(
+                    "Rigctld set_mode {Mode} ignored: the radio is on {Freq} Hz, more than {Away} Hz from {Home} Hz where this client last tuned it, so the operator's mode is kept (client: {ClientId})",
+                    hamlibMode, _radioStateService.FrequencyA, RigctldDataModeGuard.AwayHz,
+                    _dataModeGuard.HomeOf(clientId), clientId);
+                return "RPRT 0";
+            }
 
             // Translate Hamlib mode names to Yaesu names where they differ
             // (PKTUSB → DATA-U, CW → CW-U, etc.). Sending raw Hamlib names to
@@ -877,11 +944,12 @@ namespace Yaesu_Web_Control.Services
                 "0",            // protocol version
                 "2",            // rig model (2 = NET rigctl)
                 "0",            // ITU region
-                "1800000.000000 30000000.000000 0x1ff -1 -1 0x10000003 0x3",  // HF RX range
-                "50000000.000000 54000000.000000 0x1ff -1 -1 0x10000003 0x3", // 6m RX range
+                // Mode bitmask 0x1dff = 0x1ff (AM..RTTYR) | 0x400 (PKTLSB) | 0x800 (PKTUSB) | 0x1000 (PKTFM).
+                "1800000.000000 30000000.000000 0x1dff -1 -1 0x10000003 0x3",  // HF RX range
+                "50000000.000000 54000000.000000 0x1dff -1 -1 0x10000003 0x3", // 6m RX range
                 "0 0 0 0 0 0 0",  // end of RX ranges
-                "1800000.000000 30000000.000000 0x1ff 5 200 0x10000003 0x3",  // HF TX range
-                "50000000.000000 54000000.000000 0x1ff 5 100 0x10000003 0x3", // 6m TX range
+                "1800000.000000 30000000.000000 0x1dff 5 200 0x10000003 0x3",  // HF TX range
+                "50000000.000000 54000000.000000 0x1dff 5 100 0x10000003 0x3", // 6m TX range
                 "0 0 0 0 0 0 0",  // end of TX ranges
                 "0 0",          // end of tuning steps
                 "0 0",          // end of filters

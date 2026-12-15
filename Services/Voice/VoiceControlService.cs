@@ -58,6 +58,11 @@ namespace Yaesu_Web_Control.Services.Voice
         // row was tested second (observed as unrelated phrases both
         // reporting the other row's phrase as "heard").
         private readonly SemaphoreSlim _tryPhraseGate = new(1, 1);
+        // Stop on the Voice Setup page ends the try at once (Colin, 2026-12-01).
+        // Tries asked for and not finished yet, and whether Stop was pressed meanwhile.
+        private int _triesPending;
+        private volatile bool _tryCancelled;
+        private volatile bool _tryListening;
         private bool _audioWired;
         private string _activeCulture = VoicePhraseStore.DefaultCulture;
 
@@ -284,7 +289,7 @@ namespace Yaesu_Web_Control.Services.Voice
         /// SetInputToNull()+SetInputToDefaultAudioDevice(); for a chosen mic it
         /// clears the capture queue (or binds fresh, which is inherently clean).
         /// </summary>
-        private void FlushAudioInput()
+        private void FlushAudioInput(int keepMs = 0)
         {
             if (_engine == null) return;
 
@@ -302,7 +307,7 @@ namespace Yaesu_Web_Control.Services.Voice
             if (_micStream == null || _boundMicIndex != index || _micStream.IsDead)
                 EnsureAudioInput();          // fresh bind -> already clean
             else
-                _micStream.DiscardBuffered();
+                _micStream.DiscardBuffered(keepMs);
         }
 
         private void DisposeMicStream()
@@ -399,6 +404,34 @@ namespace Yaesu_Web_Control.Services.Voice
             }
         }
 
+        /// <summary>A try that ends sooner than this after it starts is noise: keep listening.</summary>
+        internal static readonly TimeSpan TryTooQuick = TimeSpan.FromSeconds(1);
+        /// <summary>Not worth listening again with less than this left.</summary>
+        internal static readonly TimeSpan TryMinListen = TimeSpan.FromMilliseconds(500);
+        /// <summary>The error a try returns when Stop ended it.</summary>
+        public const string TryStopped = "Stopped.";
+
+        /// <summary>
+        /// Ends the try that's listening now, and any already asked for, straight away.
+        /// RecognizeAsyncCancel ends a blocking Recognize() too (tested 2026-12-01:
+        /// it returns null about 30 ms later). Does nothing when no try is running,
+        /// so a late Stop can't spoil the next one.
+        /// </summary>
+        public void CancelTry()
+        {
+            if (Volatile.Read(ref _triesPending) == 0) return;
+            _tryCancelled = true;
+            // Only while the try is listening: the live recogniser may be starting again.
+            if (_tryListening)
+            {
+                lock (_engineLock)
+                {
+                    try { _engine?.RecognizeAsyncCancel(); } catch { /* engine gone */ }
+                }
+            }
+            _logger.LogInformation("[Voice] Try-it: stopped by the user");
+        }
+
         /// <summary>
         /// Per-row "Try it" test (§2.5): briefly swaps the live engine's
         /// grammar for a one-off Choices grammar built from just the phrases
@@ -407,108 +440,189 @@ namespace Yaesu_Web_Control.Services.Voice
         /// state was active before. Reuses the single live engine (rather
         /// than spinning up a second SpeechRecognitionEngine) so it can't
         /// fight the main recogniser over exclusive audio-device access.
-        /// Returns (matched, heardText, error).
+        /// Returns (matched, heardText, confidence, error, audio). When nothing
+        /// matched, heardText and confidence are the engine's best guess, if it
+        /// had one, so a caller can say "too unsure". Audio is a WAV
+        /// of what the engine heard on this try, or null if it heard nothing.
         /// </summary>
-        public async Task<(bool Matched, string? Heard, float? Confidence, string? Error)> TryPhraseAsync(
+        /// <summary>Audio kept from just before a Voice Setup try starts (chosen mic only).</summary>
+        private const int TryLeadInMs = 150;
+
+        public async Task<(bool Matched, string? Heard, float? Confidence, string? Error, byte[]? Audio)> TryPhraseAsync(
             IReadOnlyList<string> phrases, TimeSpan timeout)
         {
             if (phrases == null || phrases.Count == 0)
-                return (false, null, null, "No phrases to test.");
+                return (false, null, null, "No phrases to test.", null);
 
-            // Serialize the whole test end-to-end -- see _tryPhraseGate's
-            // doc comment for why _engineLock alone isn't sufficient here.
-            await _tryPhraseGate.WaitAsync();
+            Interlocked.Increment(ref _triesPending);
             try
             {
-                SpeechRecognitionEngine? engine;
-                bool wasListening;
-                lock (_engineLock)
+                // Serialize the whole test end-to-end -- see _tryPhraseGate's
+                // doc comment for why _engineLock alone isn't sufficient here.
+                await _tryPhraseGate.WaitAsync();
+                try
                 {
-                    engine = _engine;
-                    if (engine == null)
-                        return (false, null, null, $"Speech recogniser not available (check Windows {_activeCulture} speech pack)");
+                    if (_tryCancelled) return (false, null, null, TryStopped, null);
+                    SpeechRecognitionEngine? engine;
+                    bool wasListening;
+                    lock (_engineLock)
+                    {
+                        engine = _engine;
+                        if (engine == null)
+                            return (false, null, null, $"Speech recogniser not available (check Windows {_activeCulture} speech pack)", null);
 
-                    wasListening = _status.State == VoiceState.Listening;
-                    if (wasListening) engine.RecognizeAsyncCancel();
+                        wasListening = _status.State == VoiceState.Listening;
+                        if (wasListening) engine.RecognizeAsyncCancel();
+
+                        try
+                        {
+                            // Re-wire the audio input immediately before every test,
+                            // not just the first one. SAPI keeps capturing
+                            // continuously once an input device is wired, even
+                            // between explicit Recognize() calls -- so ambient
+                            // noise, or the tail of what was said for a *previous*
+                            // Try It test, sits queued in the engine's audio buffer
+                            // and gets consumed as the start of the next
+                            // Recognize() call, matching against a phrase the user
+                            // never said this time. FlushAudioInput() discards that
+                            // queue (whether the input is the Windows default device
+                            // or a chosen mic) so each test only hears audio spoken
+                            // after it starts.
+                            // Keep the last TryLeadInMs, though: the try starts
+                            // 250 ms after the beep, and a word begun at once
+                            // lost its first sound ("thirty" heard as "forty").
+                            // The beep has faded out by then.
+                            FlushAudioInput(TryLeadInMs);
+
+                            engine.UnloadAllGrammars();
+                            var builder = new System.Speech.Recognition.GrammarBuilder(
+                                new System.Speech.Recognition.Choices(phrases.ToArray()))
+                            {
+                                Culture = new CultureInfo(_activeCulture),
+                            };
+                            engine.LoadGrammar(new System.Speech.Recognition.Grammar(builder));
+                            _logger.LogInformation("[Voice] Try-it: testing phrases [{Phrases}], engine now has {GrammarCount} grammar(s) loaded",
+                                string.Join(" | ", phrases), engine.Grammars.Count);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "[Voice] Try-it: failed to build test grammar");
+                            RestoreLiveGrammar(engine, wasListening);
+                            return (false, null, null, ex.Message, null);
+                        }
+                    }
 
                     try
                     {
-                        // Re-wire the audio input immediately before every test,
-                        // not just the first one. SAPI keeps capturing
-                        // continuously once an input device is wired, even
-                        // between explicit Recognize() calls -- so ambient
-                        // noise, or the tail of what was said for a *previous*
-                        // Try It test, sits queued in the engine's audio buffer
-                        // and gets consumed as the start of the next
-                        // Recognize() call, matching against a phrase the user
-                        // never said this time. FlushAudioInput() discards that
-                        // queue (whether the input is the Windows default device
-                        // or a chosen mic) so each test only hears audio spoken
-                        // after it starts.
-                        FlushAudioInput();
-
-                        engine.UnloadAllGrammars();
-                        var builder = new System.Speech.Recognition.GrammarBuilder(
-                            new System.Speech.Recognition.Choices(phrases.ToArray()))
+                        // Recognize() blocks synchronously -- run it off the request
+                        // thread. Not holding _engineLock here: it only blocks other
+                        // engine operations, and this can legitimately take seconds.
+                        // _tryPhraseGate (held for this whole method) is what
+                        // actually keeps a second Try It from swapping the grammar
+                        // out from under this call while it's blocked here.
+                        // Recognize(timeout) only limits the opening silence. Room noise
+                        // counts as sound, so a silent try ran to 20 s on Colin's bench
+                        // (2026-12-01). The babble limit stops that at the same time.
+                        var oldBabble = engine.BabbleTimeout;
+                        System.Speech.Recognition.RecognitionResult? result;
+                        var listened = System.Diagnostics.Stopwatch.StartNew();
+                        // Speech the engine couldn't match comes back as null, but the
+                        // rejected event still carries its audio for playback.
+                        byte[]? rejectedWav = null;
+                        // Its best guess too: the right word guessed unsure is a near miss
+                        // worth showing ("too unsure"), not the same as hearing nothing.
+                        string? rejectedGuess = null;
+                        float? rejectedConfidence = null;
+                        EventHandler<SpeechRecognitionRejectedEventArgs> onRejected = (_, e) =>
                         {
-                            Culture = new CultureInfo(_activeCulture),
+                            rejectedWav = ToWav(e.Result?.Audio);
+                            var alt = e.Result?.Alternates?.FirstOrDefault();
+                            rejectedGuess = string.IsNullOrWhiteSpace(alt?.Text) ? null : alt.Text;
+                            rejectedConfidence = rejectedGuess == null ? null : alt?.Confidence;
                         };
-                        engine.LoadGrammar(new System.Speech.Recognition.Grammar(builder));
-                        _logger.LogInformation("[Voice] Try-it: testing phrases [{Phrases}], engine now has {GrammarCount} grammar(s) loaded",
-                            string.Join(" | ", phrases), engine.Grammars.Count);
+                        engine.SpeechRecognitionRejected += onRejected;
+                        try
+                        {
+                            while (true)
+                            {
+                                var left = timeout - listened.Elapsed;
+                                if (left < TryMinListen) { result = null; rejectedWav = null; rejectedGuess = null; rejectedConfidence = null; break; }
+                                engine.BabbleTimeout = left;
+                                rejectedWav = null;
+                                rejectedGuess = null;
+                                rejectedConfidence = null;
+                                _tryListening = true;
+                                try { result = _tryCancelled ? null : await Task.Run(() => engine.Recognize(left)); }
+                                finally { _tryListening = false; }
+                                if (_tryCancelled) break;
+                                // Nobody can hear the beep and finish a word this fast. It's the
+                                // beep or the tail of the last try (Colin's bench, 2026-12-01:
+                                // tries ended after 0.7 s), so keep listening for the rest.
+                                if (listened.Elapsed >= TryTooQuick) break;
+                                _logger.LogInformation("[Voice] Try-it: ignored a sound {Ms} ms in (too quick to be speech): {Text}",
+                                    (int)listened.Elapsed.TotalMilliseconds, result?.Text ?? "(nothing)");
+                            }
+                        }
+                        finally
+                        {
+                            engine.SpeechRecognitionRejected -= onRejected;
+                            try { engine.BabbleTimeout = oldBabble; } catch { /* engine gone */ }
+                        }
+                        if (_tryCancelled) return (false, null, null, TryStopped, null);
+                        if (result == null)
+                        {
+                            _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech){Audio}",
+                                rejectedWav != null ? ", rejected speech kept for playback" : "");
+                            return (false, rejectedGuess, rejectedConfidence, (string?)null, rejectedWav);
+                        }
+                        _logger.LogInformation("[Voice] Try-it: Recognize() returned Text=\"{Text}\" Confidence={Confidence} Grammar={Grammar}",
+                            result.Text, result.Confidence, result.Grammar?.Name);
+
+                        // A small forced-choice grammar (just this row's phrases) has
+                        // nowhere else to put ambient noise or an unrelated utterance
+                        // -- SAPI still has to pick its closest-matching choice, so it
+                        // very often returns a non-null result even for silence or a
+                        // completely different phrase. Gate on the same MinConfidence
+                        // threshold the live recogniser uses, or every Try It would
+                        // report "heard" regardless of what was actually said.
+                        bool matched = result.Confidence >= MinConfidence;
+                        return (matched, result.Text, result.Confidence, (string?)null, ToWav(result.Audio));
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "[Voice] Try-it: failed to build test grammar");
-                        RestoreLiveGrammar(engine, wasListening);
-                        return (false, null, null, ex.Message);
+                        _logger.LogError(ex, "[Voice] Try-it: recognition failed");
+                        return (false, null, null, ex.Message, null);
                     }
-                }
-
-                try
-                {
-                    // Recognize() blocks synchronously -- run it off the request
-                    // thread. Not holding _engineLock here: it only blocks other
-                    // engine operations, and this can legitimately take seconds.
-                    // _tryPhraseGate (held for this whole method) is what
-                    // actually keeps a second Try It from swapping the grammar
-                    // out from under this call while it's blocked here.
-                    var result = await Task.Run(() => engine.Recognize(timeout));
-                    if (result == null)
+                    finally
                     {
-                        _logger.LogInformation("[Voice] Try-it: Recognize() returned null (timed out / no speech)");
-                        return (false, null, null, (string?)null);
+                        lock (_engineLock)
+                        {
+                            RestoreLiveGrammar(engine, wasListening);
+                        }
                     }
-                    _logger.LogInformation("[Voice] Try-it: Recognize() returned Text=\"{Text}\" Confidence={Confidence} Grammar={Grammar}",
-                        result.Text, result.Confidence, result.Grammar?.Name);
-
-                    // A small forced-choice grammar (just this row's phrases) has
-                    // nowhere else to put ambient noise or an unrelated utterance
-                    // -- SAPI still has to pick its closest-matching choice, so it
-                    // very often returns a non-null result even for silence or a
-                    // completely different phrase. Gate on the same MinConfidence
-                    // threshold the live recogniser uses, or every Try It would
-                    // report "heard" regardless of what was actually said.
-                    bool matched = result.Confidence >= MinConfidence;
-                    return (matched, result.Text, result.Confidence, (string?)null);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "[Voice] Try-it: recognition failed");
-                    return (false, null, null, ex.Message);
                 }
                 finally
                 {
-                    lock (_engineLock)
-                    {
-                        RestoreLiveGrammar(engine, wasListening);
-                    }
+                    _tryPhraseGate.Release();
                 }
             }
             finally
             {
-                _tryPhraseGate.Release();
+                if (Interlocked.Decrement(ref _triesPending) == 0) _tryCancelled = false;
             }
+        }
+
+        /// <summary>The engine's copy of what it heard, as a WAV file, or null.</summary>
+        private static byte[]? ToWav(RecognizedAudio? audio)
+        {
+            if (audio == null) return null;
+            try
+            {
+                using var ms = new MemoryStream();
+                audio.WriteToWaveStream(ms);
+                return ms.ToArray();
+            }
+            catch { return null; }
         }
 
         /// <summary>Must be called with _engineLock held.</summary>

@@ -561,6 +561,15 @@ namespace Yaesu_Web_Control.Services.Audio
         {
             lock (_deviceLock)
             {
+                // Two capture holders starting together (the RTTY reader and
+                // the tuner, 3 ms apart) both pass AcquireCaptureAsync's
+                // _devicesOpen check before either open finishes. Without this
+                // the second opened a second stream on the same device and
+                // orphaned the first: the RTTY tuner then got no samples at
+                // all until YWC was restarted (Bruce VK2RT, 2026-12-01).
+                if (captureOnly && _devicesOpen)
+                    return null;
+
                 try
                 {
                     AudioDeviceEnumerator.EnsureInitialized();

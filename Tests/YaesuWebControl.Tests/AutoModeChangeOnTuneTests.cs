@@ -77,12 +77,16 @@ namespace YaesuWebControl.Tests
         [Fact]
         public void AutoModeForHzIsTheOnlyPlaceTheFlagIsRead()
         {
-            string js = File.ReadAllText(LocateRepoPath("wwwroot/js/ui/band-plan.js"));
+            string js = File.ReadAllText(LocateRepoPath("core/js/ui/band-plan.js"));
 
             // Off must mean "no opinion", which is what out-of-band already
             // returns, so every existing caller handles it with no change.
             Assert.Matches(
-                @"export function autoModeForHz\s*\(\s*hz\s*\)\s*\{[^}]*ywcAutoModeChangeOnTune\s*===\s*false[^}]*return null;",
+                @"export function autoModeForHz\s*\(\s*hz\s*\)\s*\{[^}]*if\s*\(autoModeChangeOff\(\)\)\s*return null;",
+                js);
+            // The helper (shared with IWC) compares YWC's flag against false.
+            Assert.Matches(
+                @"function autoModeChangeOff\s*\(\s*\)\s*\{[^}]*ywcAutoModeChangeOnTune\s*===\s*false[^}]*\}",
                 js);
 
             // Absent (other pages, unit tests) must not read as off.

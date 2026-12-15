@@ -36,6 +36,7 @@
         import { MeterPanel }           from "/js/flexui/app/guages/meter-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FTdx101Meters }        from "/js/orchestrators/FTdx101Meters.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { shown } from "/js/sdr/spectrum-subscribe.js";
         import { SpectrumPanel }        from "/js/flexui/app/sdr/spectrum-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { axisOffsetHz }         from "/js/sdr/if-out-offset.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { FilterScopePanel }    from "/js/flexui/app/ui/filter-scope-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
@@ -45,6 +46,7 @@
         import { initFreqKeyboard }     from "/js/flexui/app/ui/freq-keyboard.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initMemoriesPanel }   from "/js/flexui/app/ui/memories.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import "/js/apps/logger-apps.js?v=@Yaesu_Web_Control.AppVersion.Current";
         // Side-effect import: publishes window.radioFeatureSetup, which the
         // shared CW panel calls if the host app provides it. Loaded before
         // the panels that offer it so the global is there when they render.
@@ -563,6 +565,8 @@
             window.dxSpotsPanel = new DxSpotsPanel();
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Yaesu_Web_Control.AppVersion.Current').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'ywc-rotator' })).catch(() => {});
 
             // The CW reader is independent of the SDR and of the cluster: it
             // needs only the audio bridge, which it taps rather than opening a
@@ -783,6 +787,18 @@
                 window.filterScopePanelA?.setState({ cwPitchHz: hz });
                 window.filterScopePanelB?.setState({ cwPitchHz: hz });
             });
+            spectrumPipeline.onDataOffsetHz(hz => {
+                window.filterScopePanelA?.setState({ dataOffsetHz: hz });
+                window.filterScopePanelB?.setState({ dataOffsetHz: hz });
+            });
+            spectrumPipeline.onDataShiftHz(hz => {
+                window.filterScopePanelA?.setState({ dataShiftHz: hz });
+                window.filterScopePanelB?.setState({ dataShiftHz: hz });
+            });
+            spectrumPipeline.onRttyShiftHz(hz => {
+                window.filterScopePanelA?.setState({ rttyShiftHz: hz });
+                window.filterScopePanelB?.setState({ rttyShiftHz: hz });
+            });
             spectrumPipeline.onModeA(mode => {
                 spectrumPanelA?.setMode(mode);
                 modePanelGuards.forEach(g => g.setMode(mode));
@@ -798,10 +814,10 @@
             // RTTY click-to-tune needs the mark and shift frequencies the
             // decoder is listening for, exactly as CW needs the pitch. They
             // live in the radio's extended menu rather than in any polled
-            // state, so read them once, the first time a VFO actually lands in
-            // RTTY — they are menu settings that change about never, and there
-            // is no point spending a CAT read on an operator who never leaves
-            // SSB.
+            // state, so read them each time a VFO lands in RTTY: one CAT read
+            // per mode change, which picks up an operator who has changed
+            // menu 100 in between, and none for one who never leaves SSB. A
+            // read still in flight is not repeated.
             let rttyTonesRequested = false;
             function ensureRttyTones(mode) {
                 if (rttyTonesRequested) return;
@@ -825,8 +841,8 @@
                     .catch(() => {
                         // Leaving the Yaesu defaults in place is a better
                         // outcome than disabling the offset, so swallow this.
-                        rttyTonesRequested = false;
-                    });
+                    })
+                    .finally(() => { rttyTonesRequested = false; });
             }
             ensureRttyTones('@Model.RadioState.ModeA');
             ensureRttyTones('@Model.RadioState.ModeB');
@@ -844,8 +860,8 @@
                     .then(d => {
                         const hz = Number(d?.dataShiftHz);
                         if (!Number.isFinite(hz)) return;
-                        window.filterScopePanelA?.setState({ dataShiftHz: hz });
-                        window.filterScopePanelB?.setState({ dataShiftHz: hz });
+                        window.filterScopePanelA?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
+                        window.filterScopePanelB?.setState({ dataShiftHz: hz, dataOffsetHz: Number(d?.dataOffsetHz) || 0 });
                     })
                     .catch(() => { /* 1500 stays in place */ });
             }
@@ -909,7 +925,7 @@
                 })
                 .catch(() => { /* ignore */ });
 
-            spectrumPipeline.connect();
+            spectrumPipeline.connect(() => ['A', 'B'].filter(v => shown(document.getElementById('spectrumContainer' + v))));
             // Drop the spectrum SignalR connection the instant we navigate away or
             // get frozen into the bfcache. If we don't, the frozen page's socket
             // stays half-open and the server still treats it as a live client; when
@@ -1129,6 +1145,12 @@
                 }));
                 ['A', 'B'].forEach(vfo => addSourceTo(document.querySelector(`.spectrum-title[data-vfo="${vfo}"]`), vfo));
             }).catch(err => console.warn('Refine:', err));
+            import('/js/sdr/sdr-receiver-controls.js').then(({ receiverButton }) => {
+                ['A', 'B'].forEach(vfo => {
+                    const hold = document.querySelector(`.spectrum-hold-btn[data-vfo="${vfo}"]`);
+                    if (hold) hold.parentNode.insertBefore(receiverButton(vfo, 'btn btn-outline-light btn-sm'), hold);
+                });
+            }).catch(err => console.warn('Receiver controls:', err));
 
             // Passband overlay toggle. On by default and persisted per VFO by
             // the panel itself, so the checkbox is initialised FROM the panel
@@ -3074,6 +3096,9 @@
         window.launchLog4om  = launchLog4om;
         window.launchGridtracker = launchGridtracker;
         window.launchFldigi      = launchFldigi;
+        // For the logger items in the Apps menu (/js/apps/logger-apps.js).
+        window.setAppMenuItemStatus = setAppMenuItemStatus;
+        window.flashAppsNotice      = flashAppsNotice;
         window.setMicGain    = setMicGain;
         window.toggleProc    = toggleProc;
         window.setProcLevel  = setProcLevel;

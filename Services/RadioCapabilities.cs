@@ -1,4 +1,4 @@
-namespace Yaesu_Web_Control.Services;
+﻿namespace Yaesu_Web_Control.Services;
 
 // Capability lookup for per-model behaviour differences. Currently used for
 // the dual- vs single-receiver UI decision (RX/TX selectors, S-meter B,
@@ -58,6 +58,8 @@ public static class RadioCapabilities
         // FT-817ND / FT-818ND / FT-857D / FT-897 RX 100 kHz - 56 MHz,
         // 76 - 154 MHz and 420 - 470 MHz (their Operating Manuals, Specifications).
         "FT-817" or "FT-818" or "FT-857" or "FT-897" => (100_000, 470_000_000),
+        // FTDX1200 RX 30 kHz - 56 MHz (Operating Manual, Specifications).
+        "FTDX1200" => (30_000, 56_000_000),
         _ => (30_000, 75_000_000)
     };
 
@@ -78,6 +80,15 @@ public static class RadioCapabilities
     /// </summary>
     public static bool UsesFiveByteCat(string radioModel) =>
         radioModel is "FT-847" or "FT-817" or "FT-818" or "FT-857" or "FT-897";
+
+    /// <summary>
+    /// True when the radio records its voice messages from CAT with LM0n; /
+    /// LM00; (FTdx101, FTdx10, FT-991A, FTDX3000, FTDX1200 with DVS-6,
+    /// FTDX5000). Not the FT-710, whose LM command is laid out differently,
+    /// and not the five-byte CAT radios, which have no LM.
+    /// </summary>
+    public static bool HasCatVoiceRecording(string radioModel) =>
+        radioModel is not "FT-710" && !UsesFiveByteCat(radioModel);
 
     /// <summary>
     /// True when the radio has the 2 m and 70 cm bands, so the band keys swap
@@ -149,7 +160,7 @@ public static class RadioCapabilities
     public static int MaxPowerWatts(string radioModel) => radioModel switch
     {
         "FTdx101MP" or "FTDX5000MP" or "FTDX5000D" => 200,
-        "FTdx101D" or "FTdx10" or "FT-710" or "FTDX3000" or "FT-991A" or "FT-847" or "FT-857" or "FT-897" => 100,
+        "FTdx101D" or "FTdx10" or "FT-710" or "FTDX3000" or "FTDX1200" or "FT-991A" or "FT-847" or "FT-857" or "FT-897" => 100,
         "FT-817" => 5,
         "FT-818" => 6,
         _ => 200
@@ -181,7 +192,8 @@ public static class RadioCapabilities
     /// </summary>
     public static bool HasPaTemperatureMeter(string radioModel) => radioModel switch
     {
-        "FTdx10" or "FT-710" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" => false,
+        // FTDX1200: Hamlib lists no temperature meter for it (FTDX1200_LEVELS).
+        "FTdx10" or "FT-710" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" or "FTDX1200" => false,
         _ when UsesFiveByteCat(radioModel) => false,
         _ => true
     };
@@ -191,7 +203,7 @@ public static class RadioCapabilities
     /// excluded; see <see cref="HasPaTemperatureMeter"/> for why the others
     /// still poll.
     /// </summary>
-    public static bool PollsTemperature(string radioModel) => radioModel is not "FT-991A" && !UsesFiveByteCat(radioModel);
+    public static bool PollsTemperature(string radioModel) => radioModel is not ("FT-991A" or "FTDX1200") && !UsesFiveByteCat(radioModel);
 
     /// <summary>
     /// True when the roofing filter can be chosen over CAT (the RF command).
@@ -208,7 +220,7 @@ public static class RadioCapabilities
     /// is from its CAT manual's command list.
     /// </summary>
     public static bool SplitViaFtOnly(string radioModel) =>
-        radioModel is "FTDX3000" or "FT-991A";
+        radioModel is "FTDX3000" or "FTDX1200" or "FT-991A";
 
     /// <summary>
     /// True when CAT can choose which VFO the receiver listens on. The
@@ -249,6 +261,35 @@ public static class RadioCapabilities
         PaSupplyVolts(radioModel) >= 40 ? (40, 55) : (10, 16);
 
     /// <summary>
+    /// The FTDX3000 and the FTDX1200 share one CAT command set (Hamlib's
+    /// newcat driver takes the same branch for both, and its FTDX1200 width
+    /// tables are "shared with FTDX-3000"): eight-digit FA/FB, the FTDX3000
+    /// CO layout, FR0/FR4 RX selection, FT-only split, no ST, SD in ms and
+    /// the RF set/read code split. Use this wherever the FTDX3000 path is
+    /// really about that command set. Where the radios differ (roofing
+    /// filters, ANT 3, the EX menu numbers, AM-N, the 9 MHz IF output) test
+    /// the model itself.
+    /// </summary>
+    public static bool IsFtdx3000Family(string? radioModel) =>
+        radioModel is "FTDX3000" or "FTDX1200";
+
+    /// <summary>
+    /// False for a mode the radio does not have, so the mode menus can leave
+    /// it out. The FTDX1200 has no AM-N, no DATA-FM-N and no PSK (Hamlib
+    /// FTDX1200_ALL_RX_MODES: AM, CW, CWR, SSB, RTTY, RTTYR, PKTLSB, PKTUSB,
+    /// PKTFM, FM, FMN). Every other model keeps the full list.
+    /// </summary>
+    public static bool HasMode(string? radioModel, string mode) =>
+        !(radioModel == "FTDX1200" && mode is "AM-N" or "DATA-FM-N" or "PSK");
+
+    /// <summary>
+    /// The antenna jacks the AN command can choose. The FTDX1200 has ANT 1
+    /// and ANT 2 only (its CAT manual, and Hamlib refuses ANT 3 for it).
+    /// </summary>
+    public static string[] AntennaPorts(string? radioModel) =>
+        radioModel == "FTDX1200" ? ["1", "2"] : ["1", "2", "3"];
+
+    /// <summary>
     /// True when the radio has more than one antenna jack and YWC should
     /// expose a per-VFO antenna selector. Single-antenna radios get the
     /// selector hidden (Jacek SP3L #34, FTdx10 has one ANT jack — showing
@@ -284,7 +325,7 @@ public static class RadioCapabilities
     public static bool SupportsQmb(string radioModel) => radioModel switch
     {
         "FTdx101MP" or "FTdx101D" or "FTdx10" or "FT-710"
-            or "FTDX3000" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" => true,
+            or "FTDX3000" or "FTDX1200" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" => true,
         _ => false
     };
 
@@ -531,6 +572,7 @@ public static class RadioCapabilities
     public static long DefaultSdrCentreHz(string radioModel, string vfo) => (radioModel, vfo.ToUpperInvariant()) switch
     {
         ("FTdx101MP" or "FTdx101D", "B") => 8_895_000,   // IF OUT (SUB) 8.900 MHz
+        ("FT-991A", _)                   => 69_445_000,  // 69.450 MHz tap (FT991A-PAT / PAT-70M), 5 kHz below as above
         _                                => 9_000_000,   // IF OUT (MAIN) 9.005 MHz, and the pre-split default
     };
 
@@ -549,6 +591,9 @@ public static class RadioCapabilities
     {
         ("FTdx101MP" or "FTdx101D", "B") => 8_900_000,   // IF OUT (SUB), measured 2026-09-11
         ("FTdx101MP" or "FTdx101D", _)   => 9_005_000,   // IF OUT (MAIN), measured 2026-09-11
+        // The stock FT-991A has no IF OUT. This is the 1st-IF tap added by an
+        // aftermarket board (FT991A-PAT / PAT-70M); the owner confirmed 69.450 MHz.
+        ("FT-991A", _)                   => 69_450_000,
         _                                => null,
     };
 }

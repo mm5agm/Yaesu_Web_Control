@@ -110,6 +110,10 @@ namespace Yaesu_Web_Control.Services
                 _logger.LogInformation("SaveSettingsAsync called with: SerialPort={SerialPort}, BaudRate={BaudRate}, WebAddress={WebAddress}, HttpPort={HttpPort}",
                     settings.SerialPort, settings.BaudRate, settings.WebAddress, settings.HttpPort);
 
+                // Any settings file written by this version has an intentional WebAddress,
+                // so startup must not reset it on the next launch.
+                settings.WebAddressMigrated = true;
+
                 var options = new JsonSerializerOptions
                 {
                     WriteIndented = true
@@ -277,6 +281,10 @@ namespace Yaesu_Web_Control.Services
             s.Log4omCommandLine      = AutoQuote(s.Log4omCommandLine);
             s.GridtrackerCommandLine = AutoQuote(s.GridtrackerCommandLine);
             s.FldigiCommandLine      = AutoQuote(s.FldigiCommandLine);
+            s.N1mmCommandLine        = AutoQuote(s.N1mmCommandLine);
+            s.DxlabCommandLine       = AutoQuote(s.DxlabCommandLine);
+            s.HrdLogCommandLine      = AutoQuote(s.HrdLogCommandLine);
+            s.AclogCommandLine       = AutoQuote(s.AclogCommandLine);
         }
 
         private static string AutoQuote(string value)

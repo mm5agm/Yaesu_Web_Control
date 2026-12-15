@@ -379,3 +379,31 @@ export function txMeterFraction(meter, value, range) {
         default: return 0;
     }
 }
+
+// DX spot labels on a spectrum (Rick W2JAZ, 2026-12-11: the Radio page didn't
+// always show a spot's callsign). Newest first, each label goes in the top-most
+// row where it doesn't overlap one already placed. A label with no room is
+// left off rather than drawn over another callsign. posOf gives a spot's place
+// across the pane in percent; widthPx is the pane's width. Returns
+// [{ sp, pos, row }].
+export function layoutSpotLabels(spots, posOf, widthPx, rows = 4) {
+    const width = widthPx > 0 ? widthPx : 1000;
+    const taken = Array.from({ length: Math.max(1, rows) }, () => []);
+    const placed = [];
+    for (const sp of spots ?? []) {
+        const pos = posOf(sp);
+        if (!(pos >= 2 && pos <= 98)) continue;
+        const x = pos / 100 * width, half = (String(sp.call ?? '').length * 12 + 18) / 2;
+        const lo = x - half, hi = x + half;
+        const row = taken.findIndex(r => r.every(([a, b]) => hi <= a || lo >= b));
+        if (row < 0) continue;
+        taken[row].push([lo, hi]);
+        placed.push({ sp, pos, row });
+    }
+    return placed;
+}
+
+// How many rows of spot labels fit a spectrum this many pixels tall: 4 to 8.
+export function spotLabelRows(heightPx) {
+    return heightPx > 0 ? Math.max(4, Math.min(8, Math.floor((heightPx - 40) / 28))) : 4;
+}

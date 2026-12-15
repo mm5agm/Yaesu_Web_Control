@@ -1,6 +1,6 @@
-@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
+﻿@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="dark" data-app="ywc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -22,6 +22,7 @@
     @* flex-widgets last so its overrides (squared corners, layout background)
        win over both Bootstrap and the FlexLayout dark theme. *@
     <link rel="stylesheet" href="~/css/flex-widgets.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/voice-mic.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
 
     @* First script on the page: it has to see every listener the others add,
@@ -50,6 +51,7 @@
             <a asp-area="" asp-page="/Index">Classic Home</a>
             <a asp-area="" asp-page="/FlexUi" aria-current="page"><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i> Experimental UI</a>
             <a asp-area="" asp-page="/RadioPanel"><i class="bi bi-broadcast" aria-hidden="true"></i> Radio</a>
+            <a asp-area="" asp-page="/Ft8Tiles"><i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> FT8 Tiles</a>
             <a asp-area="" asp-page="/AudioWaterfall">Audio Waterfall</a>
             <a asp-area="" asp-page="/CwPaddle">CW Paddle</a>
             <a asp-area="" asp-page="/Settings">Settings</a>
@@ -70,6 +72,8 @@
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     @* One connection factory for every /radioHub connection; must precede site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Turns transmit off on the server if this page goes away while keyed. Must precede site.js. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/flexui/site.js" asp-append-version="true"></script>
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>

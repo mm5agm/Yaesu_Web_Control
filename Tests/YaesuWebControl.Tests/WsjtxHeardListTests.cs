@@ -135,4 +135,13 @@ public sealed class WsjtxHeardListTests
         list.Clear();
         Assert.False(list.TryGetLatest("K1ABC", out _, out _));
     }
+
+    // WS sends dial 0 in its Status while its rig control goes through YWC's
+    // rigctld; the radio's VFO A gives the decodes their band instead.
+    [Theory]
+    [InlineData(14_074_000, 7_074_000, 14_074_000)]
+    [InlineData(0, 14_074_000, 14_074_000)]
+    [InlineData(0, 0, 0)]
+    public void DialFor_UsesTheRadioWhenWsjtxSendsZero(long wsjtx, long radio, long expected)
+        => Assert.Equal(expected, WsjtxHeardList.DialFor(wsjtx, radio));
 }

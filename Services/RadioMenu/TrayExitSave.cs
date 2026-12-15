@@ -11,12 +11,24 @@ namespace Yaesu_Web_Control.Services.RadioMenu;
 /// </summary>
 public static class TrayExitSave
 {
-    private static HttpClient NewClient(TimeSpan timeout) => new(new HttpClientHandler
+    /// <summary>
+    /// The web page password's in-process key (#552), set at start-up, so the
+    /// tray's own calls get through even when this PC must sign in.
+    /// </summary>
+    public static string? InternalKey { get; set; }
+
+    private static HttpClient NewClient(TimeSpan timeout)
     {
-        // YWC's own certificate on localhost, which may be self-signed.
-        ServerCertificateCustomValidationCallback = (req, _, _, _) => req.RequestUri?.IsLoopback == true,
-    })
-    { Timeout = timeout };
+        var http = new HttpClient(new HttpClientHandler
+        {
+            // YWC's own certificate on localhost, which may be self-signed.
+            ServerCertificateCustomValidationCallback = (req, _, _, _) => req.RequestUri?.IsLoopback == true,
+        })
+        { Timeout = timeout };
+        if (!string.IsNullOrEmpty(InternalKey))
+            http.DefaultRequestHeaders.Add(RadioWebControl.Core.Services.WebAccess.WebAccessGate.InternalKeyHeader, InternalKey);
+        return http;
+    }
 
     /// <summary>The message to show if YWC should ask to save before closing; null if not.</summary>
     public static string? Check(string rootUrl)

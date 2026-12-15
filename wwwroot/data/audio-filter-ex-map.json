@@ -78,6 +78,17 @@
         "CW":   { "lcutFreq": { "id": "055" }, "lcutSlope": { "id": "056" }, "hcutFreq": { "id": "057" }, "hcutSlope": { "id": "058" } }
       }
     },
+    "FTDX1200": {
+      "exFormat": "flat",
+      "modes": {
+        "SSB":  { "lcutFreq": { "id": "099" }, "lcutSlope": { "id": "100" }, "hcutFreq": { "id": "101" }, "hcutSlope": { "id": "102" } },
+        "AM":   { "lcutFreq": { "id": "050" }, "lcutSlope": { "id": "051" }, "hcutFreq": { "id": "052" }, "hcutSlope": { "id": "053" } },
+        "FM":   { "lcutFreq": { "id": "081" }, "lcutSlope": { "id": "082" }, "hcutFreq": { "id": "083" }, "hcutSlope": { "id": "084" } },
+        "DATA": { "lcutFreq": { "id": "073" }, "lcutSlope": { "id": "074" }, "hcutFreq": { "id": "075" }, "hcutSlope": { "id": "076" } },
+        "RTTY": { "lcutFreq": { "id": "090" }, "lcutSlope": { "id": "091" }, "hcutFreq": { "id": "092" }, "hcutSlope": { "id": "093" } },
+        "CW":   { "lcutFreq": { "id": "057" }, "lcutSlope": { "id": "058" }, "hcutFreq": { "id": "059" }, "hcutSlope": { "id": "060" } }
+      }
+    },
     "FT-991A": {
       "exFormat": "flat",
       "modes": {

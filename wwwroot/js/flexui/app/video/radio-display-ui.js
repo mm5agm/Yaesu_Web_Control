@@ -64,12 +64,23 @@ function postChannel(msg) {
   try { getChannel()?.postMessage(msg); } catch { /* ignore */ }
 }
 
+// Auto start is a server setting (VideoAutoStart), shared by every browser
+// and GUI and set in Settings or the Setup Wizard as well as here. Until the
+// first status answer arrives, fall back to this browser's old flag.
+let serverAutoStart = null;
+
 function isAutoStart() {
+  if (serverAutoStart !== null) return serverAutoStart;
   return localStorage.getItem(AUTO_START_KEY) === '1';
 }
 
 function setAutoStart(on) {
-  localStorage.setItem(AUTO_START_KEY, on ? '1' : '0');
+  serverAutoStart = !!on;
+  fetch('/api/video/auto-start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ on: !!on })
+  }).catch(() => { /* next status poll shows the saved value */ });
 }
 
 function parseRates(raw) {
@@ -220,7 +231,7 @@ function syncDisconnectedControls() {
   if (autoEl) autoEl.disabled = held;
   if (devSel) {
     devSel.title = held
-      ? 'Device disconnected — refresh the list, confirm the intended camera, then Start. Select a different device to switch intentionally.'
+      ? 'Device disconnected — check the capture dongle is plugged in, then Start. The device is chosen in Settings, Radio Display.'
       : '';
   }
 }
@@ -299,7 +310,7 @@ function startStream() {
   if (panel.isHiddenByUser()) return;
   if (!currentDeviceKey) {
     stopStream();
-    panel.setStatus('idle', 'select a device');
+    panel.setStatus('idle', 'choose the device in Settings');
     syncStreamButton();
     return;
   }
@@ -349,7 +360,7 @@ function requestStop() {
   wantStream = false;
   stopStream();
   if (panel && enabled) {
-    panel.setStatus('idle', currentDeviceKey ? 'stopped' : 'select a device');
+    panel.setStatus('idle', currentDeviceKey ? 'stopped' : 'choose the device in Settings');
   }
   syncStreamButton();
 }
@@ -492,7 +503,7 @@ async function setDeviceKey(key) {
     if (wantStream && currentDeviceKey && !panel.isHiddenByUser()) {
       setTimeout(() => requestStart(), 600);
     } else if (!currentDeviceKey) {
-      panel.setStatus('idle', 'select a device');
+      panel.setStatus('idle', 'choose the device in Settings');
     } else {
       panel.setStatus('idle');
     }
@@ -574,6 +585,10 @@ async function pollStatus(options = {}) {
     const data = await res.json();
     enabled = !!data.enabled;
     currentDeviceKey = data.deviceKey || '';
+    if (typeof data.autoStart === 'boolean' && serverAutoStart !== data.autoStart) {
+      serverAutoStart = data.autoStart;
+      syncAutoStartCheckbox();
+    }
     currentJpegQuality = normalizeQuality(data.jpegQuality);
     applyDeviceFpsCap(data.rates, data.targetFps);
     applyDeviceSizes(data.sizes, data.captureSize ?? '');
@@ -601,7 +616,7 @@ async function pollStatus(options = {}) {
 
     if (!currentDeviceKey) {
       clearDisconnectedHold();
-      panel.setStatus('idle', 'select a device');
+      panel.setStatus('idle', 'choose the device in Settings');
       lastServerStatus = 'idle';
       stopStream();
       return;
@@ -701,8 +716,16 @@ function ensureRadioDisplayTooltips() {
 
 function onPopoutReady() {
   if (uiMode !== 'index') return;
+  // The pop-out has the picture now. Experimental panels can't hide (their
+  // dock tab owns visibility), so drop wantStream too, or the next status
+  // poll would reattach here. Reattach / Start brings it back.
+  wantStream = false;
   stopStream();
   panel?.hide();
+  const ph = document.getElementById('radioDisplayPlaceholder');
+  if (ph) {
+    ph.innerHTML = '<span>Showing in its own window. Click <i class="bi bi-play-fill" aria-hidden="true"></i> to show it here.</span>';
+  }
 }
 
 function bindChannel() {
@@ -1339,10 +1362,10 @@ export async function initRadioDisplayUi(mode = 'index') {
 
   const streamHint = uiMode === 'popout'
     && new URLSearchParams(window.location.search).get('stream') === '1';
-  const autoWanted = isAutoStart() || streamHint;
-
   // Probe status before attaching MJPEG so server halt blocks Auto/reload reopen.
+  // It also brings the saved auto start setting.
   await pollStatus({ attachStream: false });
+  const autoWanted = isAutoStart() || streamHint;
   syncDisconnectedControls();
   wantStream = !holdDisconnected && autoWanted;
 

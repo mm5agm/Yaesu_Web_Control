@@ -17,7 +17,6 @@ YaesuCatNew/
 Workers/
 Grammars/
 *.md
-!USER_MANUAL.md
 agent-transcripts/
 data/
 docker-compose*.yml

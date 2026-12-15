@@ -20,6 +20,7 @@ public sealed class SdrCentreFrequencyMigrationTests
     [InlineData("FTDX3000",  "A", 9_000_000)]
     [InlineData("FTDX3000",  "B", 9_000_000)]
     [InlineData("FTdx10",    "B", 9_000_000)]
+    [InlineData("FT-991A",   "A", 69_445_000)]
     public void DefaultSdrCentreHz_FollowsTheRadiosIfOut(string model, string vfo, long expected)
         => Assert.Equal(expected, RadioCapabilities.DefaultSdrCentreHz(model, vfo));
 

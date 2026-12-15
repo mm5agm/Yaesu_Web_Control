@@ -1,14 +1,10 @@
-@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
-@inject Yaesu_Web_Control.Services.ISettingsService LayoutSettings
+﻿@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
 @{
-    // FT8 Tiles (#332) is opt-in: its menu item shows only when turned on.
-    bool layoutFt8Tiles = false;
-    try { layoutFt8Tiles = LayoutSettings.GetCachedSettings().Ft8TilesEnabled; } catch { }
     // A page in a window of its own (Settings) has no menu bar.
     bool layoutPopout = ViewData["Popout"] as bool? == true;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="ywc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -84,7 +80,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex align-items-center">
-                    <ul class="navbar-nav">
+                    <ul class="navbar-nav flex-wrap">
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/Index">
                                 <i class="bi bi-house-door-fill" aria-hidden="true"></i> Home
@@ -106,6 +102,11 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Ft8Tiles" title="FT8 Tiles - big one-click tiles to call stations from WSJT-Z">
+                                <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> FT8 Tiles
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/AudioWaterfall" title="Audio Waterfall - the radio's USB audio with mode guesses; click a signal to tune to it">
                                 <i class="bi bi-water" aria-hidden="true"></i> Audio Waterfall
                             </a>
@@ -116,18 +117,25 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Recorder" target="ywc-recorder" title="QSO Recorder - record what the radio receives to .wav files on this computer; opens in a new window">
+                                <i class="bi bi-record-circle" aria-hidden="true"></i> Recorder
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Rotator" target="ywc-rotator" title="Rotator - beam heading, Turn and Stop for a GS-232 rotator controller; opens in a new window">
+                                <i class="bi bi-compass" aria-hidden="true"></i> Rotator
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/CwPaddle" title="CW Paddle - key the radio from a paddle on a MIDI adapter">
                                 <i class="bi bi-soundwave" aria-hidden="true"></i> CW Paddle
                             </a>
                         </li>
-                        @if (layoutFt8Tiles)
-                        {
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Ft8Tiles" title="FT8 Tiles - big one-click tiles to call stations from WSJT-Z">
-                                <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> FT8 Tiles
+                            <a class="nav-link text-dark" asp-area="" asp-page="/VoiceKeyer" target="ywc-voice-keyer" title="Voice Keyer - voice messages at a click, kept on this computer or in the radio; opens in a new window">
+                                <i class="bi bi-megaphone" aria-hidden="true"></i> Voice Keyer
                             </a>
                         </li>
-                        }
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/Settings" data-settings-window title="Settings - opens in a window of its own">
                                 <i class="bi bi-gear-fill" aria-hidden="true"></i> Settings
@@ -182,6 +190,8 @@
     @* Every /radioHub connection is built here, so that one retry policy
        and one set of timeouts govern the lot. Must precede site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Turns transmit off on the server if this page goes away while keyed. Must precede site.js. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
     <script>
         // Settings opens in a window of its own, like Settings... in WSJT-X.
@@ -212,8 +222,10 @@
     <!-- Update banner — shared with IWC; lives in core/js/update/ and is copied
          into wwwroot by the shared-core-js copy target. Independent of site.js. -->
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
-    <!-- Asks to save the radio menu when there is none, it is a month old, or a level changed. -->
-    <script src="~/js/ui/radio-menu-reminder.js" asp-append-version="true"></script>
+    <!-- Asks to save the radio menu when there is none, it is a month old, or a level changed.
+         Shared with IWC, from core/js/ui/. -->
+    <script src="~/js/ui/radio-menu-reminder.js" asp-append-version="true"
+            data-saving-text="Saving: reading the menu, then the front panel settings in each mode (about 15 seconds). Please do not transmit from another program meanwhile."></script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
     <!-- Puts the clicked movable dialog in front of the others. Shared with IWC,
          from core/js/dialogs/. -->
@@ -244,6 +256,7 @@
     </script>
     <script src="~/js/ui/voice-control.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/voice-mic.css" asp-append-version="true" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

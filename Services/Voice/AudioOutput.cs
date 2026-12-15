@@ -76,7 +76,14 @@ namespace Yaesu_Web_Control.Services.Voice
         // longer equals the enumerated one and an exact match fails. Trimming the
         // trailing whitespace on both the listed and the compared name makes the
         // key stable regardless of where the space was lost.
-        private static string Normalize(string name) => name.TrimEnd();
+        // A name cut at 31 chars can also lose its closing bracket, e.g.
+        // "Microphone (UGREEN Camera Audio": put it back so the name reads
+        // properly. A saved name gets the same treatment, so it still matches.
+        public static string Normalize(string? name)
+        {
+            var n = (name ?? "").TrimEnd();
+            return n.Count(c => c == '(') > n.Count(c => c == ')') ? n + ")" : n;
+        }
 
         /// <summary>
         /// Resolve a saved device <em>name</em> to its current WaveOut index.

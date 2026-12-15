@@ -23,6 +23,9 @@
 const IF_OUT_HZ = {
     'FTdx101MP': { A: 9_005_000, B: 8_900_000 },   // operating manual p.17
     'FTdx101D':  { A: 9_005_000, B: 8_900_000 },
+    // FT-991A: no IF OUT in stock form; this is the 1st-IF tap of an aftermarket
+    // board (FT991A-PAT / PAT-70M), owner-confirmed. Single receiver.
+    'FT-991A':   { A: 69_450_000 },
 };
 
 // Measured again on 2026-09-24 (discussion #172), with the receiver's own
@@ -50,7 +53,75 @@ const SSB_CARRIER_POINT_HZ_101 = 1500;
 const RTTY_CENTRE_HZ_101       = -85;
 const CW_MAX_SLIDE_WIDTH_HZ_101 = 3000;
 
+// FT-991A, measured by the owner on the 69.450 MHz tap as raw IF frequencies
+// (not flipped): a signal at the dial frequency appears at IF OUT +1500 Hz in USB
+// and -1500 Hz in LSB, the same signs as the FTdx101 rows above. DATA-U/L are 0 in
+// PSK and in OTHERS while menu 064 OTHER DISP is 0, whatever 063 PSK TONE and 065
+// OTHER SHIFT say; in OTHERS 064 moves them 1:1, + in DATA-U and - in DATA-L; the
+// page reads that value (0 in PSK) from GET /api/cat/datashift as dataOffsetHz.
+// CW is 0 whatever menu 059 says, and about
+// -(shift / 2) in RTTY-L/U, -85 Hz at the default 170 Hz shift (read on the
+// spectrum; the shift is the radio's RTTY SHIFT FREQ, menu 100).
+// AM and FM are 0. Must match YaesuIfOutOffset.SsbCarrierPointHz991,
+// RttyOffset991 and Default991A. These are the values at IF SHIFT 0: the radio's
+// IF SHIFT moves SSB, CW, DATA and RTTY 1:1 in the sideband's direction (slide991A adds it).
+const SSB_CARRIER_POINT_HZ_991 = 1500;
+// The radio's default RTTY SHIFT FREQ, used until the page has asked the radio.
+// Must match YaesuIfOutOffset.RttyShiftDefaultHz991.
+const RTTY_SHIFT_DEFAULT_HZ_991 = 170;
+// RTTY-L/U dial offset: -(shift / 2). Must match YaesuIfOutOffset.RttyOffset991.
+export const rttyOffset991 = shiftHz => -Math.trunc((Number(shiftHz) > 0 ? Number(shiftHz) : RTTY_SHIFT_DEFAULT_HZ_991) / 2);
+// An FT-991A SDR more than this far from the 69.450 MHz tap is not on it (the
+// stock radio has no IF OUT): no IF correction then. Must match
+// YaesuIfOutOffset.IfTapWindowHz991.
+const IF_TAP_WINDOW_HZ_991     = 1000000;
+
+// Settings > FT-991A IF OUT offset by mode, as GET /api/sdr/if-mode-offsets
+// returns it. Keys: lsb usb dataL dataU rttyL rttyU cwL cwU am fm; null = default.
+const OFFSET_KEY_991 = {
+    'LSB': 'lsb', 'USB': 'usb', 'DATA-L': 'dataL', 'DATA-U': 'dataU',
+    'RTTY-L': 'rttyL', 'RTTY-U': 'rttyU', 'CW-L': 'cwL', 'CW-U': 'cwU',
+};
+
+/** The FT-991A dial offset from IF OUT for a mode: the operator's override, else the default. */
+export function slide991A(mode, overrides = null, ifShiftHz = 0, rttyShiftHz = RTTY_SHIFT_DEFAULT_HZ_991, dataOffsetHz = 0) {
+    const m = (mode || '').toUpperCase();
+    const key = OFFSET_KEY_991[m] ?? (m.startsWith('AM') ? 'am' : (m.startsWith('FM') || m === 'DATA-FM') ? 'fm' : null);
+    const ov = key ? overrides?.[key] : null;
+    let base = 0;
+    if (Number.isFinite(ov)) base = ov;
+    else if (m === 'LSB') base = -SSB_CARRIER_POINT_HZ_991;
+    else if (m === 'USB') base = SSB_CARRIER_POINT_HZ_991;
+    else if (m === 'RTTY-L' || m === 'RTTY-U') base = rttyOffset991(rttyShiftHz);
+    else if (m === 'DATA-U' || m === 'DATA-L') {
+        const d = Number(dataOffsetHz);
+        base = Number.isFinite(d) ? (m === 'DATA-U' ? d : -d) : 0;
+    }
+    // IF SHIFT moves the dial 1:1 in the sideband's direction in SSB, CW, DATA and RTTY; AM and FM ignore it.
+    const shift = Number.isFinite(Number(ifShiftHz)) ? Number(ifShiftHz) : 0;
+    return IF_SHIFT_MODES_991.has(m) ? base + (LOWER_SIDEBAND.has(m) ? -1 : 1) * shift : base;
+}
+
+// Settings > FT-991A IF OUT offsets for the pages whose filter state does not carry
+// them (the home page and the Experimental UI read it from the filter scope panel):
+// fetched once, the first time an FT-991A slide is asked for. A caller that passes
+// its own offsets (the Radio-style page, the spectrum feed) wins.
+let pageIfModeOffsets = null;
+let pageIfModeOffsetsAsked = false;
+function ifModeOffsets991A(given) {
+    if (given) return given;
+    if (!pageIfModeOffsetsAsked && typeof fetch === 'function') {
+        pageIfModeOffsetsAsked = true;
+        fetch('/api/sdr/if-mode-offsets')
+            .then(x => (x.ok ? x.json() : null))
+            .then(d => { if (d && typeof d === 'object') pageIfModeOffsets = d; })
+            .catch(() => { /* the built-in defaults stand */ });
+    }
+    return pageIfModeOffsets;
+}
+
 const LOWER_SIDEBAND = new Set(['LSB', 'DATA-L', 'CW-L', 'RTTY-L']);
+const IF_SHIFT_MODES_991 = new Set(['LSB', 'USB', 'DATA-L', 'DATA-U', 'CW-L', 'CW-U', 'RTTY-L', 'RTTY-U']);
 
 /**
  * The radio's IF OUT frequency feeding this VFO's SDR, or null when the
@@ -73,11 +144,12 @@ export function ifOutHz(model, vfo) {
  * FM / DATA-FM / PSK: shift only - unmeasured in those modes.
  *
  * @param {string} model
- * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number}} f
+ * @param {{mode?: string, ifWidthHz?: number, ifShiftHz?: number, cwPitchHz?: number, dataShiftHz?: number, ifModeOffsets?: object, rttyShiftHz?: number, dataOffsetHz?: number}} f
  * @returns {number}
  */
 export function loSlideHz(model, f) {
     if (!IF_OUT_HZ[model] || !f) return 0;
+    if (model === 'FT-991A') return slide991A(f.mode, ifModeOffsets991A(f.ifModeOffsets), f.ifShiftHz, f.rttyShiftHz, f.dataOffsetHz);
     const mode  = (f.mode || '').toUpperCase();
     const width = Number(f.ifWidthHz);
     const shift = Number.isFinite(Number(f.ifShiftHz)) ? Number(f.ifShiftHz) : 0;
@@ -115,6 +187,7 @@ export function loSlideHz(model, f) {
  */
 export function viewOffsetHz(model, filter) {
     const mode = (filter?.mode || '').toUpperCase();
+    if (model === 'FT-991A') return 0;   // no held filter centre measured: view the dial
     return mode === 'DATA-L' || mode === 'DATA-U' ? loSlideHz(model, filter) : 0;
 }
 
@@ -135,5 +208,6 @@ export function axisOffsetHz(model, vfo, sdrCentreHz, filter) {
     if (ifOut == null) return null;
     const centre = Number(sdrCentreHz);
     if (!(centre > 0)) return null;
+    if (model === 'FT-991A' && Math.abs(centre - ifOut) > IF_TAP_WINDOW_HZ_991) return null;
     return (ifOut - centre) + loSlideHz(model, filter);
 }

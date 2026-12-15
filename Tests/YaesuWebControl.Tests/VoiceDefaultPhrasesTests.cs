@@ -17,6 +17,36 @@ namespace YaesuWebControl.Tests;
 /// </summary>
 public class VoiceDefaultPhrasesTests
 {
+    // "oh" was taken out of the decimal digits in pack v11: the recogniser took
+    // "two" for "oh" and set a 0. New installs don't get it, and the v11 upgrade
+    // takes it out of older packs unless it is their only word for 0.
+    [Fact]
+    public void Decimal_digits_have_no_oh()
+    {
+        var src = File.ReadAllText(Locate("Services/Voice/VoicePhraseStore.cs"));
+        var frac = Regex.Match(src, @"FracDigits\s*=\s*\[([^\]]*)\]");
+        Assert.True(frac.Success, "FracDigits not found in BuildDefaults");
+        Assert.Contains("\"zero\"", frac.Groups[1].Value);
+        Assert.DoesNotContain("\"oh\"", frac.Groups[1].Value);
+        Assert.Contains("if (config.Version < 11)", src);
+        Assert.Contains("MigrateToV11(config);", src);
+    }
+
+    // "mega hertz" was taken out in pack v12: it is the same sound as
+    // "megahertz", so Voice Setup showed two tiles for one word.
+    [Fact]
+    public void Megahertz_is_said_one_way()
+    {
+        var src = File.ReadAllText(Locate("Services/Voice/VoicePhraseStore.cs"));
+        var mhz = Regex.Match(src, @"Megahertz\s*=\s*\[([^\]]*)\]");
+        Assert.True(mhz.Success, "Megahertz not found in BuildDefaults");
+        Assert.Contains("\"megahertz\"", mhz.Groups[1].Value);
+        Assert.DoesNotContain("\"mega hertz\"", mhz.Groups[1].Value);
+        Assert.Contains("Version = 14,", src);
+        Assert.Contains("if (config.Version < 12)", src);
+        Assert.Contains("MigrateToV12(config);", src);
+    }
+
     // (scope, phrase): scope is "" for phrases said on their own, or the
     // command name ("SetAttenuator") for its value words.
     private static List<(string Scope, string Phrase)> DefaultPhrases()

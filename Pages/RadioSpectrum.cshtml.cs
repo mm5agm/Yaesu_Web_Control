@@ -10,6 +10,9 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class RadioSpectrumModel : IndexModel
     {
+        // A pop-out window, not a view: not remembered for start-up.
+        protected override string? ViewKey => null;
+
         public bool IsDual => RadioCapabilities.IsDualReceiver(RadioModel);
         /// <summary>The radio's top frequency, so the dial stepper can tune above 75 MHz on the FT-991A.</summary>
         public long MaxHz => RadioCapabilities.FrequencyRangeHz(RadioModel).MaxHz;

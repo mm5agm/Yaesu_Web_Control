@@ -117,7 +117,9 @@ function Get-Synced([string]$upstream) {
     }
     $m = Get-Marker
     $pushed = if ($m) { $m[1] } else { $null }
-    $known = @($pulled, $pushed) | Where-Object { $_ -and (Test-Ancestor $_ $upstream) }
+    # @() keeps it a list: with one match PowerShell would hand back the bare
+    # string, and $known[0] would be its first character.
+    $known = @(@($pulled, $pushed) | Where-Object { $_ -and (Test-Ancestor $_ $upstream) })
     if (-not $known) { return $null }
     $best = $known[0]
     foreach ($k in $known) { if (Test-Ancestor $best $k) { $best = $k } }

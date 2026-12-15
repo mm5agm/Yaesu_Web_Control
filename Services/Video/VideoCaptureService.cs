@@ -1094,6 +1094,7 @@ namespace Yaesu_Web_Control.Services.Video
             var fpsCollapseStreak = 0;
             var loggedFormat = false;
             var deliveredFrame = false;
+            var slowReads = new VideoSlowReadWatch(SlowReadMs, SlowReadGiveUp);
             var tiled = new VideoTiledFrameDetector();
             using var resizedScratch = new Mat();
 
@@ -1216,13 +1217,16 @@ namespace Yaesu_Web_Control.Services.Video
                         via);
                 }
 
-                if (tick.ElapsedMilliseconds >= SlowReadMs)
+                // Slow JPEG reads: stall after unplug — disconnect, release,
+                // halt. The first read is the device starting up and is not
+                // counted, and one late frame is not an unplug (see
+                // VideoSlowReadWatch).
+                if (slowReads.Observe(tick.ElapsedMilliseconds))
                 {
-                    // Slow JPEG read: stall after unplug — disconnect, release, halt.
                     MarkDisconnected("Capture device stalled (no timely frames).");
                     _logger.LogWarning(
-                        "Radio Display: {Via} JPEG read took {Ms} ms — treating as unplug",
-                        via, tick.ElapsedMilliseconds);
+                        "Radio Display: {Via} JPEG read took {Ms} ms for {N} frames — treating as unplug",
+                        via, tick.ElapsedMilliseconds, slowReads.Streak);
                     break;
                 }
 

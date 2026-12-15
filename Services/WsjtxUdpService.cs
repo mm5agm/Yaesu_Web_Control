@@ -35,12 +35,22 @@ namespace Yaesu_Web_Control.Services
         // Where WSJT-X/WSJT-Z sends from. Requests (Reply, HaltTx, Configure)
         // go back to this endpoint, which is the socket it listens on.
         private IPEndPoint? _wsjtxEndPoint;
+
+        // Only packets from this PC count unless "WSJT-X runs on another PC" is
+        // ticked (review 2026-12-10 item 3). Read at start, like the port.
+        private readonly WsjtxSenderCheck _senderCheck = new(HostRuntime.IsContainer);
+        private bool _wsjtxOnAnotherPc;
+        private readonly HashSet<IPAddress> _refusedSenders = new();
         private UdpClient? _udpClient;
 
         // After the big-tile page changes band, WSJT-X keeps broadcasting the old
         // dial frequency until it next polls the radio. Without this pause the
         // Status handler below would put the radio straight back on the old band.
         private DateTime _dialSyncPausedUntil = DateTime.MinValue;
+
+        // Copies WSJT-X's dial to the radio only when WSJT-X moved, not when
+        // it is still reporting where the radio was. See WsjtxDialFollower.
+        private readonly Wsjtx.WsjtxDialFollower _dialFollower = new();
 
         /// <summary>Stations the big-tile page can call (issue #332).</summary>
         public WsjtxCallList CallList { get; } = new();
@@ -97,6 +107,7 @@ namespace Yaesu_Web_Control.Services
         public string TxMessage { get { lock (_lock) return _txMessage; } }
 
         // The last QSO WSJT-X logged, for the big-tile page's "Logged" banner.
+        private readonly Wsjtx.WsjtxLoggedQsoFeed? _loggedQsoFeed;
         private WsjtxQsoLogged? _lastLogged;
         private DateTime _lastLoggedUtc;
         public (WsjtxQsoLogged Qso, DateTime ReceivedUtc)? LastLogged
@@ -275,13 +286,21 @@ namespace Yaesu_Web_Control.Services
             RadioStateService radioStateService,
             ILogger<WsjtxUdpService> logger,
             ISettingsService settingsService,
-            FrequencyRejectionNotifier rejectionNotifier)
+            FrequencyRejectionNotifier rejectionNotifier,
+            Wsjtx.WsjtxLoggedQsoFeed? loggedQsoFeed = null)
         {
+            _loggedQsoFeed = loggedQsoFeed;
             _catClient = catClient;
             _radioStateService = radioStateService;
             _logger = logger;
             _settingsService = settingsService;
             _rejectionNotifier = rejectionNotifier;
+            _dialFollower.NoteRadioFrequency(_radioStateService.FrequencyA, DateTime.UtcNow);
+            _radioStateService.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(RadioStateService.FrequencyA))
+                    _dialFollower.NoteRadioFrequency(_radioStateService.FrequencyA, DateTime.UtcNow);
+            };
             _logger.LogInformation("WsjtxUdpService constructor called. Service is being constructed.");
         }
 
@@ -299,6 +318,7 @@ namespace Yaesu_Web_Control.Services
                     return;
                 }
                 _logger.LogInformation("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
+                _wsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
                 udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
                 lock (_lock) _udpClient = udpClient;
                 _logger.LogInformation("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
@@ -341,9 +361,14 @@ namespace Yaesu_Web_Control.Services
             var udp = new UdpClient();
             udp.ExclusiveAddressUse = false;
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            udp.Client.Bind(new IPEndPoint(IPAddress.Any, udpPort));
+            var bindTo = WsjtxSenderCheck.BindAddress(udpAddress, _wsjtxOnAnotherPc, HostRuntime.IsContainer);
+            udp.Client.Bind(new IPEndPoint(bindTo, udpPort));
 
-            _logger.LogInformation("UDP socket bound to port {Port} on all interfaces", udpPort);
+            if (IPAddress.IsLoopback(bindTo))
+                _logger.LogInformation("UDP socket bound to port {Port} on this PC only (127.0.0.1)", udpPort);
+            else
+                _logger.LogInformation("UDP socket bound to port {Port} on all interfaces; {Who}", udpPort,
+                    _wsjtxOnAnotherPc ? "packets from other PCs accepted (WSJT-X runs on another PC)" : "only packets from this PC are used");
 
             // If multicast address, join group on default interface and also on loopback.
             // WSJT-X may be configured with "Outgoing Interfaces: loopback_0", in which case
@@ -382,6 +407,15 @@ namespace Yaesu_Web_Control.Services
 
         private async Task ProcessMessageAsync(byte[] data, IPEndPoint sender, CancellationToken ct)
         {
+            if (!_senderCheck.IsAllowed(sender.Address, _wsjtxOnAnotherPc))
+            {
+                bool first;
+                lock (_lock) first = _refusedSenders.Add(sender.Address);
+                if (first)
+                    _logger.LogWarning("[WSJT-X UDP] Ignoring packets from {Sender}: not this PC. If WSJT-X runs on another PC, tick \"WSJT-X runs on another PC\" in Application Setup and restart YWC.", sender.Address);
+                return;
+            }
+
             if (!WsjtxProtocol.TryReadHeader(data, out var header))
             {
                 // Log first 16 bytes of the packet for debugging
@@ -413,12 +447,17 @@ namespace Yaesu_Web_Control.Services
                     {
                         CallList.Add(decode, DateTime.UtcNow);
                         RememberDecode(decode, DateTime.UtcNow);
-                        HeardList.Add(decode, DialFrequency, WsjtxMode, DeCall, DateTime.UtcNow);
+                        HeardList.Add(decode, WsjtxHeardList.DialFor(DialFrequency, _radioStateService.FrequencyA), WsjtxMode, DeCall, DateTime.UtcNow);
                     }
                     break;
 
                 case WsjtxProtocol.TypeClear:
                     CallList.Clear();
+                    break;
+
+                case WsjtxProtocol.TypeLoggedAdif:
+                    var adif = WsjtxProtocol.TryParseLoggedAdif(data);
+                    if (adif is not null) _loggedQsoFeed?.Publish(adif);
                     break;
 
                 case WsjtxProtocol.TypeQsoLogged:
@@ -459,7 +498,11 @@ namespace Yaesu_Web_Control.Services
                     _logger.LogDebug("WSJT-X Status: Id={Id}, DialFreq={Freq}, Mode={Mode}, TX={TX}",
                         msg.Id, msg.DialFrequency, msg.Mode, msg.Transmitting);
 
-                    // Sync frequency to radio if meaningfully different (>100 Hz).
+                    // Sync frequency to radio when WSJT-X itself moved (its dial
+                    // changed) and it differs from the radio by more than 100 Hz.
+                    // A dial that only lags behind the radio is never copied:
+                    // that dragged the radio back after every spot click
+                    // (Rick W2JAZ, 2026-12-08). See WsjtxDialFollower.
                     // WSJT-X sends dial frequency changes when:
                     // - Band is changed
                     // - User clicks outside current passband on wide graph
@@ -487,12 +530,14 @@ namespace Yaesu_Web_Control.Services
                         // status about once a second while it sits on the band.
                         await _rejectionNotifier.NotifyAsync(msg.DialFrequency, "WSJT-X");
                     }
-                    else if (msg.DialFrequency > 0 && !syncPaused)
+                    else if (msg.DialFrequency > 0)
                     {
                         var currentFreq = _radioStateService.FrequencyA;
                         var diff = Math.Abs(msg.DialFrequency - currentFreq);
 
-                        if (diff > 100)
+                        // Always ask, so the follower remembers this dial.
+                        var wsjtxMoved = _dialFollower.ShouldMoveRadio(msg.DialFrequency, currentFreq, DateTime.UtcNow);
+                        if (wsjtxMoved && !syncPaused)
                         {
                             _logger.LogInformation("[WSJT-X UDP] Frequency change detected: {OldFreq} Hz → {NewFreq} Hz (diff={Diff} Hz)", 
                                 currentFreq, msg.DialFrequency, diff);

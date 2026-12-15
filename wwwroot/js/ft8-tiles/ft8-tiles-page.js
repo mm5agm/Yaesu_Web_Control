@@ -200,6 +200,8 @@ async function poll() {
     setTimeout(poll, POLL_MS);
 }
 
+let ignoreTilesUntil = 0; // set by Use FT8 Tiles, see wire()
+
 async function callStation(tile) {
     const call = tile.dataset.call;
     if (!call) return;
@@ -216,7 +218,7 @@ async function chooseBand(name) {
     if (await post("/api/wsjtx/band", { band: name })) showMessage(`Changing to ${name}`);
 }
 
-// Turned off in Settings: hide the tiles and say how to turn it on.
+// Not confirmed yet: hide the tiles and ask, once, before any of them can transmit.
 function showOff(off) {
     el("ftOff").hidden = !off;
     document.querySelector(".ft-sub").hidden = off;
@@ -224,7 +226,7 @@ function showOff(off) {
     if (off) {
         el("ftMain").hidden = true;
         el("ftBands").hidden = true;
-        el("ftState").textContent = "FT8 Tiles off";
+        el("ftState").textContent = "FT8 Tiles not started";
         el("ftState").className = "ft-state ft-off";
     } else if (el("ftBands").hidden) {
         el("ftMain").hidden = false;
@@ -246,6 +248,22 @@ function showSort() {
 }
 
 function wire() {
+    el("ftTurnOn").addEventListener("click", async () => {
+        el("ftOffError").textContent = "";
+        if (!await post("/api/wsjtx/tiles-on")) {
+            el("ftOffError").textContent = "That didn't work. Check YWC is running, then click again.";
+            return;
+        }
+        // The tiles appear where this button was: a shaky second click on the
+        // same spot must not land on one that transmits.
+        ignoreTilesUntil = Date.now() + 2500;
+        el("ftOff").hidden = true;
+    });
+    el("ftMain").addEventListener("click", e => {
+        if (Date.now() >= ignoreTilesUntil || e.target.closest("#ftStop")) return;
+        e.stopPropagation();
+        e.preventDefault();
+    }, true);
     for (let i = 1; i <= PER_PAGE; i++) {
         const tile = el(`ftCall${i}`);
         tile.addEventListener("click", () => callStation(tile));

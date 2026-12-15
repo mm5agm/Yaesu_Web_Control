@@ -8,6 +8,7 @@ namespace Yaesu_Web_Control.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [CatRefusalFilter]
     public class CatController : ControllerBase
     {
         private readonly ICatClient _catClient;
@@ -18,6 +19,8 @@ namespace Yaesu_Web_Control.Controllers
         private readonly RadioInitializationService _radioInitService;
         private readonly AudioFilterMapService _audioFilterMap;
         private readonly CatMultiplexerService _multiplexer;
+        // Unkeys web-page TX when its page stops sending keep-alives (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
         private static readonly SemaphoreSlim _requestSemaphore = new(1, 1);
 
         // -- P1=0-Fixed outgoing-command helpers -------------------------------
@@ -45,6 +48,18 @@ namespace Yaesu_Web_Control.Controllers
         private string VfoP1Outgoing(string receiver) =>
             RadioCapabilities.VfoP1(_radioStateService.IsSingleReceiver, receiver);
 
+        // A follow-up set whose refusal must not fail the request (the radio
+        // refuses some, e.g. the FT-991A has no APF in CO).
+        private async Task TrySetAsync(string command, string clientId, CancellationToken cancellationToken = default)
+        {
+            try { await _catClient.SendSetAsync(command, clientId, cancellationToken); }
+            catch (CatRejectedException ex) { _logger.LogInformation("Not applied: the radio refused {Command}", ex.Command); }
+        }
+
+        // The radio answered a set with "?;" (see CatMultiplexerService.SendSetAsync).
+        private IActionResult RadioRefused(CatRejectedException ex) =>
+            StatusCode(502, CatRefusalFilterAttribute.Body(ex));
+
         /// <summary>
         /// Returns true if the per-VFO state write should target *B (vs *A)
         /// for a user-clicked receiver. Delegates to
@@ -60,7 +75,7 @@ namespace Yaesu_Web_Control.Controllers
                 return BadRequest(new { error = "AF Gain value out of range (0-255)" });
             await EnsureConnectedAsync();
             // VfoP1Outgoing("A") = "0" on both single and dual receivers
-            await _catClient.SendCommandAsync($"AG{VfoP1Outgoing("A")}{value:D3};", "WebUI", CancellationToken.None);
+            await _catClient.SendSetAsync($"AG{VfoP1Outgoing("A")}{value:D3};", "WebUI", CancellationToken.None);
             if (VfoIsB("A")) _radioStateService.AfGainB = value;
             else             _radioStateService.AfGainA = value;
             return Ok(new { message = $"AF Gain {value} set for Receiver A" });
@@ -74,7 +89,7 @@ namespace Yaesu_Web_Control.Controllers
             await EnsureConnectedAsync();
             // VfoP1Outgoing("B") = "0" on single-receiver (radio rejects AG1...),
             // "1" on dual-receiver (FTdx101 has independent SUB AF gain).
-            await _catClient.SendCommandAsync($"AG{VfoP1Outgoing("B")}{value:D3};", "WebUI", CancellationToken.None);
+            await _catClient.SendSetAsync($"AG{VfoP1Outgoing("B")}{value:D3};", "WebUI", CancellationToken.None);
             if (VfoIsB("B")) _radioStateService.AfGainB = value;
             else             _radioStateService.AfGainA = value;
             return Ok(new { message = $"AF Gain {value} set for Receiver B" });
@@ -95,7 +110,7 @@ namespace Yaesu_Web_Control.Controllers
                     return BadRequest(new { error = "MIC Gain value out of range (0-100)" });
 
                 string command = $"MG{request.Value:D3};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 // Persist MIC Gain value
                 _logger.LogWarning("[MicGain API] Setting _radioStateService.MicGain to {Value}", request.Value);
@@ -103,6 +118,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("Set MIC Gain to {Value}", request.Value);
                 return Ok(new { message = $"MIC Gain set to {request.Value}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -131,9 +150,13 @@ namespace Yaesu_Web_Control.Controllers
                 // actually accepts. Sending "PR0;"/"PR1;" (without P2) is a
                 // read command, which is why the button used to be a no-op.
                 string command = request.Enabled ? "PR01;" : "PR00;";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
                 _radioStateService.ProcEnabled = request.Enabled;
                 return Ok(new { message = $"PROC {(request.Enabled ? "ON" : "OFF")}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -156,7 +179,7 @@ namespace Yaesu_Web_Control.Controllers
                 await EnsureConnectedAsync();
                 if (request.Value < 0 || request.Value > 100)
                     return BadRequest(new { error = "PROC level out of range (0-100)" });
-                await _catClient.SendCommandAsync($"PL{request.Value:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"PL{request.Value:D3};", "WebUI", CancellationToken.None);
 
                 // Read back to confirm what the radio actually stored.
                 // Response format: "PLnnn;" (nnn = 000-100).
@@ -172,6 +195,10 @@ namespace Yaesu_Web_Control.Controllers
                 if (actualValue != request.Value)
                     _logger.LogWarning("PROC level mismatch: requested {Requested}, radio returned {Actual}", request.Value, actualValue);
                 return Ok(new { message = $"PROC level set to {actualValue}", actual = actualValue });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -198,12 +225,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"AO{request.Value:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"AO{request.Value:D3};", "WebUI", CancellationToken.None);
                 // Read back: the radio is the source of truth.
                 var response = await _catClient.SendCommandAsync("AO;", "WebUI", CancellationToken.None);
                 int actual = AmcCodes.ParseAmcLevel(response ?? "") ?? request.Value;
                 _radioStateService.AmcLevel = actual;
                 return Ok(new { actual });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -278,6 +309,7 @@ namespace Yaesu_Web_Control.Controllers
                     _logger.LogInformation("Turning TX ON...");
                     await _catClient.SendCommandAsync("TX1;", "WebUI", CancellationToken.None);
                     _radioStateService.IsTransmitting = true;
+                    _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.WebPage, DateTimeOffset.UtcNow);
                     _logger.LogInformation("[API] ToggleTransmit completed: transmitting=true");
                     return Ok(new { message = "TX ON", transmitting = true });
                 }
@@ -286,6 +318,7 @@ namespace Yaesu_Web_Control.Controllers
                     _logger.LogInformation("Turning TX OFF...");
                     await _catClient.SendCommandAsync("TX0;", "WebUI", CancellationToken.None);
                     _radioStateService.IsTransmitting = false;
+                    _txWatchdog?.Unkeyed();
                     _logger.LogInformation("[API] ToggleTransmit completed: transmitting=false");
                     return Ok(new { message = "TX OFF", transmitting = false });
                 }
@@ -295,6 +328,18 @@ namespace Yaesu_Web_Control.Controllers
                 _logger.LogError(ex, "Error toggling TX");
                 return StatusCode(500, new { error = "Failed to toggle TX" });
             }
+        }
+
+        /// <summary>
+        /// The page holding web TX on calls this every 2 s (core js/ui/tx-keepalive.js).
+        /// Without it for 8 s the TxWatchdogService sends TX0;. held=false tells the
+        /// page TX is no longer the app's to hold, so it stops calling.
+        /// </summary>
+        [HttpPost("tx/keepalive")]
+        public IActionResult TxKeepAlive()
+        {
+            bool held = _txWatchdog?.KeepAlive(DateTimeOffset.UtcNow) ?? false;
+            return Ok(new { held });
         }
 
         [HttpGet("tx")]
@@ -342,8 +387,10 @@ namespace Yaesu_Web_Control.Controllers
             RadioStatePersistenceService statePersistence,
             RadioInitializationService radioInitService,
             AudioFilterMapService audioFilterMap,
-            CatMultiplexerService multiplexer)
+            CatMultiplexerService multiplexer,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _catClient = catClient;
             _settingsService = settingsService;
             _logger = logger;
@@ -441,7 +488,7 @@ namespace Yaesu_Web_Control.Controllers
         [HttpGet("status/init")]
         public IActionResult GetInitStatus()
         {
-            return Ok(new { status = AppStatus.InitializationStatus });
+            return Ok(new { status = AppStatus.InitializationStatus, message = AppStatus.InitializationMessage });
         }
 
         [HttpPost("frequency/a")]
@@ -459,7 +506,7 @@ namespace Yaesu_Web_Control.Controllers
                     return BadRequest(new { error = "Frequency out of range" });
 
                 var command = $"FA{freq:D9};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 _radioStateService.FrequencyA = freq;
                 _radioStateService.MarkUserFrequencyWrite();  // suppress the FA/FB backstop poll briefly (single-receiver radios)
@@ -467,6 +514,10 @@ namespace Yaesu_Web_Control.Controllers
                 _logger.LogInformation("Set Receiver A frequency to {Freq}", freq);
                 _logger.LogInformation("[API] SetFrequencyA completed: freq={Freq}", freq);
                 return Ok(new { message = $"Frequency {freq} Hz set for Receiver A" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -494,7 +545,7 @@ namespace Yaesu_Web_Control.Controllers
                     return BadRequest(new { error = "Frequency out of range" });
 
                 var command = $"FB{freq:D9};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 _radioStateService.FrequencyB = freq;
                 _radioStateService.MarkUserFrequencyWrite();  // suppress the FA/FB backstop poll briefly (single-receiver radios)
@@ -502,6 +553,10 @@ namespace Yaesu_Web_Control.Controllers
                 _logger.LogInformation("Set Receiver B frequency to {Freq}", freq);
                 _logger.LogInformation("[API] SetFrequencyB completed: freq={Freq}", freq);
                 return Ok(new { message = $"Frequency {freq} Hz set for Receiver B" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -547,7 +602,7 @@ namespace Yaesu_Web_Control.Controllers
                 }
 
                 var command = $"FA{freq:D9};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 var actualFreq = await _catClient.QueryFrequencyAAsync("WebUI", CancellationToken.None);
                 _radioStateService.SetBand("A", request.Band);
@@ -558,25 +613,29 @@ namespace Yaesu_Web_Control.Controllers
                 {
                     if (!string.IsNullOrEmpty(profile.IfWidthCode))
                     {
-                        await _catClient.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, "0", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
+                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "0", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
                         _radioStateService.IfWidthA = profile.IfWidthCode;
                     }
-                    await _catClient.SendCommandAsync(CatCommands.FormatIfShift(settings.RadioModel, "0", profile.IfShiftHz), "WebUI", CancellationToken.None);
+                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "0", profile.IfShiftHz), "WebUI", CancellationToken.None);
                     _radioStateService.IfShiftA = profile.IfShiftHz;
                     if (!string.IsNullOrEmpty(profile.Mode))
                     {
-                        await _catClient.SendCommandAsync(CatCommands.FormatMode(profile.Mode, false), "WebUI", CancellationToken.None);
+                        await TrySetAsync(CatCommands.FormatMode(profile.Mode, false), "WebUI", CancellationToken.None);
                         _radioStateService.ModeA = profile.Mode;
                     }
                     if (!string.IsNullOrEmpty(profile.Antenna))
                     {
-                        await _catClient.SendCommandAsync($"AN0{profile.Antenna};", "WebUI", CancellationToken.None);
+                        await TrySetAsync($"AN0{profile.Antenna};", "WebUI", CancellationToken.None);
                         _radioStateService.AntennaA = profile.Antenna;
                     }
                 }
 
                 _logger.LogInformation("[API] SetBandA completed: band={Band}, freq={Freq}", request.Band, actualFreq);
                 return Ok(new { message = $"Band {request.Band} selected", frequency = actualFreq });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -622,7 +681,7 @@ namespace Yaesu_Web_Control.Controllers
                 }
 
                 var command = $"FB{freq:D9};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 var actualFreq = await _catClient.QueryFrequencyBAsync("WebUI", CancellationToken.None);
                 _radioStateService.SetBand("B", request.Band);
@@ -633,25 +692,29 @@ namespace Yaesu_Web_Control.Controllers
                 {
                     if (!string.IsNullOrEmpty(profile.IfWidthCode))
                     {
-                        await _catClient.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, "1", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
+                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "1", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
                         _radioStateService.IfWidthB = profile.IfWidthCode;
                     }
-                    await _catClient.SendCommandAsync(CatCommands.FormatIfShift(settings.RadioModel, "1", profile.IfShiftHz), "WebUI", CancellationToken.None);
+                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "1", profile.IfShiftHz), "WebUI", CancellationToken.None);
                     _radioStateService.IfShiftB = profile.IfShiftHz;
                     if (!string.IsNullOrEmpty(profile.Mode))
                     {
-                        await _catClient.SendCommandAsync(CatCommands.FormatMode(profile.Mode, true), "WebUI", CancellationToken.None);
+                        await TrySetAsync(CatCommands.FormatMode(profile.Mode, true), "WebUI", CancellationToken.None);
                         _radioStateService.ModeB = profile.Mode;
                     }
                     if (!string.IsNullOrEmpty(profile.Antenna))
                     {
-                        await _catClient.SendCommandAsync($"AN1{profile.Antenna};", "WebUI", CancellationToken.None);
+                        await TrySetAsync($"AN1{profile.Antenna};", "WebUI", CancellationToken.None);
                         _radioStateService.AntennaB = profile.Antenna;
                     }
                 }
 
                 _logger.LogInformation("[API] SetBandB completed: band={Band}, freq={Freq}", request.Band, actualFreq);
                 return Ok(new { message = $"Band {request.Band} selected", frequency = actualFreq });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -676,7 +739,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var command = $"AN0{request.Antenna};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 _radioStateService.AntennaA = request.Antenna;
 
@@ -697,6 +760,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("Set Main antenna to {Antenna}", request.Antenna);
                 return Ok(new { message = $"Antenna {request.Antenna} selected" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -721,7 +788,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var command = $"AN1{request.Antenna};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 _radioStateService.AntennaB = request.Antenna;
 
@@ -740,6 +807,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("Set Sub antenna to {Antenna}", request.Antenna);
                 return Ok(new { message = $"Antenna {request.Antenna} selected" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -802,7 +873,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var settings = await _settingsService.GetSettingsAsync();
                 bool isFtdx10  = settings.RadioModel == "FTdx10";
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
                 if (!RadioCapabilities.HasRoofingFilterCat(settings.RadioModel))
                     return Ok(new { message = "Roofing filter is selected automatically by the radio" });
@@ -819,7 +890,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var rfCommand = $"RF0{setCode};";
                 _logger.LogInformation("Sending roofing filter command: {Command}", rfCommand);
-                await _catClient.SendCommandAsync(rfCommand, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(rfCommand, "WebUI", CancellationToken.None);
 
                 await Task.Delay(100);
                 var rfReadResponse = await _catClient.SendCommandAsync("RF0;", "WebUI", CancellationToken.None);
@@ -847,6 +918,10 @@ namespace Yaesu_Web_Control.Controllers
                 var fallbackName = RoofingFilterNames.GetValueOrDefault(request.Filter, request.Filter);
                 return Ok(new { message = $"Roofing filter {fallbackName} selected", filter = request.Filter, filterName = fallbackName });
             }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error setting Main roofing filter");
@@ -870,7 +945,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var settings = await _settingsService.GetSettingsAsync();
                 bool isFtdx10  = settings.RadioModel == "FTdx10";
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
                 if (!RadioCapabilities.HasRoofingFilterCat(settings.RadioModel))
                     return Ok(new { message = "Roofing filter is selected automatically by the radio" });
@@ -887,7 +962,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var rfCommand = $"RF1{setCode};";
                 _logger.LogInformation("Sending roofing filter command: {Command}", rfCommand);
-                await _catClient.SendCommandAsync(rfCommand, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(rfCommand, "WebUI", CancellationToken.None);
 
                 await Task.Delay(100);
                 var rfReadResponse = await _catClient.SendCommandAsync("RF1;", "WebUI", CancellationToken.None);
@@ -915,6 +990,10 @@ namespace Yaesu_Web_Control.Controllers
                 var fallbackName = RoofingFilterNames.GetValueOrDefault(request.Filter, request.Filter);
                 return Ok(new { message = $"Roofing filter {fallbackName} selected", filter = request.Filter, filterName = fallbackName });
             }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error setting Sub roofing filter");
@@ -938,7 +1017,7 @@ namespace Yaesu_Web_Control.Controllers
 
             var rfCommand = $"RF0{setCode};";
             _logger.LogInformation("Sending roofing filter command (FTdx10): {Command}", rfCommand);
-            await _catClient.SendCommandAsync(rfCommand, "WebUI", CancellationToken.None);
+            await _catClient.SendSetAsync(rfCommand, "WebUI", CancellationToken.None);
 
             await Task.Delay(100);
             var rfReadResponse = await _catClient.SendCommandAsync("RF0;", "WebUI", CancellationToken.None);
@@ -980,7 +1059,7 @@ namespace Yaesu_Web_Control.Controllers
         private async Task<IActionResult> SetFtdx3000RoofingFilterAsync(RoofingFilterRequest request)
         {
             // P1 is always 0 (single receiver); the set code is the filter number directly.
-            await _catClient.SendCommandAsync($"RF0{request.Filter};", "WebUI", CancellationToken.None);
+            await _catClient.SendSetAsync($"RF0{request.Filter};", "WebUI", CancellationToken.None);
             await Task.Delay(100);
             var readback = await _catClient.SendCommandAsync("RF0;", "WebUI", CancellationToken.None);
 
@@ -1004,13 +1083,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                string displayMode = (request.Mode?.Length == 1
-                    ? CatCommands.ModeFromCode(request.Mode[0], _radioStateService.RadioModel)
-                    : null) ?? request.Mode ?? "";
-
                 var recv = receiver.ToUpperInvariant();
                 if (recv != "A" && recv != "B")
                     return BadRequest(new { error = "Invalid receiver specified" });
+
+                // The body carries the MD P2 code ("8"), not a mode name. A
+                // name used to be sent as it stood, the radio ignored the
+                // invalid command, and the state and the reply said it worked.
+                if (CatCommands.ModeCodeFor(request.Mode, _radioStateService.RadioModel) is not char modeCode)
+                    return BadRequest(new { error = "Mode must be a single CAT mode code (MD P2), e.g. \"2\" for USB" });
+                string displayMode = CatCommands.ModeFromCode(modeCode, _radioStateService.RadioModel)!;
 
                 // MD is per-VFO even on single-receiver radios (FTdx10 CAT
                 // manual: P1 0=MAIN/VFO-A, 1=SUB/VFO-B). VfoP1Outgoing would
@@ -1018,9 +1100,22 @@ namespace Yaesu_Web_Control.Controllers
                 // when the operator edited the inactive one.
                 bool requestedB = recv == "B";
                 string mdP1 = RadioCapabilities.ModeP1(recv);
-                await _catClient.SendCommandAsync($"MD{mdP1}{request.Mode};", "User");
-                if (requestedB) _radioStateService.ModeB = displayMode;
-                else            _radioStateService.ModeA = displayMode;
+                await _catClient.SendSetAsync($"MD{mdP1}{modeCode};", "User");
+
+                // The radio is the source of truth: read the mode back and
+                // report what it says, not what was asked for.
+                var mdReadback = await _catClient.SendCommandAsync($"MD{mdP1};", "User");
+                var outcome = CatCommands.CheckModeReadback(modeCode, mdReadback, _radioStateService.RadioModel, out var actualMode);
+                if (actualMode is not null)
+                {
+                    if (requestedB) _radioStateService.ModeB = actualMode;
+                    else            _radioStateService.ModeA = actualMode;
+                }
+                if (outcome != CatCommands.ModeWriteOutcome.Applied)
+                {
+                    _logger.LogWarning("Mode {Requested} for Receiver {Receiver} not applied: the radio reports {Actual}", displayMode, recv, actualMode ?? "no answer");
+                    return StatusCode(502, new { error = $"The radio did not switch to {displayMode}", requested = displayMode, actual = actualMode });
+                }
 
                 // Re-apply Contour and APF state — a mode change on the live
                 // receiver causes the radio to restore its per-mode Contour/APF
@@ -1034,7 +1129,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (liveReceiverChanged)
                 {
                     var modeSettings = await _settingsService.GetSettingsAsync();
-                    bool isFtdx3000 = modeSettings.RadioModel == "FTDX3000";
+                    bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(modeSettings.RadioModel);
                     // P1=0 on FTDX3000 (special CO format) and on every single-receiver
                     // model (P1 Fixed=0). Dual-receiver -> P1 by VFO.
                     string p1 = isFtdx3000 ? "0" : VfoP1Outgoing(recv);
@@ -1045,19 +1140,19 @@ namespace Yaesu_Web_Control.Controllers
                         bool aOn = _radioStateService.ApfOnA;
                         if (cOn)
                         {
-                            await _catClient.SendCommandAsync("CO0001;", "User");
+                            await TrySetAsync("CO0001;", "User");
                             int vv = Math.Max(1, Math.Min(40, _radioStateService.ContourFreqA / 100));
-                            await _catClient.SendCommandAsync($"CO01{vv:D2};", "User");
+                            await TrySetAsync($"CO01{vv:D2};", "User");
                         }
                         else if (aOn)
                         {
-                            await _catClient.SendCommandAsync("CO0002;", "User");
+                            await TrySetAsync("CO0002;", "User");
                             int vv = Math.Max(0, Math.Min(20, (_radioStateService.ApfFreqA / 25) + 10));
-                            await _catClient.SendCommandAsync($"CO02{vv:D2};", "User");
+                            await TrySetAsync($"CO02{vv:D2};", "User");
                         }
                         else
                         {
-                            await _catClient.SendCommandAsync("CO0000;", "User");
+                            await TrySetAsync("CO0000;", "User");
                         }
                     }
                     else
@@ -1068,12 +1163,15 @@ namespace Yaesu_Web_Control.Controllers
                         int  apfHz      = requestedB ? _radioStateService.ApfFreqB     : _radioStateService.ApfFreqA;
 
                         int  cFreq = Math.Max(100, Math.Min(3200, contourHz));
-                        await _catClient.SendCommandAsync($"CO{p1}0000{(contourOn ? 1 : 0)};", "User");
-                        await _catClient.SendCommandAsync($"CO{p1}1{cFreq:D4};", "User");
+                        await TrySetAsync($"CO{p1}0000{(contourOn ? 1 : 0)};", "User");
+                        await TrySetAsync($"CO{p1}1{cFreq:D4};", "User");
 
-                        int  aVvvv = Math.Max(0, Math.Min(50, (apfHz / 10) + 25));
-                        await _catClient.SendCommandAsync($"CO{p1}2000{(apfOn ? 1 : 0)};", "User");
-                        await _catClient.SendCommandAsync($"CO{p1}3{aVvvv:D4};", "User");
+                        if (CatCommands.ModeHasApf(actualMode))
+                        {
+                            int  aVvvv = Math.Max(0, Math.Min(50, (apfHz / 10) + 25));
+                            await TrySetAsync($"CO{p1}2000{(apfOn ? 1 : 0)};", "User");
+                            await TrySetAsync($"CO{p1}3{aVvvv:D4};", "User");
+                        }
                     }
                 }
 
@@ -1095,8 +1193,12 @@ namespace Yaesu_Web_Control.Controllers
                 await _catClient.SendCommandAndDispatchAsync($"SH{mdP1};", "User");
                 await _catClient.SendCommandAndDispatchAsync($"IS{mdP1};", "User");
 
-                _logger.LogInformation("Sending CAT command: MD{Vfo}{Mode}; for Receiver {Receiver}", mdP1, request.Mode, recv);
+                _logger.LogInformation("Sending CAT command: MD{Vfo}{Mode}; for Receiver {Receiver}", mdP1, modeCode, recv);
                 return Ok(new { message = $"Mode {displayMode} selected for Receiver {receiver}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1137,7 +1239,7 @@ namespace Yaesu_Web_Control.Controllers
 
                 var command = $"PC{request.Watts:D3};";
                 _logger.LogInformation("[API] Sending CAT command: {Command}", command);
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
                 // Immediately send PC; to read back power
                 var readResponse = await _catClient.SendCommandAsync("PC;", "WebUI", CancellationToken.None);
                 int actualPower = ParsePower(readResponse ?? "");
@@ -1148,6 +1250,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("[API] Power set to {Power}W on {RadioModel}", actualPower, settings.RadioModel);
                 return Ok(new { message = $"Power set to {actualPower}W", maxPower = maxPower });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1189,7 +1295,7 @@ namespace Yaesu_Web_Control.Controllers
                     return BadRequest(new { error = "AF Gain value out of range (0-255)" });
 
                 string command = $"AG{request.Band}{val:D3};";
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
 
                 // Read back the actual AF Gain value from the radio
                 string readCmd = request.Band == "0" ? "AG0;" : "AG1;";
@@ -1212,6 +1318,10 @@ namespace Yaesu_Web_Control.Controllers
                 if (actualValue != val)
                     _logger.LogWarning("AF Gain mismatch: requested {Requested}, radio returned {Actual}", val, actualValue);
                 return Ok(new { message = $"AF Gain set to {actualValue} for band {request.Band}", actual = actualValue });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1293,12 +1403,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"GT{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"GT{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.AgcB = request.Code;
                 else                  _radioStateService.AgcA = request.Code;
 
                 return Ok(new { message = $"AGC {receiver} set to {request.Code}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1324,12 +1438,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"PA{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"PA{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.IpoB = request.Code;
                 else                  _radioStateService.IpoA = request.Code;
 
                 return Ok(new { message = $"IPO/AMP {receiver} set to {request.Code}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1352,12 +1470,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"BC{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"BC{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.AutoNotchB = request.Code;
                 else                  _radioStateService.AutoNotchA = request.Code;
 
                 return Ok(new { message = $"Auto Notch {receiver} set to {request.Code}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1380,12 +1502,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"NR{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"NR{VfoP1Outgoing(receiver)}{request.Code};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.NrB = request.Code;
                 else                  _radioStateService.NrA = request.Code;
 
                 return Ok(new { message = $"NR {receiver} set to {request.Code}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1409,12 +1535,16 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var catCode = request.Code switch { "00" => "0", "06" => "1", "12" => "2", "18" => "3", _ => "0" };
-                await _catClient.SendCommandAsync($"RA{VfoP1Outgoing(receiver)}{catCode};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"RA{VfoP1Outgoing(receiver)}{catCode};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.AttB = request.Code;
                 else                  _radioStateService.AttA = request.Code;
 
                 return Ok(new { message = $"Attenuator {receiver} set to {request.Code}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1438,12 +1568,16 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var val = request.Enabled == "1" ? "001" : "000";
-                await _catClient.SendCommandAsync($"BP{VfoP1Outgoing(receiver)}0{val};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"BP{VfoP1Outgoing(receiver)}0{val};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.ManualNotchB = request.Enabled;
                 else                  _radioStateService.ManualNotchA = request.Enabled;
 
                 return Ok(new { message = $"Manual Notch {receiver} set to {request.Enabled}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1466,12 +1600,16 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var catValue = request.FrequencyHz / 10;
-                await _catClient.SendCommandAsync($"BP{VfoP1Outgoing(receiver)}1{catValue:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"BP{VfoP1Outgoing(receiver)}1{catValue:D3};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.ManualNotchFreqB = request.FrequencyHz;
                 else                  _radioStateService.ManualNotchFreqA = request.FrequencyHz;
 
                 return Ok(new { message = $"Manual Notch freq {receiver} set to {request.FrequencyHz} Hz" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1493,12 +1631,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"NB{VfoP1Outgoing(receiver)}{request.Enabled};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"NB{VfoP1Outgoing(receiver)}{request.Enabled};", "WebUI", CancellationToken.None);
 
                 if (VfoIsB(receiver)) _radioStateService.NbB = request.Enabled;
                 else                  _radioStateService.NbA = request.Enabled;
 
                 return Ok(new { message = $"Noise Blanker {receiver} set to {request.Enabled}" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1551,12 +1693,16 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync(CatCommands.FormatIfWidth(_radioStateService.RadioModel, VfoP1Outgoing(receiver), codeNum), "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(CatCommands.FormatIfWidth(_radioStateService.RadioModel, VfoP1Outgoing(receiver), codeNum), "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.IfWidthB = request.Code;
                 else                  _radioStateService.IfWidthA = request.Code;
                 // A width chosen while the RTTY tuner is open is kept for it.
                 if (!VfoIsB(receiver)) await tunerMode.WidthSetByHandAsync(request.Code);
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1577,10 +1723,14 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync(CatCommands.FormatIfShift(_radioStateService.RadioModel, VfoP1Outgoing(receiver), request.ShiftHz), "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(CatCommands.FormatIfShift(_radioStateService.RadioModel, VfoP1Outgoing(receiver), request.ShiftHz), "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.IfShiftB = request.ShiftHz;
                 else                  _radioStateService.IfShiftA = request.ShiftHz;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1625,7 +1775,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
                 // VfoP1Outgoing forces "0" on every single-receiver model
                 // (including FTDX3000 which is also single-receiver per
                 // RadioCapabilities), so the FTDX3000 special-case can use
@@ -1638,15 +1788,15 @@ namespace Yaesu_Web_Control.Controllers
                 {
                     // Mode: 00=off, 01=contour on, 02=APF on
                     string mode = request.On ? "01" : "00";
-                    await _catClient.SendCommandAsync($"CO00{mode};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO00{mode};", "WebUI", CancellationToken.None);
                     int vv = Math.Max(1, Math.Min(40, request.FreqHz / 100));
-                    await _catClient.SendCommandAsync($"CO01{vv:D2};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO01{vv:D2};", "WebUI", CancellationToken.None);
                 }
                 else
                 {
                     int freq = Math.Max(100, Math.Min(3200, request.FreqHz));
-                    await _catClient.SendCommandAsync($"CO{p1}0000{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
-                    await _catClient.SendCommandAsync($"CO{p1}1{freq:D4};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO{p1}0000{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO{p1}1{freq:D4};", "WebUI", CancellationToken.None);
                 }
 
                 if (VfoIsB(receiver)) { _radioStateService.ContourOnB = request.On; _radioStateService.ContourFreqB = request.FreqHz; }
@@ -1659,6 +1809,10 @@ namespace Yaesu_Web_Control.Controllers
                 }
 
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1677,21 +1831,21 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool isFtdx3000 = settings.RadioModel == "FTDX3000";
+                bool isFtdx3000 = RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
                 string p1 = isFtdx3000 ? "0" : VfoP1Outgoing(receiver);
 
                 if (isFtdx3000)
                 {
                     string mode = request.On ? "02" : "00";
-                    await _catClient.SendCommandAsync($"CO00{mode};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO00{mode};", "WebUI", CancellationToken.None);
                     int vv = Math.Max(0, Math.Min(20, (request.FreqHz / 25) + 10));
-                    await _catClient.SendCommandAsync($"CO02{vv:D2};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO02{vv:D2};", "WebUI", CancellationToken.None);
                 }
                 else
                 {
                     int vvvv = Math.Max(0, Math.Min(50, (request.FreqHz / 10) + 25));
-                    await _catClient.SendCommandAsync($"CO{p1}2000{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
-                    await _catClient.SendCommandAsync($"CO{p1}3{vvvv:D4};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO{p1}2000{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CO{p1}3{vvvv:D4};", "WebUI", CancellationToken.None);
                 }
 
                 if (VfoIsB(receiver)) { _radioStateService.ApfOnB = request.On; _radioStateService.ApfFreqB = request.FreqHz; }
@@ -1704,6 +1858,10 @@ namespace Yaesu_Web_Control.Controllers
                 }
 
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1732,19 +1890,19 @@ namespace Yaesu_Web_Control.Controllers
                 {
                     int rxBit = request.RxOn ? 1 : 0;
                     int txBit = request.TxOn ? 1 : 0;
-                    await _catClient.SendCommandAsync($"CF{p1}00{rxBit}{txBit}000;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CF{p1}00{rxBit}{txBit}000;", "WebUI", CancellationToken.None);
                     string sign = request.OffsetHz >= 0 ? "+" : "-";
-                    await _catClient.SendCommandAsync($"CF{p1}01{sign}{Math.Abs(request.OffsetHz):D4};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CF{p1}01{sign}{Math.Abs(request.OffsetHz):D4};", "WebUI", CancellationToken.None);
                 }
                 else
                 {
-                    await _catClient.SendCommandAsync($"RT{(request.RxOn ? 1 : 0)};", "WebUI", CancellationToken.None);
-                    await _catClient.SendCommandAsync($"XT{(request.TxOn ? 1 : 0)};", "WebUI", CancellationToken.None);
-                    await _catClient.SendCommandAsync("RC;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"RT{(request.RxOn ? 1 : 0)};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"XT{(request.TxOn ? 1 : 0)};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync("RC;", "WebUI", CancellationToken.None);
                     if (request.OffsetHz > 0)
-                        await _catClient.SendCommandAsync($"RU{request.OffsetHz:D4};", "WebUI", CancellationToken.None);
+                        await _catClient.SendSetAsync($"RU{request.OffsetHz:D4};", "WebUI", CancellationToken.None);
                     else if (request.OffsetHz < 0)
-                        await _catClient.SendCommandAsync($"RD{Math.Abs(request.OffsetHz):D4};", "WebUI", CancellationToken.None);
+                        await _catClient.SendSetAsync($"RD{Math.Abs(request.OffsetHz):D4};", "WebUI", CancellationToken.None);
                 }
 
                 if (request.Vfo == "B") _radioStateService.ClarifierOffsetB = request.OffsetHz;
@@ -1752,6 +1910,10 @@ namespace Yaesu_Web_Control.Controllers
                 _radioStateService.RxClarOn = request.RxOn;
                 _radioStateService.TxClarOn = request.TxOn;
                 return Ok(new { message = "Clarifier updated" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1783,20 +1945,24 @@ namespace Yaesu_Web_Control.Controllers
                 if (useCf)
                 {
                     string sign = newOffset >= 0 ? "+" : "-";
-                    await _catClient.SendCommandAsync($"CF{p1}01{sign}{Math.Abs(newOffset):D4};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CF{p1}01{sign}{Math.Abs(newOffset):D4};", "WebUI", CancellationToken.None);
                 }
                 else
                 {
                     // RU/RD are incremental — send only the delta, no RC clear
                     if (request.DeltaHz > 0)
-                        await _catClient.SendCommandAsync($"RU{absHz:D4};", "WebUI", CancellationToken.None);
+                        await _catClient.SendSetAsync($"RU{absHz:D4};", "WebUI", CancellationToken.None);
                     else
-                        await _catClient.SendCommandAsync($"RD{absHz:D4};", "WebUI", CancellationToken.None);
+                        await _catClient.SendSetAsync($"RD{absHz:D4};", "WebUI", CancellationToken.None);
                 }
 
                 if (request.Vfo == "B") _radioStateService.ClarifierOffsetB = newOffset;
                 else                     _radioStateService.ClarifierOffsetA = newOffset;
                 return Ok(new { offsetHz = newOffset });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1843,13 +2009,13 @@ namespace Yaesu_Web_Control.Controllers
                             long.TryParse(faQs.Substring(2).TrimEnd(';'), out long freqAqs))
                         {
                             long freqBqs = Math.Min(freqAqs + 5000, RadioCapabilities.FrequencyRangeHz(splitSettings.RadioModel).MaxHz);
-                            await _catClient.SendCommandAsync($"FB{freqBqs:D9};", "WebUI", CancellationToken.None);
+                            await _catClient.SendSetAsync($"FB{freqBqs:D9};", "WebUI", CancellationToken.None);
                             _radioStateService.FrequencyB = freqBqs;
                         }
                     }
 
                     bool ftSplitOn = mode != 0;               // mode 1 or 2 → split on
-                    await _catClient.SendCommandAsync(ftSplitOn ? "FT3;" : "FT2;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync(ftSplitOn ? "FT3;" : "FT2;", "WebUI", CancellationToken.None);
 
                     var ftResp = await _catClient.SendCommandAsync("FT;", "WebUI", CancellationToken.None);
                     int ftTxVfo = ftSplitOn ? 1 : 0;
@@ -1874,16 +2040,16 @@ namespace Yaesu_Web_Control.Controllers
                         long.TryParse(faResponse.Substring(2).TrimEnd(';'), out long freqA))
                     {
                         long freqB = Math.Min(freqA + 5000, RadioCapabilities.FrequencyRangeHz(splitSettings.RadioModel).MaxHz);
-                        await _catClient.SendCommandAsync($"FB{freqB:D9};", "WebUI", CancellationToken.None);
+                        await _catClient.SendSetAsync($"FB{freqB:D9};", "WebUI", CancellationToken.None);
                         _radioStateService.FrequencyB = freqB;
                     }
-                    await _catClient.SendCommandAsync("ST1;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync("ST1;", "WebUI", CancellationToken.None);
                     _radioStateService.SplitMode = 1;
                     _logger.LogInformation("Quick Split: VFO B set to VFO A + 5 kHz, split ON");
                     return Ok(new { splitMode = 1 });
                 }
 
-                await _catClient.SendCommandAsync($"ST{mode};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"ST{mode};", "WebUI", CancellationToken.None);
 
                 // Read back actual state
                 var stResponse = await _catClient.SendCommandAsync("ST;", "WebUI", CancellationToken.None);
@@ -1894,6 +2060,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("Split mode set to {Mode}", actualMode);
                 return Ok(new { splitMode = actualMode });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -1938,9 +2108,13 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
                 _logger.LogInformation("QMB {Action} ({Command})", a, command);
                 return Ok(new { qmb = a });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2004,9 +2178,13 @@ namespace Yaesu_Web_Control.Controllers
                 var channel = await ReadMemoryChannelAsync();
                 if (a == "vfotom" && !string.Equals(channel, req!.Channel!.Trim(), StringComparison.OrdinalIgnoreCase))
                     return Conflict(new { error = "The memory channel changed", channel });
-                await _catClient.SendCommandAsync(command, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
                 _logger.LogInformation("Memory/VFO {Op} ({Command}) channel {Channel}", a, command, channel);
                 return Ok(new { op = a, channel });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2042,10 +2220,14 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var vs = v == "B" ? 1 : 0;
-                await _catClient.SendCommandAsync($"VS{vs};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"VS{vs};", "WebUI", CancellationToken.None);
                 _radioStateService.ActiveVfo = vs;
                 _logger.LogInformation("Active VFO set to {Vfo} (VS{Vs})", v, vs);
                 return Ok(new { activeVfo = vs });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2089,10 +2271,10 @@ namespace Yaesu_Web_Control.Controllers
                 // in daily use by iu1teu (#78) — it does not use VS for this. The
                 // other single-receiver radios (FTdx10 / FT-710) have no FR and use
                 // VS, the same command the active-vfo endpoint already sends.
-                if (rxSettings.RadioModel == "FTDX3000")
-                    await _catClient.SendCommandAsync(v == "B" ? "FR4;" : "FR0;", "WebUI", CancellationToken.None);
+                if (RadioCapabilities.IsFtdx3000Family(rxSettings.RadioModel))
+                    await _catClient.SendSetAsync(v == "B" ? "FR4;" : "FR0;", "WebUI", CancellationToken.None);
                 else if (RadioCapabilities.CanSelectRxVfo(rxSettings.RadioModel))
-                    await _catClient.SendCommandAsync($"VS{rx};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"VS{rx};", "WebUI", CancellationToken.None);
 
                 _radioStateService.ActiveVfo = rx;
 
@@ -2108,21 +2290,21 @@ namespace Yaesu_Web_Control.Controllers
                     {
                         _radioStateService.TxVfo = rx;
                         _radioStateService.SplitMode = 0;
-                        if (rxSettings.RadioModel == "FTDX3000")
+                        if (RadioCapabilities.IsFtdx3000Family(rxSettings.RadioModel))
                         {
                             // FTDX3000: FT2; = TX with VFO A (no split). For
                             // both-on-B there is no "FT no-split on B" opcode —
                             // FR already steers the operating VFO; leave FT alone
                             // unless we need A. FT3; would force split onto B.
                             if (rx == 0)
-                                await _catClient.SendCommandAsync("FT2;", "WebUI", CancellationToken.None);
+                                await _catClient.SendSetAsync("FT2;", "WebUI", CancellationToken.None);
                         }
                         else
                         {
                             // FTdx10 / FT-710 / FT-991A: nudge FT to match so a
                             // later SetTxVfo / split derive sees a coherent value.
                             // Harmless when the radio ignores FT outside split.
-                            await _catClient.SendCommandAsync(FtSetCommand(rxSettings.RadioModel, rx), "WebUI", CancellationToken.None);
+                            await _catClient.SendSetAsync(FtSetCommand(rxSettings.RadioModel, rx), "WebUI", CancellationToken.None);
                         }
                     }
                     else
@@ -2133,9 +2315,9 @@ namespace Yaesu_Web_Control.Controllers
                         {
                             // Cleared split by moving RX onto the TX VFO.
                             if (RadioCapabilities.SplitViaFtOnly(rxSettings.RadioModel))
-                                await _catClient.SendCommandAsync("FT2;", "WebUI", CancellationToken.None);
+                                await _catClient.SendSetAsync("FT2;", "WebUI", CancellationToken.None);
                             else
-                                await _catClient.SendCommandAsync("ST0;", "WebUI", CancellationToken.None);
+                                await _catClient.SendSetAsync("ST0;", "WebUI", CancellationToken.None);
                         }
                     }
                 }
@@ -2151,6 +2333,10 @@ namespace Yaesu_Web_Control.Controllers
                     txVfo = EffectiveTxVfo(),
                     splitMode = _radioStateService.SplitMode
                 });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2185,17 +2371,21 @@ namespace Yaesu_Web_Control.Controllers
                 // FT selects the transmit VFO: FT0; = TX on A, FT1; = TX on B.
                 // Proven on FTDX3000 for the independent TX selector (#78).
                 // (The Split button path on FTDX3000 uses FT2/FT3 instead.)
-                await _catClient.SendCommandAsync(FtSetCommand(txSettings.RadioModel, tx), "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(FtSetCommand(txSettings.RadioModel, tx), "WebUI", CancellationToken.None);
 
                 // FTdx10 / FT-710 also need ST to engage/clear split; the
                 // FTDX3000 and FT-991A have no ST (FT alone does it).
                 if (_radioStateService.IsSingleReceiver && !RadioCapabilities.SplitViaFtOnly(txSettings.RadioModel))
-                    await _catClient.SendCommandAsync(splitOn ? "ST1;" : "ST0;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync(splitOn ? "ST1;" : "ST0;", "WebUI", CancellationToken.None);
 
                 _radioStateService.TxVfo = tx;
                 _radioStateService.SplitMode = splitOn ? 1 : 0;
                 _logger.LogInformation("TX VFO set to {Vfo} (split={Split})", v, _radioStateService.SplitMode);
                 return Ok(new { txVfo = EffectiveTxVfo(), splitMode = _radioStateService.SplitMode });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2213,7 +2403,7 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync("SV;", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync("SV;", "WebUI", CancellationToken.None);
 
                 // Read back both frequencies immediately — auto-info will also arrive but this avoids UI flicker
                 var faResponse = await _catClient.SendCommandAsync("FA;", "WebUI", CancellationToken.None);
@@ -2257,6 +2447,10 @@ namespace Yaesu_Web_Control.Controllers
                 _logger.LogInformation("VFO A and VFO B swapped");
                 return Ok(new { message = "VFO swapped" });
             }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error swapping VFO");
@@ -2286,7 +2480,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var cmd = dir == "ba" ? "BA;" : "AB;";
-                await _catClient.SendCommandAsync(cmd, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(cmd, "WebUI", CancellationToken.None);
 
                 // Read back both frequencies so the UI reflects the new state immediately.
                 var faResponse = await _catClient.SendCommandAsync("FA;", "WebUI", CancellationToken.None);
@@ -2304,6 +2498,10 @@ namespace Yaesu_Web_Control.Controllers
 
                 _logger.LogInformation("VFO copy {Dir} completed", dir.ToUpperInvariant());
                 return Ok(new { message = $"VFO {dir.ToUpperInvariant()} copy completed" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2422,9 +2620,13 @@ namespace Yaesu_Web_Control.Controllers
                 await EnsureConnectedAsync();
                 // AC P1 P2 P3 ;  — P3=1 ATU ON, P3=0 ATU OFF (P1/P2 always 0)
                 string cmd = request.Enabled ? "AC001;" : "AC000;";
-                await _catClient.SendCommandAsync(cmd, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(cmd, "WebUI", CancellationToken.None);
                 _radioStateService.AtuEnabled = request.Enabled;
                 return Ok(new { atuEnabled = request.Enabled });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2452,9 +2654,13 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync("AC002;", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync("AC002;", "WebUI", CancellationToken.None);
                 _logger.LogInformation("ATU auto-tune toggled (AC002;)");
                 return Ok(new { message = "ATU tune toggled" });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2568,8 +2774,12 @@ namespace Yaesu_Web_Control.Controllers
                 // RM0 read as belonging to these meters.
                 _radioStateService.SetOperatorMeterSelection(digits);
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"MS{digits};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"MS{digits};", "WebUI", CancellationToken.None);
                 return Ok(MeterSelectionResponse(model, layout));
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2608,10 +2818,14 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"NL{VfoP1Outgoing(receiver)}{request.Level:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"NL{VfoP1Outgoing(receiver)}{request.Level:D3};", "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.NbLevelB = request.Level;
                 else                  _radioStateService.NbLevelA = request.Level;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2634,10 +2848,14 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"RL{VfoP1Outgoing(receiver)}{request.Level:D2};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"RL{VfoP1Outgoing(receiver)}{request.Level:D2};", "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.NrLevelB = request.Level;
                 else                  _radioStateService.NrLevelA = request.Level;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2660,9 +2878,13 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"KP{request.Code:D2};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"KP{request.Code:D2};", "WebUI", CancellationToken.None);
                 _radioStateService.CwPitch = request.Code;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2685,10 +2907,14 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"RG{VfoP1Outgoing(receiver)}{request.Value:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"RG{VfoP1Outgoing(receiver)}{request.Value:D3};", "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.RfGainB = request.Value;
                 else                  _radioStateService.RfGainA = request.Value;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2711,10 +2937,14 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"SQ{VfoP1Outgoing(receiver)}{request.Value:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"SQ{VfoP1Outgoing(receiver)}{request.Value:D3};", "WebUI", CancellationToken.None);
                 if (VfoIsB(receiver)) _radioStateService.SquelchB = request.Value;
                 else                  _radioStateService.SquelchA = request.Value;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2735,9 +2965,13 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync(request.On ? "ML0001;" : "ML0000;", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(request.On ? "ML0001;" : "ML0000;", "WebUI", CancellationToken.None);
                 _radioStateService.MonitorOn = request.On;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2774,10 +3008,14 @@ namespace Yaesu_Web_Control.Controllers
                 // one monitor level on the radio, not one per receiver, so the
                 // route's {receiver} has nothing to select - it is kept so
                 // existing callers and the saved UI state still bind.
-                await _catClient.SendCommandAsync($"ML1{request.Level:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"ML1{request.Level:D3};", "WebUI", CancellationToken.None);
                 _radioStateService.MonitorLevelA = request.Level;
                 _radioStateService.MonitorLevelB = request.Level;
                 return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2848,10 +3086,11 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"VX{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"VX{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
                 _radioStateService.VoxOn = request.On;
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting VOX"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -2870,10 +3109,11 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"VG{request.Gain:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"VG{request.Gain:D3};", "WebUI", CancellationToken.None);
                 _radioStateService.VoxGain = request.Gain;
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting VOX gain"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -2888,10 +3128,11 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"VD{request.Delay:D4};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"VD{request.Delay:D4};", "WebUI", CancellationToken.None);
                 _radioStateService.VoxDelay = request.Delay;
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting VOX delay"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -2934,17 +3175,17 @@ namespace Yaesu_Web_Control.Controllers
                 await EnsureConnectedAsync();
                 if (new[] { "0", "1", "2", "3" }.Contains(request.ShiftDir))
                 {
-                    await _catClient.SendCommandAsync($"RS{request.ShiftDir};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"RS{request.ShiftDir};", "WebUI", CancellationToken.None);
                     _radioStateService.FmShiftDir = request.ShiftDir;
                 }
                 int offsetClamp = Math.Max(0, Math.Min(999999, request.OffsetHz));
-                await _catClient.SendCommandAsync($"RO{offsetClamp:D6};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"RO{offsetClamp:D6};", "WebUI", CancellationToken.None);
                 _radioStateService.FmOffsetHz = offsetClamp;
                 // CT P1 P2; — MAIN only, P2 0=OFF / 1=ENC/DEC / 2=ENC. "03" was
                 // accepted here and sent as CT03;, which is not a defined P2.
                 if (new[] { "00", "01", "02" }.Contains(request.CtcssMode))
                 {
-                    await _catClient.SendCommandAsync($"CT{request.CtcssMode};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CT{request.CtcssMode};", "WebUI", CancellationToken.None);
                     _radioStateService.CtcssMode = request.CtcssMode;
                 }
                 // CN P1 P2 P3P3P3; — P1=0 MAIN, P2=0 CTCSS, P3 000-049.
@@ -2954,11 +3195,12 @@ namespace Yaesu_Web_Control.Controllers
                 // all and the app got an answer back it did not dispatch.
                 if (int.TryParse(request.CtcssTone, out int toneIdx) && toneIdx >= 0 && toneIdx <= 49)
                 {
-                    await _catClient.SendCommandAsync($"CN00{toneIdx:D3};", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"CN00{toneIdx:D3};", "WebUI", CancellationToken.None);
                     _radioStateService.CtcssTone = toneIdx.ToString("D3");
                 }
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting FM repeater"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -2978,10 +3220,11 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendCommandAsync($"KS{request.Speed:D3};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"KS{request.Speed:D3};", "WebUI", CancellationToken.None);
                 _radioStateService.CwSpeed = request.Speed;
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting CW speed"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -3031,9 +3274,10 @@ namespace Yaesu_Web_Control.Controllers
                         ? "0"
                         : (v == "b" ? "1" : "0");
                 }
-                await _catClient.SendCommandAsync($"ZI{p1};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync($"ZI{p1};", "WebUI", CancellationToken.None);
                 return Ok();
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error sending CW Zero In"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -3055,8 +3299,8 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 if (request.Mode != "0" && bkAddr != null)
-                    await _catClient.SendCommandAsync($"EX{bkAddr}{(request.Mode == "2" ? '1' : '0')};", "WebUI", CancellationToken.None);
-                await _catClient.SendCommandAsync(request.Mode == "0" ? "BI0;" : "BI1;", "WebUI", CancellationToken.None);
+                    await _catClient.SendSetAsync($"EX{bkAddr}{(request.Mode == "2" ? '1' : '0')};", "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(request.Mode == "0" ? "BI0;" : "BI1;", "WebUI", CancellationToken.None);
 
                 // The radio is the source of truth: report what it now holds.
                 var on = await ReadBreakInAsync();
@@ -3072,6 +3316,7 @@ namespace Yaesu_Web_Control.Controllers
                 _radioStateService.CwBreakIn = actual;
                 return Ok(new { mode = actual });
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting CW break-in"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -3090,13 +3335,14 @@ namespace Yaesu_Web_Control.Controllers
                 // Until 2026-10-02 every model was sent ms, which the
                 // step-number radios ignored.
                 var model = _radioStateService.RadioModel;
-                await _catClient.SendCommandAsync(CwBreakInCodes.SetDelayCommand(model, request.DelayMs), "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(CwBreakInCodes.SetDelayCommand(model, request.DelayMs), "WebUI", CancellationToken.None);
                 var answer = await _catClient.SendCommandAsync("SD;", "WebUI", CancellationToken.None, 400);
                 int delay = (answer != null ? CwBreakInCodes.ParseDelayMs(answer) : null)
                             ?? CwBreakInCodes.SnapDelayMs(model, request.DelayMs);
                 _radioStateService.CwBreakInDelay = delay;
                 return Ok(new { delayMs = delay });
             }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
             catch (Exception ex) { _logger.LogError(ex, "Error setting CW break-in delay"); return StatusCode(500, new { error = "Failed" }); }
             finally { _requestSemaphore.Release(); }
         }
@@ -3727,7 +3973,7 @@ namespace Yaesu_Web_Control.Controllers
                     return BadRequest(new { error = $"Invalid value code '{request.Code}' for {setting}" });
 
                 var cmd = _audioFilterMap.BuildSetCommand(radioModel, addr, request.Code);
-                await _catClient.SendCommandAsync(cmd, "WebUI", CancellationToken.None);
+                await _catClient.SendSetAsync(cmd, "WebUI", CancellationToken.None);
 
                 // Re-read to confirm the radio accepted the write — EX writes
                 // are documented as brittle, so we surface what the radio
@@ -3749,6 +3995,10 @@ namespace Yaesu_Web_Control.Controllers
                 }
 
                 return Ok(new { setting, modeClass, result });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
             }
             catch (Exception ex)
             {
@@ -3829,7 +4079,12 @@ namespace Yaesu_Web_Control.Controllers
 
                 var shift = await ReadExValueAsync(addr.ShiftFreq);
                 var shiftHz = RttyToneMap.ShiftHzFromCode(shift);
-                if (shiftHz.HasValue) { resp.ShiftHz = shiftHz.Value; resp.FromRadio = true; }
+                if (shiftHz.HasValue)
+                {
+                    resp.ShiftHz = shiftHz.Value; resp.FromRadio = true;
+                    _radioStateService.RttyShiftHz = shiftHz.Value;
+                    _radioStateService.RttyShiftKnown = true;
+                }
 
                 if (addr.PolarityRx != null)
                 {
@@ -3860,6 +4115,7 @@ namespace Yaesu_Web_Control.Controllers
             var settings   = await _settingsService.GetSettingsAsync();
             var radioModel = settings.RadioModel ?? "";
             bool is101 = radioModel is "FTdx101MP" or "FTdx101D";
+            if (radioModel == "FT-991A") return await ReadDataOffset991Async(radioModel);
             if (!is101)
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
 
@@ -3872,6 +4128,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (int.TryParse(code, out int hz) && hz >= 0 && hz <= 3000)
                 {
                     _radioStateService.DataShiftHz = hz;
+                    _radioStateService.DataShiftKnown = true;
                     return Ok(new { radioModel, fromRadio = true, dataShiftHz = hz });
                 }
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
@@ -3880,6 +4137,47 @@ namespace Yaesu_Web_Control.Controllers
             {
                 _logger.LogError(ex, "Error reading DATA SHIFT");
                 return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        // FT-991A: where a DATA signal sits from the dial on the IF OUT. Menu 062
+        // DATA MODE = OTHERS (1) puts it at menu 064 OTHER DISP, 1:1; PSK (0)
+        // leaves it on the dial (measured 2026-12-06, see docs). The page applies
+        // + in DATA-U and - in DATA-L; the server keeps the value for the SDR crop.
+        private async Task<IActionResult> ReadDataOffset991Async(string radioModel)
+        {
+            int current = _radioStateService.DataOffsetHz;
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                var mode = await ReadExValueAsync("062");
+                if (mode is "0" or "1")
+                {
+                    int hz = 0;
+                    bool ok = mode == "0";   // PSK: on the dial, whatever 064 says
+                    if (!ok)
+                    {
+                        var disp = await ReadExValueAsync("064");
+                        ok = int.TryParse(disp, System.Globalization.NumberStyles.AllowLeadingSign,
+                                          System.Globalization.CultureInfo.InvariantCulture, out hz)
+                             && hz >= -3000 && hz <= 3000;
+                    }
+                    if (ok)
+                    {
+                        _radioStateService.DataOffsetHz = hz;
+                        _radioStateService.DataOffsetKnown = true;
+                        return Ok(new { radioModel, fromRadio = true, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = hz });
+                    }
+                }
+                return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = current });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error reading DATA offset");
+                return Ok(new { radioModel, fromRadio = false, dataShiftHz = _radioStateService.DataShiftHz, dataOffsetHz = current });
             }
             finally { _requestSemaphore.Release(); }
         }

@@ -50,6 +50,9 @@ namespace Yaesu_Web_Control.Pages
         public string App4Name { get; set; } = "GridTracker";
         public string App5Name { get; set; } = "Fldigi";
 
+        /// <summary>Logger buttons ticked in Application Setup (none in Docker). Models/LoggerApps.cs.</summary>
+        public IReadOnlyList<Models.LoggerApp> LoggerButtons { get; set; } = [];
+
         // MIC Gain persisted value
         public int MicGain { get; set; } = 50;
 
@@ -133,10 +136,20 @@ namespace Yaesu_Web_Control.Pages
         // value before it can fetch/receive anything.
         public long VoiceNudgeStepHzA { get; set; } = 10_000;
         public long VoiceNudgeStepHzB { get; set; } = 10_000;
+        // Voice control on (Settings > Voice Control). Windows only: SAPI does
+        // the recognising, so the CAT-only host never shows the mic keys.
+        // The Radio page uses it; Classic and Experimental read the setting in
+        // their layouts.
+        public bool VoiceEnabled { get; set; }
 
         public RadioStateService RadioState => _radioStateService;
 
         public RadioStateViewModel State { get; set; } = new RadioStateViewModel();
+
+        // The view this page is, saved as ApplicationSettings.LastView when it
+        // loads so the next start-up opens it (see /start). Null on the
+        // pop-out windows that share this model.
+        protected virtual string? ViewKey => Models.AppViews.Classic;
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -154,6 +167,16 @@ namespace Yaesu_Web_Control.Pages
 
             // Load app button visibility and names
             var settings = await _settingsService.GetSettingsAsync();
+
+            // Remember this view so the next start-up opens it (see /start).
+            if (ViewKey is { } view && settings.LastView != view)
+            {
+                settings.LastView = view;
+                await _settingsService.SaveSettingsAsync(settings);
+            }
+#if WINDOWS
+            VoiceEnabled = settings.VoiceControlEnabled;
+#endif
             // In Docker the buttons can't start anything: the container has no
             // desktop and none of the user's programs, so they're hidden there.
             var canLaunchApps = !HostRuntime.IsContainer;
@@ -162,6 +185,9 @@ namespace Yaesu_Web_Control.Pages
             ShowApp3Button = canLaunchApps && settings.ShowLog4omButton;
             ShowApp4Button = canLaunchApps && settings.ShowGridtrackerButton;
             ShowApp5Button = canLaunchApps && settings.ShowFldigiButton;
+            LoggerButtons = canLaunchApps
+                ? Models.LoggerApps.All.Where(a => Models.LoggerApps.Show(settings, a)).ToList()
+                : [];
             ShowFrequencyArrowButtons = settings.ShowFrequencyArrowButtons;
             TxToggleKey = settings.TxToggleKey == " " ? "Space" : (settings.TxToggleKey ?? string.Empty);
             App1Name = settings.App1Name;

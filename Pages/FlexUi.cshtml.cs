@@ -9,6 +9,8 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class FlexUiModel : IndexModel
     {
+        protected override string? ViewKey => Models.AppViews.Experimental;
+
         private FlexViewState? _view;
 
         /// <summary>Server-computed flags shared with Pages/FlexPartials/*.</summary>
