@@ -116,7 +116,12 @@
         #ftLogged { flex: 0 0 auto; margin: 0.5rem 1.2rem 0; padding: 0.5rem 1rem; border-radius: 0.6rem;
                     background: #2e7d32; color: #fff; font-size: 1.6rem; font-weight: 700; }
         #ftLogged[hidden] { display: none; }
-        #ftOff a { color: var(--ft-blue); font-weight: 600; }
+        #ftOff h1 { margin: 0; font-size: 2.2rem; }
+        #ftOffText { max-width: 60rem; }
+        .ft-off-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; margin-top: 1rem; }
+        .ft-off-buttons .ft-tile { width: 22rem; max-width: 100%; height: 10rem; text-decoration: none; }
+        #ftTurnOn { border-color: #2e7d32; }
+        #ftOffError { color: var(--ft-red); font-weight: 600; }
     </style>
 </head>
 <body>
@@ -140,9 +145,20 @@
     </div>
 
     <div id="ftOff" hidden>
-        <strong>FT8 Tiles is turned off.</strong>
-        <span>To use it, click <em>Application Setup</em> in YWC's menu bar, tick <em>Show the FT8 Tiles page</em> and click <em>Save All Settings</em>.</span>
-        <a href="/ApplicationSetup">Open Application Setup</a>
+        <h1 id="ftOffTitle">FT8 Tiles can make the radio transmit</h1>
+        <span id="ftOffText">These are big one-click tiles for working FT8 with WSJT-Z. Clicking a station asks WSJT-Z to answer it,
+            and <strong>Call CQ</strong> starts calling. There is no second question. <strong>Stop transmit</strong> always stops it.</span>
+        <span>YWC asks you this once.</span>
+        <div class="ft-off-buttons">
+            <button type="button" class="ft-tile ft-action" id="ftTurnOn" aria-label="Use FT8 Tiles" aria-describedby="ftOffTitle ftOffText">
+                <span class="ft-big">Use FT8 Tiles</span>
+            </button>
+            <a class="ft-tile ft-action" id="ftOffBack" href="/radio" aria-label="Main page">
+                <span class="ft-big">Main page</span>
+                <span class="ft-small">Radio</span>
+            </a>
+        </div>
+        <span id="ftOffError" role="alert"></span>
     </div>
 
     <main id="ftMain">

@@ -83,9 +83,6 @@ namespace Yaesu_Web_Control.Pages
         public bool WsjtxOnAnotherPc { get; set; }
 
         [BindProperty]
-        public bool Ft8TilesEnabled { get; set; }
-
-        [BindProperty]
         public int Ft8TilesCqLimit { get; set; } = 6;
 
         // Logger buttons (Models/LoggerApps.cs), keyed by logger id. A Show box
@@ -137,7 +134,6 @@ namespace Yaesu_Web_Control.Pages
             WsjtxUdpPort = settings.WsjtxUdpPort;
             WsjtxIntegrationEnabled = settings.WsjtxIntegrationEnabled;
             WsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
-            Ft8TilesEnabled = settings.Ft8TilesEnabled;
             Ft8TilesCqLimit = settings.Ft8TilesCqLimit;
         }
 
@@ -184,7 +180,6 @@ namespace Yaesu_Web_Control.Pages
             settings.WsjtxUdpPort = WsjtxUdpPort;
             settings.WsjtxIntegrationEnabled = WsjtxIntegrationEnabled;
             settings.WsjtxOnAnotherPc = WsjtxOnAnotherPc;
-            settings.Ft8TilesEnabled = Ft8TilesEnabled;
             settings.Ft8TilesCqLimit = Math.Clamp(Ft8TilesCqLimit, 0, 99);
 
             // Only a browser on this PC may change the programs YWC starts.

@@ -253,10 +253,10 @@
         // see WsjtxUdpService, which returns early when this is off.
         public bool WsjtxIntegrationEnabled { get; set; } = true;
 
-        // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off by default:
-        // its tiles ask WSJT-Z to answer stations, so an operator turns it on
-        // knowingly. While off, the menu item is hidden and the page's actions
-        // are refused.
+        // FT8 Tiles (#332): the big one-click page for WSJT-Z. Off until the
+        // operator confirms on the page itself, the first time it's opened: its
+        // tiles ask WSJT-Z to answer stations. While off, the page's actions are
+        // refused. The menus always list the page.
         public bool Ft8TilesEnabled { get; set; } = false;
 
         // FT8 Tiles Call CQ stops by itself after this many CQs in a row with

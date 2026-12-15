@@ -1,8 +1,8 @@
 # Use FT8 Tiles
 
-*New in v2.5.6-pre3, for testing. Off unless you turn it on (from v2.5.6-pre4).*
+*In the menus for everyone from v2.5.7. Before that it had to be turned on in Application Setup.*
 
-**FT8 Tiles** (`/ft8-tiles`, or **FT8 Tiles** in the menu bar once it's turned on) is a page of large tiles for working FT8 and FT4 with a switch, an eye-gaze tablet or Windows Voice Access instead of a mouse and keyboard. Every tile is one click. Nothing needs holding down, typing or double-clicking. It was made for an operator in [#332](https://github.com/mm5agm/Yaesu_Web_Control/issues/332).
+**FT8 Tiles** (`/ft8-tiles`) is a page of large tiles for working FT8 and FT4 with a switch, an eye-gaze tablet or Windows Voice Access instead of a mouse and keyboard. Every tile is one click. Nothing needs holding down, typing or double-clicking. It was made for an operator in [#332](https://github.com/mm5agm/Yaesu_Web_Control/issues/332).
 
 The stations you can call come from WSJT-Z's decodes:
 
@@ -14,6 +14,13 @@ One click on a station's tile asks WSJT-Z to answer it, exactly as if you'd doub
 
 The page works best with **WSJT-Z** ([sq9fve/wsjt-z](https://github.com/sq9fve/wsjt-z)). Standard WSJT-X only answers CQ and QRZ stations this way and ignores clicks on **Just finished** stations, and it has no Auto Call.
 
+## Opening it
+
+- On the Classic page or the Experimental UI, click **FT8 Tiles** in the menu bar.
+- On the Radio panel or RTTY Contest, click **VIEWS**, then **FT8 Tiles**.
+
+The first time, YWC tells you that the tiles can make the radio transmit. Click **Use FT8 Tiles** to carry on, or **Main page** to go back. It asks once, for every browser. Until somebody has said yes, YWC refuses the tiles' clicks from any browser, apart from **Stop transmit**.
+
 ## Setting up WSJT-Z
 
 WSJT-Z is set up the same way as WSJT-X in [WSJT-X](wsjt-x.md#wsjt-x): **Rig** set to **Hamlib NET rigctl** on `localhost:4532`, so that WSJT-Z controls the radio through YWC. Then, on WSJT-Z's **Reporting** tab:
@@ -22,7 +29,7 @@ WSJT-Z is set up the same way as WSJT-X in [WSJT-X](wsjt-x.md#wsjt-x): **Rig** s
 - Tick **Accept UDP requests**. Without it, WSJT-Z ignores every tile.
 - Untick **Accepted UDP request restores window**, or WSJT-Z jumps in front of everything on the shack PC each time you click a tile.
 
-Click **Settings** in YWC's menu bar, then the **Application Setup** tile on the **Overview** tab. Under **WSJT-X UDP Settings**, tick **Show the FT8 Tiles page**, then click **Save All Settings**. It's off until you do: the **FT8 Tiles** menu item is hidden, the page says it's turned off, and YWC refuses its tile clicks from any browser, apart from **Stop transmit**. **Enable WSJT-X integration**, on the same page, must be on too (it is by default).
+In YWC, **Enable WSJT-X integration** must be on. It is unless you turned it off: click **Settings**, then the **Application Setup** tile on the **Overview** tab, and look under **WSJT-X UDP Settings**.
 
 ## Using the tiles
 
