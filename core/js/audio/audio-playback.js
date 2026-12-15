@@ -18,9 +18,13 @@ import {
  * dry spell so a starved buffer splices once instead of on every render
  * quantum. Sixty is enough to ride out host load while the main window
  * navigates, without adding delay the operator can hear.
+ *
+ * Those are the defaults. An app whose sound card hands over bigger clumps
+ * (IWC's WinMM capture gives 50 ms at a time) passes its own sizes.
  */
 export class AudioPlayback {
-  constructor() {
+  /** @param {{ maxFrames?: number, prefillFrames?: number }} [jitter] in 10 ms frames */
+  constructor({ maxFrames = 6, prefillFrames = 4 } = {}) {
     this._ctx = null;
     this._worklet = null;
     this._analyser = null;
@@ -28,10 +32,10 @@ export class AudioPlayback {
     this._decoder = null;
     this._codec = 'pcm16';
     this._muted = false;
-    /** ~60 ms jitter buffer (6 × 10 ms frames) - absorbs host load while navigating. */
-    this._maxQueueFrames = 6;
+    /** Jitter buffer (6 × 10 ms frames by default) - absorbs host load while navigating. */
+    this._maxQueueFrames = maxFrames;
     /** Frames to accumulate before playback starts, and after a dry spell. */
-    this._prefillFrames = 4;
+    this._prefillFrames = prefillFrames;
   }
 
   get muted() { return this._muted; }
