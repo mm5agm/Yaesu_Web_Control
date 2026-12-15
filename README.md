@@ -1,7 +1,7 @@
 
 # Yaesu Web Control
 
-![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.6-blue?style=flat-square)
+![Latest release](https://img.shields.io/badge/Latest%20release-v2.5.7-blue?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Yaesu_Web_Control/latest/Yaesu_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-blue?style=flat-square)
 
@@ -42,6 +42,9 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 - **[CW Paddle](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/cw-paddle.html)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested.*
 - **[RTTY tuner](https://mm5agm.co.uk/Yaesu_Web_Control/reference/rtty.html)**: a crossed-ellipse tuning scope and text decode. RTTY is receive only: transmit from your logger, or from MMTTY.
 - **[Remote Audio](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/remote-audio.html)**: receive audio in the browser's speakers, and the browser's microphone into the radio. By Fabio. For your own network or a VPN.
+- **[FT8 Tiles](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/ft8-tiles.html)**: work FT8 with one click per large tile, for a switch, eye gaze or voice. Made with and for Mike 2E0UMF.
+- **[Loggers](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/other-programs.html)**: Log4OM, N1MM Logger+, Ham Radio Deluxe Logbook, N3FJP and DXKeeper follow the radio with no COM port splitter.
+- **[Rotator](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/rotator.html)**: turn the beam from a bearing, a callsign or the [Spot Map](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spot-map.html), through a Yaesu GS-232 controller.
 - **[Voice control](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/voice-control.html)**: hold the mic button and say the band, mode or frequency. Recognition runs locally, with no cloud service. Windows only.
 - **[Memory banks](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html)** with ADIF import, **[pop-out windows](https://mm5agm.co.uk/Yaesu_Web_Control/reference/main-panel.html#pop-out-windows)** for a second monitor, and **[WSJT-X, Log4OM, JTAlert and GridTracker](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/other-programs.html)** alongside.
 
@@ -50,9 +53,9 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 
 ## Release Notes
 
-**v2.5.6 brings a Spot Map, FT8 Tiles, N1MM Logger+ sharing the radio, and an audio waterfall for every radio.** The Spot Map shows who hears you and who you hear, live, on a second monitor. FT8 Tiles works FT8 with one click per tile, for a switch, eye gaze or voice. The radio menu file saves the front panel too, four more radios can be chosen for testing, and Settings opens in a window of its own with tabs.
+**v2.5.7 connects your logger and your rotator, and is safer to leave running.** Ham Radio Deluxe Logbook, N3FJP, DXKeeper and SpotCollector follow the radio with no COM port splitter. YWC turns a rotator through a GS-232 controller, and transmit turns itself off if the page goes away. A setup wizard gets you started, the Radio panel works with a screen reader, FT8 Tiles is in every menu, and there is a new user manual you can search.
 
-[All of v2.5.6](RELEASE_HISTORY.md#2026-11-29---v256) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
+[All of v2.5.7](RELEASE_HISTORY.md#2026-12-15---v257) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Yaesu_Web_Control/releases)
 
 ## Supported transceivers
 

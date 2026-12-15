@@ -1,9 +1,5 @@
 ﻿@inject Yaesu_Web_Control.Services.RadioStateService LayoutRadioState
-@inject Yaesu_Web_Control.Services.ISettingsService LayoutSettings
 @{
-    // FT8 Tiles (#332) is opt-in: its menu item shows only when turned on.
-    bool layoutFt8Tiles = false;
-    try { layoutFt8Tiles = LayoutSettings.GetCachedSettings().Ft8TilesEnabled; } catch { }
     // A page in a window of its own (Settings) has no menu bar.
     bool layoutPopout = ViewData["Popout"] as bool? == true;
 }
@@ -84,7 +80,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex align-items-center">
-                    <ul class="navbar-nav">
+                    <ul class="navbar-nav flex-wrap">
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/Index">
                                 <i class="bi bi-house-door-fill" aria-hidden="true"></i> Home
@@ -103,6 +99,11 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/RttyContest" title="RTTY Contest - spectrum, waterfall and RTTY tuner only">
                                 <i class="bi bi-activity" aria-hidden="true"></i> RTTY Contest
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Ft8Tiles" title="FT8 Tiles - big one-click tiles to call stations from WSJT-Z">
+                                <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> FT8 Tiles
                             </a>
                         </li>
                         <li class="nav-item">
@@ -135,14 +136,6 @@
                                 <i class="bi bi-megaphone" aria-hidden="true"></i> Voice Keyer
                             </a>
                         </li>
-                        @if (layoutFt8Tiles)
-                        {
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Ft8Tiles" title="FT8 Tiles - big one-click tiles to call stations from WSJT-Z">
-                                <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i> FT8 Tiles
-                            </a>
-                        </li>
-                        }
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/Settings" data-settings-window title="Settings - opens in a window of its own">
                                 <i class="bi bi-gear-fill" aria-hidden="true"></i> Settings

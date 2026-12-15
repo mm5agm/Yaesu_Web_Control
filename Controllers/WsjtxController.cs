@@ -236,11 +236,26 @@ namespace Yaesu_Web_Control.Controllers
 
         // --- The big-tile page (issue #332) ---
 
-        // The page is opt-in (Settings, ApplicationSettings.Ft8TilesEnabled).
+        // The page asks the operator to confirm the first time it's opened,
+        // which sets ApplicationSettings.Ft8TilesEnabled (tiles-on below).
         // While it's off, nothing here asks WSJT-Z or the radio to do anything,
         // whoever calls it. Stop transmit is the exception: stopping is never refused.
-        private const string TilesOffError = "FT8 Tiles is off. Turn it on in Application Setup: tick Show the FT8 Tiles page.";
+        private const string TilesOffError = "FT8 Tiles isn't started yet. Open the FT8 Tiles page and click Use FT8 Tiles.";
         private bool TilesEnabled => _settingsService.GetCachedSettings().Ft8TilesEnabled;
+
+        // POST api/wsjtx/tiles-on: the operator's answer to the page's one-time
+        // question. It transmits nothing; it lets the tiles work from now on.
+        [HttpPost("tiles-on")]
+        public async Task<IActionResult> TilesOn()
+        {
+            var settings = await _settingsService.GetSettingsAsync();
+            if (!settings.Ft8TilesEnabled)
+            {
+                settings.Ft8TilesEnabled = true;
+                await _settingsService.SaveSettingsAsync(settings);
+            }
+            return Ok(new { enabled = true });
+        }
 
         // GET api/wsjtx/calls: everything the page shows, polled about once a second.
         [HttpGet("calls")]
