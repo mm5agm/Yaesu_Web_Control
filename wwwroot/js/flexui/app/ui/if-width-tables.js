@@ -96,30 +96,20 @@ const TABLES = {
             16: 2000, 17: 2400, 18: 3000, 19: 3200, 20: 3500, 21: 4000
         }
     },
-    'FT-710': {
-        // Codes are non-contiguous on the FT-710 — only specific codes are
-        // exposed in the dropdown rather than the full 0-23 range. The numeric
-        // codes match the radio's SH command codes per the CAT manual.
-        ssb: {
-            0: 'default',
-            1: 300, 3: 850, 5: 1100, 7: 1500, 9: 1800,
-            12: 2250, 16: 2600, 19: 2900, 20: 3200, 21: 3500, 22: 4000
-        },
-        cw: {
-            0: 'default',
-            1: 50, 3: 150, 5: 250, 7: 350, 9: 450,
-            12: 800, 16: 2000, 19: 3200, 20: 3500, 21: 4000
-        }
-    },
     'FTDX3000': {
-        // FTDX3000 uses Wide bandwidths only (Narrow has fewer steps). Codes
-        // are non-contiguous.
+        // Table 5 of the CAT manual. SSB codes 1-9 are its Narrow column and
+        // 9-25 its Wide one; code 9 is the same width in both.
         ssb: {
-            1: 200, 2: 400, 3: 600, 4: 850, 6: 1350, 7: 1500, 9: 1800,
-            12: 2200, 14: 2400, 16: 2600, 18: 2800, 20: 3000, 22: 3400, 25: 4000
+            0: 'default',
+            1: 200, 2: 400, 3: 600, 4: 850, 5: 1100, 6: 1350, 7: 1500, 8: 1650,
+            9: 1800, 10: 1950, 11: 2100, 12: 2200, 13: 2300, 14: 2400, 15: 2500,
+            16: 2600, 17: 2700, 18: 2800, 19: 2900, 20: 3000, 21: 3200,
+            22: 3400, 23: 3600, 24: 3800, 25: 4000
         },
         cw: {
-            // FTDX3000 CW Wide: codes 10-16
+            // CW Wide only. Codes 1-9 (50-450 Hz) are in the Narrow column,
+            // and YWC does not switch the radio to Narrow (NA) to reach them.
+            0: 'default',
             10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000, 16: 2400
         }
     },
@@ -142,7 +132,10 @@ const TABLES = {
         }
     },
 };
-// The FTDX1200 shares the FTDX3000 width codes (Hamlib newcat.c).
+// The FT-710's Table 3 is the FTdx10's, code for code. It used to have a table
+// of its own with half the codes missing and SSB 20-22 one step too wide.
+TABLES['FT-710'] = TABLES['FTdx10'];
+// The FTDX1200 shares the FTDX3000 width codes (Table 5 of its CAT manual).
 TABLES['FTDX1200'] = TABLES['FTDX3000'];
 // FTdx101D shares the FTdx101MP tables.
 TABLES['FTdx101D'] = TABLES['FTdx101MP'];

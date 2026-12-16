@@ -142,11 +142,26 @@ public sealed class Ft991aCapabilityTests
         Assert.Equal("SH003;", CatCommands.FormatIfWidth("FT-991A", "0", 3));
     }
 
+    // The CAT manuals of these give the same short SH and IS as the 991A's.
+    private static readonly string[] ShortFormModels =
+        { "FTDX3000", "FTDX1200", "FTDX5000MP", "FTDX5000D" };
+
+    [Fact]
+    public void IfWidthAndShiftSet_HaveNoFixedZero_OnTheOlderFtdxModels()
+    {
+        foreach (var model in ShortFormModels)
+        {
+            Assert.Equal("SH014;", CatCommands.FormatIfWidth(model, "0", 14));
+            Assert.Equal("IS0-0240;", CatCommands.FormatIfShift(model, "0", -240));
+        }
+    }
+
     [Fact]
     public void IfWidthSet_IsUnchanged_OnEveryOtherModel()
     {
         foreach (var model in OtherModels)
         {
+            if (ShortFormModels.Contains(model)) continue;
             Assert.Equal("SH0014;", CatCommands.FormatIfWidth(model, "0", 14));
             Assert.Equal("SH1003;", CatCommands.FormatIfWidth(model, "1", 3));
         }
@@ -190,6 +205,7 @@ public sealed class Ft991aCapabilityTests
     {
         foreach (var model in OtherModels)
         {
+            if (ShortFormModels.Contains(model)) continue;
             Assert.Equal("IS00+1000;", CatCommands.FormatIfShift(model, "0", 1000));
             Assert.Equal("IS10-0240;", CatCommands.FormatIfShift(model, "1", -240));
         }

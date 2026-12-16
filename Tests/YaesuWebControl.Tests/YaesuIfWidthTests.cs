@@ -22,7 +22,16 @@ namespace YaesuWebControl.Tests
         [InlineData("FTdx101MP", "CW-U", 10, 500)]
         [InlineData("FTdx10", "USB", 12, 2250)]     // differs from the 101's 2200
         [InlineData("FT-710", "CW-U", 12, 800)]
+        [InlineData("FT-710", "CW-U", 2, 100)]
+        [InlineData("FT-710", "USB", 20, 3000)]     // Table 3: was 3200, one step too wide
+        [InlineData("FT-710", "USB", 21, 3200)]
+        [InlineData("FT-710", "USB", 22, 3500)]
+        [InlineData("FT-710", "USB", 23, 4000)]
+        [InlineData("FTdx10", "USB", 20, 3000)]
+        [InlineData("FTdx10", "USB", 23, 4000)]
         [InlineData("FTDX3000", "CW-U", 10, 500)]
+        [InlineData("FTDX3000", "USB", 10, 1950)]
+        [InlineData("FTDX1200", "USB", 24, 3800)]
         [InlineData("FTdx101MP", "DATA-U", 13, 1200)]   // DATA reads the PSK/CW column: measured 1166, 2026-09-24
         [InlineData("FTdx101MP", "DATA-L", 9, 450)]     // measured 428; the SSB column said 1800
         public void KnownWidths(string model, string mode, int code, int expected)
@@ -33,7 +42,8 @@ namespace YaesuWebControl.Tests
         [InlineData("FTdx101MP", "FM", 8)]
         [InlineData("FTdx101MP", "CW-U", 0)]    // 0 is the radio's own default
         [InlineData("FTdx101MP", "CW-U", 99)]   // not a code the radio exposes
-        [InlineData("FT-710", "CW-U", 2)]       // the FT-710's codes are sparse
+        [InlineData("FT-710", "CW-U", 22)]      // CW stops at 21
+        [InlineData("FTX-1", "C4FM-DN", 8)]     // FM, so no IF width
         [InlineData("NoSuchRig", "CW-U", 8)]
         public void NoAnswerIsNull(string model, string mode, int code)
             => Assert.Null(YaesuIfWidth.HzFor(model, mode, code));
@@ -176,8 +186,8 @@ namespace YaesuWebControl.Tests
         [InlineData("FTdx101MP", 260, 5)]    // nearer 250 than 300
         [InlineData("FTdx101MP", 280, 6)]    // nearer 300 than 250
         [InlineData("FTdx10",    250, 5)]
-        [InlineData("FT-710",    250, 5)]    // the 710 has gaps; 250 is one it has
-        [InlineData("FT-710",    200, 5)]    // 200 is not on the 710 at all: 150 and 250 tie, wider wins
+        [InlineData("FT-710",    250, 5)]
+        [InlineData("FT-710",    200, 4)]
         [InlineData("FTDX3000",  250, 10)]   // its CW set starts at 500
         public void The_nearest_available_CW_width_is_chosen(string model, int wantedHz, int expectedCode)
         {
