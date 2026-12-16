@@ -13,7 +13,9 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 **The map:**
 
 - **Orange**: stations that heard you. **Blue**: stations you heard. **Yellow**: you. Stations you decoded can also take a colour for what they are doing (below). **Colours** at the top changes any of them.
-- Each station shows once, at its latest spot, with a line from you. Spots from the last 3 minutes are drawn bigger.
+- Each station shows once, at its latest spot.
+- **Lines** (*new in v2.5.8-pre4*): on a busy band there can be hundreds of stations, so the page starts with **Lines** at the top set to **Newest**. Only new stations get a line from you and a big dot: those you heard in the last 45 seconds, and those that heard you in the last 3 minutes. Older ones stay as small dots with no line. Pick **All** for a line to every station. The page remembers your choice.
+- **Zoom in to separate the stations** (*new in v2.5.8-pre4*): with **Newest**, the dots are small on the whole world and grow as you zoom in, so crowded places such as Europe spread out. Many positions come from 4-character grid squares, so stations in the same square still share one spot on the map. Click them in the list instead.
 - **Short or long path** (*new in v2.5.7-pre1*): each line follows the great circle, the way a signal really travels, so on the flat map it curves. **Path** at the top draws them the **Short** way round the Earth (the start) or the **Long** way. PSK Reporter doesn't say which way a signal went, so pick the one you think it took. With **Long**, the tooltip also gives the long path distance; the list and Best DX stay short path.
 - Hold the mouse over a dot for the callsign, band, mode, SNR and how long ago.
 - **The grey line** (*new in v2.5.6-pre49*): the night side of the Earth is shaded, with a thin yellow line where the sun is rising or setting. Grey-line paths often open up along it. The ☀ marks where the sun is overhead. It moves with the time, and **Grey line** at the top hides or shows it.
@@ -57,7 +59,7 @@ All but Countries are fetched over the internet from Esri as you look at them.
 
 Drag the bar between the map and the right-hand side to resize them.
 
-**At the top:** the **UTC clock** (*new in v2.5.6-pre49*) shows the time from your PC's clock. **Show** picks both kinds, or only one. **Last** picks how far back (5 minutes to 24 hours). **Path** picks short or long path. **km**/**miles** sets the distance units. All of these are remembered.
+**At the top:** the **UTC clock** (*new in v2.5.6-pre49*) shows the time from your PC's clock. **Show** picks both kinds, or only one. **Last** picks how far back (5 minutes to 24 hours). **Path** picks short or long path. **Lines** picks which stations get a line. **km**/**miles** sets the distance units. All of these are remembered.
 
 **How quickly spots appear** (*new in v2.5.6-pre52*):
 

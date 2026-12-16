@@ -60,6 +60,9 @@ const KIND_LABEL = { heardMe: 'Heard me', iHeard: 'I heard' };
 const WINDOWS = [[300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'],
                  [3600, '1 hour'], [10800, '3 hours'], [21600, '6 hours'], [86400, '24 hours']];
 const FRESH_SECS = 180;          // spots from the last 3 minutes are drawn bigger
+// Lines: Newest. Dots are small on the whole world and grow to full size as you zoom in.
+const dotScale = zoom => Math.max(0.6, Math.min(1, 0.6 + 0.4 * (zoom - 2.5) / 2.5));
+const NEWEST_HEARD_SECS = 45;    // Lines: Newest, for stations I heard: about the last three FT8 periods
 const HISTORY_GAP_MS = 5.5 * 60 * 1000;
 // World always shows this much: 80 N clears all of Svalbard (Longyearbyen 78 N, Ny-Alesund 79 N),
 // 57 S Cape Horn and South Georgia.
@@ -292,6 +295,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <label title="Draw each spot's path the short way round the Earth, or the long way. PSK Reporter doesn't say which way a signal went: pick the one you think it took.">Path <select data-sm="path" aria-label="Short path or long path">
           <option value="short">Short</option><option value="long">Long</option>
         </select></label>
+        <label title="Newest: lines only to stations heard in the last 45 seconds, and to those that heard you in the last 3 minutes. Older ones are small dots. All: a line to every station.">Lines <select data-sm="lines" aria-label="Which spots get a line">
+          <option value="new">Newest</option><option value="all">All</option>
+        </select></label>
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
         <button type="button" class="sm-mapsbtn" data-sm="mapsBtn" aria-expanded="false" aria-controls="sm-maps" title="Choose the map drawn behind the spots">Maps: <span data-sm="mapName"></span> \u25BE</button>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
@@ -445,6 +451,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     unitsSel.value = load('units', 'km') === 'mi' ? 'mi' : 'km';
     const pathSel = $('path');
     pathSel.value = load('path', 'short') === 'long' ? 'long' : 'short';
+    const linesSel = $('lines');
+    linesSel.value = load('lines', 'new') === 'all' ? 'all' : 'new';
     let sort = load('sort', { key: 'time', desc: true });
     const list = $('list'), grip = $('grip'), listBtn = $('listBtn');
     const side = $('side'), bands = $('bands'), bandsBtn = $('bandsBtn');
@@ -560,6 +568,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const landLayer = L.layerGroup(), countryLabels = L.layerGroup();
     let countries = null, lakes = null, countriesLoading = null;
     // The globe, once it has been asked for, and whether it is showing.
+    let drawnScale = 1;
     let globe = null, globeOn = false, globeSpots = [];
     const globeOverlay = () => globe?.setOverlay({
         home, sun: map.hasLayer(night) ? subsolarPoint(Date.now()) : null, grid: gridOn, regions: statesOn ? regions : null,
@@ -998,6 +1007,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         showEmpty(now);
         const shown = kindsShown();
         const longPath = pathSel.value === 'long';
+        const newestLines = linesSel.value === 'new';
+        const oldDot = newestLines ? 5 : 7;
+        const scale = newestLines ? dotScale(map.getZoom()) : 1;
+        drawnScale = scale;
+        const ring = fresh => (fresh ? 11 : oldDot) * scale + (fresh ? 1.5 : 1);
         const reopen = openCall;
         redrawing = true;
         markers.clear();
@@ -1008,9 +1022,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             const spots = store.within(now, windowSecs, [kind], bandFilter);
             $('n' + kind).textContent = spots.length;
             if (!shown.includes(kind)) continue;
-            for (const s of spots) {
+            for (const s of [...spots].sort((a, b) => a.t - b.t)) {   // the newest on top
                 const ll = spotLatLon(s);
-                const fresh = now - s.t < FRESH_SECS;
+                const fresh = now - s.t < (newestLines && kind !== 'heardMe' ? NEWEST_HEARD_SECS : FRESH_SECS);
                 const approx = s.approx !== undefined;
                 const st = spotState(s, now);
                 const col = COLOURS[st || kind];
@@ -1030,11 +1044,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     + (rotatorOn && beam !== null && !(useCall && s.ws) ? '<br><i>Click to turn the rotator</i>' : '')
                     + (panels.has('lookup') ? '<br><i>Right-click for station details</i>' : '');
                 // A great circle from home, the short or the long way, one copy per world.
-                const path = home ? greatCirclePath(home, ll, longPath) : null;
+                const path = home && (fresh || !newestLines) ? greatCirclePath(home, ll, longPath) : null;
                 const popup = useCall && s.ws ? () => callPopup(s, key, beam)
                     : rotatorOn && beam !== null ? () => turnPopup(s, key, beam, approx) : null;
                 globeSpots.push({
-                    key, ll, path, col, fresh, approx, tip, popup,
+                    key, ll, path, col, fresh, approx, tip, popup, size: fresh ? 11 : oldDot, scale: newestLines ? dotScale : null, t: s.t,
                     onDouble: useCall && s.ws ? () => sendCall(s.call) : null,
                     onContext: () => lookupCall(s.call),
                 });
@@ -1059,16 +1073,16 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     }
                     if (edge) {
                         L.circleMarker(at, {
-                            radius: fresh ? 12.5 : 8, color: '#000', weight: approx ? 4 : 2, opacity: approx ? 0.45 : 0.8,
+                            radius: ring(fresh), color: '#000', weight: approx ? 4 : 2, opacity: approx ? 0.45 : 0.8,
                             fill: false, interactive: false,
                         }).addTo(layers[kind]);
                     }
                     // An approximate position (country centre) is a hollow, dashed ring.
                     L.circleMarker(at, approx ? {
-                        radius: fresh ? 11 : 7, color: col, weight: 2, dashArray: '3 3',
+                        radius: (fresh ? 11 : oldDot) * scale, color: col, weight: 2, dashArray: '3 3',
                         fillColor: col, fillOpacity: 0.12, interactive: false,
                     } : {
-                        radius: fresh ? 11 : 7, color: fresh ? '#fff' : '#111', weight: fresh ? 2 : 1,
+                        radius: (fresh ? 11 : oldDot) * scale, color: fresh ? '#fff' : '#111', weight: fresh ? 2 : 1,
                         fillColor: col, fillOpacity: 0.9, interactive: false,
                     }).addTo(layers[kind]);
                     // The mouse works on an invisible ring round the dot, so it
@@ -1091,6 +1105,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 }
             }
         }
+        globeSpots.sort((a, b) => a.t - b.t);
         if (globeOn && globe) { globeOverlay(); globe.setSpots(globeSpots); }
         redrawing = false;
         const again = reopen ? markers.get(reopen) : null;
@@ -1240,7 +1255,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     kindsSel.addEventListener('change', () => { save('kinds', kindsSel.value); draw(); });
     unitsSel.addEventListener('change', () => { save('units', unitsSel.value); draw(); });
     pathSel.addEventListener('change', () => { save('path', pathSel.value); draw(); });
-    setInterval(draw, 30000);   // ages the fresh markers and drops old ones
+    linesSel.addEventListener('change', () => { save('lines', linesSel.value); draw(); });
+    map.on('zoomend', () => { if (linesSel.value === 'new' && dotScale(map.getZoom()) !== drawnScale) draw(); });
+    setInterval(draw, 15000);   // ages the fresh markers and drops old ones
 
     const addSpot = (kind, raw) => { if (store.add(kind, raw)) scheduleDraw(); };
 

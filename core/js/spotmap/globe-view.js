@@ -287,7 +287,7 @@ export function createGlobe(box, { view = {}, onView = () => {}, onEmptyClick = 
         const [x, y, z] = toView(axes, s.vec);
         s.x = sx(x); s.y = sy(y); s.front = z > 0;
         if (!s.front) return;
-        const r = s.fresh ? 11 : 7;
+        const r = (s.size ?? (s.fresh ? 11 : 7)) * (s.scale?.(Math.log2(2 * Math.PI * radius / 256)) ?? 1);
         ctx.beginPath();
         ctx.arc(s.x, s.y, r, 0, 2 * Math.PI);
         ctx.fillStyle = s.col;
@@ -535,7 +535,7 @@ export function createGlobe(box, { view = {}, onView = () => {}, onEmptyClick = 
 
     return {
         setMap,
-        /** Spots: [{ key, ll, path, col, fresh, approx, tip, popup(), onDouble, onContext }] */
+        /** Spots: [{ key, ll, path, col, fresh, size, approx, tip, popup(), onDouble, onContext }] */
         setSpots(list) {
             spots = list.map(s => {
                 const n = s.path ? s.path.length - 1 : 0;

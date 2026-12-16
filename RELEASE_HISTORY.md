@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+## Not released yet - v2.5.8-pre4 (pre-release)
+
+*A less crowded Spot Map.*
+
+**Spot Map**
+
+- **Lines: Newest or All.** On a busy band the map filled up with lines. The page now starts with **Lines** at the top set to **Newest**: only new stations get a line and a big dot, and older ones stay as small dots. New means you heard the station in the last 45 seconds, or it heard you in the last 3 minutes. Pick **All** for a line to every station, as before. The page remembers your choice.
+- **Zoom in to separate the stations.** With **Newest**, the dots are small on the whole world and grow as you zoom in, so crowded places such as Europe spread out. It works on the flat map and the globe.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre3 (pre-release)
 
 *The Spot Map has seven maps to choose from, and a globe. Install it over v2.5.7 or any pre-release; your settings are kept.*
