@@ -26,6 +26,14 @@ export const KINDS = ['heardMe', 'iHeard'];
  */
 export const STATES = ['cq', 'you', 'qso', 'fin'];
 export const STATE_LABEL = { cq: 'CQ', you: 'Calling you', qso: 'In QSO', fin: '73 sent' };
+/** Lines: Newest. How many seconds a spot counts as new. With the app's own live
+ *  decodes, "I heard" is about the last three FT8 periods. Anything only PSK
+ *  Reporter knows gets longer, because it arrives minutes late. */
+export function newestSecs(kind, liveDecodes) { return kind === 'iHeard' && liveDecodes ? 45 : 180; }
+
+/** Lines: Newest. Dot size for a map zoom: small on the whole world, full size zoomed in. */
+export function dotScale(zoom) { return Math.max(0.6, Math.min(1, 0.6 + 0.4 * (zoom - 2.5) / 2.5)); }
+
 /** A state older than this says little about now, so the spot goes back to plain "I heard". */
 export const STATE_SECS = 120;
 
