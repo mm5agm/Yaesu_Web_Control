@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE_MAPS, COUNTRY_COLOURS, DEFAULT_MAP, baseMap } from '../../js/spotmap/base-maps.js';
+import { BASE_MAPS, COUNTRY_COLOURS, DEFAULT_MAP, baseMap, thumbUrl } from '../../js/spotmap/base-maps.js';
 import { decodeRegions, decodeCountries, decodeLakes, borderLines } from '../../js/spotmap/map-overlays.js';
 import { REGIONS } from '../../js/spotmap/region-data.js';
 import { COUNTRIES, LAKES } from '../../js/spotmap/country-data.js';
@@ -20,6 +20,14 @@ test('every map has its own id, a credit and something to show', () => {
 test('an unknown saved map falls back to the default', () => {
     assert.equal(baseMap('gone').id, DEFAULT_MAP);
     assert.equal(baseMap(undefined).id, DEFAULT_MAP);
+});
+
+test('the Maps box starts with the three most different maps, each with a picture', () => {
+    assert.deepEqual(BASE_MAPS.slice(0, 3).map(m => m.id), ['countries', 'satellite', 'dark']);
+    for (const m of BASE_MAPS) {
+        if (m.countries) assert.equal(thumbUrl(m), '');
+        else assert.match(thumbUrl(m), /\/MapServer\/tile\/0\/0\/0$/);
+    }
 });
 
 test('every country has a colour, an outline and a place for its name', () => {

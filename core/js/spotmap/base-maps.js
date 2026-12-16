@@ -17,11 +17,12 @@
 
 export const DEFAULT_MAP = 'countries';
 
+/** In the order the Maps box shows them: the most different looking first. */
 export const BASE_MAPS = [
     {
-        id: 'dark', name: 'Dark', tone: 'dark', night: 0.55,
-        tiles: [['Canvas/World_Dark_Gray_Base', 16], ['Canvas/World_Dark_Gray_Reference', 16]],
-        credit: 'Esri',
+        id: 'countries', name: 'Countries', tone: 'light', night: 0.25, countries: true,
+        tiles: [],
+        credit: 'Natural Earth',
     },
     {
         id: 'satellite', name: 'Satellite', tone: 'photo', night: 0.32, stateNames: true,
@@ -29,9 +30,9 @@ export const BASE_MAPS = [
         credit: 'Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     },
     {
-        id: 'countries', name: 'Countries', tone: 'light', night: 0.25, countries: true,
-        tiles: [],
-        credit: 'Natural Earth',
+        id: 'dark', name: 'Dark', tone: 'dark', night: 0.55,
+        tiles: [['Canvas/World_Dark_Gray_Base', 16], ['Canvas/World_Dark_Gray_Reference', 16]],
+        credit: 'Esri',
     },
     {
         id: 'terrain', name: 'Terrain', tone: 'photo', night: 0.3, stateNames: true,
@@ -64,3 +65,8 @@ export const baseMap = id => BASE_MAPS.find(m => m.id === id) ?? BASE_MAPS.find(
 
 export const tileUrl = service =>
     `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`;
+
+/** The whole world on one small tile: the picture of a map in the Maps box. */
+export const thumbUrl = m => m.tiles.length
+    ? tileUrl(m.tiles[0][0]).replace('{z}/{y}/{x}', '0/0/0')
+    : '';

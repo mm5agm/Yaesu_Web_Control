@@ -33,7 +33,7 @@ import {
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm,
 } from './spot-data.js';
 import { decodeRegions, decodeCountries, decodeLakes, borderLines, gridFor, locatorAt } from './map-overlays.js';
-import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl } from './base-maps.js';
+import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl, thumbUrl } from './base-maps.js';
 import { createGlobe, globeSupported } from './globe-view.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 import { addSpotMapPanels } from './spot-map-panels.js';
@@ -165,6 +165,21 @@ const CSS = `
 .sm-colours input[type=color] { width: 34px; height: 22px; padding: 0; border: 1px solid #555; background: none; cursor: pointer; }
 .sm-colours button { background: #26292f; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 3px 8px; cursor: pointer; margin-top: 6px; }
 .sm-colours p { margin: 6px 0 0; color: #aaa; font-size: 12px; }
+.sm-bar button.sm-mapsbtn { border-color: #3db4ff; font-weight: 600; }
+.sm-maps { position: absolute; top: 12px; right: 12px; z-index: 710; background: #1d1f23; color: #eee; box-sizing: border-box;
+  border: 1px solid #555; border-radius: 6px; padding: 10px 12px; width: 330px; max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px); overflow: auto; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.sm-maps[hidden] { display: none; }
+.sm-maps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sm-maps h2 { font-size: 16px; margin: 0; }
+.sm-maps button { background: #26292f; color: #eee; border: 1px solid #555; border-radius: 4px; font: inherit; padding: 3px 10px; cursor: pointer; }
+.sm-maps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sm-maps .sm-mapitem { padding: 4px 4px 5px; border: 2px solid #444; border-radius: 6px; font-size: 16px; font-weight: 600; }
+.sm-maps .sm-mapitem:hover { border-color: #9aa; }
+.sm-maps .sm-mapitem[aria-pressed="true"] { border-color: #3db4ff; background: #2d4f6e; }
+.sm-maps button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.sm-mapitem canvas, .sm-mapitem img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 38%;
+  border-radius: 3px; margin-bottom: 4px; background: #333; }
 .sm-states { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
 .sm-states[hidden] { display: none; }
 .sm-state { font-size: 11px; color: #aaa; margin-left: 5px; }
@@ -278,9 +293,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
           <option value="short">Short</option><option value="long">Long</option>
         </select></label>
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
-        <label title="The map drawn behind the spots">Map <select data-sm="baseMap" aria-label="Which map to show">
-          ${BASE_MAPS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
-        </select></label>
+        <button type="button" class="sm-mapsbtn" data-sm="mapsBtn" aria-expanded="false" aria-controls="sm-maps" title="Choose the map drawn behind the spots">Maps: <span data-sm="mapName"></span> \u25BE</button>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
         <button type="button" data-sm="globeBtn" aria-pressed="false" title="Show the chosen map as a globe. Drag it to turn it, and use the wheel to zoom. World brings it back to you.">Globe</button>
         <button type="button" data-sm="greyBtn" aria-pressed="true" title="Show or hide the grey line: the night side of the Earth, shaded">Grey line</button>
@@ -298,6 +311,12 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <div class="sm-map" data-sm="map">
           <div class="sm-globe" data-sm="globe" hidden></div>
           <div class="sm-nospots" data-sm="nospots" role="status" hidden></div>
+          <div class="sm-maps" data-sm="maps" id="sm-maps" role="dialog" aria-label="Choose a map" hidden>
+            <div class="sm-maps-head"><h2>Choose a map</h2><button type="button" data-sm="mapsClose">Close</button></div>
+            <div class="sm-maps-grid">
+              ${BASE_MAPS.map(m => `<button type="button" class="sm-mapitem" data-map="${m.id}" aria-pressed="false">${m.countries ? '<canvas width="256" height="256" aria-hidden="true"></canvas>' : `<img alt="" data-src="${esc(thumbUrl(m))}">`}${esc(m.name)}</button>`).join('')}
+            </div>
+          </div>
           <div class="sm-colours" data-sm="colours" id="sm-colours" role="dialog" aria-label="Spot colours" hidden>
             <h2>Spot colours</h2>
             <label><input type="color" data-colour="heardMe"> Heard me</label>
@@ -365,13 +384,15 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     };
     paintColours();
     let redraw = () => {};   // draw() once the map is up
-    const showColours = on => { $('colours').hidden = !on; $('coloursBtn').setAttribute('aria-pressed', String(on)); };
+    let showMaps = () => {};   // set once the map is up
+    const showColours = on => { if (on) showMaps(false); $('colours').hidden = !on; $('coloursBtn').setAttribute('aria-pressed', String(on)); };
     $('coloursBtn').addEventListener('click', () => showColours($('colours').hidden));
-    // The Colours box sits inside the map's element, so without this its key
+    // The Colours and Maps boxes sit inside the map's element, so without this their key
     // presses reach Leaflet: Enter counts as a click on the map (beam heading
-    // popup), arrows pan and +/- zoom. Its clicks and drags would too.
+    // popup), arrows pan and +/- zoom. Their clicks and drags would too.
     for (const t of ['keydown', 'keypress', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'wheel', 'click', 'dblclick', 'contextmenu']) {
         $('colours').addEventListener(t, ev => ev.stopPropagation());
+        $('maps').addEventListener(t, ev => ev.stopPropagation());
     }
     // Propagation and Callsign Lookup: panels over the map, each of which
     // can pop out to a window of its own (spot-map-panels.js, 2026-12-04).
@@ -527,7 +548,6 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const map = L.map($('map'), { worldCopyJump: true, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, minZoom: 1 })
         .setView([20, 0], 2);
     // The background map. Esri's maps need no API key.
-    const mapSel = $('baseMap');
     let base = baseMap(load('baseMap', DEFAULT_MAP));
     const baseTiles = L.layerGroup().addTo(map);
     const COUNTRY_CREDIT = 'Map: Natural Earth | spots: PSK Reporter';
@@ -573,7 +593,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (base.countries) { landLayer.addTo(map); countryLabels.addTo(map); } else { landLayer.remove(); countryLabels.remove(); }
     }
     function showBaseMap() {
-        mapSel.value = base.id;
+        $('mapName').textContent = base.name;
+        for (const b of $('maps').querySelectorAll('[data-map]')) b.setAttribute('aria-pressed', String(b.dataset.map === base.id));
         $('map').style.background = base.countries ? SEA_COLOUR : '';
         map.attributionControl.removeAttribution(COUNTRY_CREDIT);
         if (base.countries) map.attributionControl.addAttribution(COUNTRY_CREDIT);
@@ -715,8 +736,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     statesBtn.addEventListener('click', () => showStates(!statesOn));
     gridBtn.addEventListener('click', () => showGrid(!gridOn));
     map.on('moveend', drawOverlays);
-    mapSel.addEventListener('change', () => {
-        base = baseMap(mapSel.value);
+    const chooseMap = id => {
+        if (id === base.id) return;
+        base = baseMap(id);
         save('baseMap', base.id);
         showBaseMap();
         regionLines.eachLayer(l => l.setStyle(regionStyle()));
@@ -725,7 +747,54 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         redraw();
         showCountries().then(drawOverlays);
         if (globeOn) globe?.setMap(base, countries && { countries, lakes });
+    };
+    // ---- Maps box: a small picture of each map. It stays open, so you can try one after another. ----
+    let thumbsDrawn = false;
+    async function drawThumbs() {
+        if (thumbsDrawn) return;
+        thumbsDrawn = true;
+        for (const img of $('maps').querySelectorAll('img[data-src]')) img.src = img.dataset.src;
+        await loadCountries();
+        const g = $('maps').querySelector('canvas')?.getContext('2d');
+        if (!g) return;
+        if (!countries) { thumbsDrawn = false; return; }
+        const n = g.canvas.width;
+        const y = la => n / 2 - n / (2 * Math.PI) * Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, la)) * Math.PI / 360));
+        g.fillStyle = SEA_COLOUR;
+        g.fillRect(0, 0, n, n);
+        for (const c of countries) {
+            g.fillStyle = c.cc === 'AQ' ? '#f4f7fa' : COUNTRY_COLOURS[c.colour - 1];
+            g.beginPath();
+            for (const r of c.rings) {
+                r.forEach(([la, lo], i) => g[i ? 'lineTo' : 'moveTo']((lo + 180) / 360 * n, y(la)));
+                g.closePath();
+            }
+            g.fill();
+        }
+    }
+    showMaps = on => {
+        if (on) { showColours(false); drawThumbs(); }
+        $('maps').hidden = !on;
+        $('mapsBtn').setAttribute('aria-expanded', String(on));
+    };
+    $('mapsBtn').addEventListener('click', () => showMaps($('maps').hidden));
+    $('mapsClose').addEventListener('click', () => { showMaps(false); $('mapsBtn').focus(); });
+    $('maps').addEventListener('click', ev => {
+        const b = ev.target.closest('[data-map]');
+        if (b) chooseMap(b.dataset.map);
     });
+    $('maps').addEventListener('keydown', ev => { if (ev.key === 'Escape') { showMaps(false); $('mapsBtn').focus(); } });
+    // The high SWR / ALC warning (txalert/tx-alert.js) goes at the foot of the
+    // map here: at the top of the page it covered the buttons (Colin, 2026-12-16).
+    const placeAlert = () => {
+        const r = $('map').getBoundingClientRect(), st = document.documentElement.style;
+        st.setProperty('--tx-alert-top', 'auto');
+        st.setProperty('--tx-alert-bottom', `${Math.round(innerHeight - r.bottom + 44)}px`);
+        st.setProperty('--tx-alert-left', `${Math.round(r.left + r.width / 2)}px`);
+        st.setProperty('--tx-alert-room', `${Math.round(r.width)}px`);
+    };
+    new ResizeObserver(placeAlert).observe($('map'));
+    window.addEventListener('resize', placeAlert);
     showCountries().then(drawOverlays);
     showGrid(load('gridShown', false) === true);
     showStates(load('statesShown', true) !== false);
