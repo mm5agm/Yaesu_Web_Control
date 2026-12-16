@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre8 (pre-release)
+
+*YWC lets go of the rotator's COM port when you close the Rotator page. Everything in v2.5.8-pre7 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Rotator: the COM port is free when you aren't using it**
+
+YWC used to hold the rotator's COM port from the first time it was needed until YWC itself was closed, so PSTRotator and other rotator programs couldn't use it. Asked for by Bruce VK2RT.
+
+- Close the Rotator page and the port is free about 5 seconds later. YWC can stay running.
+- Open the Rotator page again, or turn the beam from the Spot Map or Callsign Lookup, and YWC takes the port back.
+- After a turn from the Spot Map or Callsign Lookup with no Rotator page open, the port is freed a little over a minute later.
+- Opening the Radio page, Spot Map, Callsign Lookup or Settings no longer takes the port.
+- If the port was busy and a turn couldn't be sent, YWC forgets it when it stops trying, so the beam can't move unexpectedly later.
+
+YWC's log says when the port is let go. I checked this with automatic tests; I don't have a rotator, so it hasn't been tried on a real one.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre7 (pre-release)
 
 *Narrower IF widths on the FTDX5000, FTDX3000, FTDX1200 and FT-991A, and click the Rotator page's compass to choose a bearing. Everything in v2.5.8-pre6 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

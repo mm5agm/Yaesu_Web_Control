@@ -274,7 +274,7 @@ export function startCallsignPage(root, { api = '/api/callsign', stationUrl = ''
     }
 
     const first = normaliseCall(new URLSearchParams(location.search).get('call'));
-    const rotatorChecked = !rotatorApi ? Promise.resolve() : fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+    const rotatorChecked = !rotatorApi ? Promise.resolve() : fetch(`${rotatorApi}/status?peek=true`, { cache: 'no-store' })
         .then(r => (r.ok ? r.json() : null)).then(s => { rotatorReady = !!s?.port; }).catch(() => {});
     if (first) { callInput.value = first; rotatorChecked.then(() => lookup(first)); }
     callInput.focus();

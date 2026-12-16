@@ -1354,7 +1354,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // when this window comes back to the front, so a port just set up in
     // Settings (the Rotator link in the bar) is picked up.
     if (rotatorApi) {
-        const checkRotator = () => fetch(`${rotatorApi}/status`, { cache: 'no-store' })
+        const checkRotator = () => fetch(`${rotatorApi}/status?peek=true`, { cache: 'no-store' })
             .then(r => r.ok ? r.json() : null)
             .then(st => { turnOnCall = !!st?.turnOnCall; const on = !!st?.port; if (on !== rotatorOn) { rotatorOn = on; scheduleDraw(); } })
             .catch(() => {});

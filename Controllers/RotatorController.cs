@@ -24,8 +24,18 @@ namespace Yaesu_Web_Control.Controllers
             _settings = settings;
         }
 
+        // peek: only asking whether a rotator is set up, so the COM port is
+        // left alone. Without it the caller is showing the heading.
         [HttpGet("status")]
-        public IActionResult Status() => Ok(_rotator.Status);
+        public IActionResult Status([FromQuery] bool peek = false) => Ok(peek ? _rotator.Status : _rotator.Watch());
+
+        // Sent as a page showing the heading closes: frees the COM port soon.
+        [HttpPost("release")]
+        public IActionResult Release()
+        {
+            _rotator.Release();
+            return NoContent();
+        }
 
         [HttpGet("ports")]
         public IActionResult Ports()

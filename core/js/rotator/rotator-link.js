@@ -17,7 +17,7 @@
 export async function offerRotator(panel, { api = '/api/rotator', page = '/rotator', target = 'rotator' } = {}) {
     if (!panel || typeof panel.setBeam !== 'function') return;
     try {
-        const r = await fetch(`${api}/status`, { cache: 'no-store' });
+        const r = await fetch(`${api}/status?peek=true`, { cache: 'no-store' });
         const s = r.ok ? await r.json() : null;
         if (!s?.port) return;
         panel.setBeam(call => {
