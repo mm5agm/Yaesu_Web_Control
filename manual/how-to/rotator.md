@@ -26,6 +26,7 @@ Once a rotator is set up:
 
 - YWC sends only three GS-232 commands: **C** (read the heading), **M** (turn to a heading) and **S** (stop).
 - The port and baud rate are kept in rotator.json in YWC's settings folder. Choose **None** to turn rotator control off and free the port.
+- *(New in v2.5.8-pre8)* YWC holds the COM port only while it is using the rotator. Close the Rotator page and another program can have the port about 5 seconds later. If you turned the beam from the Spot Map or the Callsign Lookup page, the port is freed a little over a minute after the turn was sent. Opening the Rotator page, or turning the beam, takes the port again. A beam that is still turning when the page closes carries on to its heading.
 - *(New in v2.5.7-pre18)* YWC's log says when the controller stops answering or the port can't be opened, and when it answers again. If the Rotator page stops showing a heading, look there: usually another program (ACL's rotor control, HRD Rotator, PSTRotator) has taken the COM port.
 - If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
 - On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.

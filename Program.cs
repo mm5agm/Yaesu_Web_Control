@@ -540,7 +540,8 @@ builder.Services.AddSingleton(_ =>
 
 // Rotator (core, GS-232): its COM port and baud rate in a file of their own.
 // Made on the first /api/rotator request, so no port is opened until the
-// Rotator page or a Turn rotator button asks. Disposed (port closed) at exit.
+// Rotator page or a Turn rotator button asks. Let go when nothing uses it,
+// and at exit.
 builder.Services.AddSingleton(sp =>
 {
     var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(

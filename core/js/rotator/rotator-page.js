@@ -264,6 +264,10 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
     loadStatus();
     setInterval(poll, 1000);
 
+    // Closing the page frees the rotator's COM port for other programs a few
+    // seconds later, unless another page is still showing the heading.
+    window.addEventListener('pagehide', () => navigator.sendBeacon?.(`${api}/release`));
+
     const first = normaliseCall(new URLSearchParams(location.search).get('call'));
     if (first) { call.value = first; findHeading(first); }
     bearing.focus();
