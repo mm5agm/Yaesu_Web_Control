@@ -6,6 +6,7 @@ import {
     KINDS, classifyMqtt, fromReceptionReport, SpotStore, listRows, utcHhmm, formatDistance,
     bestDx, utcHhmmss, subsolarPoint, nightPolygon, countryFor, spotLatLon,
     STATES, spotState, greatCirclePath, longPathKm, EARTH_ROUND_KM,
+    newestSecs, dotScale,
 } from '../../js/spotmap/spot-data.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
@@ -359,4 +360,16 @@ test('great circle: step size sets how many points', () => {
     assert.equal(greatCirclePath(a, b, false, 2).length, 46);
     assert.equal(greatCirclePath(a, b, false, 10).length, 10);
     assert.equal(greatCirclePath([0, 0], [0, 1], false, 2).length, 3);   // at least 2 legs
+});
+
+test('newest: own decodes count as new for 45 s, PSK Reporter spots for 3 minutes', () => {
+    assert.equal(newestSecs('iHeard', true), 45);
+    assert.equal(newestSecs('iHeard', false), 180);
+    assert.equal(newestSecs('heardMe', true), 180);
+});
+
+test('dots are small on the whole world and full size zoomed in', () => {
+    assert.equal(dotScale(1), 0.6);
+    assert.ok(dotScale(3.5) > 0.6 && dotScale(3.5) < 1);
+    assert.equal(dotScale(8), 1);
 });

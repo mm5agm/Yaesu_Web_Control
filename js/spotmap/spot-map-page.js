@@ -30,7 +30,7 @@
 
 import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
-    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm,
+    fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm, newestSecs, dotScale,
 } from './spot-data.js';
 import { decodeRegions, decodeCountries, decodeLakes, borderLines, gridFor, locatorAt } from './map-overlays.js';
 import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl, thumbUrl } from './base-maps.js';
@@ -60,9 +60,6 @@ const KIND_LABEL = { heardMe: 'Heard me', iHeard: 'I heard' };
 const WINDOWS = [[300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'],
                  [3600, '1 hour'], [10800, '3 hours'], [21600, '6 hours'], [86400, '24 hours']];
 const FRESH_SECS = 180;          // spots from the last 3 minutes are drawn bigger
-// Lines: Newest. Dots are small on the whole world and grow to full size as you zoom in.
-const dotScale = zoom => Math.max(0.6, Math.min(1, 0.6 + 0.4 * (zoom - 2.5) / 2.5));
-const NEWEST_HEARD_SECS = 45;    // Lines: Newest, for stations I heard: about the last three FT8 periods
 const HISTORY_GAP_MS = 5.5 * 60 * 1000;
 // World always shows this much: 80 N clears all of Svalbard (Longyearbyen 78 N, Ny-Alesund 79 N),
 // 57 S Cape Horn and South Georgia.
@@ -295,7 +292,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <label title="Draw each spot's path the short way round the Earth, or the long way. PSK Reporter doesn't say which way a signal went: pick the one you think it took.">Path <select data-sm="path" aria-label="Short path or long path">
           <option value="short">Short</option><option value="long">Long</option>
         </select></label>
-        <label title="Newest: lines only to stations heard in the last 45 seconds, and to those that heard you in the last 3 minutes. Older ones are small dots. All: a line to every station.">Lines <select data-sm="lines" aria-label="Which spots get a line">
+        <label title="Newest: lines only to stations you decoded in the last 45 seconds, and to PSK Reporter spots from the last 3 minutes. Older ones are small dots. All: a line to every station.">Lines <select data-sm="lines" aria-label="Which spots get a line">
           <option value="new">Newest</option><option value="all">All</option>
         </select></label>
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
@@ -1024,7 +1021,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             if (!shown.includes(kind)) continue;
             for (const s of [...spots].sort((a, b) => a.t - b.t)) {   // the newest on top
                 const ll = spotLatLon(s);
-                const fresh = now - s.t < (newestLines && kind !== 'heardMe' ? NEWEST_HEARD_SECS : FRESH_SECS);
+                const fresh = now - s.t < (newestLines ? newestSecs(kind, heardUp) : FRESH_SECS);
                 const approx = s.approx !== undefined;
                 const st = spotState(s, now);
                 const col = COLOURS[st || kind];
