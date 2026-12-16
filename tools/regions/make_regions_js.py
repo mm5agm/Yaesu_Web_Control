@@ -1,7 +1,9 @@
 """Makes core/js/spotmap/region-data.js: state and province outlines for the
 Spot Map, from Natural Earth's 1:50m admin-1 file (public domain,
 https://www.naturalearthdata.com/). It covers the USA, Canada, Australia,
-Russia, Brazil, China, India, Indonesia and South Africa.
+Russia, Brazil, China, India, Indonesia and South Africa. Natural Earth lists
+Crimea and Sevastopol under Russia; they are left out, as the map shows them as
+Ukraine, whose regions aren't covered.
 
     curl -L -o ne.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_1_states_provinces.geojson
     python make_regions_js.py ne.geojson ../../js/spotmap/region-data.js
@@ -65,6 +67,8 @@ def main(src, dst):
     lines = []
     for f in sorted(feats, key=lambda f: (f['properties']['iso_a2'], f['properties']['name'] or '')):
         p, g = f['properties'], f['geometry']
+        if p['iso_a2'] == 'RU' and p['name'] in ('Crimea', 'Sevastopol'):
+            continue
         polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
         rings = [c for poly in polys for c in [ring_code(poly[0])] if c]   # outer rings only
         if not rings:

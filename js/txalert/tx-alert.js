@@ -11,6 +11,10 @@
 // minutes pass. Dismissing is remembered per alert, in localStorage, so it
 // closes in every tab and the next alert still shows.
 //
+// A page whose controls are along the top can move the box by setting
+// --tx-alert-top, -bottom, -left (its middle) and -room (the width it may use)
+// on the root element, as the Spot Map does.
+//
 // Load it as a module on every page that matters:
 //   <script type="module" src="~/js/txalert/tx-alert.js"></script>
 
@@ -69,9 +73,10 @@ export function alertCards(snap, isDismissed = () => false, clock = fmtClock) {
 }
 
 const CSS = `
-#txAlertHost { position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+#txAlertHost { position: fixed; top: var(--tx-alert-top, 12px); bottom: var(--tx-alert-bottom, auto);
+  left: var(--tx-alert-left, 50%); transform: translateX(-50%);
   z-index: 2147483000; display: flex; flex-direction: column; gap: 10px;
-  width: min(560px, calc(100vw - 24px)); pointer-events: none; }
+  width: min(560px, calc(var(--tx-alert-room, 100vw) - 24px)); pointer-events: none; }
 .tx-alert-card { pointer-events: auto; background: #b00020; color: #fff;
   border: 4px solid #fff; border-radius: 10px; padding: 14px 18px;
   box-shadow: 0 0 0 4px #b00020, 0 10px 30px rgba(0,0,0,.6);
