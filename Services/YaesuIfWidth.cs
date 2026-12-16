@@ -35,6 +35,7 @@
             "PSK"                            => "cw",
             "AM" or "AM-N"                   => null,
             "FM" or "FM-N" or "C4FM"         => null,
+            "C4FM-DN" or "C4FM-VW"           => null,
             "DATA-FM" or "DATA-FM-N"         => null,
             _                                => "ssb",
         };
@@ -84,30 +85,19 @@
             [18] = 3000, [19] = 3200, [20] = 3500, [21] = 4000,
         };
 
-        // The FT-710 exposes only specific codes, not the full 0-23 range. The
-        // gaps are the radio's, not an omission here.
-        private static readonly Dictionary<int, int> Ft710Ssb = new()
-        {
-            [1] = 300, [3] = 850, [5] = 1100, [7] = 1500, [9] = 1800,
-            [12] = 2250, [16] = 2600, [19] = 2900, [20] = 3200, [21] = 3500,
-            [22] = 4000,
-        };
-
-        private static readonly Dictionary<int, int> Ft710Cw = new()
-        {
-            [1] = 50, [3] = 150, [5] = 250, [7] = 350, [9] = 450,
-            [12] = 800, [16] = 2000, [19] = 3200, [20] = 3500, [21] = 4000,
-        };
-
-        // FTDX3000 Wide bandwidths only - Narrow has fewer steps. Codes are
-        // non-contiguous.
+        // Table 5 of the FTDX3000 CAT manual. SSB codes 1-9 are its Narrow
+        // column and 9-25 its Wide one; code 9 is the same width in both.
         private static readonly Dictionary<int, int> Dx3000Ssb = new()
         {
-            [1] = 200, [2] = 400, [3] = 600, [4] = 850, [6] = 1350, [7] = 1500,
-            [9] = 1800, [12] = 2200, [14] = 2400, [16] = 2600, [18] = 2800,
-            [20] = 3000, [22] = 3400, [25] = 4000,
+            [1] = 200, [2] = 400, [3] = 600, [4] = 850, [5] = 1100, [6] = 1350,
+            [7] = 1500, [8] = 1650, [9] = 1800, [10] = 1950, [11] = 2100,
+            [12] = 2200, [13] = 2300, [14] = 2400, [15] = 2500, [16] = 2600,
+            [17] = 2700, [18] = 2800, [19] = 2900, [20] = 3000, [21] = 3200,
+            [22] = 3400, [23] = 3600, [24] = 3800, [25] = 4000,
         };
 
+        // CW Wide only. Codes 1-9 (50-450 Hz) are in the Narrow column, and YWC
+        // does not switch the radio to Narrow (NA) to reach them.
         private static readonly Dictionary<int, int> Dx3000Cw = new()
         {
             [10] = 500, [11] = 800, [12] = 1200, [13] = 1400, [14] = 1700,
@@ -145,9 +135,9 @@
                 ["FTdx101MP"] = (Dx101Ssb, Dx101Cw),
                 ["FTdx101D"]  = (Dx101Ssb, Dx101Cw),   // shares the MP tables
                 ["FTdx10"]    = (Dx10Ssb,  Dx10Cw),
-                ["FT-710"]    = (Ft710Ssb, Ft710Cw),
+                ["FT-710"]    = (Dx10Ssb,  Dx10Cw),    // its Table 3 is the FTdx10's
                 ["FTDX3000"]  = (Dx3000Ssb, Dx3000Cw),
-                // Hamlib: the FTDX1200 width tables are "shared with FTDX-3000".
+                // Table 5 of its CAT manual is the FTDX3000's.
                 ["FTDX1200"]  = (Dx3000Ssb, Dx3000Cw),
                 ["FT-991A"]   = (Ft991aSsb, Ft991aCw),
                 // Its SH table lists the FTdx10's widths.

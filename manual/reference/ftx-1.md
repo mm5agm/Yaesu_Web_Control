@@ -1,6 +1,6 @@
 # The FTX-1
 
-*New in v2.5.8-pre2, and not yet tested on a real FTX-1.* I don't have one, so this is built from the FTX-1's CAT manual. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+*New in v2.5.8-pre2.* I don't have an FTX-1, so this is built from its CAT manual. One owner has tried it on a real radio so far, and is still checking the VFO B S-meter. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
 
 ## Setting it up
 

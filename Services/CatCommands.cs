@@ -140,23 +140,29 @@
         }
 
         /// <summary>
-        /// SH set command for an IF width code. Every model but one takes
-        /// SH{P1}0{nn}; with a fixed '0' before the two-digit code. The FT-991A
-        /// has no fixed digit - SH{P1}{nn}; - so the long form would hand it
-        /// "0n" plus a stray digit.
+        /// Models whose SH and IS commands have no fixed '0' after P1, per each
+        /// one's CAT manual (and Hamlib's newcat.c). The long form would hand
+        /// them "0n" plus a stray digit.
         /// </summary>
-        public static string FormatIfWidth(string? radioModel, string p1, int code)
-            => radioModel == "FT-991A" ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+        private static bool HasShortFilterCommands(string? radioModel) =>
+            radioModel is "FT-991A" or "FTDX3000" or "FTDX1200" or "FTDX5000MP" or "FTDX5000D";
 
         /// <summary>
-        /// IS set command for an IF shift in Hz. The same story as SH: other
-        /// models take IS{P1}0{sign}{nnnn}; and the FT-991A has no fixed '0',
-        /// IS{P1}{sign}{nnnn}; (its CAT manual's own example is "IS0+1000").
+        /// SH set command for an IF width code: SH{P1}0{nn}; with a fixed '0'
+        /// before the two-digit code, or SH{P1}{nn}; on the models above.
+        /// </summary>
+        public static string FormatIfWidth(string? radioModel, string p1, int code)
+            => HasShortFilterCommands(radioModel) ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+
+        /// <summary>
+        /// IS set command for an IF shift in Hz. The same story as SH:
+        /// IS{P1}0{sign}{nnnn};, or IS{P1}{sign}{nnnn}; with no fixed '0' (the
+        /// FT-991A CAT manual's own example is "IS0+1000").
         /// </summary>
         public static string FormatIfShift(string? radioModel, string p1, int shiftHz)
         {
             char sign = shiftHz >= 0 ? '+' : '-';
-            string zero = radioModel == "FT-991A" ? "" : "0";
+            string zero = HasShortFilterCommands(radioModel) ? "" : "0";
             return $"IS{p1}{zero}{sign}{Math.Abs(shiftHz):D4};";
         }
 

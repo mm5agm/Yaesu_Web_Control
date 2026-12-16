@@ -67,24 +67,19 @@
     int apfStep        = isFtdx3000 ? 25   : 10;
 
     // IF Width options differ by model. Values match the SH command code sent to the radio.
-    var ifWidthOptions = isFtdx10
+    var ifWidthOptions = isFtdx10 || isFt710
         ? new (string Value, string Label)[]
         {
-            // FTdx10 SH codes: code 0 is the wide 3 kHz default; codes 1-22 run narrow→wide.
-            ("0","3.0 kHz"),
+            // Table 3 of the FTdx10 and FT-710 CAT manuals, the same in both.
+            // Code 0 is the radio's own default. if-width-tables.js rebuilds this
+            // list for the mode as soon as the page has loaded.
+            ("0","Default"),
             ("1","300 Hz"), ("2","400 Hz"), ("3","600 Hz"), ("4","850 Hz"),
             ("5","1.1 kHz"), ("6","1.2 kHz"), ("7","1.5 kHz"), ("8","1.65 kHz"),
             ("9","1.8 kHz"), ("10","1.95 kHz"), ("11","2.1 kHz"), ("12","2.25 kHz"),
             ("13","2.4 kHz"), ("14","2.45 kHz"), ("15","2.5 kHz"), ("16","2.6 kHz"),
-            ("17","2.7 kHz"), ("18","2.8 kHz"), ("19","2.9 kHz"), ("20","3.2 kHz"),
-            ("21","3.5 kHz"), ("22","4.0 kHz")
-        }
-        : isFt710
-        ? new (string Value, string Label)[]
-        {
-            ("0","300 Hz"), ("2","600 Hz"), ("3","850 Hz"), ("5","1.2 kHz"),
-            ("7","1.65 kHz"), ("9","1.95 kHz"), ("12","2.4 kHz"), ("16","2.7 kHz"),
-            ("19","3.0 kHz"), ("20","3.2 kHz"), ("21","3.5 kHz"), ("22","4.0 kHz")
+            ("17","2.7 kHz"), ("18","2.8 kHz"), ("19","2.9 kHz"), ("20","3.0 kHz"),
+            ("21","3.2 kHz"), ("22","3.5 kHz"), ("23","4.0 kHz")
         }
         : isFt991a
         ? new (string Value, string Label)[]
@@ -102,10 +97,15 @@
         : isFtdx3000
         ? new (string Value, string Label)[]
         {
+            // Table 5 of the FTDX3000 CAT manual.
+            ("0","Default"),
             ("1","200 Hz"), ("2","400 Hz"), ("3","600 Hz"), ("4","850 Hz"),
-            ("6","1.35 kHz"), ("7","1.5 kHz"), ("9","1.8 kHz"), ("12","2.2 kHz"),
-            ("14","2.4 kHz"), ("16","2.6 kHz"), ("18","2.8 kHz"), ("20","3.0 kHz"),
-            ("22","3.4 kHz"), ("25","4.0 kHz")
+            ("5","1.1 kHz"), ("6","1.35 kHz"), ("7","1.5 kHz"), ("8","1.65 kHz"),
+            ("9","1.8 kHz"), ("10","1.95 kHz"), ("11","2.1 kHz"), ("12","2.2 kHz"),
+            ("13","2.3 kHz"), ("14","2.4 kHz"), ("15","2.5 kHz"), ("16","2.6 kHz"),
+            ("17","2.7 kHz"), ("18","2.8 kHz"), ("19","2.9 kHz"), ("20","3.0 kHz"),
+            ("21","3.2 kHz"), ("22","3.4 kHz"), ("23","3.6 kHz"), ("24","3.8 kHz"),
+            ("25","4.0 kHz")
         }
         : new (string Value, string Label)[]
         {
@@ -123,8 +123,8 @@
             ("17","2.7 kHz"), ("18","2.8 kHz"), ("19","2.9 kHz"), ("20","3.0 kHz"),
             ("21","3.2 kHz"), ("22","3.5 kHz"), ("23","4.0 kHz")
         };
-    string ifWidthDefaultA = isFtdx10 ? "0" : isFt710 ? "12" : isFtdx3000 ? "14" : "0";
-    string ifWidthDefaultB = isFtdx10 ? "0" : isFt710 ? "12" : isFtdx3000 ? "14" : "0";
+    string ifWidthDefaultA = isFtdx10 || isFt710 ? "0" : isFtdx3000 ? "14" : "0";
+    string ifWidthDefaultB = isFtdx10 || isFt710 ? "0" : isFtdx3000 ? "14" : "0";
 
     // Roofing filter options: FTdx101MP/D only (FT-710 has no CAT roofing filter control).
     // RF command codes 6-A, filtered to only fitted filters per Settings.

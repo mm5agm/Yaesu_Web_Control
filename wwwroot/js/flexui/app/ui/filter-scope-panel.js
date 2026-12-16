@@ -31,32 +31,11 @@ const RADIO_SPAN_HZ = 4000;
 // sits in a VFO column whose width changes with the layout, so a fixed pixel
 // size no longer fits. Height comes from the CSS box, defaulting to 44px.
 
-// IF Width code → Hz per radio model (mirrors ifWidthOptions in Index.cshtml)
-const IF_WIDTH_TABLES = {
-    // FTdx101MP/D: code 0 = mode-dependent default (3 kHz in SSB w/3 kHz roofing);
-    // codes 1-21 run narrow→wide. From Table 3 of the CAT manual.
-    'FTdx101MP': { '0':3000,'1':300,'2':400,'3':600,'4':850,'5':1100,'6':1200,'7':1500,
-                   '8':1650,'9':1800,'10':1950,'11':2100,'12':2200,'13':2300,'14':2400,
-                   '15':2500,'16':2600,'17':2700,'18':2800,'19':2900,'20':3000,'21':3200 },
-    'FTdx101D':  { '0':3000,'1':300,'2':400,'3':600,'4':850,'5':1100,'6':1200,'7':1500,
-                   '8':1650,'9':1800,'10':1950,'11':2100,'12':2200,'13':2300,'14':2400,
-                   '15':2500,'16':2600,'17':2700,'18':2800,'19':2900,'20':3000,'21':3200 },
-    // FTdx10: code 0 = 3 kHz wide default; codes 1-22 run narrow→wide
-    'FTdx10':    { '0':3000,'1':300,'2':400,'3':600,'4':850,'5':1100,'6':1200,'7':1500,
-                   '8':1650,'9':1800,'10':1950,'11':2100,'12':2250,'13':2400,'14':2450,'15':2500,
-                   '16':2600,'17':2700,'18':2800,'19':2900,'20':3200,'21':3500,'22':4000 },
-    'FTX-1':     { '0':3000,'1':300,'2':400,'3':600,'4':850,'5':1100,'6':1200,'7':1500,
-                   '8':1650,'9':1800,'10':1950,'11':2100,'12':2250,'13':2400,'14':2450,'15':2500,
-                   '16':2600,'17':2700,'18':2800,'19':2900,'20':3000,'21':3200,'22':3500,'23':4000 },
-    'FT-710':    { '0':300,'2':600,'3':850,'5':1200,'7':1650,'9':1950,'12':2400,'16':2700,
-                   '19':3000,'20':3200,'21':3500,'22':4000 },
-    'FTDX3000':  { '1':200,'2':400,'3':600,'4':850,'6':1350,'7':1500,'9':1800,'12':2200,
-                   '14':2400,'16':2600,'18':2800,'20':3000,'22':3400,'25':4000 },    // FT-991A: code 0 is 2400 Hz in Wide SSB (1500 in Narrow).
-    'FT-991A':   { '0':2400,'1':200,'2':400,'3':600,'4':850,'5':1100,'6':1350,'7':1500,
-                   '8':1650,'9':1800,'10':1950,'11':2100,'12':2200,'13':2300,'14':2400,
-                   '15':2500,'16':2600,'17':2700,'18':2800,'19':2900,'20':3000,'21':3200 },
-};
-IF_WIDTH_TABLES['FTDX1200'] = IF_WIDTH_TABLES['FTDX3000'];
+// Drawn when the width is not known: SH code 0 is the radio's own default, and
+// it does not say what that is. The widths themselves are in if-width-tables.js
+// and nowhere else in the browser.
+const DEFAULT_WIDTH_HZ = 3000;
+const DEFAULT_WIDTH_HZ_991A = 2400;   // Wide SSB
 
 // Roofing filter code → Hz (FTdx101MP/D)
 const ROOFING_HZ = { '6':12000,'7':3000,'8':1200,'9':600,'A':300,'a':300 };
@@ -84,7 +63,6 @@ export class FilterScopePanel {
     constructor(canvasId, radioModel, initialState = {}) {
         this._canvasId  = canvasId;
         this._model     = radioModel || 'FTdx101MP';
-        this._widthTable = IF_WIDTH_TABLES[this._model] || IF_WIDTH_TABLES['FTdx101MP'];
         this._resizeObserver = null;
 
         this._state = {
@@ -339,13 +317,13 @@ export class FilterScopePanel {
         if (mode === 'FM-N' || mode === 'DATA-FM-N') return 9000;
         // Prefer the mode-aware lookup so the passband matches what the radio
         // is actually doing in the current mode (CW code 8 = 400 Hz, SSB
-        // code 8 = 1650 Hz on the FTdx101 etc.). Falls back to the static
-        // SSB table if the mode-aware module is unavailable.
+        // code 8 = 1650 Hz on the FTdx101 etc.). A default width is drawn
+        // when the code does not say (code 0).
         let hz = null;
         if (window.IfWidth) {
             hz = window.IfWidth.ifWidthHzFor(this._model, this._state.mode, parseInt(this._state.ifWidthCode));
         }
-        if (hz == null) hz = this._widthTable[String(this._state.ifWidthCode)] || 3000;
+        if (hz == null) hz = this._model === 'FT-991A' ? DEFAULT_WIDTH_HZ_991A : DEFAULT_WIDTH_HZ;
         return hz;
     }
 
