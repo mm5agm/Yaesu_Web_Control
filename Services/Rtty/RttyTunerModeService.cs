@@ -299,7 +299,7 @@ namespace Yaesu_Web_Control.Services.Rtty
 
                 string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
                 await _cat.SendCommandAsync(
-                    CatCommands.FormatIfWidth(settings.RadioModel, p1, rung.Code), "RttyTuner", ct);
+                    CatCommands.FormatIfWidth(settings.RadioModel, p1, rung.Code, _state.ModeA), "RttyTuner", ct);
                 _state.IfWidthA = rung.Code.ToString();
                 int got = await ReadWidthBackAsync(settings, mode, ct) ?? rung.Hz;
                 _sizedFor = null;
@@ -323,7 +323,7 @@ namespace Yaesu_Web_Control.Services.Rtty
                 var settings = await _settings.GetSettingsAsync();
                 string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
                 await _cat.SendCommandAsync(
-                    CatCommands.FormatIfWidth(settings.RadioModel, p1, c), "RttyTuner", ct);
+                    CatCommands.FormatIfWidth(settings.RadioModel, p1, c, _state.ModeA), "RttyTuner", ct);
                 _state.IfWidthA = code;
                 _sizedFor = null;
             }
@@ -379,7 +379,7 @@ namespace Yaesu_Web_Control.Services.Rtty
                 {
                     string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
                     await _cat.SendCommandAsync(
-                        CatCommands.FormatIfWidth(settings.RadioModel, p1, code), "RttyTuner", ct);
+                        CatCommands.FormatIfWidth(settings.RadioModel, p1, code, _state.ModeA), "RttyTuner", ct);
                     _state.IfWidthA = saved.IfWidthCode!;
                 }
 
@@ -549,7 +549,7 @@ namespace Yaesu_Web_Control.Services.Rtty
             if (!force && _state.IfWidthA == code) return null;
             string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
             await _cat.SendCommandAsync(
-                CatCommands.FormatIfWidth(settings.RadioModel, p1, int.Parse(code)), "RttyTuner", ct);
+                CatCommands.FormatIfWidth(settings.RadioModel, p1, int.Parse(code), _state.ModeA), "RttyTuner", ct);
             _state.IfWidthA = code;
             _logger.LogInformation("RTTY tuner: IF width code {Code} put back, {Why}", code,
                                    fromSetup ? "from the RTTY setup" : "as set by hand");
@@ -833,7 +833,7 @@ namespace Yaesu_Web_Control.Services.Rtty
 
             string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
             await _cat.SendCommandAsync(
-                CatCommands.FormatIfWidth(settings.RadioModel, p1, rung.Code), "RttyTuner", ct);
+                CatCommands.FormatIfWidth(settings.RadioModel, p1, rung.Code, _state.ModeA), "RttyTuner", ct);
             _state.IfWidthA = rung.Code.ToString();
 
             int got = await ReadWidthBackAsync(settings, mode, ct) ?? rung.Hz;

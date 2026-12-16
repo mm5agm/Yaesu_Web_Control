@@ -279,7 +279,7 @@ namespace Yaesu_Web_Control.Services.Cw
 
             if (sh is not null && int.TryParse(sh, out int shCode))
             {
-                await _cat.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, p1, shCode), "CwReader", ct);
+                await _cat.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, p1, shCode, _state.ModeA), "CwReader", ct);
                 _state.IfWidthA = sh;
             }
 

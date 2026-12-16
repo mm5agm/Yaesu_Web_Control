@@ -138,8 +138,8 @@ public sealed class Ft991aCapabilityTests
     [Fact]
     public void IfWidthSet_HasNoFixedZero_OnTheFt991a()
     {
-        Assert.Equal("SH014;", CatCommands.FormatIfWidth("FT-991A", "0", 14));
-        Assert.Equal("SH003;", CatCommands.FormatIfWidth("FT-991A", "0", 3));
+        Assert.Equal("SH014;", CatCommands.FormatIfWidth("FT-991A", "0", 14, null));
+        Assert.Equal("SH003;", CatCommands.FormatIfWidth("FT-991A", "0", 3, null));
     }
 
     // The CAT manuals of these give the same short SH and IS as the 991A's.
@@ -151,7 +151,7 @@ public sealed class Ft991aCapabilityTests
     {
         foreach (var model in ShortFormModels)
         {
-            Assert.Equal("SH014;", CatCommands.FormatIfWidth(model, "0", 14));
+            Assert.Equal("SH014;", CatCommands.FormatIfWidth(model, "0", 14, null));
             Assert.Equal("IS0-0240;", CatCommands.FormatIfShift(model, "0", -240));
         }
     }
@@ -162,8 +162,8 @@ public sealed class Ft991aCapabilityTests
         foreach (var model in OtherModels)
         {
             if (ShortFormModels.Contains(model)) continue;
-            Assert.Equal("SH0014;", CatCommands.FormatIfWidth(model, "0", 14));
-            Assert.Equal("SH1003;", CatCommands.FormatIfWidth(model, "1", 3));
+            Assert.Equal("SH0014;", CatCommands.FormatIfWidth(model, "0", 14, null));
+            Assert.Equal("SH1003;", CatCommands.FormatIfWidth(model, "1", 3, null));
         }
     }
 

@@ -96,17 +96,17 @@
             [22] = 3400, [23] = 3600, [24] = 3800, [25] = 4000,
         };
 
-        // CW Wide only. Codes 1-9 (50-450 Hz) are in the Narrow column, and YWC
-        // does not switch the radio to Narrow (NA) to reach them.
+        // Codes 1-10 are the Narrow column and 10-16 the Wide one (NarrowFor).
         private static readonly Dictionary<int, int> Dx3000Cw = new()
         {
-            [10] = 500, [11] = 800, [12] = 1200, [13] = 1400, [14] = 1700,
-            [15] = 2000, [16] = 2400,
+            [1] = 50, [2] = 100, [3] = 150, [4] = 200, [5] = 250, [6] = 300,
+            [7] = 350, [8] = 400, [9] = 450, [10] = 500, [11] = 800,
+            [12] = 1200, [13] = 1400, [14] = 1700, [15] = 2000, [16] = 2400,
         };
 
         // The SH table in the FTDX5000 CAT manual (1907-D). It has no SSB code
-        // 14, and codes 12 and 13 differ from the FTDX3000's. Its CW Wide
-        // column is the FTDX3000's.
+        // 14, and codes 12 and 13 differ from the FTDX3000's. Its CW columns
+        // are the FTDX3000's. SSB Narrow is 1-7 and Wide 7-25.
         private static readonly Dictionary<int, int> Dx5000Ssb = new()
         {
             [1] = 200, [2] = 400, [3] = 600, [4] = 850, [5] = 1100, [6] = 1350,
@@ -158,6 +158,41 @@
                 ["FTX-1"]     = (Dx10Ssb,  Dx10Cw),
             };
 
+        // Where the Narrow column ends: the one code that is in both columns of
+        // the model's SH table, at the same width in each.
+        private static readonly Dictionary<string, (int Ssb, int Cw)> SharedCode =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["FTDX3000"]   = (9, 10),
+                ["FTDX1200"]   = (9, 10),
+                ["FTDX5000MP"] = (7, 10),
+                ["FTDX5000D"]  = (7, 10),
+                ["FT-991A"]    = (9, 10),
+            };
+
+        /// <summary>
+        /// True when this model's CAT manual splits the widths into a Narrow and
+        /// a Wide column, chosen by the NA command. An FTDX5000MP left in Wide
+        /// went no narrower than 1500 Hz in SSB and 500 Hz in CW (#644).
+        /// </summary>
+        public static bool HasNarrowSwitch(string? model)
+            => model is not null && SharedCode.ContainsKey(model);
+
+        /// <summary>
+        /// What NA has to be for the radio to take this code: true for Narrow,
+        /// false for Wide, null for "leave it alone" - a code in both columns,
+        /// the default code 0, a mode with no IF width, an unknown mode, or a
+        /// model whose widths don't depend on NA.
+        /// </summary>
+        public static bool? NarrowFor(string? model, string? mode, int code)
+        {
+            if (model is null || string.IsNullOrEmpty(mode) || HzFor(model, mode, code) is null) return null;
+            if (!SharedCode.TryGetValue(model, out var shared)) return null;
+
+            int both = ModeGroup(mode) == "cw" ? shared.Cw : shared.Ssb;
+            return code == both ? null : code < both;
+        }
+
         /// <summary>Models this class knows, for tests and diagnostics.</summary>
         public static IReadOnlyCollection<string> KnownModels => Tables.Keys;
 
@@ -201,10 +236,9 @@
         /// asked for merely lets a little more noise in.
         ///
         /// Nearest, not "narrowest at or below", because the tables are not
-        /// all the same shape. The FTDX3000's CW set starts at 500 Hz, so a
-        /// request for 250 has nothing at or below it and would come back
-        /// null - refusing to narrow a filter it could perfectly well have
-        /// narrowed to 500.
+        /// all the same shape: a request below a radio's narrowest width has
+        /// nothing at or below it and would come back null, refusing to
+        /// narrow a filter it could perfectly well have narrowed.
         ///
         /// Null still means "do not know": an unknown model, or a mode with no
         /// IF width at all. Callers must leave the filter alone rather than

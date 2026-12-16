@@ -87,7 +87,7 @@ namespace Yaesu_Web_Control.Services.Rtty
         {
             var (commands, problems) = For(text, band);
             if (problems.Count > 0) return null;
-            string prefix = CatCommands.FormatIfWidth(radioModel, p1, 0)[..^3];
+            string prefix = CatCommands.FormatIfWidth(radioModel, p1, 0, null)[..^3];
             for (int i = commands.Count - 1; i >= 0; i--)
             {
                 var c = commands[i];

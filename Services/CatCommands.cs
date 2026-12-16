@@ -150,9 +150,20 @@
         /// <summary>
         /// SH set command for an IF width code: SH{P1}0{nn}; with a fixed '0'
         /// before the two-digit code, or SH{P1}{nn}; on the models above.
+        /// Where the radio has the code only in its Narrow or its Wide column,
+        /// the NA command that selects the column goes first. The mode is the
+        /// one the receiver is in now; null sends SH alone.
         /// </summary>
-        public static string FormatIfWidth(string? radioModel, string p1, int code)
-            => HasShortFilterCommands(radioModel) ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+        public static string FormatIfWidth(string? radioModel, string p1, int code, string? mode)
+        {
+            string sh = HasShortFilterCommands(radioModel) ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+            return YaesuIfWidth.NarrowFor(radioModel, mode, code) switch
+            {
+                true  => $"NA{p1}1;{sh}",
+                false => $"NA{p1}0;{sh}",
+                null  => sh,
+            };
+        }
 
         /// <summary>
         /// IS set command for an IF shift in Hz. The same story as SH:
