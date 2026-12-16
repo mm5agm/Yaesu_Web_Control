@@ -783,7 +783,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const b = ev.target.closest('[data-map]');
         if (b) chooseMap(b.dataset.map);
     });
-    $('maps').addEventListener('keydown', ev => { if (ev.key === 'Escape') { showMaps(false); $('mapsBtn').focus(); } });
+    const mapsEsc = ev => { if (ev.key === 'Escape' && !$('maps').hidden) { showMaps(false); $('mapsBtn').focus(); } };
+    $('maps').addEventListener('keydown', mapsEsc);
+    $('mapsBtn').addEventListener('keydown', mapsEsc);   // focus is still here when the box has just opened
     // The high SWR / ALC warning (txalert/tx-alert.js) goes at the foot of the
     // map here: at the top of the page it covered the buttons (Colin, 2026-12-16).
     const placeAlert = () => {

@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre3 (pre-release)
+
+*The Spot Map has seven maps to choose from, and a globe. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Spot Map**
+
+- **Seven maps.** Press **Maps** at the top and click a picture: Countries, Satellite, Dark, Terrain, Oceans, Atlas or Topographic. The page remembers your choice. It now starts with **Countries**, each country in its own colour; for the map it had before, pick **Dark**.
+- **Globe.** Press **Globe** to see any of those maps as a globe, with the paths rising off it. Drag it to turn it, use the wheel to zoom, and press **World** to bring it back to you. Click a station in the list and the globe turns to it. It needs a current version of Edge, Chrome, Firefox or Safari.
+- **Coloured maps stay bright at night.** The grey line's shading is lighter on them than on the Dark map.
+- **The high SWR and ALC warnings** now show at the foot of the map. They used to cover the buttons at the top.
+
+The manual's [Spot Map page](https://mm5agm.co.uk/Yaesu_Web_Control/reference/spot-map.html) has the details. I've tried it with a mouse on a PC, not on a tablet, so if you use it on a touch screen, please say on GitHub how the globe behaves.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre2 (pre-release)
 
 *YWC has an FTX-1 model. Install it over v2.5.7 or any pre-release; your settings are kept. If you don't have an FTX-1, nothing changes for you in this one.*

@@ -4,7 +4,7 @@
 
 The Spot Map shows who hears you, and who you hear, on a world map and in a list, live from [PSK Reporter](https://pskreporter.info). It is made for a second monitor. Open it from **Spot Map** in the Radio page menu (under **RECEIVE**), or in the Classic page's menu bar; it opens in a new window.
 
-![The Spot Map: a dark world map with the grey line shaded and Maidenhead grid squares, stations coloured for CQ, calling you, in QSO and 73 sent, lines back to your location, a Best DX box, the Bands panel, and a list of callsigns with band, SNR, distance and UTC time](../pictures/Spot_Map.png)
+![The Spot Map: a world map with each country in its own colour and the night side shaded, stations coloured for CQ, in QSO and 73 sent, lines back to your location, the Choose a map box with a picture of each of the seven maps, a Best DX box, the Bands panel, and a list of callsigns with band, SNR, distance and UTC time](../pictures/Spot_Map.png)
 
 **Your callsign and grid** come from WSJT-X (or WS, JTDX) over the UDP link in [9.1](../how-to/wsjt-x.md#wsjt-x), so there is nothing to set up. If WSJT-X isn't running, the page asks for them once and remembers them in that browser. **Change callsign** at the top changes them. If you start WSJT-X after opening the page, or change its callsign, the page follows within 15 seconds.
 
@@ -21,6 +21,33 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 - **Grid squares** (*new in v2.5.6-pre52*): **Grid** at the top shows the Maidenhead grid: fields (FN, IO) on the whole map, squares (FN31) as you zoom in, then subsquares (FN31pr) when zoomed right in. It starts off; the page remembers your choice.
 - **One whole world** (*new in v2.5.6-pre50*): the map opens with exactly one world across the window, centred on you, and keeps it fitted when you resize the window or the right-hand side. On a very wide window, such as a wide second monitor, it zooms out a little so that everything from Svalbard down to Cape Horn fits top to bottom, so South Africa, Australia and South America are never cut off (*v2.5.6-pre52*). The map then repeats at the left and right edges, spots included. The mouse wheel and the **+** and **−** buttons zoom in small steps. Pan or zoom, and the page opens on that view next time. **World** at the top brings back the whole world.
 - **No spots yet** (*new in v2.5.6-pre52*): while the page waits for the first spots, a notice on the map says so and why it can take a few minutes: stations that hear you send their spots to PSK Reporter in batches, usually every 5 minutes, and PSK Reporter allows one history query every 5 minutes, so **Heard me** loads first and **I heard** about 5 minutes later. If PSK Reporter has nothing for your callsign in the last 24 hours, the notice says that too, instead of leaving an empty world. Spots appear as soon as they arrive: **Heard me** when someone hears you transmit, **I heard** as soon as WSJT-X decodes a station whose grid is known (see **How quickly spots appear** below). PSK Reporter's history sometimes runs behind: it may know when you were last heard but send no spots. If it gives that time, the notice shows it.
+
+**Maps** (*new in v2.5.8-pre3*): **Maps** at the top opens a box with a picture of each map. Click one to use it. The box stays open so you can try them one after another; **Close**, or the **Esc** key, shuts it. The page remembers your map.
+
+| Map | What it shows |
+|---|---|
+| **Countries** | each country in its own colour, with its name. The page starts with this one. YWC draws it, so it doesn't come from the internet |
+| **Satellite** | photographs from space |
+| **Dark** | the dark grey map the page always had before |
+| **Terrain** | hills and natural colours |
+| **Oceans** | the sea bed |
+| **Atlas** | like a printed atlas |
+| **Topographic** | a light, detailed map |
+
+All but Countries are fetched over the internet from Esri as you look at them.
+
+**Globe** (*new in v2.5.8-pre3*): **Globe** at the top shows the map you picked as a globe, and shows the flat map again when you click it a second time. The spots, grey line, lines and popups all work as they do on the flat map.
+
+![The Spot Map as a globe: the Countries map on a round Earth with the night side shaded, lines rising from your location to each station, and the same lists on the right](../pictures/Spot_Map_Globe.png)
+
+- **Turn it:** drag it, or use the arrow keys.
+- **Zoom:** the mouse wheel, a pinch on a touch screen, or **+** and **−**.
+- **World** brings the whole globe back, centred on you.
+- Click a station in the list or in Best DX and the globe turns to it.
+- The photograph maps look soft when you zoom right in. Use the flat map for close work.
+- The globe needs a browser with WebGL 2, which current versions of Edge, Chrome, Firefox and Safari have. The page remembers whether you were using it.
+
+**High SWR and ALC warnings** show at the foot of the map (*v2.5.8-pre3*), so they don't cover the buttons at the top.
 
 **The list** (right-hand side): **Who**, **Band**, **SNR**, **Distance** and **Time UTC**, newest first. Click a column heading to sort by it, and again to reverse it. Click a row to go to that station on the map. **List** at the top hides or shows it.
 
@@ -64,5 +91,5 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 **Notes:**
 
 - **History:** when the page opens it loads the last 24 hours. PSK Reporter allows one query about every 5 minutes, so "heard me" loads at once and "I heard" about 5½ minutes later.
-- The page needs the internet for the map and the spots. It never touches the radio itself. The **Call** button asks WSJT-X to answer a station, and WSJT-X may then transmit.
+- The page needs the internet for the spots, and for every map except Countries. It never touches the radio itself. The **Call** button asks WSJT-X to answer a station, and WSJT-X may then transmit.
 - Data from PSK Reporter by Philip Gladstone. Live spots come from mqtt.pskreporter.info, run by Tom Fanning M0LTE.
