@@ -9,19 +9,51 @@ export function decodeRegions(text) {
     for (const line of String(text).split('\n')) {
         const f = line.trim().split('|');
         if (f.length < 6) continue;
-        const rings = f[5].split(';').map(code => {
-            const n = code.split(',').map(Number);
-            const pts = [];
-            let x = 0, y = 0;
-            for (let i = 0; i + 1 < n.length; i += 2) {
-                x += n[i]; y += n[i + 1];
-                pts.push([y / 100, x / 100]);
-            }
-            return pts;
-        }).filter(r => r.length >= 3);
-        out.push({ cc: f[0], abbr: f[1], name: f[2], lat: Number(f[3]), lon: Number(f[4]), rings });
+        out.push({ cc: f[0], abbr: f[1], name: f[2], lat: Number(f[3]), lon: Number(f[4]), rings: decodeRings(f[5]) });
     }
     return out;
+}
+
+function decodeRings(text) {
+    return text.split(';').map(code => {
+        const n = code.split(',').map(Number);
+        const pts = [];
+        let x = 0, y = 0;
+        for (let i = 0; i + 1 < n.length; i += 2) {
+            x += n[i]; y += n[i + 1];
+            pts.push([y / 100, x / 100]);
+        }
+        return pts;
+    }).filter(r => r.length >= 3);
+}
+
+// country-data.js COUNTRIES -> [{ cc, colour: 1-7, name, lat, lon, rings, labelZoom }]
+export function decodeCountries(text) {
+    const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean);
+    return decodeRegions(text).map((r, i) => ({
+        cc: r.cc, colour: Number(r.abbr), name: r.name, lat: r.lat, lon: r.lon, rings: r.rings,
+        labelZoom: Number(lines[i].split('|')[6]),
+    }));
+}
+
+// country-data.js LAKES -> [rings, ...]
+export const decodeLakes = text => String(text).split('\n').map(l => l.trim()).filter(Boolean).map(decodeRings);
+
+// A country's outline as lines, without the straight edges where the map data
+// is cut at 180 degrees (Russia, Fiji) and at the South Pole.
+export function borderLines(ring) {
+    const cut = (a, b) => (Math.abs(a[1]) >= 179.98 && Math.abs(b[1]) >= 179.98) || (a[0] <= -89.9 && b[0] <= -89.9);
+    const lines = [];
+    let line = [ring[0]];
+    for (let i = 1; i < ring.length; i++) {
+        if (cut(ring[i - 1], ring[i])) {
+            if (line.length > 1) lines.push(line);
+            line = [];
+        }
+        line.push(ring[i]);
+    }
+    if (line.length > 1) lines.push(line);
+    return lines;
 }
 
 // Maidenhead locator of a point: 2 (field), 4 (square) or 6 (subsquare) characters.
