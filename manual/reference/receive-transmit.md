@@ -115,7 +115,7 @@ When a control is greyed out for the current mode + radio combination, the expla
 
 ## Band and Segment Selection
 
-**Band buttons** — Click a band button (160m, 80m, 40m, etc.) to switch the VFO to that band. The radio tunes to the last-used frequency on that band. You can also navigate between band buttons with the keyboard: **Tab** moves focus into the band group, then the **left/right arrow keys** move between bands and activate the selected one immediately.
+**Band buttons** — Click a band button (160m, 80m, 40m, etc.) to switch the VFO to that band. The VFO goes back to the frequency, mode, filter and antenna you had when you last left that band with a band button, on every radio. VFO A and VFO B each remember their own. The first time you use a band, it goes to a usual starting frequency, such as 14.074 MHz on 20 m. Pressing the button of the band you are on leaves the frequency alone; use the segment dropdown described further down to jump to the FT8, CW or SSB frequency. *(The frequency is remembered from v2.5.8-pre1; before that, a band button always went to the starting frequency.)* You can also navigate between band buttons with the keyboard: **Tab** moves focus into the band group, then the **left/right arrow keys** move between bands and activate the selected one immediately.
 
 Available bands depend on your band plan setting:
 

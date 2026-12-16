@@ -591,8 +591,10 @@ namespace Yaesu_Web_Control.Controllers
                 var oldBand = _radioStateService.BandA;
                 if (!string.IsNullOrEmpty(oldBand) && oldBand != BandPlanService.UnknownBand)
                 {
+                    settings.BandProfilesA.TryGetValue(oldBand, out var kept);
                     settings.BandProfilesA[oldBand] = new BandProfile
                     {
+                        FrequencyHz = BandMemory.FrequencyToKeep(oldBand, _radioStateService.FrequencyA, kept, _radioStateService.GetBandFromFrequency),
                         IfWidthCode = _radioStateService.IfWidthA,
                         IfShiftHz   = _radioStateService.IfShiftA,
                         Mode        = _radioStateService.ModeA ?? "",
@@ -600,6 +602,10 @@ namespace Yaesu_Web_Control.Controllers
                     };
                     await _settingsService.SaveSettingsAsync(settings);
                 }
+
+                // Back to where this band was left, or its starting frequency the first time.
+                settings.BandProfilesA.TryGetValue(request.Band, out var profile);
+                freq = BandMemory.FrequencyFor(request.Band, freq, profile, _radioStateService.GetBandFromFrequency);
 
                 var command = $"FA{freq:D9};";
                 await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
@@ -609,7 +615,7 @@ namespace Yaesu_Web_Control.Controllers
                 _radioStateService.FrequencyA = actualFreq;
 
                 // Restore saved profile for the new band if one exists
-                if (settings.BandProfilesA.TryGetValue(request.Band, out var profile))
+                if (profile != null)
                 {
                     if (!string.IsNullOrEmpty(profile.IfWidthCode))
                     {
@@ -670,8 +676,10 @@ namespace Yaesu_Web_Control.Controllers
                 var oldBand = _radioStateService.BandB;
                 if (!string.IsNullOrEmpty(oldBand) && oldBand != BandPlanService.UnknownBand)
                 {
+                    settings.BandProfilesB.TryGetValue(oldBand, out var kept);
                     settings.BandProfilesB[oldBand] = new BandProfile
                     {
+                        FrequencyHz = BandMemory.FrequencyToKeep(oldBand, _radioStateService.FrequencyB, kept, _radioStateService.GetBandFromFrequency),
                         IfWidthCode = _radioStateService.IfWidthB,
                         IfShiftHz   = _radioStateService.IfShiftB,
                         Mode        = _radioStateService.ModeB ?? "",
@@ -679,6 +687,10 @@ namespace Yaesu_Web_Control.Controllers
                     };
                     await _settingsService.SaveSettingsAsync(settings);
                 }
+
+                // Back to where this band was left, or its starting frequency the first time.
+                settings.BandProfilesB.TryGetValue(request.Band, out var profile);
+                freq = BandMemory.FrequencyFor(request.Band, freq, profile, _radioStateService.GetBandFromFrequency);
 
                 var command = $"FB{freq:D9};";
                 await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
@@ -688,7 +700,7 @@ namespace Yaesu_Web_Control.Controllers
                 _radioStateService.FrequencyB = actualFreq;
 
                 // Restore saved profile for the new band if one exists
-                if (settings.BandProfilesB.TryGetValue(request.Band, out var profile))
+                if (profile != null)
                 {
                     if (!string.IsNullOrEmpty(profile.IfWidthCode))
                     {

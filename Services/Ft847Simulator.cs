@@ -62,13 +62,17 @@ namespace Yaesu_Web_Control.Services
         public List<byte[]> Received { get; } = new();
 
         // FT-8x7: VFO A and B. FrequencyHz and Mode are always the VFO the
-        // radio is on; 81 swaps them with the other VFO's. The FT-817 and
-        // FT-818 answer a BB read of 0055 with bit 0 = VFO B; the other bits
+        // radio is on; 81 swaps them with the other VFO's. They answer a
+        // BB read of 0055 (FT-817/818) or 0068 (FT-857/897) with bit 0 = VFO B; the other bits
         // of that byte hold other settings, so the simulator sets some.
         public bool OnVfoB { get; set; }
         public long OtherFrequencyHz { get; set; } = 7_074_000;
         public byte OtherMode { get; set; } = 0x00;
         public bool AnswersEeprom { get; set; } = true;  // false = a radio whose EEPROM can't be read
+
+        // True = the EEPROM always says VFO A, like an FT-857 or FT-897 that
+        // keeps its VFO somewhere else.
+        public bool EepromVfoStuck { get; set; }
 
         // For this long after an 81 the EEPROM still shows the old VFO, as a
         // real FT-817 can (D#379: YWC read it 60 ms after a swap, saw the old
@@ -158,9 +162,9 @@ namespace Yaesu_Web_Control.Services
                 case Ft847Cat.ReadEeprom when ft8x7:
                     if (!AnswersReads || !AnswersEeprom) return null;
                     var address = (b[0] << 8) | b[1];
-                    if (address == Ft847Cat.VfoEepromAddress && Ft847Cat.ReadsVfoFromEeprom(Model))
+                    if (address == Ft847Cat.VfoEepromAddress(Model))
                     {
-                        var shownB = (DateTime.UtcNow - _toggledUtc).TotalMilliseconds < EepromVfoLagMs ? !OnVfoB : OnVfoB;
+                        var shownB = !EepromVfoStuck && ((DateTime.UtcNow - _toggledUtc).TotalMilliseconds < EepromVfoLagMs ? !OnVfoB : OnVfoB);
                         return new[] { (byte)(0xA4 | (shownB ? 1 : 0)), (byte)0x37 };
                     }
                     return new byte[] { 0, 0 };
