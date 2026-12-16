@@ -58,13 +58,33 @@ public class CalibrationPlaceholderTests
         Assert.False(CalibrationStorage.ReplaceShippedPlaceholders(user, ft817, new[] { ft817 }));
     }
 
-    [Fact]
-    public void The_shipped_FT817_table_differs_from_the_generic_one()
+    [Theory]
+    [InlineData("FT-817")]
+    [InlineData("FT-818")]
+    [InlineData("FT-857")]
+    [InlineData("FT-897")]
+    public void The_shipped_FT8x7_tables_differ_from_the_generic_one(string model)
     {
         // The case Felix hit: if these were the same, nothing would be swapped.
         string Pwr(string file) => Regex.Match(File.ReadAllText(Path.Combine(RepoRoot(), "wwwroot", file)),
             "\"PWR\".*?\\]", RegexOptions.Singleline).Value;
-        Assert.NotEqual(Pwr("calibration.default.json"), Pwr("calibration.default.FT-817.json"));
+        Assert.NotEqual(Pwr("calibration.default.json"), Pwr($"calibration.default.{model}.json"));
+    }
+
+    // Hamlib's table: five steps is 50 W, eight is 100 W. Felix DF3FX's
+    // FT-897 reads the same on 6 m (D#379).
+    [Theory]
+    [InlineData("FT-857")]
+    [InlineData("FT-897")]
+    public void The_FT857_and_FT897_tables_reach_100_W_at_eight_steps(string model)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(RepoRoot(), "wwwroot", $"calibration.default.{model}.json")));
+        var points = json.RootElement.GetProperty("meters").EnumerateArray()
+            .Single(m => m.GetProperty("name").GetString() == "PWR").GetProperty("points").EnumerateArray()
+            .ToDictionary(p => p.GetProperty("raw").GetInt32(), p => p.GetProperty("Radio").GetString());
+        Assert.Equal("50", points[5 * 17]);
+        Assert.Equal("100", points[8 * 17]);
     }
 
     [Theory]

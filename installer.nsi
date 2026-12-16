@@ -1,7 +1,7 @@
 !define APPNAME "Yaesu Web Control"
 !define COMPANY "MM5AGM"
 !ifndef VERSION
-!define VERSION "2.5.7"
+!define VERSION "2.5.8"
 !endif
 !define INSTALLDIR "$PROGRAMFILES64\${COMPANY}\${APPNAME}"
 Name "${APPNAME} ${VERSION}"

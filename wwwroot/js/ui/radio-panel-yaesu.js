@@ -114,7 +114,7 @@ export function startYaesuRadioPanel(root, cfg) {
     // the clarifier, which the board always draws, and the windows it has no
     // CAT for (the windows code expects all of them, so they are hidden).
     const limitedCat = !!cfg.limitedCat;
-    // The FT-817 and FT-818 can say which VFO they're on (read from their
+    // The FT-817, FT-818, FT-857 and FT-897 can say which VFO they're on (read from their
     // EEPROM) and swap it, so they keep the VFO A / B key.
     const mainsubKey = { id: 'mainsub', label: dual ? 'MAIN / SUB' : 'VFO A / B', title: dual ? 'Select MAIN or SUB: the keys, knobs and rows act on the selected receiver' : 'Select VFO A or VFO B' };
     const bands = ['FT-991A', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(model) ? [...BANDS, '2m', '70cm'] : BANDS;

@@ -4,8 +4,9 @@ using Yaesu_Web_Control.Services;
 
 namespace YaesuWebControl.Tests;
 
-// The FT-817 and FT-818 keep the VFO they're on (A or B) in their EEPROM, and
-// Ft847CatTransport reads it there (BB 0055, bit 0), swaps with 81, and
+// The FT-817, FT-818, FT-857 and FT-897 keep the VFO they're on (A or B) in their EEPROM, and
+// Ft847CatTransport reads it there (BB 0055, or 0068 on
+// the FT-857 and FT-897, bit 0), swaps with 81, and
 // answers VS / FA / FB / MD0 / MD1 like the FTdx10. These run against
 // Ft847Simulator, so they prove the translation; Felix DF3FX's FT-817 proves
 // the radio.
@@ -63,9 +64,11 @@ public class Ft817VfoTests
     private static int Count(Ft847Simulator radio, byte opcode) => Snapshot(radio).Count(b => b[4] == opcode);
 
     [Theory]
-    [InlineData("FT-817")]
-    [InlineData("FT-818")]
-    public async Task Vs_ReadsTheVfoFromTheEeprom(string model)
+    [InlineData("FT-817", 0x55)]
+    [InlineData("FT-818", 0x55)]
+    [InlineData("FT-857", 0x68)]
+    [InlineData("FT-897", 0x68)]
+    public async Task Vs_ReadsTheVfoFromTheEeprom(string model, byte address)
     {
         var (link, radio) = Open(model);
         Assert.Equal(new[] { "VS0;" }, await SendAsync(link, "VS;", 1));
@@ -75,7 +78,7 @@ public class Ft817VfoTests
         Assert.Equal(new[] { "VS1;" }, await SendAsync(link, "VS;", 1));
 
         var bb = Snapshot(radio).First(b => b[4] == Ft847Cat.ReadEeprom);
-        Assert.Equal(new byte[] { 0x00, 0x55, 0, 0, 0xBB }, bb);
+        Assert.Equal(new byte[] { 0x00, address, 0, 0, 0xBB }, bb);
         link.Dispose();
     }
 
@@ -274,6 +277,50 @@ public class Ft817VfoTests
     [Theory]
     [InlineData("FT-857")]
     [InlineData("FT-897")]
+    public async Task Ft857And897_SwapOnce_AndSetTheOtherVfo(string model)
+    {
+        var (link, radio) = Open(model);
+        await SendAsync(link, "VS1;", 0);
+        Assert.Equal(new[] { "VS1;" }, await SendAsync(link, "VS;", 1));
+        Assert.True(radio.OnVfoB);
+        Assert.Equal(1, Count(radio, Ft847Cat.ToggleVfo));
+
+        await SendAsync(link, "FA021074000;", 0);   // set the VFO it isn't on
+        for (int i = 0; i < 200 && !(radio.OnVfoB && radio.OtherFrequencyHz == 21_074_000); i++)
+            await Task.Delay(10);
+        Assert.True(radio.OnVfoB);
+        Assert.Equal(21_074_000, radio.OtherFrequencyHz);
+        Assert.Equal(7_074_000, radio.FrequencyHz);
+        link.Dispose();
+    }
+
+    // Hamlib doesn't trust the VFO read on every FT-857 and FT-897. If the
+    // EEPROM doesn't follow the first swap, YWC swaps back, so the radio stays
+    // on the VFO the operator had, and shows one VFO.
+    [Theory]
+    [InlineData("FT-857")]
+    [InlineData("FT-897")]
+    public async Task AnEepromThatNeverShowsTheSwap_SwapsBack_AndFallsBackToOneVfo(string model)
+    {
+        var (link, radio) = Open(model);
+        radio.EepromVfoStuck = true;
+        await SendAsync(link, "VS1;", 0);
+        for (int i = 0; i < 300 && Count(radio, Ft847Cat.ToggleVfo) < 2; i++)
+            await Task.Delay(10);
+        Assert.Equal(new[] { "VS0;" }, await SendAsync(link, "VS;", 1));
+        Assert.False(radio.OnVfoB);
+        Assert.Equal(2, Count(radio, Ft847Cat.ToggleVfo));
+
+        await SendAsync(link, "VS1;FB003700000;FA021074000;", 0);
+        for (int i = 0; i < 200 && radio.FrequencyHz != 21_074_000; i++)
+            await Task.Delay(10);
+        Assert.Equal(21_074_000, radio.FrequencyHz);
+        Assert.Equal(7_074_000, radio.OtherFrequencyHz);
+        Assert.Equal(2, Count(radio, Ft847Cat.ToggleVfo));   // never again
+        link.Dispose();
+    }
+
+    [Theory]
     [InlineData("FT-847")]
     public async Task OtherRadios_NeverReadTheEeprom_OrSwap(string model)
     {
@@ -287,6 +334,8 @@ public class Ft817VfoTests
     [Theory]
     [InlineData("FT-817")]
     [InlineData("FT-818")]
+    [InlineData("FT-857")]
+    [InlineData("FT-897")]
     public async Task EepromWrite_IsNeverSent(string model)
     {
         var (link, radio) = Open(model, pollMs: 50);

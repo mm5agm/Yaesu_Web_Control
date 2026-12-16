@@ -786,9 +786,12 @@
         public double Baud { get; set; }
     }
 
-    // Stores per-band IF Width/Shift/Mode/Antenna so they are restored when the operator returns to a band.
+    // Stores per-band frequency, IF Width/Shift, Mode and Antenna so they are restored when the operator returns to a band.
     public class BandProfile
     {
+        // The frequency the band was left on. 0 = none kept yet, as in profiles
+        // saved before this field existed (Services/BandMemory.cs).
+        public long FrequencyHz { get; set; }
         public string IfWidthCode { get; set; } = "";
         public int IfShiftHz { get; set; } = 0;
         public string Mode { get; set; } = "";

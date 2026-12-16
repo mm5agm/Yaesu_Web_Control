@@ -4,7 +4,7 @@ namespace Yaesu_Web_Control;
 
 public static class AppVersion
 {
-    public const string Current = "2.5.7";
+    public const string Current = "2.5.8";
 
     /// <summary>
     /// The git tag CI built from ("v2.5.2-pre2", "v2.5.2"), or "" for a local

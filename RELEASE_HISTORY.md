@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre1 (pre-release)
+
+*The band buttons remember your frequency, and the FT-857 and FT-897 get VFO A and B. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Band buttons, every radio** *(Felix DF3FX, #379)*
+
+- **A band button takes you back to the frequency you left that band on**, as well as the mode, filter and antenna. Until now it always went to the same starting frequency, such as 14.074 MHz on 20 m. VFO A and VFO B each remember their own. The first time you use a band, it still goes to the starting frequency.
+- **Pressing the button of the band you're on now leaves the frequency alone.** To jump to the FT8, CW or SSB frequency, use the segment dropdown.
+
+**FT-857 and FT-897** *(not tried on a real radio yet)*
+
+- **VFO A and B.** YWC reads which VFO the radio is on from the radio's own memory, as it does on the FT-817 and FT-818, so the Radio and Home pages show both VFOs and can swap between them. YWC only reads that memory, it never writes to it. Some of these radios may not say which VFO they're on. YWC checks the first time it swaps, and if the radio doesn't show it, YWC swaps back and shows one VFO, as before.
+- **The power meter starts from a table for these radios** (Hamlib's, for the FT-857) instead of a 200 W one. On 2 m and 70 cm it reads high. If you calibrated the meter yourself, your figures are kept.
+
+If you have an FT-857 or FT-897, please say on GitHub whether YWC follows the **A/B** key on the radio, and what the power meter reads against a wattmeter. If something doesn't work, send the log from the **Diagnostics** page.
+
+---
+
 ## 2026-12-15 - v2.5.7
 
 *Your logger follows the radio with no COM port splitter, YWC turns your rotator, a setup wizard gets you started, the Radio panel works with a screen reader, and transmit turns itself off if the page goes away. Everything in the v2.5.7 pre-releases is included; their notes are below this entry. Install it over v2.5.6 or any pre-release; your settings are kept.*

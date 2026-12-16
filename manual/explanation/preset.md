@@ -32,7 +32,7 @@ A much lighter version. PRESET on the FTdx10 does **not** lock the MULTI menu, d
 **Yaesu Web Control does not duplicate the PRESET function in the app, and here's why:**
 
 - The per-VFO memories with **Advanced fields** ([Memories Editor](../how-to/memories.md#memories-editor)) do everything PRESET does and more — *without* locking the radio. You can save a memory channel labelled "20m FT8" with the exact antenna, IF width, IF shift, NR, NB, AGC and power settings you want, and recall it with one click from the floating Mem panel. PRESET only stores per-mode templates; memories store per-frequency-and-mode-and-everything-else.
-- **Per-band memory** ([Band and Segment Selection](../reference/receive-transmit.md#band-and-segment-selection)) automatically remembers your IF Width, IF Shift and Mode for each band, so switching from 40m CW back to 20m SSB restores your filter and mode without any explicit recall.
+- **Per-band memory** ([Band and Segment Selection](../reference/receive-transmit.md#band-and-segment-selection)) automatically remembers your frequency, IF Width, IF Shift, Mode and antenna for each band, so switching from 40m CW back to 20m SSB restores your frequency, filter and mode without any explicit recall.
 - PRESET is a hardware function on the radio — one menu away on the radios that have it. The app doesn't need to reinvent it.
 - The behaviour varies so much across radios (full lock-out vs mini-preset vs absent) that anything app-level would be inconsistent and unpredictable.
 

@@ -159,6 +159,7 @@ namespace Yaesu_Web_Control.Services
         private DateTime _vfoReadUtc = DateTime.MinValue;
         private int _vfoReadFailures;
         private bool _vfoReadGivenUp;
+        private bool _vfoReadProven;                // the EEPROM has been seen to follow a swap
         private readonly (long Hz, char Md)?[] _slot = new (long Hz, char Md)?[2];
         private int? _reportedVfo;
         private readonly (long Hz, char Md)?[] _reportedSlot = new (long Hz, char Md)?[2];
@@ -323,7 +324,7 @@ namespace Yaesu_Web_Control.Services
             var letters = command[..2];
             var body = command[2..];
             var none = Array.Empty<string>();
-            // FT-817/818: FA, FB and MD act on the VFO they name.
+            // FT-8x7: FA, FB and MD act on the VFO they name.
             var known = letters is "FA" or "FB" or "MD" ? await ReadVfoAsync(maxAgeMs: 100) : null;
 
             switch (letters)
@@ -468,7 +469,7 @@ namespace Yaesu_Web_Control.Services
         private string FaReply(long hz) => "FA" + hz.ToString("D9");
         private string FbReply(long hz) => "FB" + hz.ToString("D9");
 
-        // FT-817/818: which VFO the radio is on, from its EEPROM. Null when
+        // FT-8x7: which VFO the radio is on, from its EEPROM. Null when
         // this radio isn't read that way, or the read has never worked.
         private async Task<int?> ReadVfoAsync(int maxAgeMs)
         {
@@ -476,7 +477,7 @@ namespace Yaesu_Web_Control.Services
             if (_vfo != null && (DateTime.UtcNow - _vfoReadUtc).TotalMilliseconds < maxAgeMs) return _vfo;
 
             var radioWasAnswering = _consecutiveTimeouts == 0;
-            var reply = await ExchangeAsync(Ft847Cat.ReadEepromBlock(Ft847Cat.VfoEepromAddress), 2);
+            var reply = await ExchangeAsync(Ft847Cat.ReadEepromBlock(Ft847Cat.VfoEepromAddress(_model)), 2);
             if (reply == null)
             {
                 // A radio that answers 03 but never BB: fall back to one VFO.
@@ -493,6 +494,7 @@ namespace Yaesu_Web_Control.Services
             if (_vfo != v)
             {
                 _logger?.LogDebug("{Tag} radio is on VFO {Vfo}", _tag, v == 0 ? "A" : "B");
+                if (_vfo != null) _vfoReadProven = true;
                 _vfo = v;
                 _mainReadUtc = DateTime.MinValue;   // the cached 03 was the other VFO
             }
@@ -578,6 +580,8 @@ namespace Yaesu_Web_Control.Services
                 return;
             }
 
+            var checking = Ft847Cat.ChecksVfoRead(_model) && !_vfoReadProven;
+            var before = checking ? await ReadMainAsync(maxAgeMs: 0) : null;
             await SendSetAsync(Ft847Cat.Block(Ft847Cat.ToggleVfo));
             // Hamlib waits 50 ms for the swap before reading the EEPROM again,
             // but Felix DF3FX's FT-817 could still show the old VFO then
@@ -589,9 +593,32 @@ namespace Yaesu_Web_Control.Services
                 await Task.Delay(i == 0 ? 60 : 50);
                 if (await ReadVfoAsync(maxAgeMs: 0) == target) break;
             }
+            if (checking && _vfo != target)
+            {
+                await GiveUpOnVfoReadAsync(before);
+                return;
+            }
             if (_vfo != target)
                 _logger?.LogInformation("{Tag} the radio still shows VFO {Vfo} 400 ms after the swap", _tag, _vfo == 1 ? "B" : "A");
             await ReadMainAsync(maxAgeMs: 0);   // fills the new VFO's slot
+        }
+
+        // An FT-857 or FT-897 whose EEPROM doesn't show the first swap: this
+        // radio keeps its VFO somewhere else. Show one VFO from now on. If the
+        // frequency or mode changed, the swap did happen, so swap back and
+        // leave the radio on the VFO the operator had it on.
+        private async Task GiveUpOnVfoReadAsync((long Hz, char Md)? before)
+        {
+            _mainReadUtc = DateTime.MinValue;
+            var after = await ReadMainAsync(maxAgeMs: 0);
+            if (before != null && after != null && before != after)
+                await SendSetAsync(Ft847Cat.Block(Ft847Cat.ToggleVfo));
+            _vfoReadGivenUp = true;
+            _vfo = null;
+            _slot[0] = _slot[1] = null;
+            _reported = null;
+            _mainReadUtc = DateTime.MinValue;
+            _logger?.LogWarning("{Tag} the radio's EEPROM didn't show the VFO swap (before {Before}, after {After}), so YWC can't tell VFO A from B; it shows one VFO", _tag, before, after);
         }
 
         private async Task<(long Hz, char Md)?> ReadMainAsync(int maxAgeMs)

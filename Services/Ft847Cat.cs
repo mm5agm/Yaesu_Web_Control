@@ -224,7 +224,7 @@ namespace Yaesu_Web_Control.Services
         /// </summary>
         public static int PowerFromBd(ReadOnlySpan<byte> reply) => ((reply[0] >> 4) & 0x0F) * 17;
 
-        // ── VFO A and B on the FT-817 and FT-818 ──
+        // ── VFO A and B on the FT-817, FT-818, FT-857 and FT-897 ──
         //
         // The manuals' only VFO command is 81, which swaps between A and B;
         // nothing documented says which one the radio is on. The radio keeps
@@ -232,8 +232,10 @@ namespace Yaesu_Web_Control.Services
         // address 0055, bit 0 of the first reply byte, 0 = A, 1 = B. Hamlib's
         // ft817.c (ft817_get_vfo) has read it this way for years; the address
         // map is the FT8x7EE one (yo3ggx.ro/ft8x7ee). The FT-857 and FT-897
-        // keep it elsewhere (0068), and some FT-857s cannot be read at all,
-        // so they are left as they were until someone can try one.
+        // keep it at 0068, bit 0 again (Hamlib's ft857.c, ft857_get_vfo).
+        // Hamlib says some FT-857s cannot be read, and has the read switched
+        // off for one FT-897 entry, so the transport checks that the bit
+        // follows the first swap and goes back to one VFO if it doesn't.
         //
         // BC is the matching EEPROM WRITE. A wrong write can wipe the radio's
         // calibration, so YWC never sends it; the tests prove it.
@@ -241,16 +243,24 @@ namespace Yaesu_Web_Control.Services
         public const byte ToggleVfo = 0x81;
         public const byte ReadEeprom = 0xBB;
         public const byte WriteEeprom = 0xBC;   // never sent
-        public const ushort VfoEepromAddress = 0x0055;
 
-        /// <summary>True when YWC reads which VFO the radio is on (A or B) from its EEPROM: the FT-817 and FT-818.</summary>
-        public static bool ReadsVfoFromEeprom(string model) => model is "FT-817" or "FT-818";
+        /// <summary>The EEPROM address that holds which VFO the radio is on.</summary>
+        public static ushort VfoEepromAddress(string model) => model is "FT-857" or "FT-897" ? (ushort)0x0068 : (ushort)0x0055;
+
+        /// <summary>True when YWC reads which VFO the radio is on (A or B) from its EEPROM: all four FT-8x7s.</summary>
+        public static bool ReadsVfoFromEeprom(string model) => IsFt8x7(model);
+
+        /// <summary>
+        /// True when the EEPROM's VFO bit has to be seen to follow a swap
+        /// before YWC believes it: the FT-857 and FT-897, see above.
+        /// </summary>
+        public static bool ChecksVfoRead(string model) => model is "FT-857" or "FT-897";
 
         /// <summary>A BB block reading two EEPROM bytes from <paramref name="address"/>.</summary>
         public static byte[] ReadEepromBlock(ushort address) =>
             new byte[] { (byte)(address >> 8), (byte)(address & 0xFF), 0, 0, ReadEeprom };
 
-        /// <summary>0 for VFO A, 1 for VFO B, from the reply to a BB read of address 0055.</summary>
+        /// <summary>0 for VFO A, 1 for VFO B, from the reply to a BB read of <see cref="VfoEepromAddress"/>.</summary>
         public static int VfoFromEeprom(ReadOnlySpan<byte> reply) => reply[0] & 0x01;
     }
 }
