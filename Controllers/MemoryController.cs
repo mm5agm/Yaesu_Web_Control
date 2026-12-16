@@ -169,7 +169,7 @@ namespace Yaesu_Web_Control.Controllers
             }
             if (!string.IsNullOrEmpty(memory.IfWidthCode) && int.TryParse(memory.IfWidthCode, out int ifw))
             {
-                await _catClient.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, p1, ifw), "MemRecall", CancellationToken.None);
+                await _catClient.SendCommandAsync(CatCommands.FormatIfWidth(settings.RadioModel, p1, ifw, targetB ? _radioStateService.ModeB : _radioStateService.ModeA), "MemRecall", CancellationToken.None);
                 if (targetB) _radioStateService.IfWidthB = memory.IfWidthCode;
                 else _radioStateService.IfWidthA = memory.IfWidthCode;
             }

@@ -41,6 +41,37 @@ namespace YaesuWebControl.Tests
             => Assert.Equal(expected, YaesuIfWidth.HzFor(model, mode, code));
 
         [Theory]
+        [InlineData("FTDX3000", "CW-U", 5, 250)]
+        [InlineData("FTDX5000MP", "CW-L", 1, 50)]
+        public void NarrowWidths(string model, string mode, int code, int expected)
+            => Assert.Equal(expected, YaesuIfWidth.HzFor(model, mode, code));
+
+        // The Narrow and Wide columns of each CAT manual's SH table.
+        [Theory]
+        [InlineData("FTDX5000MP", "USB", 6, "NA01;SH006;")]
+        [InlineData("FTDX5000MP", "USB", 7, "SH007;")]      // 1500 Hz is in both
+        [InlineData("FTDX5000MP", "USB", 8, "NA00;SH008;")]
+        [InlineData("FTDX3000", "LSB", 8, "NA01;SH008;")]
+        [InlineData("FTDX3000", "LSB", 9, "SH009;")]        // 1800 Hz is in both
+        [InlineData("FTDX1200", "LSB", 10, "NA00;SH010;")]
+        [InlineData("FT-991A", "USB", 3, "NA01;SH003;")]
+        [InlineData("FTDX5000D", "CW-U", 5, "NA01;SH005;")]
+        [InlineData("FTDX5000D", "CW-U", 10, "SH010;")]     // 500 Hz is in both
+        [InlineData("FTDX5000D", "RTTY-L", 11, "NA00;SH011;")]
+        [InlineData("FTDX5000D", "USB", 0, "SH000;")]       // the radio's default
+        [InlineData("FTDX5000D", "USB", 14, "SH014;")]      // not a width it has
+        [InlineData("FTDX5000D", "FM", 5, "SH005;")]        // NA is FM-N there
+        [InlineData("FTDX5000D", null, 5, "SH005;")]
+        [InlineData("FTdx101MP", "CW-U", 5, "SH0005;")]     // no columns
+        [InlineData("FTX-1", "USB", 3, "SH0003;")]
+        public void SettingAWidth_SwitchesNarrowWhenTheRadioNeedsIt(string model, string? mode, int code, string sent)
+            => Assert.Equal(sent, CatCommands.FormatIfWidth(model, "0", code, mode));
+
+        [Fact]
+        public void TheNarrowSwitch_IsSentToTheSameReceiver()
+            => Assert.Equal("NA11;SH103;", CatCommands.FormatIfWidth("FTDX5000MP", "1", 3, "CW-U"));
+
+        [Theory]
         [InlineData("FTdx101MP", "AM", 8)]      // AM offers no IF width at all
         [InlineData("FTdx101MP", "FM", 8)]
         [InlineData("FTdx101MP", "CW-U", 0)]    // 0 is the radio's own default
@@ -192,7 +223,7 @@ namespace YaesuWebControl.Tests
         [InlineData("FTdx10",    250, 5)]
         [InlineData("FT-710",    250, 5)]
         [InlineData("FT-710",    200, 4)]
-        [InlineData("FTDX3000",  250, 10)]   // its CW set starts at 500
+        [InlineData("FTDX3000",  250, 5)]    // in its Narrow column
         public void The_nearest_available_CW_width_is_chosen(string model, int wantedHz, int expectedCode)
         {
             Assert.Equal(expectedCode, YaesuIfWidth.CodeForHz(model, "CW-U", wantedHz));
@@ -211,11 +242,8 @@ namespace YaesuWebControl.Tests
         [Fact]
         public void A_width_below_everything_the_radio_has_still_gets_the_narrowest()
         {
-            // Asking a FTDX3000 for 50 Hz is asking for something it does not
-            // have. Refusing would leave the filter wide open, which helps
-            // nobody; 500 Hz is the best it can do and is still a large
-            // improvement on 2.4 kHz.
-            Assert.Equal(10, YaesuIfWidth.CodeForHz("FTDX3000", "CW-U", 50));
+            // Refusing would leave the filter wide open, which helps nobody.
+            Assert.Equal(1, YaesuIfWidth.CodeForHz("FTDX3000", "CW-U", 10));
         }
 
         [Fact]

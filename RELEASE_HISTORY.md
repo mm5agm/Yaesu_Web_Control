@@ -14,13 +14,24 @@ a different and much older format.
 
 ## 2026-12-16 - v2.5.8-pre7 (pre-release)
 
-*Click the Rotator page's compass to choose a bearing. Everything in v2.5.8-pre6 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+*Narrower IF widths on the FTDX5000, FTDX3000, FTDX1200 and FT-991A, and click the Rotator page's compass to choose a bearing. Everything in v2.5.8-pre6 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**IF width: YWC now works the NAR switch for you**
+
+These radios have two sets of widths, and the NAR (narrow) switch chooses between them. YWC didn't set it, so some widths in the list did nothing. Reported by Mick W8BE on an FTDX5000.
+
+- On the FTDX5000, FTDX3000, FTDX1200 and FT-991A, picking a width now sets NAR to suit it.
+- CW, RTTY, PSK and DATA widths from 50 to 450 Hz are in the list for the FTDX5000, FTDX3000 and FTDX1200. They were missing. The CW Reader can now use 250 Hz on these radios too.
+- The IF Width box shows the width the radio is really using. If the radio refuses the one you picked, the box goes back.
+- On every radio, changing band now puts the saved mode back before the saved width, so the width goes to the right mode.
+
+I built this from Yaesu's CAT manuals and checked it with automatic tests. I don't have any of these four radios, so please tell me how it works on yours.
 
 **Rotator: click the compass to choose a bearing**
 
 - On the Rotator page, click the compass where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** and the beam goes there. The click alone never turns the beam, so a stray click does no harm. Suggested by Bruce VK2RT.
 
-I've tested this in a browser with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/rotator.html) has the details.
+I've tested the compass in a browser with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/rotator.html) has the details.
 
 ---
 

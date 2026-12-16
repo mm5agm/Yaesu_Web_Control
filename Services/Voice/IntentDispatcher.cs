@@ -503,7 +503,7 @@ namespace Yaesu_Web_Control.Services.Voice
                 return new DispatchResult(false, "Filter width");
 
             var next = Math.Clamp(current + (int)direction, 0, 40);
-            await SendCommand(CatCommands.FormatIfWidth(_state.RadioModel, p1, next), ct);
+            await SendCommand(CatCommands.FormatIfWidth(_state.RadioModel, p1, next, VfoIsB ? _state.ModeB : _state.ModeA), ct);
             if (VfoIsB) _state.IfWidthB = next.ToString(); else _state.IfWidthA = next.ToString();
             _logger.LogInformation("[Voice] NudgeIfWidth {Dir} -> {Next} (VFO {Vfo})", direction > 0 ? "wider" : "narrower", next, CurrentVfo);
             return new DispatchResult(true, direction > 0 ? "Filter wider" : "Filter narrower");

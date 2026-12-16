@@ -62,6 +62,10 @@ The IF Width dropdown is **mode-aware**: the SH command code sent to the radio i
 - **CW, RTTY, PSK and DATA modes** (DATA-L, DATA-U) show the narrow widths — from 50 Hz up to 3 kHz or so. DATA uses this set because the radio does: in DATA, code 13 is 1.2 kHz, not the SSB set's 2.3 kHz. Earlier versions labelled DATA with the SSB widths, so picking "2.4 kHz" in DATA-U actually gave you 1.4 kHz. For FT8 and other wide data modes, pick **3.0 kHz** or wider.
 - **AM and FM modes** hide the IF Width dropdown — the SH command does not apply in those modes (the radio uses fixed filters, or a separate narrow/wide mode toggle).
 
+On the **FTDX5000, FTDX3000, FTDX1200 and FT-991A**, half of the widths need the radio's **NAR** (narrow) switch on and the other half need it off. You don't have to press it: YWC sets NAR to suit the width you pick, then reads the width back from the radio. CW, RTTY, PSK and DATA go down to 50 Hz on these radios.
+
+If the radio refuses a width, the dropdown goes back to the one the radio is really using.
+
 The first entry in the dropdown ("Default") is the radio's mode-dependent default, which varies by the selected roofing filter. The current width is read from the radio on connect; selecting a new value sends it immediately.
 
 Selecting a roofing filter narrower than the current IF Width makes the radio reduce the IF Width to match, and the dropdown updates to show the new value — see the Roofing Filter note in [Receiver Controls](#receiver-controls).

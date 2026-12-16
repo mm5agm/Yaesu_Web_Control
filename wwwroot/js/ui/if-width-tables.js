@@ -104,10 +104,12 @@ const TABLES = {
             22: 3400, 23: 3600, 24: 3800, 25: 4000
         },
         cw: {
-            // CW Wide only. Codes 1-9 (50-450 Hz) are in the Narrow column,
-            // and YWC does not switch the radio to Narrow (NA) to reach them.
+            // Codes 1-10 are the Narrow column and 10-16 the Wide one. The
+            // server switches the radio between them (YaesuIfWidth.NarrowFor).
             0: 'default',
-            10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000, 16: 2400
+            1: 50, 2: 100, 3: 150, 4: 200, 5: 250, 6: 300, 7: 350, 8: 400,
+            9: 450, 10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000,
+            16: 2400
         }
     },
     'FTDX5000MP': {
@@ -122,9 +124,11 @@ const TABLES = {
             22: 3400, 23: 3600, 24: 3800, 25: 4000
         },
         cw: {
-            // CW Wide only, for the same reason as the FTDX3000.
+            // The FTDX3000's columns.
             0: 'default',
-            10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000, 16: 2400
+            1: 50, 2: 100, 3: 150, 4: 200, 5: 250, 6: 300, 7: 350, 8: 400,
+            9: 450, 10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000,
+            16: 2400
         }
     },
     'FT-991A': {

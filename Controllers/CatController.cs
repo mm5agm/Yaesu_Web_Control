@@ -623,18 +623,20 @@ namespace Yaesu_Web_Control.Controllers
                 // Restore saved profile for the new band if one exists
                 if (profile != null)
                 {
-                    if (!string.IsNullOrEmpty(profile.IfWidthCode))
-                    {
-                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "0", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
-                        _radioStateService.IfWidthA = profile.IfWidthCode;
-                    }
-                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "0", profile.IfShiftHz), "WebUI", CancellationToken.None);
-                    _radioStateService.IfShiftA = profile.IfShiftHz;
+                    // Mode first: a width code means a different width in each mode,
+                    // and the radio keeps one per mode.
                     if (!string.IsNullOrEmpty(profile.Mode))
                     {
                         await TrySetAsync(CatCommands.FormatMode(profile.Mode, false), "WebUI", CancellationToken.None);
                         _radioStateService.ModeA = profile.Mode;
                     }
+                    if (!string.IsNullOrEmpty(profile.IfWidthCode))
+                    {
+                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "0", int.Parse(profile.IfWidthCode), _radioStateService.ModeA), "WebUI", CancellationToken.None);
+                        _radioStateService.IfWidthA = profile.IfWidthCode;
+                    }
+                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "0", profile.IfShiftHz), "WebUI", CancellationToken.None);
+                    _radioStateService.IfShiftA = profile.IfShiftHz;
                     if (!string.IsNullOrEmpty(profile.Antenna))
                     {
                         await TrySetAsync($"AN0{profile.Antenna};", "WebUI", CancellationToken.None);
@@ -708,18 +710,20 @@ namespace Yaesu_Web_Control.Controllers
                 // Restore saved profile for the new band if one exists
                 if (profile != null)
                 {
-                    if (!string.IsNullOrEmpty(profile.IfWidthCode))
-                    {
-                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "1", int.Parse(profile.IfWidthCode)), "WebUI", CancellationToken.None);
-                        _radioStateService.IfWidthB = profile.IfWidthCode;
-                    }
-                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "1", profile.IfShiftHz), "WebUI", CancellationToken.None);
-                    _radioStateService.IfShiftB = profile.IfShiftHz;
+                    // Mode first: a width code means a different width in each mode,
+                    // and the radio keeps one per mode.
                     if (!string.IsNullOrEmpty(profile.Mode))
                     {
                         await TrySetAsync(CatCommands.FormatMode(profile.Mode, true), "WebUI", CancellationToken.None);
                         _radioStateService.ModeB = profile.Mode;
                     }
+                    if (!string.IsNullOrEmpty(profile.IfWidthCode))
+                    {
+                        await TrySetAsync(CatCommands.FormatIfWidth(settings.RadioModel, "1", int.Parse(profile.IfWidthCode), _radioStateService.ModeB), "WebUI", CancellationToken.None);
+                        _radioStateService.IfWidthB = profile.IfWidthCode;
+                    }
+                    await TrySetAsync(CatCommands.FormatIfShift(settings.RadioModel, "1", profile.IfShiftHz), "WebUI", CancellationToken.None);
+                    _radioStateService.IfShiftB = profile.IfShiftHz;
                     if (!string.IsNullOrEmpty(profile.Antenna))
                     {
                         await TrySetAsync($"AN1{profile.Antenna};", "WebUI", CancellationToken.None);
@@ -1701,6 +1705,17 @@ namespace Yaesu_Web_Control.Controllers
             finally { _requestSemaphore.Release(); }
         }
 
+        private void SetIfWidthState(string receiver, string code)
+        {
+            if (VfoIsB(receiver)) _radioStateService.IfWidthB = code;
+            else                  _radioStateService.IfWidthA = code;
+        }
+
+        // Dispatched, so the answer updates RadioStateService. No answer leaves
+        // the state as it is.
+        private Task ReadIfWidthAsync(string receiver) =>
+            _catClient.SendCommandAndDispatchAsync($"SH{VfoP1Outgoing(receiver)};", "WebUI", CancellationToken.None);
+
         [HttpPost("ifwidth/{receiver}")]
         public async Task<IActionResult> SetIfWidth(string receiver, [FromBody] IfWidthRequest request,
                                                     [FromServices] Yaesu_Web_Control.Services.Rtty.RttyTunerModeService tunerMode)
@@ -1714,9 +1729,27 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
-                await _catClient.SendSetAsync(CatCommands.FormatIfWidth(_radioStateService.RadioModel, VfoP1Outgoing(receiver), codeNum), "WebUI", CancellationToken.None);
-                if (VfoIsB(receiver)) _radioStateService.IfWidthB = request.Code;
-                else                  _radioStateService.IfWidthA = request.Code;
+                string? mode = VfoIsB(receiver) ? _radioStateService.ModeB : _radioStateService.ModeA;
+                var was = VfoIsB(receiver) ? _radioStateService.IfWidthB : _radioStateService.IfWidthA;
+                try
+                {
+                    await _catClient.SendSetAsync(CatCommands.FormatIfWidth(_radioStateService.RadioModel, VfoP1Outgoing(receiver), codeNum, mode), "WebUI", CancellationToken.None);
+                }
+                catch (CatRejectedException)
+                {
+                    // Every page still shows the width that was picked. Taking it
+                    // and then putting the radio's own back sends them all the
+                    // real one; unchanged state sends nothing.
+                    SetIfWidthState(receiver, codeNum.ToString());
+                    SetIfWidthState(receiver, was);
+                    await ReadIfWidthAsync(receiver);
+                    throw;
+                }
+                SetIfWidthState(receiver, request.Code);
+                // With a Narrow/Wide switch the radio can stop short of the width
+                // asked for without refusing it (#644), so show what it took.
+                if (YaesuIfWidth.HasNarrowSwitch(_radioStateService.RadioModel))
+                    await ReadIfWidthAsync(receiver);
                 // A width chosen while the RTTY tuner is open is kept for it.
                 if (!VfoIsB(receiver)) await tunerMode.WidthSetByHandAsync(request.Code);
                 return Ok();
