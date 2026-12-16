@@ -33,6 +33,7 @@ import {
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm,
 } from './spot-data.js';
 import { decodeRegions, gridFor, locatorAt } from './map-overlays.js';
+import { BASE_MAPS, DEFAULT_MAP, baseMap, tileUrl } from './base-maps.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 import { addSpotMapPanels } from './spot-map-panels.js';
 
@@ -88,6 +89,11 @@ const CSS = `
 .sm-region span { color: #c3cad6; letter-spacing: .03em; }
 .sm-grid span { color: #c9bfff; font-size: 12px; }
 .sm-grid2 span { font-size: 16px; opacity: .75; }
+/* On a pale map the names are dark with a white edge. */
+.sm-onlight .sm-maplabel span { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+.sm-onlight .sm-region span { color: #20242c; }
+.sm-onlight .sm-grid span { color: #4326b8; }
+.sm-onlight .sm-grid2 span, .sm-onphoto .sm-grid2 span { opacity: 1; }
 .sm-bar a { color: #8bd; }
 .sm-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .sm-dot.sm-approx { background: transparent !important; border: 2px dashed currentColor; width: 7px; height: 7px; }
@@ -255,6 +261,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
           <option value="short">Short</option><option value="long">Long</option>
         </select></label>
         <label><select data-sm="units" aria-label="Distance units"><option value="km">km</option><option value="mi">miles</option></select></label>
+        <label title="The map drawn behind the spots">Map <select data-sm="baseMap" aria-label="Which map to show">
+          ${BASE_MAPS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
+        </select></label>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
         <button type="button" data-sm="greyBtn" aria-pressed="true" title="Show or hide the grey line: the night side of the Earth, shaded">Grey line</button>
         <button type="button" data-sm="statesBtn" aria-pressed="true" title="Show or hide state and province borders and names (USA, Canada, Australia and other big countries) when zoomed in">States</button>
@@ -498,12 +507,26 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // zoomSnap 0: any zoom, not only whole steps, so one world can fill the window exactly.
     const map = L.map($('map'), { worldCopyJump: true, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, minZoom: 1 })
         .setView([20, 0], 2);
-    // Esri basemaps need no API key.
-    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-    L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri | spots: PSK Reporter', maxZoom: 16,
-    }).addTo(map);
-    L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }).addTo(map);
+    // The background map. Esri's maps need no API key.
+    const mapSel = $('baseMap');
+    let base = baseMap(load('baseMap', DEFAULT_MAP));
+    const baseTiles = L.layerGroup().addTo(map);
+    // Place names that come as their own layer stay above the night shading.
+    map.createPane('smNames').style.zIndex = 360;
+    map.getPane('smNames').style.pointerEvents = 'none';
+    function showBaseMap() {
+        mapSel.value = base.id;
+        baseTiles.clearLayers();
+        base.tiles.forEach(([service, lastZoom], i) => {
+            L.tileLayer(tileUrl(service), {
+                maxZoom: 16, maxNativeZoom: lastZoom, pane: i > 0 && base.tone !== 'dark' ? 'smNames' : 'tilePane', zIndex: i + 1,
+                attribution: i === 0 ? `Tiles &copy; ${esc(base.credit)} | spots: PSK Reporter` : '',
+            }).addTo(baseTiles);
+        });
+        $('map').classList.toggle('sm-onlight', base.tone === 'light');
+        $('map').classList.toggle('sm-onphoto', base.tone === 'photo');
+    }
+    showBaseMap();
     // The grey line goes in its own pane under the spots, so it never covers a marker.
     map.createPane('smNight').style.zIndex = 350;
     const night = L.layerGroup();
@@ -517,7 +540,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         // Three copies side by side, so it is still there after panning past 180 degrees.
         for (const shift of [-360, 0, 360]) {
             const move = pts => pts.map(([la, lo]) => [la, lo + shift]);
-            L.polygon(move(poly), { pane: 'smNight', stroke: false, fillColor: '#000', fillOpacity: 0.55, interactive: false })
+            L.polygon(move(poly), { pane: 'smNight', stroke: false, fillColor: base.tone === 'dark' ? '#000' : '#071238', fillOpacity: base.night, interactive: false })
                 .addTo(night);
             L.polyline(move(line), { pane: 'smNight', color: '#ffd23d', weight: 1.5, opacity: 0.6, interactive: false })
                 .addTo(night);
@@ -547,6 +570,10 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const regionRenderer = L.canvas({ pane: 'smRegions', padding: 0.5 });
     const gridRenderer = L.canvas({ pane: 'smGrid', padding: 0.5 });
     const REGION_ZOOM = 3, REGION_ABBR_ZOOM = 3.5, REGION_NAME_ZOOM = 5, GRID_COLOUR = '#9d8cff';
+    const regionStyle = () => base.tone === 'light'
+        ? { color: '#3a4250', opacity: 0.6 } : { color: base.tone === 'photo' ? '#e6ebf2' : '#aab4c4', opacity: 0.55 };
+    const gridStyle = () => base.tone === 'light'
+        ? { color: '#4326b8', opacity: 0.5 } : { color: GRID_COLOUR, opacity: base.tone === 'photo' ? 0.7 : 0.45 };
     let regions = null, regionsLoading = null, statesOn = false, gridOn = false;
     // The outlines (about 80 kB) load only when States is first switched on.
     const loadRegions = () => regionsLoading ??= import('./region-data.js').then(m => {
@@ -554,7 +581,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         for (const shift of COPIES) {
             for (const r of regions) {
                 L.polygon(r.rings.map(ring => ring.map(([la, lo]) => [la, lo + shift])), {
-                    renderer: regionRenderer, color: '#aab4c4', weight: 1, opacity: 0.55, fill: false, interactive: false,
+                    renderer: regionRenderer, ...regionStyle(), weight: 1, fill: false, interactive: false,
                 }).addTo(regionLines);
             }
         }
@@ -571,7 +598,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (statesOn && regions && z >= REGION_ZOOM) {
             regionLines.addTo(map);
             regionLabels.addTo(map);
-            if (z >= REGION_ABBR_ZOOM) {
+            if (z >= REGION_ABBR_ZOOM && !base.stateNames) {   // not twice
                 for (const shift of COPIES) {
                     for (const r of regions) {
                         if (!inView(r.lat, r.lon + shift)) continue;
@@ -588,7 +615,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (gridOn) {
             const g = gridFor(view, z);
             for (const line of g.lines) {
-                L.polyline(line, { renderer: gridRenderer, color: GRID_COLOUR, weight: 1, opacity: 0.45, interactive: false }).addTo(gridLayer);
+                L.polyline(line, { renderer: gridRenderer, ...gridStyle(), weight: 1, interactive: false }).addTo(gridLayer);
             }
             for (const l of g.labels) mapLabel(l.lat, l.lon, l.text, 'sm-grid sm-grid' + g.level.chars).addTo(gridLayer);
             gridLayer.addTo(map);
@@ -612,6 +639,15 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     statesBtn.addEventListener('click', () => showStates(!statesOn));
     gridBtn.addEventListener('click', () => showGrid(!gridOn));
     map.on('moveend', drawOverlays);
+    mapSel.addEventListener('change', () => {
+        base = baseMap(mapSel.value);
+        save('baseMap', base.id);
+        showBaseMap();
+        regionLines.eachLayer(l => l.setStyle(regionStyle()));
+        if (map.hasLayer(night)) drawGreyLine();
+        drawOverlays();
+        redraw();
+    });
     showGrid(load('gridShown', false) === true);
     showStates(load('statesShown', true) !== false);
     const layers = { heardMe: L.layerGroup().addTo(map), iHeard: L.layerGroup().addTo(map) };
@@ -804,13 +840,29 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     + (panels.has('lookup') ? '<br><i>Right-click for station details</i>' : '');
                 // A great circle from home, the short or the long way, one copy per world.
                 const path = home ? greatCirclePath(home, ll, longPath) : null;
+                // On a coloured map, lines and dots get a dark edge, or yellow
+                // and white ones are lost against the land.
+                const edge = base.tone !== 'dark';
                 for (const shift of COPIES) {
                     const at = [ll[0], ll[1] + shift];
                     if (path) {
-                        L.polyline(path.map(([la, lo]) => [la, lo + shift]), {
-                            color: col, weight: fresh ? 2 : 1, opacity: fresh ? 0.8 : 0.3,
+                        const pts = path.map(([la, lo]) => [la, lo + shift]);
+                        if (edge) {
+                            L.polyline(pts, {
+                                color: '#000', weight: fresh ? 4.5 : 3, opacity: fresh ? 0.55 : 0.25, interactive: false,
+                            }).addTo(layers[kind]);
+                        }
+                        L.polyline(pts, {
+                            color: col, weight: fresh ? 2 : (edge ? 1.25 : 1),
+                            opacity: edge ? (fresh ? 1 : 0.65) : (fresh ? 0.8 : 0.3),
                             dashArray: approx ? '4 6' : null,
                             interactive: false,   // a click near a dot reaches the dot, not its line
+                        }).addTo(layers[kind]);
+                    }
+                    if (edge) {
+                        L.circleMarker(at, {
+                            radius: fresh ? 12.5 : 8, color: '#000', weight: approx ? 4 : 2, opacity: approx ? 0.45 : 0.8,
+                            fill: false, interactive: false,
                         }).addTo(layers[kind]);
                     }
                     // An approximate position (country centre) is a hollow, dashed ring.
