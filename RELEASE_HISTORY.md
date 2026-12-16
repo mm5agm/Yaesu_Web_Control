@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre7 (pre-release)
+
+*Click the Rotator page's compass to choose a bearing. Everything in v2.5.8-pre6 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Rotator: click the compass to choose a bearing**
+
+- On the Rotator page, click the compass where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** and the beam goes there. The click alone never turns the beam, so a stray click does no harm. Suggested by Bruce VK2RT.
+
+I've tested this in a browser with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/rotator.html) has the details.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre6 (pre-release)
 
 *A safety fix for the FTX-1. If you use YWC with an FTX-1, please install this one. Install it over v2.5.7 or any pre-release; your settings are kept.*

@@ -35,6 +35,18 @@ export function needleEnd(deg, r, cx = 0, cy = 0) {
     return { x: r2(cx + r * Math.sin(a)), y: r2(cy - r * Math.cos(a)) };
 }
 
+/**
+ * The bearing of a point on the compass from its centre, as 0-359 (y down,
+ * 0 = north), or null within `dead` of the centre, where a small slip of the
+ * mouse is a big change of bearing.
+ */
+export function bearingAt(x, y, cx = 0, cy = 0, dead = 0) {
+    const dx = x - cx, dy = y - cy;
+    const r = Math.hypot(dx, dy);
+    if (!(r > dead)) return null;
+    return wrap((Math.atan2(dx, -dy) * 180) / Math.PI);
+}
+
 /** "123° SE" or '' when unknown. */
 export function headingWords(deg) {
     return deg === null || deg === undefined ? '' : `${wrap(deg)}° ${compassPoint(wrap(deg))}`;

@@ -10,6 +10,7 @@ Saving only reads the heading. **The rotator turns only when you press a Turn bu
 
 - The compass shows the beam heading as a white needle, and where it is turning to as a dashed orange line. The heading is read once a second.
 - **Turn to**: type a bearing (0-359, or a compass point such as NE) and press **Turn**, or press one of the eight compass point buttons.
+- **Click the compass** *(new in v2.5.8-pre7)* where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** to go there. The click alone never turns the beam.
 - **STOP** (or the Esc key anywhere on the page) stops the rotator at once.
 - **Point at a station**: type a callsign and press **Find heading**. The page shows the country and distance, and two buttons: **short path** and **long path**. Press one to turn. With a callbook set up ([Callsign Lookup](../reference/callsign-lookup.md)) the heading uses the station's own grid; without one, the middle of its country.
 
