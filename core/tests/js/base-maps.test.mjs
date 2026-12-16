@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASE_MAPS, COUNTRY_COLOURS, DEFAULT_MAP, baseMap } from '../../js/spotmap/base-maps.js';
-import { decodeCountries, decodeLakes, borderLines } from '../../js/spotmap/map-overlays.js';
+import { decodeRegions, decodeCountries, decodeLakes, borderLines } from '../../js/spotmap/map-overlays.js';
+import { REGIONS } from '../../js/spotmap/region-data.js';
 import { COUNTRIES, LAKES } from '../../js/spotmap/country-data.js';
 
 const countries = decodeCountries(COUNTRIES);
@@ -34,6 +35,17 @@ test('every country has a colour, an outline and a place for its name', () => {
 test('neighbours differ in colour', () => {
     for (const [a, b] of [['US', 'CA'], ['US', 'MX'], ['FR', 'DE'], ['FR', 'ES'], ['GB', 'IE'], ['NO', 'SE'], ['CN', 'RU'], ['IN', 'PK']]) {
         assert.notEqual(find(a).colour, find(b).colour, `${a} ${b}`);
+    }
+});
+
+test('Crimea is part of Ukraine on both maps', () => {
+    const inside = (la, lo, r) => r.reduce((c, [a, b], i) => {
+        const [d, e] = r.at(i - 1);
+        return (a > la) !== (d > la) && lo < (e - b) * (la - a) / (d - a) + b ? !c : c;
+    }, false);
+    for (const at of [[45.2, 34.3], [44.6, 33.6]]) {
+        assert.deepEqual(countries.filter(c => c.rings.some(r => inside(...at, r))).map(c => c.cc), ['UA']);
+        assert.deepEqual(decodeRegions(REGIONS).filter(c => c.rings.some(r => inside(...at, r))), []);
     }
 });
 

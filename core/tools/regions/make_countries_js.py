@@ -10,6 +10,8 @@ https://www.naturalearthdata.com/).
 Each country is one line: code|colour|name|label lat|label lon|rings|label zoom.
 Colour is 1 to 7, Natural Earth's own choice, so neighbours differ. Biggest
 countries come first, so one inside another (Lesotho) is drawn on top of it.
+Crimea is shown as Ukraine (Colin, 2026-12-16): Natural Earth puts it in
+Russia, so it is moved and joined on here.
 Rings are coded as in region-data.js. Lakes are rings only, one lake per line.
 """
 import json, sys
@@ -31,9 +33,34 @@ def area(f):
     return sum(abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p[0], p[0][1:]))) / 2 for p in polygons(f))
 
 
+def inside(x, y, ring):
+    c = False
+    for (a, b), (d, e) in zip(ring, ring[1:]):
+        if (b > y) != (e > y) and x < (d - a) * (y - b) / (e - b) + a:
+            c = not c
+    return c
+
+
+def crimea_to_ukraine(feats):
+    """Moves the Crimea polygon from Russia to Ukraine, and joins the two along
+    their shared edge so no border is drawn between them."""
+    by = {f['properties']['ISO_A2_EH']: f['geometry']['coordinates'] for f in feats}
+    ru, ua = by['RU'], by['UA']
+    [i] = [i for i, p in enumerate(ru) if inside(34.3, 45.2, p[0])]
+    crimea = [tuple(p) for p in ru.pop(i)[0]]
+    main = [tuple(p) for p in ua[0][0]]
+    shared = [k for k, p in enumerate(main) if p in crimea]
+    first, last = shared[0], shared[-1]
+    # One unbroken edge, run the other way round in Crimea's closed ring.
+    assert shared == list(range(first, last + 1)) and main[last] == crimea[-1] == crimea[0]
+    ua[0][0] = main[:first] + crimea[crimea.index(main[first]):] + main[last + 1:]
+
+
 def main(countries, lakes, dst):
+    feats = json.load(open(countries, encoding='utf-8'))['features']
+    crimea_to_ukraine(feats)
     lines = []
-    for f in sorted(json.load(open(countries, encoding='utf-8'))['features'], key=area, reverse=True):
+    for f in sorted(feats, key=area, reverse=True):
         p, r = f['properties'], rings(f)
         if not r:
             continue

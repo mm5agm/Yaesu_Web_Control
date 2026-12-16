@@ -15,7 +15,7 @@
 //   countries  true for the map we draw ourselves, one bright colour a country
 //   credit  who to credit for it
 
-export const DEFAULT_MAP = 'dark';
+export const DEFAULT_MAP = 'countries';
 
 export const BASE_MAPS = [
     {
