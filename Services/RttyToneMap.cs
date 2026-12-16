@@ -47,6 +47,7 @@ namespace Yaesu_Web_Control.Services
             ["FTDX3000"]  = new("094",    "098",    "097"),
             ["FTDX1200"]  = new("094",    "098",    "097"),
             ["FT-991A"]   = new("097",    "101",    "100"),
+            ["FTX-1"]     = new(null,     "010514", "010515"),
         };
 
         /// <summary>Yaesu's own defaults: 2125 Hz mark, 170 Hz shift, normal polarity.</summary>

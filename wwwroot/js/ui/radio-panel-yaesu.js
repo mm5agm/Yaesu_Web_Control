@@ -59,6 +59,7 @@ const AGC_NEXT = { '1': '2', '2': '3', '3': '4', '4': '0', '5': '0', '6': '0', '
 const U = ' - mouse wheel or drag: on the middle for the inner knob, on the ring for the outer';
 const IPO_NEXT = { '0': '1', '1': '2', '2': '0' };
 const ATT_NEXT = { '00': '06', '06': '12', '12': '18', '18': '00' };
+const ATT_NEXT_ONE_STEP = { '00': '06' }; // the FTX-1's attenuator is only on or off
 // What opening the CW or RTTY window switches the selected receiver to.
 const WINDOW_MODE = { cw: { mode: 'CW-U', is: /^CW/ }, rtty: { mode: 'RTTY-L', is: /^RTTY/ } };
 const STEPS_HZ = [10, 50, 100, 500, 1000, 5000, 10000];
@@ -117,7 +118,7 @@ export function startYaesuRadioPanel(root, cfg) {
     // The FT-817, FT-818, FT-857 and FT-897 can say which VFO they're on (read from their
     // EEPROM) and swap it, so they keep the VFO A / B key.
     const mainsubKey = { id: 'mainsub', label: dual ? 'MAIN / SUB' : 'VFO A / B', title: dual ? 'Select MAIN or SUB: the keys, knobs and rows act on the selected receiver' : 'Select VFO A or VFO B' };
-    const bands = ['FT-991A', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(model) ? [...BANDS, '2m', '70cm'] : BANDS;
+    const bands = ['FT-991A', 'FTX-1', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(model) ? [...BANDS, '2m', '70cm'] : BANDS;
 
     let radioScreen = null;     // set just after mount; the panel may call onScreenView during it
     let win = null;             // likewise: windows restored from last time report during mount
@@ -151,7 +152,7 @@ export function startYaesuRadioPanel(root, cfg) {
             ],
             keys: [
                 { id: 'ipo', label: 'IPO', title: 'Preamp: each press steps IPO, AMP1, AMP2' },
-                { id: 'att', label: 'ATT', title: 'Attenuator: each press steps OFF, 6, 12, 18 dB' },
+                { id: 'att', label: 'ATT', title: model === 'FTX-1' ? 'Attenuator on or off' : 'Attenuator: each press steps OFF, 6, 12, 18 dB' },
                 { id: 'agc', label: 'AGC', title: 'AGC: each press steps the speed, including OFF' },
                 { id: 'nb', label: 'NB', title: 'Noise blanker on / off' },
                 { id: 'nr', label: 'DNR', title: 'Digital noise reduction on / off' },
@@ -489,7 +490,7 @@ export function startYaesuRadioPanel(root, cfg) {
         const f = [];
         const flag = (id, label) => f.push(boxLive(vfo) ? { id, label } : label);
         if (r.ipo[vfo] && r.ipo[vfo] !== '0') flag('ipo', IPO[r.ipo[vfo]] ?? 'AMP');
-        if (on(r.att[vfo])) flag('att', 'ATT ' + parseInt(r.att[vfo], 10));
+        if (on(r.att[vfo])) flag('att', model === 'FTX-1' ? 'ATT' : 'ATT ' + parseInt(r.att[vfo], 10));
         if (on(r.nb[vfo])) flag('nb', 'NB');
         if (on(r.nr[vfo])) flag('nr', 'DNR');
         if (on(r.dnf[vfo])) flag('dnf', 'DNF');
@@ -517,7 +518,7 @@ export function startYaesuRadioPanel(root, cfg) {
         for (const v of dual ? ['A', 'B'] : [r.sel]) {
             const g = groupFor(v);
             panel.setKey('ipo', { on: r.ipo[v] !== '0', sub: IPO[r.ipo[v]] ?? '' }, g);
-            panel.setKey('att', { on: on(r.att[v]), sub: on(r.att[v]) ? parseInt(r.att[v], 10) + ' dB' : 'OFF' }, g);
+            panel.setKey('att', { on: on(r.att[v]), sub: !on(r.att[v]) ? 'OFF' : model === 'FTX-1' ? 'ON' : parseInt(r.att[v], 10) + ' dB' }, g);
             panel.setKey('agc', { on: !!r.agc[v] && r.agc[v] !== 'OFF', sub: r.agc[v] }, g);
             panel.setKey('nb', { on: on(r.nb[v]) }, g);
             panel.setKey('nr', { on: on(r.nr[v]) }, g);
@@ -674,7 +675,7 @@ export function startYaesuRadioPanel(root, cfg) {
                 switch (id) {
                     case 'mainsub': return act('vfo', r.sel === 'A' ? 'B' : 'A');
                     case 'ipo': return post(`/api/cat/ipo/${rx}`, { code: IPO_NEXT[r.ipo[v]] ?? '0' });
-                    case 'att': return post(`/api/cat/attenuator/${rx}`, { code: ATT_NEXT[r.att[v]] ?? '00' });
+                    case 'att': return post(`/api/cat/attenuator/${rx}`, { code: (model === 'FTX-1' ? ATT_NEXT_ONE_STEP : ATT_NEXT)[r.att[v]] ?? '00' });
                     case 'agc': return post(`/api/cat/agc/${rx}`, { code: AGC_NEXT[r.agcCode[v]] ?? '2' });
                     case 'nb': return post(`/api/cat/noiseblanker/${rx}`, { enabled: flip(r.nb[v]) });
                     case 'nr': return post(`/api/cat/nr/${rx}`, { code: flip(r.nr[v]) });

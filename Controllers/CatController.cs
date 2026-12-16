@@ -1546,6 +1546,9 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
+                // The FTX-1's attenuator is only on or off.
+                if (RadioCapabilities.IsFtx1((await _settingsService.GetSettingsAsync()).RadioModel) && request.Code != "00")
+                    request.Code = "06";
                 var catCode = request.Code switch { "00" => "0", "06" => "1", "12" => "2", "18" => "3", _ => "0" };
                 await _catClient.SendSetAsync($"RA{VfoP1Outgoing(receiver)}{catCode};", "WebUI", CancellationToken.None);
 
@@ -1895,7 +1898,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool useCf = settings.RadioModel is "FTdx10" or "FT-710";
+                bool useCf = settings.RadioModel is "FTdx10" or "FT-710" or "FTX-1";
                 string p1 = request.Vfo == "B" ? "1" : "0";
 
                 if (useCf)
@@ -1948,7 +1951,7 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await EnsureConnectedAsync();
                 var settings = await _settingsService.GetSettingsAsync();
-                bool useCf = settings.RadioModel is "FTdx10" or "FT-710";
+                bool useCf = settings.RadioModel is "FTdx10" or "FT-710" or "FTX-1";
                 string p1 = request.Vfo == "B" ? "1" : "0";
 
                 int currentOffset = request.Vfo == "B" ? _radioStateService.ClarifierOffsetB : _radioStateService.ClarifierOffsetA;

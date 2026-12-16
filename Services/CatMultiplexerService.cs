@@ -229,6 +229,10 @@ namespace Yaesu_Web_Control.Services
                     _link = new SerialCatTransport(portName, baudRate);
                 }
 
+                // The FTX-1's CAT differs enough to need translating - see Ftx1Cat.
+                if (RadioCapabilities.IsFtx1(model))
+                    _link = new Ftx1CatTransport(_link, _logger);
+
                 _link.DataReceived += data => _messageBuffer.AppendData(data);
                 _link.Open();
                 await Task.Delay(50);

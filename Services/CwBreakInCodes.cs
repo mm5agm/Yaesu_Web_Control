@@ -75,6 +75,7 @@ public static class CwBreakInCodes
     {
         "FTdx101MP" or "FTdx101D" => "020111",
         "FT-991A"                 => "056",
+        "FTX-1"                   => "020115",   // from its CAT manual
         _ => null,
     };
 

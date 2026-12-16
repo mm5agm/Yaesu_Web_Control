@@ -79,7 +79,7 @@ function isFt991a() {
 // (RadioCapabilities.HasTwoMetresAndSeventyCm).
 function hasTwoMetresAndSeventyCm() {
     const m = radioModel().toUpperCase();
-    return ["FT-991A", "FT-847", "FT-817", "FT-818", "FT-857", "FT-897"].includes(m);
+    return ["FT-991A", "FTX-1", "FT-847", "FT-817", "FT-818", "FT-857", "FT-897"].includes(m);
 }
 
 function bandOptions() {
@@ -94,6 +94,9 @@ const FTDX1200_MISSING_MODES = ["AM-N", "DATA-FM-N", "PSK"];
 function modeOptions() {
     const modeE = isFt991a() ? "C4FM" : "PSK";
     const all = MODE_OPTIONS.map((m) => (m.id === "PSK" ? { id: modeE, label: modeE } : m));
+    if (radioModel().toUpperCase() === "FTX-1") {
+        all.push({ id: "C4FM-DN", label: "C4FM-DN" }, { id: "C4FM-VW", label: "C4FM-VW" });
+    }
     return radioModel().toUpperCase() === "FTDX1200"
         ? all.filter((m) => !FTDX1200_MISSING_MODES.includes(m.id))
         : all;
@@ -600,7 +603,8 @@ function initIpoButton(vfo) {
 function initAttButton(vfo) {
     return initOffToggleDropdown(document.getElementById(`attButton${vfo}`), {
         label: "ATT",
-        options: ATT_OPTIONS,
+        // The FTX-1's attenuator is only on or off.
+        options: radioModel().toUpperCase() === "FTX-1" ? [ATT_OPTIONS[0], { id: "06", label: "ON" }] : ATT_OPTIONS,
         offId: "00",
         a11yKey: `controls.att${vfo}`,
         onSelect: (id) => {

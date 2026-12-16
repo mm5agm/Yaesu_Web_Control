@@ -1898,6 +1898,7 @@
                                 <option value="FTDX5000MP">FTDX5000MP</option>
                                 <option value="FTDX5000D">FTDX5000D</option>
                                 <option value="FT-991A">FT-991A</option>
+                                <option value="FTX-1">FTX-1</option>
                                 <option value="FT-847">FT-847</option>
                                 <option value="FT-817">FT-817 / FT-817ND</option>
                                 <option value="FT-818">FT-818ND</option>
@@ -1914,6 +1915,7 @@
                                 <strong>FTDX5000MP:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
                                 <strong>FTDX5000D:</strong> 200W output, dual receivers (VFO A + VFO B shown by default); new profile, testing in progress<br />
                                 <strong>FT-991A:</strong> 100W output (50W on 2 m / 70 cm), single receiver, HF + 6 m + 2 m + 70 cm; new profile, testing in progress<br />
+                                <strong>FTX-1:</strong> 100W output with the SPA-1 amplifier (50W on 2 m / 70 cm), 10W without; dual receivers, HF + 6 m + 2 m + 70 cm; needs MAIN firmware 1.08 or later; new profile, testing in progress<br />
                                 <strong>FT-847:</strong> 100W output (50W on 2 m / 70 cm), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 37 (CAT RATE, 4800 by default) and use a null-modem cable; new profile, testing in progress<br />
                                 <strong>FT-817 / FT-818:</strong> 5W (FT-818: 6W), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 14 (CAT RATE, 4800 by default); the CAT cable goes in the ACC jack; new profile, testing in progress<br />
                                 <strong>FT-857 / FT-897:</strong> 100W (50W on 2 m, 20W on 70 cm), HF + 6 m + 2 m + 70 cm; older CAT, so frequency, mode and meters only. Set the baud rate to match menu 019 (CAT RATE, 4800 by default) and menu 020 to CAT; the CAT cable goes in the CAT/LINEAR jack; new profile, testing in progress
@@ -1974,6 +1976,11 @@
                             <div id="filtersFt991aSection" style="display:@(Model.Settings.RadioModel == "FT-991A" ? "block" : "none")">
                                 <div class="alert alert-info py-2 mb-0">
                                     The FT-991A has no roofing filter CAT command, so there is nothing to configure here.
+                                </div>
+                            </div>
+                            <div id="filtersFtx1Section" style="display:@(Model.Settings.RadioModel == "FTX-1" ? "block" : "none")">
+                                <div class="alert alert-info py-2 mb-0">
+                                    The FTX-1 has no roofing filter CAT command, so there is nothing to configure here.
                                 </div>
                             </div>
                             <div id="filtersFtdx3000Section" style="display:@(Model.Settings.RadioModel == "FTDX3000" ? "block" : "none")">
@@ -5546,6 +5553,7 @@ Matching files in your user-data folder will be overwritten. Each replaced file 
                 show(ft710Section,    v === 'FT-710');
                 show(ftdx3000Section, v === 'FTDX3000');
                 show(ft991aSection,   v === 'FT-991A');
+                show(document.getElementById('filtersFtx1Section'), v === 'FTX-1');
                 const ifOffsets = document.getElementById('ifModeOffsetsSection');
                 if (ifOffsets) ifOffsets.style.display = v === 'FT-991A' ? 'block' : 'none';
             });

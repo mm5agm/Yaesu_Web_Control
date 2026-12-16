@@ -16,7 +16,8 @@ namespace Yaesu_Web_Control.Controllers
             { '1', "LSB" }, { '2', "USB" }, { '3', "CW-U" }, { '4', "FM" },
             { '5', "AM" },  { '6', "RTTY-L" }, { '7', "CW-L" }, { '8', "DATA-L" },
             { '9', "RTTY-U" }, { 'A', "DATA-FM" }, { 'B', "FM-N" }, { 'C', "DATA-U" },
-            { 'D', "AM-N" }, { 'E', "PSK" }, { 'F', "DATA-FM-N" }
+            { 'D', "AM-N" }, { 'E', "PSK" }, { 'F', "DATA-FM-N" },
+            { 'H', "C4FM-DN" }, { 'I', "C4FM-VW" }   // FTX-1 only
         };
 
         private static readonly Dictionary<string, char> ModeToCode = new()
@@ -25,8 +26,14 @@ namespace Yaesu_Web_Control.Controllers
             { "AM", '5' }, { "RTTY-L", '6' }, { "CW-L", '7' }, { "DATA-L", '8' },
             { "RTTY-U", '9' }, { "DATA-FM", 'A' }, { "FM-N", 'B' }, { "DATA-U", 'C' },
             { "AM-N", 'D' }, { "PSK", 'E' }, { "DATA-FM-N", 'F' },
-            { "C4FM", 'E' }   // FT-991A: its code E is C4FM, not PSK
+            { "C4FM", 'E' },  // FT-991A: its code E is C4FM, not PSK
+            { "C4FM-DN", 'H' }, { "C4FM-VW", 'I' }   // FTX-1 only
         };
+
+        // The FTX-1's memory write is laid out differently and untried on a
+        // real radio, so YWC reads its channels but never writes to them.
+        private const string Ftx1NoMemoryWrite =
+            "YWC reads the FTX-1's memories but doesn't write to them yet. Your radio's channels are unchanged.";
 
         private readonly MemoryService _memoryService;
         private readonly ICatClient _catClient;
@@ -96,7 +103,7 @@ namespace Yaesu_Web_Control.Controllers
             if (memory == null) return NotFound();
 
             var settings = await _settingsService.GetSettingsAsync();
-            bool useCf = settings.RadioModel is "FTdx10" or "FT-710";
+            bool useCf = settings.RadioModel is "FTdx10" or "FT-710" or "FTX-1";
             bool targetB = vfo is "A" or "B"
                 ? vfo == "B"
                 : RadioCapabilities.VfoIsB(
@@ -175,8 +182,8 @@ namespace Yaesu_Web_Control.Controllers
             }
             if (!string.IsNullOrEmpty(memory.RoofingCode))
             {
-                // FTdx10/FT-710 have no CAT roofing filter control; skip silently.
-                if (settings.RadioModel is not ("FTdx10" or "FT-710"))
+                // FTdx10/FT-710/FTX-1 have no CAT roofing filter control; skip silently.
+                if (settings.RadioModel is not ("FTdx10" or "FT-710" or "FTX-1"))
                 {
                     await _catClient.SendCommandAsync($"RF{p1}{memory.RoofingCode};", "MemRecall", CancellationToken.None);
                     if (targetB) _radioStateService.RoofingFilterB = memory.RoofingCode;
@@ -379,6 +386,8 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> ExportToRadio(CancellationToken cancellationToken)
         {
             var settings = await _settingsService.GetSettingsAsync();
+            if (RadioCapabilities.IsFtx1(settings.RadioModel))
+                return Conflict(new { error = Ftx1NoMemoryWrite });
             bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
             var memories = _memoryService.GetAll();
             int written = 0;
@@ -395,6 +404,8 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> ExportToRadioAdd(CancellationToken cancellationToken)
         {
             var settings = await _settingsService.GetSettingsAsync();
+            if (RadioCapabilities.IsFtx1(settings.RadioModel))
+                return Conflict(new { error = Ftx1NoMemoryWrite });
             bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
             // Scan rig to find empty channels

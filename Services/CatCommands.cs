@@ -180,6 +180,8 @@
                 "PSK"      => "E",
                 "C4FM"     => "E",   // FT-991A: the same code, a different mode
                 "DATA-FM-N" => "F",
+                "C4FM-DN"  => "H",   // FTX-1 only
+                "C4FM-VW"  => "I",   // FTX-1 only
                 _ => "2" // Default to USB
             };
             return $"MD{(isSubVfo ? "1" : "0")}{modeCode};";
@@ -219,6 +221,8 @@
             'D' => "AM-N",
             'E' => radioModel == "FT-991A" ? "C4FM" : "PSK",
             'F' => "DATA-FM-N",
+            'H' when radioModel == "FTX-1" => "C4FM-DN",
+            'I' when radioModel == "FTX-1" => "C4FM-VW",
             _ => null
         };
 

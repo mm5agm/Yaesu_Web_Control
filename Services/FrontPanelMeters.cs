@@ -61,10 +61,19 @@ public static class FrontPanelMeters
         ]),
     ], "0");
 
+    // FTX-1 - two meters, one per receiver side, each with the FTdx10's list
+    // (CAT manual, MS: P1 MAIN-side, P2 SUB-side, 0-5).
+    private static readonly Layout MainAndSub = new(
+    [
+        new Slot("left", "MAIN meter", OneMeter.Slots[0].Options),
+        new Slot("right", "SUB meter", OneMeter.Slots[0].Options),
+    ], "");
+
     public static Layout? For(string? radioModel) => radioModel switch
     {
         "FTdx101MP" or "FTdx101D" => TwoMeters,
         "FTdx10" or "FT-710"      => OneMeter,
+        "FTX-1"                   => MainAndSub,
         _ => null
     };
 

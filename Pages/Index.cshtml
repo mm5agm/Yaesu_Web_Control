@@ -7,9 +7,7 @@
     var allModes = new[] {
         "LSB", "USB", "CW-U", "CW-L", "FM", "FM-N", "AM", "AM-N", "RTTY-L", "RTTY-U",
         "DATA-L", "DATA-U", "DATA-FM", "DATA-FM-N",
-        // MD code E: C4FM on the FT-991A, PSK on every other model.
-        Model.RadioModel == "FT-991A" ? "C4FM" : "PSK"
-    }.Where(m => Yaesu_Web_Control.Services.RadioCapabilities.HasMode(Model.RadioModel, m)).ToArray();
+    }.Concat(Yaesu_Web_Control.Services.RadioCapabilities.DigitalModes(Model.RadioModel)).Where(m => Yaesu_Web_Control.Services.RadioCapabilities.HasMode(Model.RadioModel, m)).ToArray();
     // Display label shown in the dropdown — value stays as the CAT mode string.
     string ModeLabel(string m) => m == "DATA-FM-N" ? "D-FM-N" : m;
 
@@ -1450,9 +1448,12 @@
                                         title="VFO A attenuator"
                                         onchange="window.radioControl.setAttenuator('A', this.value)">
                                     <option value="00" selected="@(Model.RadioState.AttA == "00" ? "selected" : null)">OFF</option>
-                                    <option value="06" selected="@(Model.RadioState.AttA == "06" ? "selected" : null)">6 dB</option>
-                                    <option value="12" selected="@(Model.RadioState.AttA == "12" ? "selected" : null)">12 dB</option>
-                                    <option value="18" selected="@(Model.RadioState.AttA == "18" ? "selected" : null)">18 dB</option>
+                                    <option value="06" selected="@(Model.RadioState.AttA == "06" ? "selected" : null)">@(Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(Model.RadioModel) ? "ON" : "6 dB")</option>
+                                    @if (!Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(Model.RadioModel))
+                                    {
+                                        <option value="12" selected="@(Model.RadioState.AttA == "12" ? "selected" : null)">12 dB</option>
+                                        <option value="18" selected="@(Model.RadioState.AttA == "18" ? "selected" : null)">18 dB</option>
+                                    }
                                 </select>
                             </div>
                             <div class="vfo-control-item">
@@ -1868,9 +1869,12 @@
                                         title="VFO B attenuator"
                                         onchange="window.radioControl.setAttenuator('B', this.value)">
                                     <option value="00" selected="@(Model.RadioState.AttB == "00" ? "selected" : null)">OFF</option>
-                                    <option value="06" selected="@(Model.RadioState.AttB == "06" ? "selected" : null)">6 dB</option>
-                                    <option value="12" selected="@(Model.RadioState.AttB == "12" ? "selected" : null)">12 dB</option>
-                                    <option value="18" selected="@(Model.RadioState.AttB == "18" ? "selected" : null)">18 dB</option>
+                                    <option value="06" selected="@(Model.RadioState.AttB == "06" ? "selected" : null)">@(Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(Model.RadioModel) ? "ON" : "6 dB")</option>
+                                    @if (!Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(Model.RadioModel))
+                                    {
+                                        <option value="12" selected="@(Model.RadioState.AttB == "12" ? "selected" : null)">12 dB</option>
+                                        <option value="18" selected="@(Model.RadioState.AttB == "18" ? "selected" : null)">18 dB</option>
+                                    }
                                 </select>
                             </div>
                             <div class="vfo-control-item">
