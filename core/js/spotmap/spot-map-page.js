@@ -34,6 +34,7 @@ import {
 } from './spot-data.js';
 import { decodeRegions, decodeCountries, decodeLakes, borderLines, gridFor, locatorAt } from './map-overlays.js';
 import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl } from './base-maps.js';
+import { createGlobe, globeSupported } from './globe-view.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 import { addSpotMapPanels } from './spot-map-panels.js';
 
@@ -172,6 +173,21 @@ const CSS = `
 .sm-pop button:disabled { opacity: 0.6; cursor: default; }
 .sm-pop .sm-popnote { color: #666; font-size: 11px; max-width: 240px; }
 .sm-pop .sm-turn button { margin: 2px 4px 2px 0; }
+.sm-globe { position: absolute; inset: 0; z-index: 450; background: #04060d; }
+.sm-globe[hidden], .sm-globe [hidden] { display: none; }
+.sm-globe canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sm-gtop { cursor: grab; touch-action: none; }
+.sm-gtop:active { cursor: grabbing; }
+.sm-gtop:focus-visible { outline: 2px solid #3db4ff; outline-offset: -2px; }
+.sm-globeon .leaflet-control-zoom { display: none; }
+.sm-gzoom { position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; }
+.sm-gzoom button { width: 32px; height: 32px; border: 1px solid #999; background: #fff; color: #000; font: 700 20px/1 system-ui; cursor: pointer; }
+.sm-gzoom button:first-child { border-radius: 4px 4px 0 0; border-bottom: 0; }
+.sm-gzoom button:last-child { border-radius: 0 0 4px 4px; }
+.sm-gtip, .sm-gpop { position: absolute; background: #fff; color: #222; font: 12px/1.5 system-ui, sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.sm-gtip { padding: 5px 8px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+.sm-gpop { padding: 10px 26px 10px 14px; border-radius: 10px; max-width: 280px; font-size: 13px; }
+.sm-gclose { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: #555; font-size: 18px; cursor: pointer; }
 .sm-credit { position: absolute; bottom: 18px; left: 10px; z-index: 500; color: #889; font-size: 12px;
   background: rgba(17,17,17,.6); padding: 1px 4px; border-radius: 3px; pointer-events: none; }
 .sm-setup { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.75); display: flex;
@@ -266,6 +282,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
           ${BASE_MAPS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
         </select></label>
         <button type="button" data-sm="worldBtn" aria-pressed="false" title="Fit one whole world across the window, centred on you. Lit while the whole world is showing; pan or zoom and it goes out.">World</button>
+        <button type="button" data-sm="globeBtn" aria-pressed="false" title="Show the chosen map as a globe. Drag it to turn it, and use the wheel to zoom. World brings it back to you.">Globe</button>
         <button type="button" data-sm="greyBtn" aria-pressed="true" title="Show or hide the grey line: the night side of the Earth, shaded">Grey line</button>
         <button type="button" data-sm="statesBtn" aria-pressed="true" title="Show or hide state and province borders and names (USA, Canada, Australia and other big countries) when zoomed in">States</button>
         <button type="button" data-sm="gridBtn" aria-pressed="false" title="Show or hide Maidenhead grid squares: fields zoomed out, squares and then subsquares as you zoom in">Grid</button>
@@ -279,6 +296,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
       </div>
       <div class="sm-body">
         <div class="sm-map" data-sm="map">
+          <div class="sm-globe" data-sm="globe" hidden></div>
           <div class="sm-nospots" data-sm="nospots" role="status" hidden></div>
           <div class="sm-colours" data-sm="colours" id="sm-colours" role="dialog" aria-label="Spot colours" hidden>
             <h2>Spot colours</h2>
@@ -520,11 +538,16 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     map.createPane('smLand').style.zIndex = 210;
     map.getPane('smLand').style.pointerEvents = 'none';
     const landLayer = L.layerGroup(), countryLabels = L.layerGroup();
-    let countries = null, countriesLoading = null;
+    let countries = null, lakes = null, countriesLoading = null;
+    // The globe, once it has been asked for, and whether it is showing.
+    let globe = null, globeOn = false, globeSpots = [];
+    const globeOverlay = () => globe?.setOverlay({
+        home, sun: map.hasLayer(night) ? subsolarPoint(Date.now()) : null, grid: gridOn, regions: statesOn ? regions : null,
+    });
     // The outlines (about 300 kB) load only when the map is first chosen.
     const loadCountries = () => countriesLoading ??= import('./country-data.js').then(m => {
         const renderer = L.canvas({ pane: 'smLand', padding: 0.5 });
-        const lakes = decodeLakes(m.LAKES);
+        lakes = decodeLakes(m.LAKES);
         countries = decodeCountries(m.COUNTRIES);
         for (const shift of COPIES) {
             const move = ring => ring.map(([la, lo]) => [la, lo + shift]);
@@ -590,10 +613,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         greyBtn.setAttribute('aria-pressed', String(on));
         save('greyShown', on);
         if (on) { drawGreyLine(); night.addTo(map); } else night.remove();
+        globeOverlay();
     };
     showGrey(load('greyShown', true) !== false);
     greyBtn.addEventListener('click', () => showGrey(!map.hasLayer(night)));
-    setInterval(() => { if (map.hasLayer(night)) drawGreyLine(); }, GREY_LINE_MS);
+    setInterval(() => { if (map.hasLayer(night)) { drawGreyLine(); globeOverlay(); } }, GREY_LINE_MS);
 
     // ---- States and provinces, and grid squares ----
     // Under the grey line and the spots, and never in the way of the mouse.
@@ -673,6 +697,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         } else {
             gridLayer.remove();
         }
+        globeOverlay();
     }
     const showStates = async on => {
         statesOn = on;
@@ -699,6 +724,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         drawOverlays();
         redraw();
         showCountries().then(drawOverlays);
+        if (globeOn) globe?.setMap(base, countries && { countries, lakes });
     });
     showCountries().then(drawOverlays);
     showGrid(load('gridShown', false) === true);
@@ -748,7 +774,47 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const c = map.getCenter();
         save('view', { lat: c.lat, lng: c.lng, zoom: map.getZoom() });
     });
-    $('worldBtn').addEventListener('click', fitWorld);
+    $('worldBtn').addEventListener('click', () => {
+        if (globeOn && globe) globe.flyTo(...globeHome(), 1); else fitWorld();
+    });
+
+    // ---- The globe ----
+    const globeBtn = $('globeBtn'), globeBox = $('globe');
+    // You in the middle, but not so far north or south that the other half is lost.
+    const globeHome = () => home ? [Math.max(-35, Math.min(35, home[0])), home[1]] : [20, 0];
+    async function showGlobe(on) {
+        globeOn = on;
+        globeBtn.setAttribute('aria-pressed', String(on));
+        save('globeShown', on);
+        // The Countries map's outlines give every globe its borders and names.
+        if (on) await loadCountries();
+        if (globeOn !== on) return;          // clicked again while they loaded
+        $('map').classList.toggle('sm-globeon', on);
+        globeBox.hidden = !on;
+        if (!on) return;
+        if (!globe) {
+            const [lat, lon] = globeHome();
+            globe = createGlobe(globeBox, {
+                view: { lat, lon, zoom: 1, ...load('globeView', null) },
+                onView: v => save('globeView', v),
+                onEmptyClick: ll => pointPopup(ll),
+            });
+            // So a drag or a click on the globe doesn't move the flat map under it.
+            L.DomEvent.disableClickPropagation(globeBox);
+            L.DomEvent.disableScrollPropagation(globeBox);
+        }
+        globe.resize();
+        globeOverlay();
+        globe.setSpots(globeSpots);
+        globe.setMap(base, countries && { countries, lakes });
+    }
+    if (globeSupported()) {
+        globeBtn.addEventListener('click', () => showGlobe(!globeOn));
+        if (load('globeShown', false) === true) showGlobe(true);
+    } else {
+        globeBtn.disabled = true;
+        globeBtn.title = 'This browser can\'t draw the globe: it needs WebGL 2.';
+    }
 
     showList(load('listShown', true) !== false);
     showBands(load('bandsShown', true) !== false);
@@ -865,6 +931,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         redrawing = true;
         markers.clear();
         callBeams.clear();
+        globeSpots = [];
         for (const kind of KINDS) {
             layers[kind].clearLayers();
             const spots = store.within(now, windowSecs, [kind], bandFilter);
@@ -893,6 +960,13 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     + (panels.has('lookup') ? '<br><i>Right-click for station details</i>' : '');
                 // A great circle from home, the short or the long way, one copy per world.
                 const path = home ? greatCirclePath(home, ll, longPath) : null;
+                const popup = useCall && s.ws ? () => callPopup(s, key, beam)
+                    : rotatorOn && beam !== null ? () => turnPopup(s, key, beam, approx) : null;
+                globeSpots.push({
+                    key, ll, path, col, fresh, approx, tip, popup,
+                    onDouble: useCall && s.ws ? () => sendCall(s.call) : null,
+                    onContext: () => lookupCall(s.call),
+                });
                 // On a coloured map, lines and dots get a dark edge, or yellow
                 // and white ones are lost against the land.
                 const edge = base.tone !== 'dark';
@@ -934,11 +1008,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                     }).bindTooltip(tip).addTo(layers[kind]);
                     if (useCall && s.ws) {
                         if (beam !== null) callBeams.set(s.call, beam);
-                        m.bindPopup(() => callPopup(s, key, beam), { maxWidth: 280 });
+                        m.bindPopup(popup, { maxWidth: 280 });
                         // Double-click calls straight away, without zooming the map.
                         m.on('dblclick', e => { L.DomEvent.stop(e); m.openPopup(); sendCall(s.call); });
-                    } else if (rotatorOn && beam !== null) {
-                        m.bindPopup(() => turnPopup(s, key, beam, approx), { maxWidth: 280 });
+                    } else if (popup) {
+                        m.bindPopup(popup, { maxWidth: 280 });
                     }
                     // Right-click: the station's details in the Lookup panel.
                     m.on('contextmenu', e => { L.DomEvent.stop(e); lookupCall(s.call); });
@@ -946,6 +1020,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                 }
             }
         }
+        if (globeOn && globe) { globeOverlay(); globe.setSpots(globeSpots); }
         redrawing = false;
         const again = reopen ? markers.get(reopen) : null;
         if (again?.getPopup()) {
@@ -1050,6 +1125,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const findOnMap = key => {
         const m = markers.get(key);
         if (!m) return;
+        if (globeOn && globe) { globe.show(key); return; }
         map.setView(m.getLatLng(), Math.max(map.getZoom(), 4));
         if (m.getPopup()) m.openPopup(); else m.openTooltip();
     };
@@ -1216,14 +1292,19 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // click that only closes an open popup does just that.
     map.on('click', e => {
         if (!rotatorOn || !home || performance.now() - lastPopupClose < 300) return;
-        const p = e.latlng.wrap(), ll = [p.lat, p.lng];
-        const beam = bearingDeg(home, ll);
-        const lat = `${Math.abs(p.lat).toFixed(1)}°${p.lat >= 0 ? 'N' : 'S'}`, lon = `${Math.abs(p.lng).toFixed(1)}°${p.lng >= 0 ? 'E' : 'W'}`;
-        const km = formatDistance(distanceKm(home, ll), unitsSel.value === 'mi');
-        L.popup({ maxWidth: 280 }).setLatLng(e.latlng).setContent(
-            `<div class="sm-pop" data-key="point"><p><b>${locatorAt(p.lat, p.lng, 4)}</b> · ${lat} ${lon} · ${km}</p>`
-            + `<p class="sm-popnote">Beam ${beam}° ${compassPoint(beam)} from you.</p>${turnButtons(beam)}</div>`).openOn(map);
+        const p = e.latlng.wrap();
+        L.popup({ maxWidth: 280 }).setLatLng(e.latlng).setContent(pointPopup([p.lat, p.lng])).openOn(map);
     });
+    // A place with no station on it: where it is, and its Turn buttons.
+    function pointPopup(ll) {
+        if (!rotatorOn || !home) return '';
+        const [la, lo] = ll;
+        const beam = bearingDeg(home, ll);
+        const lat = `${Math.abs(la).toFixed(1)}°${la >= 0 ? 'N' : 'S'}`, lon = `${Math.abs(lo).toFixed(1)}°${lo >= 0 ? 'E' : 'W'}`;
+        const km = formatDistance(distanceKm(home, ll), unitsSel.value === 'mi');
+        return `<div class="sm-pop" data-key="point"><p><b>${locatorAt(la, lo, 4)}</b> · ${lat} ${lon} · ${km}</p>`
+            + `<p class="sm-popnote">Beam ${beam}° ${compassPoint(beam)} from you.</p>${turnButtons(beam)}</div>`;
+    }
     async function turnRotator(btn) {
         const deg = Number(btn.dataset.turn);
         const pop = btn.closest('.sm-pop');
