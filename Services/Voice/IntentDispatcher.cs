@@ -437,6 +437,11 @@ namespace Yaesu_Web_Control.Services.Voice
 
         private async Task<DispatchResult> SplitAsync(bool on, CancellationToken ct)
         {
+            if (!RadioCapabilities.CanSetSplit((await _settings.GetSettingsAsync()).RadioModel ?? ""))
+            {
+                _logger.LogInformation("[Voice] Split refused: not set by YWC on this radio");
+                return new DispatchResult(false, "Set split on the radio");
+            }
             await SendCommand(on ? "FT1;" : "FT0;", ct);
             _state.SplitMode = on ? 1 : 0;
             _logger.LogInformation("[Voice] Split {State}", on ? "on" : "off");

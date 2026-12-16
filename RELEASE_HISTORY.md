@@ -12,6 +12,25 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre6 (pre-release)
+
+*A safety fix for the FTX-1. If you use YWC with an FTX-1, please install this one. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**FTX-1: the radio could start transmitting by itself**
+
+In v2.5.8-pre2 to pre5, changing between MAIN and SUB, or pressing Split, could send the FTX-1 its commands in an order that makes it start transmitting without being asked. I found this in the notes ON6DP published after testing their own program on a real radio. What has changed:
+
+- **MAIN and SUB in dual receive:** YWC now changes the side and the transmitter together, in the order reported to be safe. The transmitter follows the side you pick.
+- **MAIN and SUB in single receive:** YWC no longer changes sides, because even the safe order was reported to start a transmission. It shows a message instead. Switch the radio to dual receive, or change sides on the radio.
+- **Split:** set it on the radio. YWC's Split keys are off for the FTX-1, and YWC shows split when the radio has it on.
+- **A safety net:** if the radio starts transmitting within a second and a half of YWC changing sides, and you didn't ask for it, YWC tells it to stop.
+
+I've tested this with a simulated FTX-1 but not with a real one. Please use a dummy load and low power the first time you change sides from YWC, and tell me how it goes on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+
+No other radio is affected, and nothing else has changed since v2.5.8-pre5.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre5 (pre-release)
 
 *Filter width and IF shift fixes for the FT-710, FTDX3000, FTDX1200 and FTDX5000. Install it over v2.5.7 or any pre-release; your settings are kept.*

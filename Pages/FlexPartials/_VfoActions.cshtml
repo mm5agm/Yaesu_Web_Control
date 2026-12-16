@@ -5,6 +5,8 @@
     var isFtdx3000 = Model.View.IsFtdx3000;
     var isFtdx5000 = Model.View.IsFtdx5000;
     var isFtdx101 = Model.View.IsFtdx101;
+    var canSetSplit = Model.View.CanSetSplit;
+    var splitOff = Yaesu_Web_Control.Services.RadioCapabilities.Ftx1SplitMessage;
     var isSingleReceiver = Model.View.IsSingleReceiver;
     var hasAntennaSelector = Model.View.HasAntennaSelector;
     var maxPowerWatts = Model.View.MaxPowerWatts;
@@ -38,13 +40,13 @@
                                     aria-label="Copy VFO A to VFO B">
                                 <span class="toggle-dd__label">A&rarr;B</span>
                             </button>
-                            <button id="splitBtn" class="btn toggle-dd__btn toggle-dd__btn--action toggle-dd__btn--toolbar"
-                                    title="Toggle Split: VFO A = receive, VFO B = transmit"
+                            <button id="splitBtn" disabled="@(canSetSplit ? null : "disabled")" class="btn toggle-dd__btn toggle-dd__btn--action toggle-dd__btn--toolbar"
+                                    title="@(canSetSplit ? "Toggle Split: VFO A = receive, VFO B = transmit" : splitOff)"
                                     aria-label="Toggle split mode: VFO A receive, VFO B transmit">
                                 <span class="toggle-dd__label">Split</span>
                             </button>
-                            <button id="quickSplitBtn" class="btn toggle-dd__btn toggle-dd__btn--action toggle-dd__btn--toolbar"
-                                    title="Quick Split: enable split and set VFO B to VFO A + 5 kHz"
+                            <button id="quickSplitBtn" disabled="@(canSetSplit ? null : "disabled")" class="btn toggle-dd__btn toggle-dd__btn--action toggle-dd__btn--toolbar"
+                                    title="@(canSetSplit ? "Quick Split: enable split and set VFO B to VFO A + 5 kHz" : splitOff)"
                                     aria-label="Quick split: enable split and set VFO B to VFO A plus 5 kHz">
                                 <span class="toggle-dd__label">+5k</span>
                             </button>

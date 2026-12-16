@@ -20,6 +20,7 @@
     // — see docs/decisions/0003-single-vs-dual-receiver-ui.md.
     bool isSingleReceiver  = Yaesu_Web_Control.Services.RadioCapabilities.IsSingleReceiver(Model.RadioModel);
     bool hasAntennaSelector = Yaesu_Web_Control.Services.RadioCapabilities.HasAntennaSelector(Model.RadioModel);
+    bool canSetSplit = Yaesu_Web_Control.Services.RadioCapabilities.CanSetSplit(Model.RadioModel);
     bool canSelectRxVfo = Yaesu_Web_Control.Services.RadioCapabilities.CanSelectRxVfo(Model.RadioModel);
     bool hasRoofingCat = Yaesu_Web_Control.Services.RadioCapabilities.HasRoofingFilterCat(Model.RadioModel);
     bool hasPaTemp = Yaesu_Web_Control.Services.RadioCapabilities.HasPaTemperatureMeter(Model.RadioModel);
@@ -484,13 +485,13 @@
                     aria-label="Copy VFO A to VFO B">
                 A&rarr;B
             </button>
-            <button id="splitBtn" class="btn btn-sm btn-outline-secondary"
-                    style="padding-top: 1px; padding-bottom: 1px;" title="Toggle Split: VFO A = receive, VFO B = transmit"
+            <button id="splitBtn" class="btn btn-sm btn-outline-secondary" disabled="@(canSetSplit ? null : "disabled")"
+                    style="padding-top: 1px; padding-bottom: 1px;" title="@(canSetSplit ? "Toggle Split: VFO A = receive, VFO B = transmit" : Yaesu_Web_Control.Services.RadioCapabilities.Ftx1SplitMessage)"
                     aria-label="Toggle split mode: VFO A receive, VFO B transmit">
                 Split
             </button>
-            <button id="quickSplitBtn" class="btn btn-sm btn-outline-secondary"
-                    style="padding-top: 1px; padding-bottom: 1px;" title="Quick Split: enable split and set VFO B to VFO A + 5 kHz"
+            <button id="quickSplitBtn" class="btn btn-sm btn-outline-secondary" disabled="@(canSetSplit ? null : "disabled")"
+                    style="padding-top: 1px; padding-bottom: 1px;" title="@(canSetSplit ? "Quick Split: enable split and set VFO B to VFO A + 5 kHz" : Yaesu_Web_Control.Services.RadioCapabilities.Ftx1SplitMessage)"
                     aria-label="Quick split: enable split and set VFO B to VFO A plus 5 kHz">
                 +5k
             </button>

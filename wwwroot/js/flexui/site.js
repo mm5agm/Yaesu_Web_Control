@@ -1085,7 +1085,12 @@ async function swapVfo() {
 // it server-side too avoids flicker.
 async function setActiveVfo(vfo) {
     try {
-        await fetch(`/api/cat/active-vfo/${vfo}`, { method: 'POST' });
+        const r = await fetch(`/api/cat/active-vfo/${vfo}`, { method: 'POST' });
+        // 409 carries a reason the operator needs to see (the FTX-1 in single receive).
+        if (r.status === 409) {
+            const why = (await r.json().catch(() => null))?.error;
+            if (why) alert(why);
+        }
     } catch {}
 }
 

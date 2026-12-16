@@ -84,6 +84,13 @@ function post(url, body) {
         .catch(e => console.warn('radio panel:', url, e));
 }
 
+// 409 carries a reason the operator needs to see (the FTX-1 in single receive).
+async function tellWhyNot(res) {
+    if (res?.status !== 409) return;
+    const why = (await res.json().catch(() => null))?.error;
+    if (why) alert(why);
+}
+
 /**
  * @param {HTMLElement} root
  * @param {object} cfg  { model, dual, maxPowerW, views, menu }
@@ -185,7 +192,7 @@ export function startYaesuRadioPanel(root, cfg) {
             // Classic's TX VFO select. It picks the VFO, it does not key the radio.
             { id: 'txa', label: 'TX A', title: 'Transmit on VFO A (selects it, does not transmit)' },
             { id: 'txb', label: 'TX B', title: 'Transmit on VFO B (selects it, does not transmit)' },
-        ],
+        ].filter(k => cfg.canSplit !== false || !['split', 'qsplit', 'txa', 'txb'].includes(k.id)),
         vfoKeyColumns: 4,
         // M▸VFO and VFO▸M act on the radio's current memory channel (MC).
         // VFO▸M overwrites it, so it takes a second press, naming the channel.
@@ -653,7 +660,7 @@ export function startYaesuRadioPanel(root, cfg) {
             case 'dial':
                 return dialTune(v, id === 'up' ? 1 : -1);
             case 'vfo':
-                if (id !== r.sel) post(`/api/cat/active-vfo/${id}`);
+                if (id !== r.sel) post(`/api/cat/active-vfo/${id}`).then(tellWhyNot);
                 return;
             case 'span':
                 return post(`/api/sdr/span?hz=${id}&sdrId=${vfo}`);
