@@ -5,7 +5,8 @@
 //
 // Shows where the beam points and turns it, through the app's /api/rotator
 // (a GS-232 controller on a COM port). The rotator moves only when a Turn
-// button is pressed, and Stop stops it. Type a callsign to see its short and
+// button is pressed, and Stop stops it. A click on the compass only fills in
+// the bearing and marks it; Turn still has to be pressed. Type a callsign to see its short and
 // long path headings, worked out from the operator's grid as on the Callsign
 // lookup page; it never turns by itself.
 //
@@ -13,7 +14,7 @@
 
 import { normaliseCall, whereIs } from '../callsign/callsign-data.js';
 import { gridToLatLon } from '../spotmap/spot-data.js';
-import { parseBearing, reciprocal, needleEnd, headingWords, statusWords } from './rotator-data.js';
+import { parseBearing, bearingAt, reciprocal, needleEnd, headingWords, statusWords } from './rotator-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -22,7 +23,7 @@ body { margin: 0; background: #111; color: #eee; font: 16px/1.4 system-ui, "Sego
 .rt h1 { font-size: 1.3rem; margin: 0 0 12px; }
 .rt .top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
 .rt select { max-width: 100%; }
-.rt svg.rose { width: 260px; height: 260px; flex: none; }
+.rt svg.rose { width: 260px; height: 260px; flex: none; cursor: crosshair; }
 .rt .now { font-size: 3rem; font-weight: 700; letter-spacing: .03em; }
 .rt .status { color: #ccc; min-height: 1.4em; margin: 6px 0; }
 .rt .status.err { color: #ffcc33; }
@@ -60,8 +61,12 @@ function svg(tag, attrs = {}) {
     return e;
 }
 
-function drawRose() {
-    const s = svg('svg', { class: 'rose', viewBox: '0 0 200 200', role: 'img', 'aria-label': 'Beam heading' });
+/** The compass. onPick(bearing) is called when it is clicked. */
+function drawRose(onPick) {
+    const s = svg('svg', { class: 'rose', id: 'rtRose', viewBox: '0 0 200 200', role: 'img', 'aria-label': 'Beam heading' });
+    const tip = svg('title');
+    tip.textContent = 'Click where you want to point, then press Turn';
+    s.append(tip);
     s.append(svg('circle', { cx: 100, cy: 100, r: 92, fill: '#181818', stroke: '#555', 'stroke-width': 2 }));
     for (let d = 0; d < 360; d += 30) {
         const a = needleEnd(d, 92, 100, 100), b = needleEnd(d, d % 90 === 0 ? 78 : 85, 100, 100);
@@ -75,13 +80,27 @@ function drawRose() {
     }
     const target = svg('line', { x1: 100, y1: 100, x2: 100, y2: 100, stroke: '#ff9f1a', 'stroke-width': 4, 'stroke-dasharray': '8 6', 'stroke-linecap': 'round', visibility: 'hidden' });
     const needle = svg('line', { x1: 100, y1: 100, x2: 100, y2: 100, stroke: '#fff', 'stroke-width': 6, 'stroke-linecap': 'round', visibility: 'hidden' });
-    s.append(target, needle, svg('circle', { cx: 100, cy: 100, r: 6, fill: '#fff' }));
+    // The bearing picked or typed, not sent yet: thin blue, with a dot at the rim.
+    const pickLine = svg('line', { x1: 100, y1: 100, x2: 100, y2: 100, stroke: '#5ab0ff', 'stroke-width': 2, visibility: 'hidden' });
+    const pickDot = svg('circle', { cx: 100, cy: 100, r: 6, fill: '#5ab0ff', visibility: 'hidden' });
+    s.append(target, pickLine, pickDot, needle, svg('circle', { cx: 100, cy: 100, r: 6, fill: '#fff' }));
     const point = (line, deg) => {
         if (deg === null || deg === undefined) { line.setAttribute('visibility', 'hidden'); return; }
         const e = needleEnd(deg, 80, 100, 100);
         line.setAttribute('x2', e.x); line.setAttribute('y2', e.y); line.setAttribute('visibility', 'visible');
     };
-    return { el: s, show: (heading, tgt) => { point(needle, heading); point(target, tgt); } };
+    const mark = deg => {
+        point(pickLine, deg);
+        const shown = deg !== null && deg !== undefined;
+        if (shown) { const e = needleEnd(deg, 86, 100, 100); pickDot.setAttribute('cx', e.x); pickDot.setAttribute('cy', e.y); }
+        pickDot.setAttribute('visibility', shown ? 'visible' : 'hidden');
+    };
+    s.addEventListener('click', e => {
+        const box = s.getBoundingClientRect();
+        const deg = bearingAt((e.clientX - box.left) * 200 / box.width, (e.clientY - box.top) * 200 / box.height, 100, 100, 12);
+        if (deg !== null) onPick(deg);
+    });
+    return { el: s, mark, show: (heading, tgt) => { point(needle, heading); point(target, tgt); } };
 }
 
 /**
@@ -96,16 +115,24 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
     style.textContent = CSS;
     document.head.append(style);
 
-    const rose = drawRose();
+    // A click only fills in the bearing: a stray one must never move the beam.
+    const rose = drawRose(deg => {
+        bearing.value = String(deg);
+        rose.mark(deg);
+        turnMsg.textContent = '';
+        turnButton.focus();
+    });
     const now = el('div', { class: 'now', id: 'rtNow', text: '---°' });
     const status = el('div', { class: 'status', id: 'rtStatus', role: 'status', 'aria-live': 'polite' });
     const stop = el('button', { type: 'button', class: 'stop', id: 'rtStop', text: 'STOP', title: 'Stop the rotator now (Esc)' });
     const top = el('div', {}, el('div', { class: 'top' }, rose.el, el('div', {}, now, el('div', { class: 'row' }, stop))), status);
 
     const bearing = el('input', { id: 'rtBearing', type: 'text', inputmode: 'numeric', size: '6', maxlength: '5', autocomplete: 'off', 'aria-label': 'Bearing in degrees', placeholder: '0-359' });
+    const turnButton = el('button', { type: 'submit', class: 'primary', id: 'rtTurn', text: 'Turn' });
+    bearing.addEventListener('input', () => rose.mark(parseBearing(bearing.value)));
     const turnForm = el('form', { class: 'row' },
         el('label', { for: 'rtBearing', text: 'Turn to' }), bearing,
-        el('button', { type: 'submit', class: 'primary', id: 'rtTurn', text: 'Turn' }));
+        turnButton);
     const points = el('div', { class: 'row points', role: 'group', 'aria-label': 'Turn to a compass point' });
     for (const [t, d] of [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]]) {
         const b = el('button', { type: 'button', id: `rtPoint${t}`, text: t, title: `Turn to ${d}°` });
@@ -155,7 +182,7 @@ export function startRotatorPage(root, { api = '/api/rotator', callsignApi = '/a
     async function turn(deg) {
         turnMsg.textContent = '';
         const r = await post('turn', { bearing: deg });
-        if (r.error) turnMsg.textContent = r.error; else show(r.status);
+        if (r.error) turnMsg.textContent = r.error; else { rose.mark(null); show(r.status); }
     }
 
     stop.addEventListener('click', async () => {

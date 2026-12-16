@@ -1,7 +1,7 @@
 // node --test tests/js/rotator-data.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBearing, wrap, reciprocal, needleEnd, headingWords, statusWords } from '../../js/rotator/rotator-data.js';
+import { parseBearing, bearingAt, wrap, reciprocal, needleEnd, headingWords, statusWords } from '../../js/rotator/rotator-data.js';
 
 test('typed bearings', () => {
     assert.equal(parseBearing('123'), 123);
@@ -28,6 +28,20 @@ test('needle ends: north is up, east is right', () => {
     assert.deepEqual(needleEnd(0, 10), { x: 0, y: -10 });
     assert.deepEqual(needleEnd(90, 10), { x: 10, y: 0 });
     assert.deepEqual(needleEnd(180, 10, 50, 50), { x: 50, y: 60 });
+});
+
+test('a click on the compass', () => {
+    assert.equal(bearingAt(100, 20, 100, 100), 0);
+    assert.equal(bearingAt(180, 100, 100, 100), 90);
+    assert.equal(bearingAt(100, 180, 100, 100), 180);
+    assert.equal(bearingAt(20, 100, 100, 100), 270);
+    assert.equal(bearingAt(99.9, 20, 100, 100), 0); // 359.9 rounds to north, not 360
+    assert.equal(bearingAt(105, 100, 100, 100, 12), null);
+    assert.equal(bearingAt(100, 100, 100, 100), null);
+    for (let d = 0; d < 360; d++) {
+        const p = needleEnd(d, 80, 100, 100);
+        assert.equal(bearingAt(p.x, p.y, 100, 100, 12), d);
+    }
 });
 
 test('words', () => {
