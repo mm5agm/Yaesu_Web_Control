@@ -52,6 +52,8 @@ public static class RadioCapabilities
     {
         // RX 30 kHz - 56 MHz, 118 - 164 MHz and 420 - 470 MHz.
         "FT-991A" => (30_000, 470_000_000),
+        // FTX-1: the CAT manual gives FA as 000030000 - 470000000.
+        "FTX-1" => (30_000, 470_000_000),
         // FT-847 RX 100 kHz - 76 MHz, 108 - 174 MHz and 420 - 512 MHz
         // (FT-847 Operating Manual, Specifications).
         "FT-847" => (100_000, 512_000_000),
@@ -84,11 +86,11 @@ public static class RadioCapabilities
     /// <summary>
     /// True when the radio records its voice messages from CAT with LM0n; /
     /// LM00; (FTdx101, FTdx10, FT-991A, FTDX3000, FTDX1200 with DVS-6,
-    /// FTDX5000). Not the FT-710, whose LM command is laid out differently,
+    /// FTDX5000). Not the FT-710 or FTX-1, whose LM command is laid out differently,
     /// and not the five-byte CAT radios, which have no LM.
     /// </summary>
     public static bool HasCatVoiceRecording(string radioModel) =>
-        radioModel is not "FT-710" && !UsesFiveByteCat(radioModel);
+        radioModel is not ("FT-710" or "FTX-1") && !UsesFiveByteCat(radioModel);
 
     /// <summary>
     /// True when the radio has the 2 m and 70 cm bands, so the band keys swap
@@ -97,7 +99,26 @@ public static class RadioCapabilities
     /// FT-817, FT-818, FT-857 and FT-897, which are HF, 6 m, 2 m and 70 cm too.
     /// </summary>
     public static bool HasTwoMetresAndSeventyCm(string radioModel) =>
-        radioModel is "FT-991A" || UsesFiveByteCat(radioModel);
+        radioModel is "FT-991A" or "FTX-1" || UsesFiveByteCat(radioModel);
+
+    /// <summary>
+    /// True for the FTX-1 (FTX-1F, and the Optima with its SPA-1 amplifier).
+    /// Its CAT looks like the FTdx101's but several commands are laid out
+    /// differently, and a few of the FTdx101's do harm there, so everything to
+    /// and from it goes through <see cref="Ftx1CatTransport"/>.
+    /// </summary>
+    public static bool IsFtx1(string? radioModel) => radioModel == "FTX-1";
+
+    /// <summary>
+    /// The mode at MD code E, plus any after F: C4FM on the FT-991A, PSK and
+    /// the two C4FM modes (codes H and I) on the FTX-1, PSK on the rest.
+    /// </summary>
+    public static string[] DigitalModes(string? radioModel) => radioModel switch
+    {
+        "FT-991A" => ["C4FM"],
+        "FTX-1"   => ["PSK", "C4FM-DN", "C4FM-VW"],
+        _         => ["PSK"]
+    };
 
     /// <summary>
     /// True when <paramref name="hz"/> is within the model's tunable range.
@@ -121,7 +142,7 @@ public static class RadioCapabilities
         // FTDX5000 (all variants — 5000/MP/D share the CAT command set) is a
         // true MAIN+SUB dual-receiver radio addressed by P1=0/1 exactly like
         // the FTdx101MP. See docs/design/ftdx5000-dual-receiver-plan.md.
-        "FTdx101MP" or "FTdx101D" or "FTDX5000MP" or "FTDX5000D" => true,
+        "FTdx101MP" or "FTdx101D" or "FTDX5000MP" or "FTDX5000D" or "FTX-1" => true,
         _ => false
     };
 
@@ -160,7 +181,7 @@ public static class RadioCapabilities
     public static int MaxPowerWatts(string radioModel) => radioModel switch
     {
         "FTdx101MP" or "FTDX5000MP" or "FTDX5000D" => 200,
-        "FTdx101D" or "FTdx10" or "FT-710" or "FTDX3000" or "FTDX1200" or "FT-991A" or "FT-847" or "FT-857" or "FT-897" => 100,
+        "FTdx101D" or "FTdx10" or "FT-710" or "FTDX3000" or "FTDX1200" or "FT-991A" or "FTX-1" or "FT-847" or "FT-857" or "FT-897" => 100,
         "FT-817" => 5,
         "FT-818" => 6,
         _ => 200
@@ -175,6 +196,9 @@ public static class RadioCapabilities
     /// takes watts there, so the slider is capped rather than rescaled.
     /// </summary>
     /// The FT-857 and FT-897 drop again to 20 W on 70 cm.
+    /// The FTX-1 is 100 W with its SPA-1 amplifier (50 W on 2 m and 70 cm)
+    /// and 10 W without; its transport trims the setting when the amplifier is
+    /// not there.
     public static int MaxPowerWattsAt(string radioModel, long hz)
     {
         if (radioModel is "FT-857" or "FT-897" && hz >= 400_000_000) return 20;
@@ -193,7 +217,7 @@ public static class RadioCapabilities
     public static bool HasPaTemperatureMeter(string radioModel) => radioModel switch
     {
         // FTDX1200: Hamlib lists no temperature meter for it (FTDX1200_LEVELS).
-        "FTdx10" or "FT-710" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" or "FTDX1200" => false,
+        "FTdx10" or "FT-710" or "FTDX5000MP" or "FTDX5000D" or "FT-991A" or "FTDX1200" or "FTX-1" => false,
         _ when UsesFiveByteCat(radioModel) => false,
         _ => true
     };
@@ -203,24 +227,25 @@ public static class RadioCapabilities
     /// excluded; see <see cref="HasPaTemperatureMeter"/> for why the others
     /// still poll.
     /// </summary>
-    public static bool PollsTemperature(string radioModel) => radioModel is not ("FT-991A" or "FTDX1200") && !UsesFiveByteCat(radioModel);
+    public static bool PollsTemperature(string radioModel) => radioModel is not ("FT-991A" or "FTDX1200" or "FTX-1") && !UsesFiveByteCat(radioModel);
 
     /// <summary>
     /// True when the roofing filter can be chosen over CAT (the RF command).
-    /// The FT-710 and FT-991A have no RF command; their radios choose the
+    /// The FT-710, FT-991A and FTX-1 have no RF command; their radios choose the
     /// roofing filter themselves.
     /// </summary>
     public static bool HasRoofingFilterCat(string radioModel) =>
-        radioModel is not ("FT-710" or "FT-991A") && !UsesFiveByteCat(radioModel);
+        radioModel is not ("FT-710" or "FT-991A" or "FTX-1") && !UsesFiveByteCat(radioModel);
 
     /// <summary>
     /// True when split is driven by FT alone (FT2 = TX on A, FT3 = TX on B),
     /// because the radio has no ST command. The FTDX3000 and FT-991A both
     /// lack ST; the FTDX3000 was confirmed in daily use (#78), the FT-991A
-    /// is from its CAT manual's command list.
+    /// is from its CAT manual's command list. The FTX-1 does have ST, but
+    /// ST1 moves and locks its transmitter on SUB, so it is never sent.
     /// </summary>
     public static bool SplitViaFtOnly(string radioModel) =>
-        radioModel is "FTDX3000" or "FTDX1200" or "FT-991A";
+        radioModel is "FTDX3000" or "FTDX1200" or "FT-991A" or "FTX-1";
 
     /// <summary>
     /// True when CAT can choose which VFO the receiver listens on. The
@@ -302,7 +327,7 @@ public static class RadioCapabilities
     {
         // The FT-847 has four antenna jacks, but one per band, chosen by the
         // radio; there is nothing to select.
-        "FTdx10" or "FT-710" or "FT-991A" => false,
+        "FTdx10" or "FT-710" or "FT-991A" or "FTX-1" => false,
         _ when UsesFiveByteCat(radioModel) => false,
         _                     => true
     };

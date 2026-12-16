@@ -41,6 +41,7 @@ Supported radios:
 | FTdx10 | 100 W | Single |
 | FT-710 | 100 W | Single |
 | FT-991A | 100 W (50 W on 2 m and 70 cm) | Single |
+| FTX-1 | 100 W (50 W on 2 m and 70 cm; 10 W with the field head alone) | Dual (new, testers wanted; see [The FTX-1](../reference/ftx-1.md)) |
 | FT-847 | 100 W (50 W on 2 m and 70 cm) | Single (see below) |
 | FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single (see below) |
 | FT-857 / FT-897 | 100 W (50 W on 2 m, 20 W on 70 cm) | Single (see below) |

@@ -21,6 +21,7 @@ namespace Yaesu_Web_Control.Services
             new("FTDX5000MP", "FTDX5000MP", "200 W, two receivers; under test"),
             new("FTDX5000D", "FTDX5000D", "200 W, two receivers; under test"),
             new("FT-991A", "FT-991A", "HF to 70 cm; under test"),
+            new("FTX-1", "FTX-1", "HF to 70 cm, two receivers; under test"),
             new("FT-847", "FT-847", "Older CAT: frequency, mode and meters only; under test"),
             new("FT-817", "FT-817 / FT-817ND", "Older CAT: frequency, mode and meters only; under test"),
             new("FT-818", "FT-818ND", "Older CAT: frequency, mode and meters only; under test"),
@@ -74,7 +75,7 @@ namespace Yaesu_Web_Control.Services
             if (model == "FTdx10")
                 // 6=12 kHz, 7=3 kHz, 9=500 Hz standard; A=300 Hz (YF-130CW) optional.
                 return new List<string> { "6", "7", "9" }.Concat(optional.Where(f => f is "A")).Distinct().ToList();
-            if (model is "FT-710" or "FT-991A" || RadioCapabilities.UsesFiveByteCat(model ?? ""))
+            if (model is "FT-710" or "FT-991A" or "FTX-1" || RadioCapabilities.UsesFiveByteCat(model ?? ""))
                 return new List<string>();
             if (model == "FTDX1200")
                 // 0=Auto, 1=15 kHz, 2=6 kHz, 3=3 kHz; no optional filters.

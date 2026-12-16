@@ -21,4 +21,4 @@ Also: [Receive and transmit controls](receive-transmit.md), [Spectrum display](s
 
 ## Radios
 
-Which radios YWC supports is in [What YWC is](../getting-started/introduction.md). The older radios with a simpler CAT have [a page of their own](older-radios.md).
+Which radios YWC supports is in [What YWC is](../getting-started/introduction.md). The older radios with a simpler CAT have [a page of their own](older-radios.md), and so does [the FTX-1](ftx-1.md).

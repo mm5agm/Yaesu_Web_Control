@@ -108,6 +108,7 @@ The radio doesn't tell YWC when you change these settings on its own menu, so th
 - **FTdx101MP / D**, **FTdx10**, **FT-710** — full support for all four controls in every mode.
 - **FTDX3000** — full support except RTTY LCUT SLOPE (the radio's CAT menu doesn't expose it; the corresponding control is greyed out).
 - **FT-991A** — full support in SSB / AM / DATA / RTTY / CW. In FM mode the radio doesn't expose any of the four via CAT, so all controls are greyed out.
+- **FTX-1** — not available yet, so all four controls are greyed out.
 
 When a control is greyed out for the current mode + radio combination, the explanation is that the radio's CAT command set simply doesn't include that setting for that mode — you'd need to set it on the radio's front-panel menu instead (if it's adjustable there at all).
 
@@ -128,7 +129,7 @@ Available bands depend on your band plan setting:
 
 Region 1 is the only plan that includes the 4m (70 MHz) band. Japan has no 60m secondary allocation.
 
-With **Radio Model** set to **FT-991A**, every plan also has **2m** and **70cm** buttons, and the 4m button is never shown, because the FT-991A has no 4 m band. On 2 m and 70 cm the power slider stops at 50 W, which is the radio's own maximum there.
+With **Radio Model** set to **FT-991A** or **FTX-1**, every plan also has **2m** and **70cm** buttons, and the 4m button is never shown, because neither radio has a 4 m band. On 2 m and 70 cm the power slider stops at 50 W, which is the radio's own maximum there.
 
 **Segment dropdown** — After selecting a band, a dropdown appears above the frequency display showing common operating segments for that band. Select a segment to jump directly to its standard frequency and set the appropriate mode:
 

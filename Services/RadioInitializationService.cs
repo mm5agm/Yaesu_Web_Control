@@ -464,7 +464,7 @@ namespace Yaesu_Web_Control.Services
                 // through SendCommandAndDispatchAsync — SendCommandAsync returns
                 // the answer without dispatching it, so with the plain call the
                 // radio replied and nothing ever read the reply. (2026-08-17)
-                if (settings.RadioModel is "FTdx10" or "FT-710")
+                if (settings.RadioModel is "FTdx10" or "FT-710" or "FTX-1")
                 {
                     await multiplexer.SendCommandAndDispatchAsync("CF001;", "Initialization", stoppingToken);
                     await multiplexer.SendCommandAndDispatchAsync("CF101;", "Initialization", stoppingToken);

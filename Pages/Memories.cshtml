@@ -7,10 +7,10 @@
 
     var allModes = new[] {
         "LSB", "USB", "CW-U", "CW-L", "FM", "FM-N", "AM", "AM-N",
-        "RTTY-L", "RTTY-U", "DATA-L", "DATA-U", "DATA-FM", "DATA-FM-N",
-        // Mode code E is C4FM on the FT-991A and PSK everywhere else.
-        radioModel == "FT-991A" ? "C4FM" : "PSK"
-    };
+        "RTTY-L", "RTTY-U", "DATA-L", "DATA-U", "DATA-FM", "DATA-FM-N"
+    }.Concat(Yaesu_Web_Control.Services.RadioCapabilities.DigitalModes(radioModel)).ToArray();
+    // The FTX-1's memories can be read but not written (MemoryController).
+    var canExport = !Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(radioModel);
 }
 
 <style>
@@ -96,7 +96,7 @@
                         title="Read channels 001–099 from radio and add to existing app memories">
                     <i class="bi bi-cloud-download" aria-hidden="true"></i> Import (Add)
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-warning" id="exportBtn"
+                <button type="button" class="btn btn-sm btn-outline-warning" id="exportBtn" hidden="@(!canExport)"
                         onclick="exportToRadio()"
                         title="Write app memories to radio channels 001 onwards">
                     <i class="bi bi-cloud-upload" aria-hidden="true"></i> Export to Radio

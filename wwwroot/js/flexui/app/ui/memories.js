@@ -45,7 +45,7 @@ const _MODES = ['LSB','USB','CW-U','CW-L','AM','AM-N','FM','FM-N','RTTY-L','RTTY
 // so a memory cannot be written as C4FM on a radio that has no such mode.
 const _modesForRadio = () => window._radioModel === 'FT-991A'
     ? [..._MODES, 'C4FM']
-    : _MODES;
+    : window._radioModel === 'FTX-1' ? [..._MODES, 'C4FM-DN', 'C4FM-VW'] : _MODES;
 
 // Select dialog — like _memPrompt but with a <select>.
 function _memSelect(message, currentValue) {

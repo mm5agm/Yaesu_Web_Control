@@ -68,6 +68,7 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 | FTDX3000 | 100 W | Single | Two VFOs; no memory tag (MT) command |
 | FTDX1200 | 100 W (25 W AM) | Single | New, built from the CAT manual, testers wanted; ANT 1 and 2, no IF output |
 | FT-991A | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; C4FM; new in v2.5.3 — built from the 991A's CAT manual and still being tested on a real radio |
+| FTX-1 | 100 W (50 W on 2 m / 70 cm; 10 W with the field head alone) | Dual | HF + 6 m + 2 m + 70 cm; C4FM; needs MAIN firmware 1.08 or later. New in v2.5.8-pre2, built from the FTX-1's CAT manual and not yet tested on a real radio, testers wanted — see [the FTX-1 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/ftx-1.html) |
 | FT-847 | 100 W (50 W on 2 m / 70 cm) | Single | HF + 6 m + 2 m + 70 cm; its older CAT reaches frequency, mode, the S-meter and the power meter only, so YWC hides the other controls. New, built from the FT-847 manual and not yet tested on a real radio — see [the FT-847 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-847) |
 | FT-817 / FT-818 | 5 W (FT-818: 6 W) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT as the FT-847: frequency, mode and meters only. New in v2.5.6-pre10, built from the manuals and not yet tested on a real radio — see [the FT-817, FT-818, FT-857 and FT-897 notes](https://mm5agm.co.uk/Yaesu_Web_Control/reference/older-radios.html#the-ft-817-ft-818-ft-857-and-ft-897) |
 | FT-857 / FT-897 | 100 W (50 W on 2 m, 20 W on 70 cm) | Single | HF + 6 m + 2 m + 70 cm; the same older CAT: frequency, mode and meters only. New in v2.5.6-pre10, not yet tested on a real radio |
@@ -77,8 +78,6 @@ New to YWC? Start on the **Radio panel**, or on **Classic** if you use a screen 
 I own and test on the **FTdx101MP**. The other models are built from Yaesu's published CAT documentation and confirmed by the people who own them.
 
 **If your Yaesu isn't listed, I'll gladly add it, and all it takes from you is ordinary operating, not programming.** Use your radio normally with YWC and tell me what happens on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions). Now and then I may ask you to try a pre-release, or to send a log: the Diagnostics page has **Start fresh test log** and **Download test log** for that.
-
-**FTX-1:** a user has it working on HF with the model set to *FTdx10*. A dedicated profile is on the way once someone can help confirm its 6 m, 2 m and 70 cm memory handling.
 
 ## Platforms
 

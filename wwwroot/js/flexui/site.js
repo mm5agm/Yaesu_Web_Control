@@ -375,7 +375,7 @@ window.qmbVfo    = function () { return qmbSend('vfo',    'Returned to VFO mode'
 // Outer mode setter - called from Razor inline onchange on mode select
 window.setMode = async function (receiver, mode) {
     const modeToCatCode = {
-        "LSB": "1", "USB": "2", "CW-U": "3", "FM": "4", "AM": "5", "RTTY-L": "6", "CW-L": "7", "DATA-L": "8", "RTTY-U": "9", "DATA-FM": "A", "FM-N": "B", "DATA-U": "C", "AM-N": "D", "PSK": "E", "C4FM": "E", "DATA-FM-N": "F"
+        "LSB": "1", "USB": "2", "CW-U": "3", "FM": "4", "AM": "5", "RTTY-L": "6", "CW-L": "7", "DATA-L": "8", "RTTY-U": "9", "DATA-FM": "A", "FM-N": "B", "DATA-U": "C", "AM-N": "D", "PSK": "E", "C4FM": "E", "DATA-FM-N": "F", "C4FM-DN": "H", "C4FM-VW": "I"
     };
     const catCode = modeToCatCode[mode];
     if (!catCode) {

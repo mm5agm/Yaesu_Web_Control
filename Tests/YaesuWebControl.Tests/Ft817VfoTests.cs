@@ -216,6 +216,11 @@ public class Ft817VfoTests
         var first = await SendAsync(link, "AI1;", 2);
         Assert.Contains("VS0;", first);
 
+        // Each change is reported once, so listen without a break: stopping and
+        // starting between polls can miss it.
+        var heard = new ConcurrentQueue<string>();
+        link.DataReceived += heard.Enqueue;
+
         // The operator presses A/B on the radio. A real radio swaps at once;
         // flipping the VFO bit first means a poll caught mid-change can only
         // see B with A's old frequency, which the next poll corrects, never
@@ -224,9 +229,9 @@ public class Ft817VfoTests
         (radio.FrequencyHz, radio.OtherFrequencyHz) = (radio.OtherFrequencyHz, radio.FrequencyHz);
         (radio.Mode, radio.OtherMode) = (radio.OtherMode, radio.Mode);
 
-        var seen = new List<string>();
-        for (int i = 0; i < 20 && !(seen.Contains("VS1;") && seen.Contains("FB007074000;")); i++)
-            seen.AddRange(await SendAsync(link, "", 0));
+        for (int i = 0; i < 300 && !(heard.Contains("VS1;") && heard.Contains("FB007074000;") && heard.Contains("MD11;")); i++)
+            await Task.Delay(10);
+        var seen = heard.ToList();
         Assert.Contains("VS1;", seen);
         Assert.Contains("FB007074000;", seen);
         Assert.Contains("MD11;", seen);
@@ -240,8 +245,11 @@ public class Ft817VfoTests
     public async Task Poll_ReportsTheOtherVfo_AfterAPingPong()
     {
         var (link, radio) = Open(pollMs: 50);
+        // A swap takes about 60 ms plus the reads, so wait for each one.
         await SendAsync(link, "VS1;", 0);
+        for (int i = 0; i < 200 && !radio.OnVfoB; i++) await Task.Delay(10);
         await SendAsync(link, "VS0;", 0);
+        for (int i = 0; i < 200 && radio.OnVfoB; i++) await Task.Delay(10);
         Assert.False(radio.OnVfoB);
 
         var seen = await SendAsync(link, "AI1;", 4);

@@ -150,6 +150,8 @@
                 // Hamlib: the FTDX1200 width tables are "shared with FTDX-3000".
                 ["FTDX1200"]  = (Dx3000Ssb, Dx3000Cw),
                 ["FT-991A"]   = (Ft991aSsb, Ft991aCw),
+                // Its SH table lists the FTdx10's widths.
+                ["FTX-1"]     = (Dx10Ssb,  Dx10Cw),
             };
 
         /// <summary>Models this class knows, for tests and diagnostics.</summary>

@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre2 (pre-release)
+
+*YWC has an FTX-1 model. Install it over v2.5.7 or any pre-release; your settings are kept. If you don't have an FTX-1, nothing changes for you in this one.*
+
+**FTX-1** *(#71; not tried on a real radio yet)*
+
+- **Choose FTX-1 in Settings > Radio Model** if you've been using FTdx10. The radio needs MAIN firmware 1.08 or later, and YWC uses its **Enhanced** COM port.
+- **Both receivers work as VFO A (MAIN) and VFO B (SUB)**, on HF, 6 m, 2 m and 70 cm, with C4FM-DN and C4FM-VW in the mode list.
+- **Power** goes to 100 W with the SPA-1 amplifier, 50 W on 2 m and 70 cm, and 10 W with the field head alone.
+- **Memories** can be imported from the radio. YWC doesn't write to the radio's memories.
+- **Not there yet:** saving the radio's menu to a file, and the Audio Filter popout.
+
+I don't have an FTX-1: this is built from its CAT manual and tested against a simulated radio. If you have one, please start with a dummy load and low power, and say on GitHub what works and what doesn't. The manual's [FTX-1 page](https://mm5agm.co.uk/Yaesu_Web_Control/reference/ftx-1.html) has the setup steps and what I'd most like to know.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre1 (pre-release)
 
 *The band buttons remember your frequency, and the FT-857 and FT-897 get VFO A and B. Install it over v2.5.7 or any pre-release; your settings are kept.*
