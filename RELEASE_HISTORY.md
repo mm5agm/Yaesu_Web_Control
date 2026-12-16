@@ -12,6 +12,23 @@ a different and much older format.
 
 ---
 
+## 2026-12-16 - v2.5.8-pre5 (pre-release)
+
+*Filter width and IF shift fixes for the FT-710, FTDX3000, FTDX1200 and FTDX5000. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Filter width and IF shift**
+
+- **FTDX3000, FTDX1200 and FTDX5000: width and shift commands corrected.** YWC was sending these radios the filter width and IF shift commands in the longer form that newer Yaesu radios use, so the two controls probably did nothing. They now get the form in their own CAT manuals.
+- **FTDX3000 and FTDX1200: all the SSB widths.** The list was incomplete and now has every width in the manual. In CW you still get the wide settings only (500 Hz and up); YWC doesn't switch these radios to their narrow CW filters.
+- **FTDX5000: the width control now works.** YWC had no list of widths for this radio, so the control was greyed out and said *Fixed*. It now has the widths in the manual, with the same limit in CW.
+- **FT-710:** the width list was wrong. About half the widths were missing, and the three widest SSB ones were one step too wide. It now matches the radio's manual.
+
+The FTdx101, FTdx10, FT-991A and FTX-1 work as before.
+
+These corrections come from Yaesu's CAT manuals, and I don't have any of these radios to try them on. If you have one, please set a few widths, narrow and wide, and the IF shift in YWC, check that the radio's own display agrees, and tell me on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) what you see.
+
+---
+
 ## 2026-12-16 - v2.5.8-pre4 (pre-release)
 
 *A less crowded Spot Map. Install it over v2.5.7 or any pre-release; your settings are kept.*

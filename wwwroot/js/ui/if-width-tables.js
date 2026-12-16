@@ -110,6 +110,23 @@ const TABLES = {
             10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000, 16: 2400
         }
     },
+    'FTDX5000MP': {
+        // The SH table in the FTDX5000 CAT manual (1907-D). SSB codes 1-7 are
+        // its Narrow column and 7-25 its Wide one; it has no code 14, and
+        // codes 12 and 13 differ from the FTDX3000's.
+        ssb: {
+            0: 'default',
+            1: 200, 2: 400, 3: 600, 4: 850, 5: 1100, 6: 1350, 7: 1500, 8: 1650,
+            9: 1800, 10: 1950, 11: 2100, 12: 2250, 13: 2400, 15: 2500,
+            16: 2600, 17: 2700, 18: 2800, 19: 2900, 20: 3000, 21: 3200,
+            22: 3400, 23: 3600, 24: 3800, 25: 4000
+        },
+        cw: {
+            // CW Wide only, for the same reason as the FTDX3000.
+            0: 'default',
+            10: 500, 11: 800, 12: 1200, 13: 1400, 14: 1700, 15: 2000, 16: 2400
+        }
+    },
     'FT-991A': {
         // From the SH table in the FT-991A CAT manual. Narrow and Wide (the
         // NA command) are separate columns there, but a code that appears in
@@ -134,6 +151,8 @@ const TABLES = {
 TABLES['FT-710'] = TABLES['FTdx10'];
 // The FTDX1200 shares the FTDX3000 width codes (Table 5 of its CAT manual).
 TABLES['FTDX1200'] = TABLES['FTDX3000'];
+// The FTDX5000D and MP share one CAT manual.
+TABLES['FTDX5000D'] = TABLES['FTDX5000MP'];
 // FTdx101D shares the FTdx101MP tables.
 TABLES['FTdx101D'] = TABLES['FTdx101MP'];
 

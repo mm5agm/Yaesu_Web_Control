@@ -104,6 +104,18 @@
             [15] = 2000, [16] = 2400,
         };
 
+        // The SH table in the FTDX5000 CAT manual (1907-D). It has no SSB code
+        // 14, and codes 12 and 13 differ from the FTDX3000's. Its CW Wide
+        // column is the FTDX3000's.
+        private static readonly Dictionary<int, int> Dx5000Ssb = new()
+        {
+            [1] = 200, [2] = 400, [3] = 600, [4] = 850, [5] = 1100, [6] = 1350,
+            [7] = 1500, [8] = 1650, [9] = 1800, [10] = 1950, [11] = 2100,
+            [12] = 2250, [13] = 2400, [15] = 2500, [16] = 2600, [17] = 2700,
+            [18] = 2800, [19] = 2900, [20] = 3000, [21] = 3200, [22] = 3400,
+            [23] = 3600, [24] = 3800, [25] = 4000,
+        };
+
         // FT-991A, from the SH table in its CAT manual. The manual gives
         // separate Narrow and Wide columns (the NA command switches between
         // them), but the codes barely overlap: Narrow SSB uses 1-9, Wide SSB
@@ -139,6 +151,8 @@
                 ["FTDX3000"]  = (Dx3000Ssb, Dx3000Cw),
                 // Table 5 of its CAT manual is the FTDX3000's.
                 ["FTDX1200"]  = (Dx3000Ssb, Dx3000Cw),
+                ["FTDX5000MP"] = (Dx5000Ssb, Dx3000Cw),
+                ["FTDX5000D"]  = (Dx5000Ssb, Dx3000Cw),
                 ["FT-991A"]   = (Ft991aSsb, Ft991aCw),
                 // Its SH table lists the FTdx10's widths.
                 ["FTX-1"]     = (Dx10Ssb,  Dx10Cw),
