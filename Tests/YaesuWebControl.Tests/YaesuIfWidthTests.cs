@@ -32,6 +32,9 @@ namespace YaesuWebControl.Tests
         [InlineData("FTDX3000", "CW-U", 10, 500)]
         [InlineData("FTDX3000", "USB", 10, 1950)]
         [InlineData("FTDX1200", "USB", 24, 3800)]
+        [InlineData("FTDX5000MP", "USB", 12, 2250)]     // FTDX3000: 2200
+        [InlineData("FTDX5000D", "USB", 13, 2400)]      // FTDX3000: 2300
+        [InlineData("FTDX5000D", "CW-U", 10, 500)]
         [InlineData("FTdx101MP", "DATA-U", 13, 1200)]   // DATA reads the PSK/CW column: measured 1166, 2026-09-24
         [InlineData("FTdx101MP", "DATA-L", 9, 450)]     // measured 428; the SSB column said 1800
         public void KnownWidths(string model, string mode, int code, int expected)
@@ -44,6 +47,7 @@ namespace YaesuWebControl.Tests
         [InlineData("FTdx101MP", "CW-U", 99)]   // not a code the radio exposes
         [InlineData("FT-710", "CW-U", 22)]      // CW stops at 21
         [InlineData("FTX-1", "C4FM-DN", 8)]     // FM, so no IF width
+        [InlineData("FTDX5000MP", "USB", 14)]   // its SH table skips 14
         [InlineData("NoSuchRig", "CW-U", 8)]
         public void NoAnswerIsNull(string model, string mode, int code)
             => Assert.Null(YaesuIfWidth.HzFor(model, mode, code));
