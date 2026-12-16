@@ -32,8 +32,8 @@ import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm,
 } from './spot-data.js';
-import { decodeRegions, gridFor, locatorAt } from './map-overlays.js';
-import { BASE_MAPS, DEFAULT_MAP, baseMap, tileUrl } from './base-maps.js';
+import { decodeRegions, decodeCountries, decodeLakes, borderLines, gridFor, locatorAt } from './map-overlays.js';
+import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl } from './base-maps.js';
 import { bearingDeg, compassPoint } from '../callsign/callsign-data.js';
 import { addSpotMapPanels } from './spot-map-panels.js';
 
@@ -87,11 +87,12 @@ const CSS = `
 .sm-maplabel span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
     font: 600 11px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
 .sm-region span { color: #c3cad6; letter-spacing: .03em; }
+.sm-country span { font-size: 12px; }
 .sm-grid span { color: #c9bfff; font-size: 12px; }
 .sm-grid2 span { font-size: 16px; opacity: .75; }
 /* On a pale map the names are dark with a white edge. */
 .sm-onlight .sm-maplabel span { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
-.sm-onlight .sm-region span { color: #20242c; }
+.sm-onlight .sm-region span, .sm-onlight .sm-country span { color: #20242c; }
 .sm-onlight .sm-grid span { color: #4326b8; }
 .sm-onlight .sm-grid2 span, .sm-onphoto .sm-grid2 span { opacity: 1; }
 .sm-bar a { color: #8bd; }
@@ -511,11 +512,48 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     const mapSel = $('baseMap');
     let base = baseMap(load('baseMap', DEFAULT_MAP));
     const baseTiles = L.layerGroup().addTo(map);
+    const COUNTRY_CREDIT = 'Map: Natural Earth | spots: PSK Reporter';
     // Place names that come as their own layer stay above the night shading.
     map.createPane('smNames').style.zIndex = 360;
     map.getPane('smNames').style.pointerEvents = 'none';
+    // The Countries map is drawn here, not loaded as tiles.
+    map.createPane('smLand').style.zIndex = 210;
+    map.getPane('smLand').style.pointerEvents = 'none';
+    const landLayer = L.layerGroup(), countryLabels = L.layerGroup();
+    let countries = null, countriesLoading = null;
+    // The outlines (about 300 kB) load only when the map is first chosen.
+    const loadCountries = () => countriesLoading ??= import('./country-data.js').then(m => {
+        const renderer = L.canvas({ pane: 'smLand', padding: 0.5 });
+        const lakes = decodeLakes(m.LAKES);
+        countries = decodeCountries(m.COUNTRIES);
+        for (const shift of COPIES) {
+            const move = ring => ring.map(([la, lo]) => [la, lo + shift]);
+            for (const c of countries) {
+                L.polygon(c.rings.map(r => [move(r)]), {
+                    renderer, stroke: false, fillOpacity: 1, interactive: false,
+                    fillColor: c.cc === 'AQ' ? '#f4f7fa' : COUNTRY_COLOURS[c.colour - 1],
+                }).addTo(landLayer);
+                L.polyline(c.rings.flatMap(borderLines).map(move), {
+                    renderer, color: '#4a4038', weight: 0.8, opacity: 0.75, interactive: false,
+                }).addTo(landLayer);
+            }
+            for (const rings of lakes) {
+                L.polygon(rings.map(r => [move(r)]), {
+                    renderer, color: '#4a8fbf', weight: 0.6, fillColor: SEA_COLOUR, fillOpacity: 1, interactive: false,
+                }).addTo(landLayer);
+            }
+        }
+    }).catch(() => { countriesLoading = null; });
+    async function showCountries() {
+        if (base.countries) await loadCountries();
+        // Asked again: another map may have been chosen while it loaded.
+        if (base.countries) { landLayer.addTo(map); countryLabels.addTo(map); } else { landLayer.remove(); countryLabels.remove(); }
+    }
     function showBaseMap() {
         mapSel.value = base.id;
+        $('map').style.background = base.countries ? SEA_COLOUR : '';
+        map.attributionControl.removeAttribution(COUNTRY_CREDIT);
+        if (base.countries) map.attributionControl.addAttribution(COUNTRY_CREDIT);
         baseTiles.clearLayers();
         base.tiles.forEach(([service, lastZoom], i) => {
             L.tileLayer(tileUrl(service), {
@@ -586,14 +624,27 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             }
         }
     }).catch(() => { regionsLoading = null; });
-    const mapLabel = (lat, lon, text, cls) => L.marker([lat, lon], {
+    const mapLabel = (lat, lon, text, cls, pane = 'smMapLabels') => L.marker([lat, lon], {
         icon: L.divIcon({ className: 'sm-maplabel ' + cls, html: `<span>${esc(text)}</span>`, iconSize: null }),
-        pane: 'smMapLabels', interactive: false, keyboard: false,
+        pane, interactive: false, keyboard: false,
     });
     function drawOverlays() {
         const z = map.getZoom(), b = map.getBounds().pad(0.1);
         const view = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
         const inView = (lat, lon) => lat >= view.south && lat <= view.north && lon >= view.west && lon <= view.east;
+        countryLabels.clearLayers();
+        if (base.countries && countries) {
+            // A little later than Natural Earth suggests, or Europe's names run together.
+            const COUNTRY_NAME_LATER = 0.6;
+            // Not for a country whose states are named instead.
+            const named = statesOn && regions && z >= REGION_ABBR_ZOOM ? new Set(regions.map(r => r.cc)) : new Set();
+            for (const shift of COPIES) {
+                for (const c of countries) {
+                    if (z < c.labelZoom + COUNTRY_NAME_LATER || named.has(c.cc) || !inView(c.lat, c.lon + shift)) continue;
+                    mapLabel(c.lat, c.lon + shift, c.name, 'sm-country', 'smNames').addTo(countryLabels);
+                }
+            }
+        }
         regionLabels.clearLayers();
         if (statesOn && regions && z >= REGION_ZOOM) {
             regionLines.addTo(map);
@@ -647,7 +698,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (map.hasLayer(night)) drawGreyLine();
         drawOverlays();
         redraw();
+        showCountries().then(drawOverlays);
     });
+    showCountries().then(drawOverlays);
     showGrid(load('gridShown', false) === true);
     showStates(load('statesShown', true) !== false);
     const layers = { heardMe: L.layerGroup().addTo(map), iHeard: L.layerGroup().addTo(map) };
@@ -853,8 +906,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
                             }).addTo(layers[kind]);
                         }
                         L.polyline(pts, {
-                            color: col, weight: fresh ? 2 : (edge ? 1.25 : 1),
-                            opacity: edge ? (fresh ? 1 : 0.65) : (fresh ? 0.8 : 0.3),
+                            color: col, weight: fresh ? 2 : (edge ? 1.6 : 1),
+                            opacity: edge ? (fresh ? 1 : 0.9) : (fresh ? 0.8 : 0.3),
                             dashArray: approx ? '4 6' : null,
                             interactive: false,   // a click near a dot reaches the dot, not its line
                         }).addTo(layers[kind]);
