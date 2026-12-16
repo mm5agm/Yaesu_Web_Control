@@ -31,6 +31,7 @@ namespace Yaesu_Web_Control.Pages
 
         /// <summary>False on the FT-991A, which cannot choose its receive VFO over CAT.</summary>
         public bool CanSelectRxVfo { get; init; }
+        public bool CanSetSplit { get; init; }
         public string ClarModeInit { get; init; } = "off";
         public int ContourMaxFreq { get; init; }
         public int ContourStep { get; init; }
@@ -131,6 +132,7 @@ namespace Yaesu_Web_Control.Pages
                 MaxPowerWatts = RadioCapabilities.MaxPowerWatts(radioModel),
                 MaxTunableHz = maxTunableHz,
                 MaxTunableMhz = (maxTunableHz / 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                CanSetSplit = RadioCapabilities.CanSetSplit(radioModel),
                 CanSelectRxVfo = RadioCapabilities.CanSelectRxVfo(radioModel),
                 ClarModeInit = clarModeInit,
                 ContourMaxFreq = contourMaxFreq,

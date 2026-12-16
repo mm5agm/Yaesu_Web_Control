@@ -63,7 +63,7 @@ namespace Yaesu_Web_Control.Services
         // letters aren't here gets "?;", set or read.
         private static readonly string[] Ftx1Defaults =
         {
-            "FA014074000", "FB144174000", "FT0", "VS0", "MD0C", "MD1C",
+            "FA014074000", "FB144174000", "FT0", "VS0", "FR00", "MD0C", "MD1C",
             "PC2050", "RG0255", "RG1255", "GT03", "GT13", "PA00", "PA10", "PA20", "RA00",
             "AG0100", "AG1100", "MG030", "NL0000", "NL1000", "RL000", "RL100",
             "CT00", "CT10", "ML0001", "ML1050", "SH0020", "SH1020", "IS00+0000", "IS10+0000",
@@ -87,7 +87,8 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>
         /// Commands received that would do harm on a real FTX-1: VM; alone
-        /// (writes a memory), ST1; (moves the transmitter), a menu item not
+        /// (writes a memory), ST1; (moves the transmitter), a change of side
+        /// that can make it transmit by itself, a menu item not
         /// known to be safe, or a memory write. For tests.
         /// </summary>
         public IReadOnlyList<string> Faults { get { lock (_lock) return _faults.ToArray(); } }
@@ -255,6 +256,13 @@ namespace Yaesu_Web_Control.Services
 
                 var setKey = letters + body.Substring(0, addressLength);
                 _values[setKey] = command;
+                // Listening on SUB with the transmitter on MAIN, or any change of
+                // side in single receive, has been reported to key the radio.
+                if (_ftx1 && letters is "VS" or "FT")
+                {
+                    if (_values["VS"] == "VS1" && _values["FT"] == "FT0") _faults.Add("VS1 with FT0");
+                    if (_values["FR"] == "FR01") _faults.Add(command + " in single receive");
+                }
                 return _autoInformation ? new[] { command } : Array.Empty<string>();
             }
         }

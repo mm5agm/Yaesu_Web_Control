@@ -442,6 +442,10 @@ namespace Yaesu_Web_Control.Services
                 if (RadioCapabilities.CanSelectRxVfo(settings.RadioModel))
                     await multiplexer.SendCommandAndDispatchAsync("VS;", "Initialization", stoppingToken);
 
+                // The FTX-1 transmits on the side in use; split is anything else.
+                if (RadioCapabilities.IsFtx1(settings.RadioModel))
+                    radioStateService.SplitMode = radioStateService.TxVfo != radioStateService.ActiveVfo ? 1 : 0;
+
                 // Query RX/TX clarifier on/off state (all models)
                 var rtResponse = await multiplexer.SendCommandAsync("RT;", "Initialization", stoppingToken);
                 if (!string.IsNullOrWhiteSpace(rtResponse) && rtResponse.StartsWith("RT"))

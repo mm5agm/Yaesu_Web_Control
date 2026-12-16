@@ -75,6 +75,7 @@
             maxHz: @Model.MaxHz,
             limitedCat: @(Model.LimitedCat ? "true" : "false"),
             vfoSelect: @(Model.CanSelectRxVfo ? "true" : "false"),
+            canSplit: @(Yaesu_Web_Control.Services.RadioCapabilities.CanSetSplit(Model.RadioModel) ? "true" : "false"),
             scopeCat: @(Model.HasScopeCat ? "true" : "false"),
             bandPlan: '@Model.BandPlan',
             vdd: { min: @Model.VddDial.Min, max: @Model.VddDial.Max },

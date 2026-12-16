@@ -248,6 +248,19 @@ public static class RadioCapabilities
         radioModel is "FTDX3000" or "FTDX1200" or "FT-991A" or "FTX-1";
 
     /// <summary>
+    /// False when YWC must not switch split on. The FTX-1 has been reported to
+    /// start transmitting by itself when its transmitter and the side in use
+    /// are different (see <see cref="Ftx1Cat"/>).
+    /// </summary>
+    public static bool CanSetSplit(string radioModel) => !IsFtx1(radioModel);
+
+    public const string Ftx1SplitMessage =
+        "YWC doesn't switch split on for the FTX-1, because the radio can start transmitting by itself. Set split on the radio.";
+
+    public const string Ftx1SingleReceiveMessage =
+        "YWC only changes between MAIN and SUB on the FTX-1 in dual receive, because in single receive the radio can start transmitting by itself. Switch the radio to dual receive, or change sides on the radio.";
+
+    /// <summary>
     /// True when CAT can choose which VFO the receiver listens on. The
     /// FTDX3000 does it with FR0 / FR4, the FTdx10 and FT-710 with VS. The
     /// FT-991A has neither (its CAT command list has no FR and no VS); its

@@ -25,8 +25,14 @@ namespace Yaesu_Web_Control.Services
     /// "?;" as the radio itself would, because several FTdx101 commands mean
     /// something else on the FTX-1 and some of its menu reads lock it up.
     ///
-    /// Source: the FTX-1 CAT manual (docs/manuals). Not yet tried on a real
-    /// FTX-1.
+    /// MAIN and SUB: the radio has been reported to start transmitting by
+    /// itself when it listens on SUB with its transmitter left on MAIN (VS1
+    /// with FT0), when ST1; is sent, and in single receive whatever the order.
+    /// So the transmitter always moves with the side YWC selects, in an order
+    /// that never passes through that state, and only once the radio has just
+    /// said it is in dual receive. YWC can't switch split on.
+    ///
+    /// Source: the FTX-1 CAT manual (docs/manuals), and what owners report.
     /// </summary>
     public sealed class Ftx1Cat
     {
@@ -40,8 +46,8 @@ namespace Yaesu_Web_Control.Services
         {
             "AB", "AG", "AI", "BA", "BC", "BD", "BI", "BP", "BU", "CF", "CN", "CO", "CT", "DN", "DT",
             "FA", "FB", "GT", "ID", "IS", "KM", "KP", "KR", "KS", "LK", "MA", "MB", "MD", "MG", "ML",
-            "MS", "MX", "NA", "PB", "PL", "PS", "RG", "SD", "SH", "SM", "SQ", "SV", "TX", "UP", "VG",
-            "VS", "VX",
+            "MS", "MX", "NA", "PB", "PL", "PS", "RG", "SD", "SH", "SM", "SQ", "SV", "UP", "VG",
+            "VX",
         };
 
         // Menu items YWC may read or set, by their FTX-1 numbers. The radio has
@@ -65,7 +71,20 @@ namespace Yaesu_Web_Control.Services
         private readonly bool?[] _nbOn = new bool?[2];
         private readonly bool?[] _nrOn = new bool?[2];
         private readonly char[] _band = { '0', '0' };       // PA P1 for each receiver
-        private char _tx = '0';
+        private readonly Func<long> _clock;
+        private char? _vs;                                  // the side in use, from VS answers
+        private char? _tx;                                  // the side that transmits, from FT answers
+        private char? _wantedSide;                          // waiting to hear it's in dual receive
+        private long _wantedAt;
+        private long? _sideChangedAt;
+
+        // How long FR; has to answer before a change of side is given up.
+        private const int DualAnswerMs = 1000;
+        // Transmitting this soon after a change of side, unasked, is the radio keying itself.
+        private const int SelfKeyedMs = 1500;
+
+        public Ftx1Cat(Func<long>? clock = null) => _clock = clock ?? (() => Environment.TickCount64);
+
         private char _infoAsked = '4';
 
         /// <summary>True with the 10 W field head alone, false with the SPA-1 amplifier, null until PC has been read.</summary>
@@ -143,25 +162,37 @@ namespace Yaesu_Web_Control.Services
                     if (!int.TryParse(body, out var delay)) return Ftx1Exchange.Refused;
                     return Pass("VD" + CwBreakInCodes.SetDelayCommand(Model, delay).Substring(2).TrimEnd(';'));
 
+                case "TX":
+                    // Asked for, so a transmit answer isn't the radio keying itself.
+                    if (body is "1" or "2") _sideChangedAt = null;
+                    return Pass("TX" + body);
+
+                case "VS":
+                    return body switch
+                    {
+                        "" => Pass("VS"),
+                        "0" or "1" => SelectSide(body[0]),
+                        _ => Ftx1Exchange.Refused,
+                    };
+
                 case "FT":
                     // FT2/FT3 are the FTdx101's way of saying transmit on MAIN/SUB.
                     return body switch
                     {
                         "" => Pass("FT"),
-                        "0" or "2" => Pass("FT0"),
-                        "1" or "3" => Pass("FT1"),
+                        "0" or "2" => TransmitOn('0'),
+                        "1" or "3" => TransmitOn('1'),
                         _ => Ftx1Exchange.Refused,
                     };
 
                 case "ST":
                     // Never sent: the radio's own split command has been reported
-                    // to move the transmitter to SUB and key it. Split is transmit
-                    // on SUB, which FT does.
+                    // to move the transmitter to SUB and key it. Switching split
+                    // off brings the transmitter back to the side in use.
                     return body switch
                     {
-                        "" => new Ftx1Exchange("", $"ST{_tx};"),
-                        "0" => Pass("FT0"),
-                        "1" => Pass("FT1"),
+                        "" => new Ftx1Exchange("", $"ST{(SplitOn == true ? 1 : 0)};"),
+                        "0" when _vs is char inUse => TransmitOn(inUse),
                         _ => Ftx1Exchange.Refused,
                     };
 
@@ -228,6 +259,22 @@ namespace Yaesu_Web_Control.Services
                 default:
                     return Ftx1Exchange.Refused;
             }
+        }
+
+        private bool? SplitOn => _vs is null || _tx is null ? null : _vs != _tx;
+
+        // Split isn't offered, so the only side it may transmit on is the one in use.
+        private Ftx1Exchange TransmitOn(char side) =>
+            side == _vs ? SelectSide(side) : Ftx1Exchange.Refused;
+
+        private Ftx1Exchange SelectSide(char side)
+        {
+            if (_vs == side && _tx == side) return Ftx1Exchange.Nothing;
+            // Dual or single receive can be changed on the radio at any time,
+            // so ask every time; the FR answer sends the change or refuses it.
+            _wantedSide = side;
+            _wantedAt = _clock();
+            return Pass("FR");
         }
 
         private static Ftx1Exchange Pass(string command) => Ftx1Exchange.Send(command + ";");
@@ -341,6 +388,38 @@ namespace Yaesu_Web_Control.Services
 
                 case "FT":
                     if (body.Length == 1) _tx = body[0] == '1' ? '1' : '0';
+                    Say(message);
+                    if (SplitOn is bool split) Say(split ? "ST1" : "ST0");
+                    break;
+
+                case "VS":
+                    if (body.Length == 1) _vs = body[0] == '1' ? '1' : '0';
+                    Say(message);
+                    if (SplitOn is bool splitNow) Say(splitNow ? "ST1" : "ST0");
+                    break;
+
+                case "FR":
+                    if (_wantedSide is not char wanted) break;
+                    _wantedSide = null;
+                    if (_clock() - _wantedAt > DualAnswerMs) break;
+                    if (body != "00")
+                    {
+                        // Single receive. Refuse, then put the app right about the side in use.
+                        Say("?");
+                        if (_vs is not null) Say("VS" + _vs);
+                        if (_tx is not null) Say("FT" + _tx);
+                        break;
+                    }
+                    // Never SUB in use with the transmitter on MAIN, not even in between.
+                    toRadio.Append(wanted == '1' ? "FT1;VS1;" : "VS0;FT0;").Append("VS;FT;");
+                    _vs = _tx = null;
+                    _sideChangedAt = _clock();
+                    break;
+
+                case "TX":
+                    if (body.Length > 0 && body[0] != '0' && _sideChangedAt is long changed
+                        && _clock() - changed <= SelfKeyedMs)
+                        toRadio.Append("TX0;");
                     Say(message);
                     break;
 

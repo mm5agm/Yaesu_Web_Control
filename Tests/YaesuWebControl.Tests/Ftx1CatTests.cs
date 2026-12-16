@@ -21,14 +21,17 @@ public sealed class Ftx1CatTests
     // ---- What must never reach the radio ----
 
     [Theory]
-    [InlineData("ST1;", "FT1;")]
-    [InlineData("ST0;", "FT0;")]
     [InlineData("VM;", "VM000;")]
     public void HarmfulCommands_BecomeSafeOnes(string fromApp, string toRadio)
         => Assert.Equal(new Ftx1Exchange(toRadio, ""), new Ftx1Cat().FromApp(fromApp));
 
     [Theory]
     [InlineData("VM1;")]
+    [InlineData("ST1;")]
+    [InlineData("ST0;")]         // the side in use isn't known yet
+    [InlineData("FT1;")]
+    [InlineData("FT3;")]
+    [InlineData("VS2;")]
     [InlineData("AM;")]
     [InlineData("MW001014074000+000000200000;")]
     [InlineData("MT001014074000+000000200000TAG         ;")]
@@ -63,6 +66,97 @@ public sealed class Ftx1CatTests
             Assert.False(sent.StartsWith("ST") || sent.StartsWith("AM") || sent.StartsWith("MW"), sent);
             Assert.False(sent.StartsWith("EX"), sent);
         }
+    }
+
+    // ---- MAIN and SUB: reported to start transmitting by itself in VS1 with
+    //      FT0, and whatever the order in single receive ----
+
+    private static Ftx1Cat On(char vs, char ft, Func<long>? clock = null)
+    {
+        var cat = new Ftx1Cat(clock);
+        cat.FromRadio($"VS{vs};FT{ft};");
+        return cat;
+    }
+
+    [Theory]
+    [InlineData('0', '0', "VS1;", "FT1;VS1;VS;FT;")]
+    [InlineData('1', '1', "VS0;", "VS0;FT0;VS;FT;")]
+    [InlineData('0', '1', "VS1;", "FT1;VS1;VS;FT;")]
+    [InlineData('0', '1', "ST0;", "VS0;FT0;VS;FT;")]   // split set on the radio, switched off here
+    [InlineData('1', '0', "ST0;", "FT1;VS1;VS;FT;")]
+    [InlineData('1', '0', "FT3;", "FT1;VS1;VS;FT;")]
+    public void InDualReceive_TheTransmitterMovesWithTheSide_InTheSafeOrder(char vs, char ft, string asked, string sent)
+    {
+        var cat = On(vs, ft);
+        Assert.Equal(new Ftx1Exchange("FR;", ""), cat.FromApp(asked));
+        Assert.Equal(new Ftx1Exchange(sent, ""), cat.FromRadio("FR00;"));
+    }
+
+    [Fact]
+    public void InSingleReceive_TheSideIsNotChanged_AndTheAppIsPutRight()
+    {
+        var cat = On('0', '0');
+        cat.FromApp("VS1;");
+        Assert.Equal(new Ftx1Exchange("", "?;VS0;FT0;"), cat.FromRadio("FR01;"));
+        Assert.Equal(Ftx1Exchange.Nothing, cat.FromRadio("FR00;"));     // and not later either
+    }
+
+    [Fact]
+    public void ALateAnswer_ChangesNothing()
+    {
+        long now = 0;
+        var cat = On('0', '0', () => now);
+        cat.FromApp("VS1;");
+        now = 1001;
+        Assert.Equal(Ftx1Exchange.Nothing, cat.FromRadio("FR00;"));
+    }
+
+    [Fact]
+    public void SplitIsNeverSwitchedOn_AndTheSideAlreadyInUseSendsNothing()
+    {
+        Assert.Equal(Ftx1Exchange.Refused, On('0', '0').FromApp("ST1;"));
+        Assert.Equal(Ftx1Exchange.Refused, On('0', '0').FromApp("FT1;"));
+        Assert.Equal(Ftx1Exchange.Refused, On('1', '1').FromApp("FT0;"));
+        Assert.Equal(Ftx1Exchange.Nothing, On('0', '0').FromApp("VS0;"));
+        Assert.Equal(Ftx1Exchange.Nothing, On('1', '1').FromApp("ST0;"));
+    }
+
+    [Fact]
+    public void SplitSetOnTheRadio_IsShown()
+    {
+        var cat = On('0', '0');
+        Assert.Equal("FT1;ST1;", cat.FromRadio("FT1;").ToApp);
+        Assert.Equal("ST1;", cat.FromApp("ST;").ToApp);
+        Assert.Equal("VS1;ST0;", cat.FromRadio("VS1;").ToApp);
+    }
+
+    [Theory]
+    [InlineData(500, false, "TX0;")]     // nobody asked: the radio keyed itself
+    [InlineData(500, true, "")]
+    [InlineData(1501, false, "")]
+    public void TransmittingUnaskedAfterAChangeOfSide_IsStopped(int after, bool asked, string sent)
+    {
+        long now = 0;
+        var cat = On('0', '0', () => now);
+        cat.FromApp("VS1;");
+        cat.FromRadio("FR00;");
+        now = after;
+        if (asked) cat.FromApp("TX1;");
+        Assert.Equal(new Ftx1Exchange(sent, "TX1;"), cat.FromRadio("TX1;"));
+    }
+
+    [Fact]
+    public async Task ThroughTheTransport_NoChangeOfSideInSingleReceive()
+    {
+        var radio = new StubRadio("FTX-1");
+        using var link = new Ftx1CatTransport(radio);
+        link.Open();
+        var bytes = Encoding.ASCII.GetBytes("FR01;");
+        radio.Write(bytes, 0, bytes.Length);
+        await Ask(link, "VS;FT;");
+        Assert.StartsWith("?;", await Ask(link, "VS1;"));
+        Assert.Equal("VS0", radio.Peek("VS"));
+        Assert.Empty(radio.Faults);
     }
 
     // ---- Power ----
@@ -142,8 +236,7 @@ public sealed class Ftx1CatTests
     [InlineData("PR00;", "PR01;", "")]
     [InlineData("PR01;", "PR02;", "")]
     [InlineData("AC002;", "AC003;", "")]
-    [InlineData("FT2;", "FT0;", "")]
-    [InlineData("FT3;", "FT1;", "")]
+    [InlineData("VS1;", "FR;", "")]             // asks before it changes anything
     [InlineData("RS;", "OS0;", "")]
     [InlineData("RS1;", "OS01;", "")]
     [InlineData("MC;", "MC0;", "")]
@@ -219,10 +312,16 @@ public sealed class Ftx1CatTests
         await Ask(link, "NB01;");
         Assert.Equal("NL0005", radio.Peek("NL0"));
         Assert.Contains("NB01;", await Ask(link, "NB0;"));
-        await Ask(link, "ST1;");
+        await Ask(link, "FT;VS;");
+        Assert.Equal("?;", await Ask(link, "ST1;"));
+        Assert.Equal("FT0", radio.Peek("FT"));
+        await Ask(link, "VS1;");
         Assert.Equal("FT1", radio.Peek("FT"));
-        await Ask(link, "FT;");
-        Assert.Equal("ST1;", await Ask(link, "ST;"));
+        Assert.Equal("VS1", radio.Peek("VS"));
+        Assert.Equal("ST0;", await Ask(link, "ST;"));
+        await Ask(link, "VS0;");
+        Assert.Equal("FT0", radio.Peek("FT"));
+        Assert.Equal("VS0", radio.Peek("VS"));
         Assert.Equal("?;", await Ask(link, "EX030101;"));
         await Ask(link, "VM;MW001014074000+000000200000;QI;AM;");
         Assert.Empty(radio.Faults);
@@ -233,10 +332,10 @@ public sealed class Ftx1CatTests
     {
         using var radio = new StubRadio("FTX-1");
         radio.Open();
-        var bytes = Encoding.ASCII.GetBytes("VM;ST1;EX030101;");
+        var bytes = Encoding.ASCII.GetBytes("VM;ST1;EX030101;VS1;");
         radio.Write(bytes, 0, bytes.Length);
         await Task.Delay(50);
-        Assert.Equal(new[] { "VM", "ST1", "EX030101" }, radio.Faults);
+        Assert.Equal(new[] { "VM", "ST1", "EX030101", "VS1 with FT0" }, radio.Faults);
     }
 
     // ---- The model's gates ----
@@ -250,6 +349,8 @@ public sealed class Ftx1CatTests
         Assert.True(RadioCapabilities.IsDualReceiver(m));
         Assert.True(RadioCapabilities.HasTwoMetresAndSeventyCm(m));
         Assert.True(RadioCapabilities.SplitViaFtOnly(m));
+        Assert.False(RadioCapabilities.CanSetSplit(m));
+        Assert.True(RadioCapabilities.CanSetSplit("FTdx101MP"));
         Assert.True(RadioCapabilities.CanSelectRxVfo(m));
         Assert.False(RadioCapabilities.HasAntennaSelector(m));
         Assert.False(RadioCapabilities.HasRoofingFilterCat(m));

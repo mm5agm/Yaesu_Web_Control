@@ -60,6 +60,12 @@ namespace Yaesu_Web_Control.Controllers
         private IActionResult RadioRefused(CatRejectedException ex) =>
             StatusCode(502, CatRefusalFilterAttribute.Body(ex));
 
+        // 409: the FTX-1 page controls show this one to the operator.
+        private IActionResult SideRefused(CatRejectedException ex) =>
+            RadioCapabilities.IsFtx1(_radioStateService.RadioModel)
+                ? StatusCode(409, new { error = RadioCapabilities.Ftx1SingleReceiveMessage })
+                : RadioRefused(ex);
+
         /// <summary>
         /// Returns true if the per-VFO state write should target *B (vs *A)
         /// for a user-clicked receiver. Delegates to
@@ -2014,6 +2020,15 @@ namespace Yaesu_Web_Control.Controllers
                 // / FT1 (TX=B). The other supported models (FTdx101/FTdx10/FT-710) all
                 // have ST, so they fall through to the ST path below.
                 var splitSettings = await _settingsService.GetSettingsAsync();
+                if (!RadioCapabilities.CanSetSplit(splitSettings.RadioModel))
+                {
+                    if (mode != 0)
+                        return StatusCode(409, new { error = RadioCapabilities.Ftx1SplitMessage });
+                    await _catClient.SendSetAsync("ST0;", "WebUI", CancellationToken.None);
+                    _radioStateService.TxVfo = _radioStateService.ActiveVfo;
+                    _radioStateService.SplitMode = 0;
+                    return Ok(new { splitMode = 0 });
+                }
                 if (RadioCapabilities.SplitViaFtOnly(splitSettings.RadioModel))
                 {
                     if (mode == 2)
@@ -2078,7 +2093,7 @@ namespace Yaesu_Web_Control.Controllers
             }
             catch (CatRejectedException ex)
             {
-                return RadioRefused(ex);
+                return SideRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2237,12 +2252,24 @@ namespace Yaesu_Web_Control.Controllers
                 var vs = v == "B" ? 1 : 0;
                 await _catClient.SendSetAsync($"VS{vs};", "WebUI", CancellationToken.None);
                 _radioStateService.ActiveVfo = vs;
+                if (RadioCapabilities.IsFtx1(_radioStateService.RadioModel))
+                {
+                    // A refusal can be missed among the radio's other messages, so look.
+                    var now = await _catClient.SendCommandAsync("VS;", "WebUI", CancellationToken.None);
+                    if (now?.StartsWith("VS") == true && now.TrimEnd(';') != $"VS{vs}")
+                    {
+                        _radioStateService.ActiveVfo = 1 - vs;
+                        return StatusCode(409, new { error = RadioCapabilities.Ftx1SingleReceiveMessage });
+                    }
+                    _radioStateService.TxVfo = vs;      // moves with it, see Ftx1Cat
+                    _radioStateService.SplitMode = 0;
+                }
                 _logger.LogInformation("Active VFO set to {Vfo} (VS{Vs})", v, vs);
                 return Ok(new { activeVfo = vs });
             }
             catch (CatRejectedException ex)
             {
-                return RadioRefused(ex);
+                return SideRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2338,6 +2365,8 @@ namespace Yaesu_Web_Control.Controllers
                 }
                 else
                 {
+                    if (RadioCapabilities.IsFtx1(rxSettings.RadioModel))
+                        _radioStateService.TxVfo = rx;  // moves with it, see Ftx1Cat
                     _radioStateService.SplitMode = _radioStateService.TxVfo != rx ? 1 : 0;
                 }
 
@@ -2351,7 +2380,7 @@ namespace Yaesu_Web_Control.Controllers
             }
             catch (CatRejectedException ex)
             {
-                return RadioRefused(ex);
+                return SideRefused(ex);
             }
             catch (Exception ex)
             {
@@ -2382,6 +2411,8 @@ namespace Yaesu_Web_Control.Controllers
                 var tx = v == "B" ? 1 : 0;
                 var txSettings = await _settingsService.GetSettingsAsync();
                 var splitOn = tx != _radioStateService.ActiveVfo;
+                if (splitOn && !RadioCapabilities.CanSetSplit(txSettings.RadioModel))
+                    return StatusCode(409, new { error = RadioCapabilities.Ftx1SplitMessage });
 
                 // FT selects the transmit VFO: FT0; = TX on A, FT1; = TX on B.
                 // Proven on FTDX3000 for the independent TX selector (#78).
@@ -2400,7 +2431,7 @@ namespace Yaesu_Web_Control.Controllers
             }
             catch (CatRejectedException ex)
             {
-                return RadioRefused(ex);
+                return SideRefused(ex);
             }
             catch (Exception ex)
             {
