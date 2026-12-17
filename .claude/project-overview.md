@@ -142,7 +142,7 @@ for anything else, but it is the blocker for the harder half of sharing.
    - Integration with Yaesu's VC Tune external antenna tuner/preselector —
      command building, response parsing, and a state machine over CAT.
      Yaesu-specific; has no Icom equivalent and is not going to `core/`.
-     Confirmed by IWC's own `CLAUDE.md`, which records the VC Tune UI as
+     Confirmed by IWC's `.claude/reference.md`, which records the VC Tune UI as
      deliberately removed during the carve.
 
 11. **Remote Audio** (`Services/Audio/`) — **not yet shared, but will be**
@@ -241,7 +241,7 @@ someone pulls it. Push is not optional once `core/` has changed in a session
   as a delete drops the branch's change with no conflict marker and no build
   error. Check `gh pr list` for open PRs on the path first and fold them into
   the `core/` copy. It has happened once already (`audio-playback.js`,
-  PR #112, 2026-08-27). See CLAUDE.md for the full note.
+  PR #112, 2026-08-27). See `.claude/reference.md` for the full note.
 
 ---
 
@@ -251,7 +251,7 @@ someone pulls it. Push is not optional once `core/` has changed in a session
   workers, Voice Control (SAPI). Shipped via NSIS installer.
 - **macOS / Linux (`net10.0`)** — CAT + web UI only. macOS has an Avalonia
   menu-bar tray; Linux is console (or Docker). SDR and Voice Control are
-  compiled/gated out. See `USER_MANUAL.md` §1 / §15.10 and `CLAUDE.md`'s
+  compiled/gated out. See `USER_MANUAL.md` §1 / §15.10 and `.claude/reference.md`'s
   operational-differences table.
 
 ---
@@ -290,7 +290,7 @@ Claude should understand:
 - **S-meter** — 0–255 raw → S0 to S9+60 dB via the calibration tables.
 - **Meter polling is tiered**, not a flat rate — fast tier every cycle
   (TX state, S-meter), TX-only tier (power/ALC/compression/SWR), and a slow
-  tier (temperature, VDD, antenna) every ~2 s. See `CLAUDE.md` for the exact
+  tier (temperature, VDD, antenna) every ~2 s. See `.claude/reference.md` for the exact
   breakdown; don't trust older comments citing a flat "~10 Hz" figure.
 - **Single vs dual receiver** — the FTdx101MP/D are dual-receiver; the
   FTdx10, FT-710 and FTDX3000 are single-receiver with two VFOs used for
