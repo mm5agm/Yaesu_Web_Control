@@ -22,5 +22,8 @@ namespace RadioWebControl.Core.Models
 
         /// <summary>True if this spot matches one of the user's watched callsigns/prefixes.</summary>
         public bool IsWatched { get; set; }
+
+        /// <summary>True for a spot from the app's own Reverse Beacon Network feed (RbnFeed).</summary>
+        public bool IsRbn { get; set; }
     }
 }

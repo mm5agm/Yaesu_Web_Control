@@ -70,7 +70,8 @@ function cty() {
         const [name, lat, lon, toks] = line.split('|');
         if (!toks) continue;
         for (const tok of toks.split(',')) {
-            const [key, at] = tok.split('@');
+            // ^XX, a continent of its own, is only for the C# side (RBN spots).
+            const [key, at] = tok.split('^')[0].split('@');
             const [la, lo] = at ? at.split('/') : [lat, lon];
             const c = { name, lat: Number(la), lon: Number(lo) };
             if (key.startsWith('=')) exact.set(key.slice(1), c);
