@@ -46,7 +46,7 @@ namespace Yaesu_Web_Control.Services
         {
             "AB", "AG", "AI", "BA", "BC", "BD", "BI", "BP", "BU", "CF", "CN", "CO", "CT", "DN", "DT",
             "FA", "FB", "GT", "ID", "IS", "KM", "KP", "KR", "KS", "LK", "MA", "MB", "MD", "MG", "ML",
-            "MS", "MX", "NA", "PB", "PL", "PS", "RG", "SD", "SH", "SM", "SQ", "SV", "UP", "VG",
+            "MS", "MX", "NA", "PB", "PL", "PS", "RG", "SD", "SH", "SQ", "SV", "UP", "VG",
             "VX",
         };
 
@@ -77,11 +77,17 @@ namespace Yaesu_Web_Control.Services
         private char? _wantedSide;                          // waiting to hear it's in dual receive
         private long _wantedAt;
         private long? _sideChangedAt;
+        private readonly Queue<(char Side, long At)> _metersAsked = new();
 
         // How long FR; has to answer before a change of side is given up.
         private const int DualAnswerMs = 1000;
         // Transmitting this soon after a change of side, unasked, is the radio keying itself.
         private const int SelfKeyedMs = 1500;
+
+        // An S-meter question with no answer by now is given up, so one lost
+        // answer can't put every later one on the wrong meter. Under YWC's own
+        // 150 ms wait, so the next question never finds an old one still here.
+        private const int MeterAnswerMs = 130;
 
         public Ftx1Cat(Func<long>? clock = null) => _clock = clock ?? (() => Environment.TickCount64);
 
@@ -118,6 +124,13 @@ namespace Yaesu_Web_Control.Services
                     var allowed = Math.Clamp(watts, 5, _amplifier == '1' ? 10 : 100);
                     // Say so when the radio can't do what was asked, so the slider moves back.
                     return new Ftx1Exchange($"PC{_amplifier}{allowed:D3};", allowed == watts ? "" : $"PC{allowed:D3};");
+
+                case "SM":
+                    // The answer doesn't say which meter it is (see Answer), so remember.
+                    if (body is not ("0" or "1")) return Ftx1Exchange.Refused;
+                    ForgetOldMeterQuestions();
+                    _metersAsked.Enqueue((body[0], _clock()));
+                    return Pass("SM" + body);
 
                 case "PA":
                     if (!hasSide) return Ftx1Exchange.Refused;
@@ -261,6 +274,12 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
+        private void ForgetOldMeterQuestions()
+        {
+            while (_metersAsked.TryPeek(out var asked) && _clock() - asked.At > MeterAnswerMs)
+                _metersAsked.Dequeue();
+        }
+
         private bool? SplitOn => _vs is null || _tx is null ? null : _vs != _tx;
 
         // Split isn't offered, so the only side it may transmit on is the one in use.
@@ -352,6 +371,16 @@ namespace Yaesu_Web_Control.Services
                         }
                     }
                     Say(message);
+                    break;
+
+                case "SM":
+                    // A real FTX-1 answers SM1; with SUB's reading but labels it
+                    // SM0 (owner's log, 2026-12-17). It answers in the order it
+                    // was asked and never sends the meter unasked, so the label
+                    // comes from the question.
+                    ForgetOldMeterQuestions();
+                    if (body.Length >= 2 && _metersAsked.TryDequeue(out var meter))
+                        Say("SM" + meter.Side + body.Substring(1));
                     break;
 
                 case "PC":

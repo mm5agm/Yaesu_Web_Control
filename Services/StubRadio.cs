@@ -238,7 +238,8 @@ namespace Yaesu_Web_Control.Services
                     case "TX" when _pttHeld && body.Length > 0:
                         return Array.Empty<string>();
                     case "SM":
-                        return new[] { $"SM{Receiver(body)}{NextSMeter(Receiver(body)):D3}" };
+                        // The FTX-1 labels SUB's reading SM0 as well (owner's log, 2026-12-17).
+                        return new[] { $"SM{(_ftx1 ? 0 : Receiver(body))}{NextSMeter(Receiver(body)):D3}" };
                     case "RM":
                         return new[] { MeterReading(body) };
                     case "IF":

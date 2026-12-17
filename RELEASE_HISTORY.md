@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-17 - v2.5.8-pre10 (pre-release)
+
+*The FTX-1's VFO B S-meter. Everything in v2.5.8-pre9 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**FTX-1: the VFO B S-meter moves**
+
+- The VFO B (SUB) S-meter always read 0. The radio was sending the reading, but labelled as VFO A's, so YWC didn't recognise it. YWC now puts it on the right meter. Reported, with the log that showed why, by Don KE2DC.
+- YWC no longer waits for an answer it can't recognise, so the FTX-1's meters should update faster too.
+- Other radios aren't affected.
+
+I checked this against Don's log and with the simulated radio. It hasn't been tried on a real FTX-1 yet.
+
+---
+
 ## 2026-12-17 - v2.5.8-pre9 (pre-release)
 
 *YWC turns transmit off when the SWR is too high. This is on when you update, at 3.0 : 1. Everything in v2.5.8-pre8 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

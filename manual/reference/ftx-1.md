@@ -1,6 +1,6 @@
 # The FTX-1
 
-*New in v2.5.8-pre2.* I don't have an FTX-1, so this is built from its CAT manual. One owner has tried it on a real radio so far, and is still checking the VFO B S-meter. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+*New in v2.5.8-pre2.* I don't have an FTX-1, so this is built from its CAT manual. One owner has tried it on a real radio so far. Frequencies, modes, width, noise blanker, noise reduction, memory import, the power slider, the CW keyer and the CW decoder all worked. The VFO B S-meter stayed at 0; that is changed in v2.5.8-pre10, and not yet tried on a real radio. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
 
 ## Setting it up
 
@@ -60,7 +60,7 @@ YWC sends the FTX-1 only the commands I've checked against its CAT manual. Owner
 - Do both frequencies and modes follow the radio, on HF and on 2 m or 70 cm?
 - Do memories imported from 2 m and 70 cm have the right frequency?
 - Does the power slider match the radio's own setting?
-- Do the S-meters on MAIN and SUB both move?
+- Does the VFO B S-meter move in v2.5.8-pre10 or later?
 - In dual receive, into a dummy load, does changing between MAIN and SUB in YWC work without the radio transmitting?
 
 If something is wrong, send the log from the **Diagnostics** page: [how to send a log](../how-to/send-a-log.md).
