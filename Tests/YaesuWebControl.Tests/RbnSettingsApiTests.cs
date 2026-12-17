@@ -59,6 +59,24 @@ public class RbnSettingsApiTests
     }
 
     [Fact]
+    public async Task The_spot_map_switch_and_the_dx_spots_switch_are_separate()
+    {
+        var s = new ApplicationSettings();
+        var api = new DxClusterController(null!, new MemorySettings(s));
+        await Save(s, new() { Enabled = true, Continent = "EU" });
+
+        await api.SaveRbnHeardMe(new() { Enabled = true, Callsign = "aa9zzz" });
+        Assert.True(s.Rbn is { HeardMe: true, Enabled: true, Continent: "EU" });
+        Assert.Equal("AA9ZZZ", s.DxClusterLoginCallsign);
+
+        await Save(s, new() { Enabled = false });
+        Assert.True(s.Rbn is { HeardMe: true, Enabled: false });
+
+        await api.SaveRbnHeardMe(new() { Enabled = false });
+        Assert.False(s.Rbn!.HeardMe);
+    }
+
+    [Fact]
     public void Settings_from_before_it_existed_still_load()
     {
         Assert.False(JsonSerializer.Deserialize<ApplicationSettings>("{}")!.Rbn!.Enabled);

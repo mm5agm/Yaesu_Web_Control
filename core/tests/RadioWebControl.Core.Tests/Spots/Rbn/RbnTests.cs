@@ -63,7 +63,7 @@ namespace RadioWebControl.Core.Tests.Spots.Rbn
                 <tr class="online7d"><td>NOGRID</td><td>40m</td><td></td><td>K</td><td>NA</td></tr>
                 """;
             var found = RbnLists.ParseSkimmers(html);
-            Assert.Equal(42.8, Assert.Single(found, f => f.Key == "KM3T-2").Value.Lat, 1);
+            Assert.Equal("FN42ET", Assert.Single(found, f => f.Key == "KM3T-2").Value);
             Assert.Single(found);
         }
 
@@ -79,7 +79,7 @@ namespace RadioWebControl.Core.Tests.Spots.Rbn
         }
 
         private static RbnFilter Filter(RbnSettings s) => new(s.Cleaned(),
-            new Dictionary<string, (double, double)> { ["G4NEAR"] = GridSquare.ToLatLon("IO85JW")!.Value, ["KM3T-2"] = GridSquare.ToLatLon("FN42ET")!.Value },
+            new Dictionary<string, string> { ["G4NEAR"] = "IO85JW", ["KM3T-2"] = "FN42ET" },
             new HashSet<string> { "4M5A" });
 
         [Fact]
@@ -147,6 +147,76 @@ namespace RadioWebControl.Core.Tests.Spots.Rbn
             for (int i = 0; i <= RbnSpotStore.Capacity; i++) store.Add(Spot($"AA{i}ZZZ", at: T0.AddSeconds(i)));
             Assert.Equal(RbnSpotStore.Capacity, store.Count);
             Assert.DoesNotContain(store.All(), s => s.Callsign == "AA0ZZZ");
+        }
+
+        private static DxSpot Line(string line, DateTime? at = null) => RbnLine.Parse(line, at ?? T0)!;
+
+        [Fact]
+        public void Every_receiver_that_heard_the_operator_is_kept()
+        {
+            var heard = new RbnHeardMe();
+            heard.Watch("aa9zzz-2");
+            Assert.True(heard.Add(Line("DX de KM3T-2-#:  14021.0  AA9ZZZ   CW  24 dB  22 WPM  CQ  1234Z"), "FN42ET"));
+            Assert.True(heard.Add(Line("DX de G4NEAR-#:  14021.1  AA9ZZZ/P   RTTY  -3 dB  45 BPS  CQ  1234Z"), null));
+            Assert.False(heard.Add(Line("DX de G4NEAR-#:  14021.1  AA9YYY   CW  3 dB  22 WPM  CQ  1234Z"), null));
+
+            var (seq, all) = heard.Since("AA9ZZZ", 0);
+            Assert.Equal(2, all.Count);
+            Assert.Equal(new RbnReport(1, "KM3T-2", "FN42ET", 14_021_000, "CW", 24, 22, T0), all[0]);
+            Assert.Equal(("G4NEAR", "", "RTTY", -3, 45), (all[1].Receiver, all[1].Grid, all[1].Mode, all[1].Db, all[1].Speed));
+            Assert.Empty(heard.Since("AA9ZZZ", seq).Reports);
+            Assert.Empty(heard.Since("AA9YYY", 0).Reports);
+
+            // Heard again by the same receiver: one report a band, with a new number.
+            heard.Add(Line("DX de KM3T-2-#:  14021.0  AA9ZZZ   CW  9 dB  22 WPM  CQ  1235Z"), "FN42ET");
+            heard.Add(Line("DX de KM3T-2-#:  7021.0  AA9ZZZ   CW  9 dB  22 WPM  CQ  1235Z"), "FN42ET");
+            Assert.Equal(2, heard.Since("AA9ZZZ", seq).Reports.Count);
+            Assert.Equal(3, heard.Since("AA9ZZZ", 0).Reports.Count);
+
+            // A day later only the new one is left.
+            heard.Add(Line("DX de KM3T-2-#:  21021.0  AA9ZZZ   CW  9 dB  22 WPM  CQ  1235Z", T0.AddHours(25)), "FN42ET");
+            Assert.Single(heard.Since("AA9ZZZ", 0).Reports);
+        }
+
+        // Only the Spot Map's switch is on: it connects, but nothing goes in the DX Spots list.
+        [Fact]
+        public async Task Feed_for_the_spot_map_alone()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            var settings = new RbnSettings { HeardMe = true, Continent = "EU" };
+            int listed = 0;
+            var pages = new HttpClient(new OnePage("<tr><td>KM3T-2</td><td>20m</td><td>FN42et</td></tr>"));
+            var feed = new RbnFeed(() => Task.FromResult(new RbnContext(settings, "AA9ZZZ", 15, _ => true)), pages)
+            {
+                Host = "127.0.0.1", Port = ((IPEndPoint)server.LocalEndpoint).Port, LoginDelay = TimeSpan.Zero,
+                SpotReady = (_, _) => { listed++; return Task.CompletedTask; },
+            };
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var run = feed.RunAsync(cts.Token);
+            using var peer = await server.AcceptTcpClientAsync(cts.Token);
+            var reader = new StreamReader(peer.GetStream());
+            var writer = new StreamWriter(peer.GetStream()) { AutoFlush = true, NewLine = "\r\n" };
+            Assert.Equal("AA9ZZZ", await reader.ReadLineAsync(cts.Token));
+            await writer.WriteLineAsync("DX de KM3T-2-#:  14022.0  G4ABC   CW  24 dB  22 WPM  CQ  1234Z");
+            await writer.WriteLineAsync("DX de KM3T-2-#:  14021.0  AA9ZZZ   CW  24 dB  22 WPM  CQ  1234Z");
+            while (feed.HeardMe.Since("AA9ZZZ", 0).Reports.Count == 0) await Task.Delay(10, cts.Token);
+            Assert.Equal("FN42ET", Assert.Single(feed.HeardMe.Since("AA9ZZZ", 0).Reports).Grid);
+            Assert.Equal((0, 0), (listed, feed.Spots.Count));
+
+            settings = new RbnSettings();
+            await feed.RefreshAsync();
+            Assert.Null(await ReadToEnd(reader, cts.Token));
+            while (feed.Status != "off") await Task.Delay(10, cts.Token);
+            cts.Cancel();
+            await run;
+            server.Stop();
+        }
+
+        private sealed class OnePage(string html) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+                Task.FromResult(new HttpResponseMessage { Content = new StringContent(html) });
         }
 
         // The whole feed against a stand-in server on this PC.

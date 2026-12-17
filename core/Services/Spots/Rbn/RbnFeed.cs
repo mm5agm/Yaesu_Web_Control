@@ -9,7 +9,8 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
     /// <summary>
     /// The app's own connection to the Reverse Beacon Network: CW and RTTY
     /// stations calling CQ, as heard by automatic receivers round the world.
-    /// Off until the operator switches it on. Logs in with the callsign set for
+    /// Serves two things, each with its own switch and off until then: the DX
+    /// Spots list, and who hears the operator on the Spot Map. Logs in with the callsign set for
     /// the DX cluster, filters here rather than in the browser (a contest sends
     /// dozens of lines a second), and reconnects on its own.
     ///
@@ -42,10 +43,13 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         public int KnownWwa => _wwa.Count;
         public RbnSpotStore Spots { get; } = new();
 
-        private Dictionary<string, (double Lat, double Lon)> _skimmers = [];
+        /// <summary>Who heard the operator, for the Spot Map.</summary>
+        public RbnHeardMe HeardMe { get; } = new();
+
+        private Dictionary<string, string> _skimmers = [];
         private HashSet<string> _wwa = [];
         private DateTime _skimmersDue, _wwaDue;
-        private volatile RbnFilter _filter = new(new RbnSettings(), new Dictionary<string, (double, double)>(), new HashSet<string>());
+        private volatile RbnFilter _filter = new(new RbnSettings(), new Dictionary<string, string>(), new HashSet<string>());
         private RbnContext? _ctx;
         private readonly SemaphoreSlim _wake = new(0, 1);
         private CancellationTokenSource? _session;
@@ -65,7 +69,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
                 try
                 {
                     var ctx = await ApplyAsync(changed: false);
-                    if (!ctx.Settings.Enabled) await SetStatusAsync("off", "");
+                    if (!ctx.Settings.Connects) await SetStatusAsync("off", "");
                     else if (ctx.Callsign.Length == 0) await SetStatusAsync("off", "No callsign set");
                     else await RunSessionAsync(ctx, ct);
                 }
@@ -91,10 +95,11 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
                 var ctx = await readContext();
                 ctx = ctx with { Settings = ctx.Settings.Cleaned(), Callsign = ctx.Callsign.Trim().ToUpperInvariant() };
                 _ctx = ctx;
+                HeardMe.Watch(ctx.Callsign);
                 bool lists = await UpdateListsAsync(ctx.Settings);
                 if (changed || old is null || lists || !Same(old.Settings, ctx.Settings))
                     _filter = new RbnFilter(ctx.Settings, _skimmers, _wwa);
-                if (old is not null && (!ctx.Settings.Enabled || ctx.Callsign != old.Callsign)) 
+                if (old is not null && (!ctx.Settings.Connects || ctx.Callsign != old.Callsign))
                     try { _session?.Cancel(); } catch (ObjectDisposedException) { /* just ended */ }
 
                 if (changed)
@@ -117,7 +122,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         {
             bool changed = false;
             var now = DateTime.UtcNow;
-            if (s.Enabled && s.NearMiles > 0 && now >= _skimmersDue)
+            if ((s.HeardMe || (s.Enabled && s.NearMiles > 0)) && now >= _skimmersDue)
             {
                 var got = await ReadListAsync(RbnLists.SkimmersUrl, RbnLists.ParseSkimmers);
                 _skimmersDue = now + (got is { Count: > 0 } ? ListLife : ListRetry);
@@ -175,18 +180,24 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
                         contextDue = now + ContextLife;
                         if (ctx.SpotAgeMinutes > 0) Spots.AgeOff(now.AddMinutes(-ctx.SpotAgeMinutes));
                     }
-                    if (RbnLine.Parse(line, now) is { } spot && _filter.Passes(spot)) await AddAsync(spot);
+                    if (RbnLine.Parse(line, now) is not { } spot) continue;
+                    var settings = _ctx!.Settings;
+                    if (settings.HeardMe) HeardMe.Add(spot, GridOf(spot.Spotter));
+                    if (settings.Enabled && _filter.Passes(spot)) await AddAsync(spot);
                 }
                 await SetStatusAsync("disconnected", "The network closed the connection");
             }
             catch (Exception) when (session.IsCancellationRequested && !ct.IsCancellationRequested && _ctx is { } latest
-                                    && (!latest.Settings.Enabled || latest.Callsign != ctx.Callsign))
+                                    && (!latest.Settings.Connects || latest.Callsign != ctx.Callsign))
             {
                 // Switched off, or a new callsign: the next turn of RunAsync sees to it.
-                await SetStatusAsync(latest.Settings.Enabled ? "connecting" : "off", "");
+                await SetStatusAsync(latest.Settings.Connects ? "connecting" : "off", "");
             }
             finally { _session = null; }
         }
+
+        private string? GridOf(string skimmer) =>
+            _skimmers.GetValueOrDefault(skimmer) ?? _skimmers.GetValueOrDefault(RbnFilter.SkimmerCall(skimmer));
 
         private async Task AddAsync(DxSpot spot)
         {
