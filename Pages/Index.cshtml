@@ -3631,7 +3631,7 @@
                 try { spectrumPanelB?.redraw(); } catch {}
                 try { window.dxSpotsPanel && window.dxSpotsPanel.redraw(); } catch {}
             });
-            fetch('/api/dxcluster/spots')
+            const loadDxSpots = () => fetch('/api/dxcluster/spots')
                 .then(r => r.ok ? r.json() : [])
                 .then(arr => {
                     spectrumPanelA?.setSpots(arr);
@@ -3639,6 +3639,8 @@
                     window.dxSpotsPanel.setSpots(arr);
                 })
                 .catch(() => { /* feature off or backend not ready — ignore */ });
+            loadDxSpots();
+            spectrumPipeline.onDxSpotsChanged(loadDxSpots);
             fetch('/api/dxcluster/status')
                 .then(r => r.ok ? r.json() : null)
                 .then(s => {

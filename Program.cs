@@ -886,6 +886,9 @@ var dxClusterCredentials = new Yaesu_Web_Control.Services.DxClusterCredentialsSt
 builder.Services.AddSingleton(dxClusterCredentials);
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.DxClusterService>());
+// Reverse Beacon Network spots: off until switched on in the DX Spots list.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.RbnSpotService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Yaesu_Web_Control.Services.RbnSpotService>());
 
 // VCTuneRecognizer is needed on all platforms (VCTuneModule notifies it of
 // P6 availability). The rest of the SAPI voice stack is Windows-only.

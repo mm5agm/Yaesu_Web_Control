@@ -18,6 +18,7 @@ import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
 import { ifWidthHzFor } from '/js/ui/if-width-tables.js';
 import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
+import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
 
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
 // Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
@@ -125,22 +126,8 @@ export function startYaesuSpectrumFeed(cfg) {
             .catch(() => { /* defaults stay */ });
     }
 
-    const spots = new Map();       // callsign -> { call, hz, at }
-    function addSpot(sp) {
-        const call = sp?.callsign ?? sp?.Callsign;
-        const hz = num(sp?.frequencyHz ?? sp?.FrequencyHz);
-        if (!call || !hz) return;
-        const at = Date.parse(sp.receivedUtc ?? sp.ReceivedUtc ?? '') || Date.now();
-        spots.set(call, { call, hz, at });
-        publishSpots();
-    }
-    function publishSpots() {
-        const cutoff = Date.now() - SPOT_MAX_AGE_MS;
-        for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT);
-        for (const v of vfos) pane(v)?.setSpots(list);
-    }
-    setInterval(publishSpots, 60_000);
+    const spots = new SpectrumSpotList(list => { for (const v of vfos) pane(v)?.setSpots(list); }, { maxAgeMs: SPOT_MAX_AGE_MS, keep: SPOTS_KEPT });
+    setInterval(() => spots.publish(), 60_000);
 
     const perVfo = vfo => ({
         ['Frequency' + vfo]: v => { if (cfg.holds?.(vfo)) return; r.freq[vfo] = num(v); pane(vfo)?.setFrequency(r.freq[vfo]); },
@@ -181,10 +168,11 @@ export function startYaesuSpectrumFeed(cfg) {
             }
             p.push(bins);
         },
-        DxSpot: addSpot,
+        DxSpot: sp => spots.add(sp),
+        DxSpotsChanged: () => spots.load(),
     };
 
-    fetch('/api/dxcluster/spots').then(x => (x.ok ? x.json() : [])).then(list => { for (const sp of list ?? []) addSpot(sp); }).catch(() => {});
+    spots.load();
 
     cfg.conn.on('RadioStateUpdate', msg => {
         const fn = handlers[msg?.property];
