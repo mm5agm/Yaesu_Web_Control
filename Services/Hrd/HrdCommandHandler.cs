@@ -52,6 +52,23 @@ namespace Yaesu_Web_Control.Services.Hrd
 
         public async Task<string> HandleAsync(string raw, CancellationToken ct)
         {
+            // HRD Logbook v6 sends several commands in one message, separated
+            // by tabs ("[1] get dropdowns<TAB>[1] get buttons<TAB>[1] get sliders"),
+            // and HRD Rig Control answers each in turn, joined by tabs the same
+            // way (Bruce VK2RT's check against Rig Control v6.10, 2026-12-17).
+            if (raw.Contains('\t'))
+            {
+                var parts = raw.Split('\t');
+                var answers = new string[parts.Length];
+                for (var i = 0; i < parts.Length; i++)
+                    answers[i] = await HandleOneAsync(parts[i], ct);
+                return string.Join("\t", answers);
+            }
+            return await HandleOneAsync(raw, ct);
+        }
+
+        private async Task<string> HandleOneAsync(string raw, CancellationToken ct)
+        {
             var text = StripContext(raw.Trim());
             var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (words.Length < 2)
@@ -90,6 +107,10 @@ namespace Yaesu_Web_Control.Services.Hrd
                         return a.ToString(CultureInfo.InvariantCulture) + "-" + b.ToString(CultureInfo.InvariantCulture);
                     case "button-select":
                         return "0";
+                    case "freqt":
+                        return await FreqStatusAsync(ct) + "$XML-ordered";
+                    case "freqx":
+                        return await FreqStatusAsync(ct);
                 }
             }
             else if (verb == "set")
@@ -128,6 +149,39 @@ namespace Yaesu_Web_Control.Services.Hrd
             OnUnknown?.Invoke(text);
             return "";
         }
+
+        /// <summary>
+        /// The answer to "get freqx", which HRD Logbook v6 polls for the
+        /// frequency and mode: fields joined by '$'. As HRD Rig Control v6.10
+        /// gave it for an FTDX-101D on 40 m LSB:
+        /// "7057190$7165000$0$LSB$&lt;modes&gt;$LSB$&lt;modes&gt;$0"
+        /// = VFO A Hz, VFO B Hz, ?, VFO A mode, mode list, VFO B mode, mode
+        /// list, ?. "get freqt" is the same plus "$XML-ordered". The two
+        /// unknown fields were 0 there and are sent as 0. YWC has only VFO A's
+        /// mode here, so it is sent for both VFOs. Mode names are HRD's (CW,
+        /// RTTY-LSB ...), since this is where Logbook takes the mode from.
+        /// </summary>
+        private async Task<string> FreqStatusAsync(CancellationToken ct)
+        {
+            var a = await _radio.GetFrequencyAsync(false, ct);
+            var b = await _radio.GetFrequencyAsync(true, ct);
+            var mode = await _radio.GetModeAsync(ct);
+            var hrdMode = ToHrdModeName(mode.Length > 0 ? mode : "USB");
+            var list = string.Join(",", Modes.Select(ToHrdModeName));
+            return string.Join("$",
+                a.ToString(CultureInfo.InvariantCulture),
+                b.ToString(CultureInfo.InvariantCulture),
+                "0", hrdMode, list, hrdMode, list, "0");
+        }
+
+        /// <summary>YWC's mode name as HRD Rig Control shows it: CW-U is "CW", RTTY-L "RTTY-LSB", RTTY-U "RTTY-USB".</summary>
+        internal static string ToHrdModeName(string mode) => mode switch
+        {
+            "CW-U" => "CW",
+            "RTTY-L" => "RTTY-LSB",
+            "RTTY-U" => "RTTY-USB",
+            _ => mode,
+        };
 
         private string RadioName()
         {
