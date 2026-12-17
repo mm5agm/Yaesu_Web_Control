@@ -4,8 +4,8 @@ using Yaesu_Web_Control.Services;
 
 namespace YaesuWebControl.Tests;
 
-// The FTX-1 profile, from its CAT manual (docs/manuals/FTX-1_CAT.txt). Nothing
-// here has been confirmed on a real FTX-1. The tests that matter most are the
+// The FTX-1 profile, from its CAT manual (docs/manuals/FTX-1_CAT.txt). Only the
+// S-meter labels come from a real FTX-1's log. The tests that matter most are the
 // ones that hold commands back: VM; alone writes a memory channel on this
 // radio, ST1; has been reported to move the transmitter, and some menu reads
 // to lock the radio up.
@@ -157,6 +157,43 @@ public sealed class Ftx1CatTests
         Assert.StartsWith("?;", await Ask(link, "VS1;"));
         Assert.Equal("VS0", radio.Peek("VS"));
         Assert.Empty(radio.Faults);
+    }
+
+    // ---- S-meters: a real FTX-1 labels both answers SM0 ----
+
+    [Fact]
+    public void SMeterAnswers_AreLabelledByTheQuestion()
+    {
+        var cat = new Ftx1Cat(() => 0);
+        Assert.Equal("SM0;", cat.FromApp("SM0;").ToRadio);
+        Assert.Equal("SM1;", cat.FromApp("SM1;").ToRadio);
+        Assert.Equal("SM0000;SM1106;", cat.FromRadio("SM0000;SM0106;").ToApp);
+        cat.FromApp("SM1;");
+        Assert.Equal("SM1109;", cat.FromRadio("SM1109;").ToApp);    // should the firmware ever be put right
+    }
+
+    [Fact]
+    public void ALostSMeterAnswer_DoesNotMoveLaterOnesToTheOtherMeter()
+    {
+        long now = 0;
+        var cat = new Ftx1Cat(() => now);
+        cat.FromApp("SM0;");                                        // never answered
+        now = 150;
+        cat.FromApp("SM1;");
+        now = 160;
+        Assert.Equal("SM1106;", cat.FromRadio("SM0106;").ToApp);
+        cat.FromApp("SM0;");
+        Assert.Equal("SM0020;", cat.FromRadio("SM0020;").ToApp);
+        Assert.Equal("", cat.FromRadio("SM0020;").ToApp);           // nobody asked
+    }
+
+    [Fact]
+    public async Task ThroughTheTransport_EachSMeterHasItsOwnLabel()
+    {
+        using var link = new Ftx1CatTransport(new StubRadio("FTX-1"));
+        link.Open();
+        Assert.Matches("^SM1[0-9]{3};$", await Ask(link, "SM1;"));
+        Assert.Matches("^SM0[0-9]{3};$", await Ask(link, "SM0;"));
     }
 
     // ---- Power ----
