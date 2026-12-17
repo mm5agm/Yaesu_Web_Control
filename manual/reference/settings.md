@@ -152,7 +152,14 @@ The SWR has to be over the limit for about half a second in total. Gaps between 
 It leaves two cases alone, because both start with a bad match:
 
 - **The radio's antenna tuner**, when the tune is started from YWC or a program connected through it, until the tune ends (20 seconds at most). A tune started on the radio's own **TUNE** button may be stopped if the match is poor for long enough.
-- **Power set to 10 W or less**, so you can tune up by hand.
+- **Power set to 10 W or less**, so you can tune up by hand. See [why](#why-10-w-or-less-is-left-alone).
+
+**What it can't do:**
+
+- It can't release a microphone PTT, a footswitch or a keying line you are holding on. If the radio is still transmitting a second later, the box says so and YWC keeps sending transmit off, but you have to let go.
+- It needs the radio connected to YWC and reporting its SWR. The FT-847, FT-817, FT-818, FT-857 and FT-897 don't report it, so it does nothing on those.
+- On the FTdx101 the radio reports only the two transmit meters chosen on its screen. If you have chosen two others on the Radio Display page, such as temperature and voltage, YWC can't see the SWR.
+- It isn't fast enough to replace the radio's own protection, or an amplifier's.
 
 ### Why 10 W or less is left alone
 
@@ -162,13 +169,6 @@ With a manual tuner you transmit at low power into a bad match, and adjust the t
 - **If you always run 10 W or less, the stop never acts.** The [high SWR alert](#transmit-alerts-high-swr-high-alc) still tells you, if it's switched on.
 - **If you drive an amplifier with 10 W or less, the stop doesn't act either**, however much the amplifier puts out. The radio only sees the SWR at the amplifier's input, so rely on the amplifier's own protection.
 - 10 W is a figure I chose. It doesn't come from the radio's manual, and you can't change it.
-
-**What it can't do:**
-
-- It can't release a microphone PTT, a footswitch or a keying line you are holding on. If the radio is still transmitting a second later, the box says so and YWC keeps sending transmit off, but you have to let go.
-- It needs the radio connected to YWC and reporting its SWR. The FT-847, FT-817, FT-818, FT-857 and FT-897 don't report it, so it does nothing on those.
-- On the FTdx101 the radio reports only the two transmit meters chosen on its screen. If you have chosen two others on the Radio Display page, such as temperature and voltage, YWC can't see the SWR.
-- It isn't fast enough to replace the radio's own protection, or an amplifier's.
 
 ## Transmit alerts (high SWR, high ALC)
 
