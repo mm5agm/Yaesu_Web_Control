@@ -23,7 +23,7 @@ a different and much older format.
 - The limit is 3.0 : 1 unless you change it, from 1.5 to 5.0. The setup wizard asks for it, and it is in **Settings**, **Transmit alerts and high SWR stop**, where you can also turn it off. If your antenna is normally near 3 : 1 on a band you use, set it higher.
 - It leaves the radio's antenna tuner alone when you start a tune from YWC, and any transmission with the power set to 10 W or less, so you can still tune up.
 - It can't release a microphone PTT or footswitch you are holding down; the box tells you to let go. It does nothing on the FT-847, FT-817, FT-818, FT-857 and FT-897, which don't report their SWR. Keep the radio's own protection as well.
-- Tested with the simulated radio only, not yet with a real radio and a real mismatch. The manual has the details: [High SWR stop](https://mm5agm.github.io/Yaesu_Web_Control/reference/settings/#high-swr-stop).
+- Tested with the simulated radio only, not yet with a real radio and a real mismatch. The manual has the details: [High SWR stop](https://mm5agm.co.uk/Yaesu_Web_Control/reference/settings.html#high-swr-stop).
 
 ## 2026-12-16 - v2.5.8-pre8 (pre-release)
 
