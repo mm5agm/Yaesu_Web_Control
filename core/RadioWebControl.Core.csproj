@@ -32,6 +32,10 @@
          the publish output by accident. -->
     <None Remove="js\**" />
 
+    <!-- The one exception: the country table, read by CountryLookup.cs (RBN
+         spots by continent). Embedded, so there is one copy of the data. -->
+    <EmbeddedResource Include="js\spotmap\cty-data.js" LogicalName="cty-data.js" />
+
     <!-- tests/ is the shared-core test project (its own .csproj). This library
          globs **/*.cs, so without this the test classes compile into the core
          assembly itself — which has no xUnit reference, so they fail loudly on

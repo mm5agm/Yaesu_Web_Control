@@ -16,11 +16,14 @@
 // the logger (Log4OM's callsign box) when the app has that switched on.
 
 import { sendCallToLogger } from '../loggers/logger-callsign.js';
+import { capSpots } from './rbn-spots.js';
+import { mountRbnBar } from './rbn-bar.js';
 
 const LS_KEY     = 'dxSpotsPanel';
 const AGE_MAX_MS = 15 * 60 * 1000;   // matches DxSpotAgeMinutes default
 const TICK_MS    = 30 * 1000;        // re-render to age out stale rows
-const MAX_SPOTS  = 500;              // hard cap on in-memory list
+const MAX_SPOTS  = 500;              // hard cap on in-memory list, for each of cluster and RBN
+const RBN_DRAW_MS = 500;             // RBN spots come many a second: redraw this often at most
 
 // Amateur band edges in Hz — used to decide which band a spot belongs to.
 const BAND_EDGES = [
@@ -80,6 +83,7 @@ export class DxSpotsPanel {
         this._tickTimer      = null;
         this._rowClickWired  = false;
         this._beam           = null;
+        this._rbnTimer       = null;
     }
 
     /**
@@ -127,6 +131,7 @@ export class DxSpotsPanel {
         }
 
         if (this._floating) this._initDrag();
+        mountRbnBar(this._dialog, () => this.reload());
         this._render();
 
         // Periodic re-render so rows age out even when no new spot arrives.
@@ -147,12 +152,21 @@ export class DxSpotsPanel {
         if (!spot) return;
         // Dedupe by callsign + frequency — newer entries replace older ones
         const i = this._spots.findIndex(
-            s => s.callsign === spot.callsign && s.frequencyHz === spot.frequencyHz
+            s => s.callsign === spot.callsign && s.frequencyHz === spot.frequencyHz && !s.isRbn === !spot.isRbn
         );
         if (i >= 0) this._spots[i] = spot;
         else        this._spots.unshift(spot);
-        if (this._spots.length > MAX_SPOTS) this._spots.length = MAX_SPOTS;
-        this._render();
+        capSpots(this._spots, MAX_SPOTS);
+        if (!spot.isRbn) this._render();
+        else this._rbnTimer ??= setTimeout(() => this._render(), RBN_DRAW_MS);
+    }
+
+    /** Reads the whole list again, as after the RBN filters change. */
+    async reload() {
+        try {
+            const r = await fetch('/api/dxcluster/spots');
+            if (r.ok) this.setSpots(await r.json());
+        } catch { /* cluster off or host not ready */ }
     }
 
     setVfoFrequency(hz) {
@@ -303,6 +317,8 @@ export class DxSpotsPanel {
     // ── Rendering ───────────────────────────────────────────────────────────
 
     _render() {
+        clearTimeout(this._rbnTimer);
+        this._rbnTimer = null;
         if (!this._tbody) return;
 
         const filtered = this._sortSpots(this._filteredSpots());
@@ -346,7 +362,7 @@ export class DxSpotsPanel {
                   + `<td class="dxs-mode">${mode}</td>`
                   + `<td class="dxs-num">${timeStr}</td>`
                   + `<td class="dxs-num">${ageStr}</td>`
-                  + `<td>${spotter}</td>`
+                  + `<td>${spotter}${s.isRbn ? ' <small class="text-info" title="Heard by a Reverse Beacon Network receiver">RBN</small>' : ''}</td>`
                   + `<td class="dxs-comment" title="${comment}">${comment}</td>`
                   + `</tr>`;
         }
