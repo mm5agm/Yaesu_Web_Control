@@ -9,14 +9,14 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         private readonly HashSet<string> _near;
         private readonly IReadOnlySet<string> _wwa;
 
-        public RbnFilter(RbnSettings settings, IReadOnlyDictionary<string, (double Lat, double Lon)> skimmers, IReadOnlySet<string> wwa)
+        public RbnFilter(RbnSettings settings, IReadOnlyDictionary<string, string> skimmers, IReadOnlySet<string> wwa)
         {
             _s = settings;
             _wwa = wwa;
             _near = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (settings.NearMiles > 0 && GridSquare.ToLatLon(settings.Grid) is { } home)
-                foreach (var (call, at) in skimmers)
-                    if (GridSquare.Miles(home, at) <= settings.NearMiles) _near.Add(call);
+                foreach (var (call, grid) in skimmers)
+                    if (GridSquare.ToLatLon(grid) is { } at && GridSquare.Miles(home, at) <= settings.NearMiles) _near.Add(call);
         }
 
         /// <summary>How many skimmers are within NearMiles.</summary>
@@ -40,7 +40,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
             call.Split('/').Any(p => p.EndsWith("WWA", StringComparison.Ordinal) || _wwa.Contains(p)) || _wwa.Contains(call);
 
         // KM3T-2 is KM3T's second skimmer.
-        private static string SkimmerCall(string spotter)
+        internal static string SkimmerCall(string spotter)
         {
             int dash = spotter.IndexOf('-');
             return dash > 0 ? spotter[..dash] : spotter;

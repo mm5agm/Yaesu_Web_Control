@@ -8,7 +8,7 @@ The Spot Map shows who hears you, and who you hear, on a world map and in a list
 
 **Your callsign and grid** come from WSJT-X (or WS, JTDX) over the UDP link in [9.1](../how-to/wsjt-x.md#wsjt-x), so there is nothing to set up. If WSJT-X isn't running, the page asks for them once and remembers them in that browser. **Change callsign** at the top changes them. If you start WSJT-X after opening the page, or change its callsign, the page follows within 15 seconds.
 
-**Your program must send spots to PSK Reporter.** In WSJT-X that is **Settings, Reporting, Enable PSK Reporter Spotting**. The map can show only what PSK Reporter has been told.
+**Your program must send spots to PSK Reporter.** In WSJT-X that is **Settings, Reporting, Enable PSK Reporter Spotting**. Apart from your own decodes and [RBN](#spot-map-rbn) reports, the map can show only what PSK Reporter has been told.
 
 **The map:**
 
@@ -64,10 +64,19 @@ Drag the bar between the map and the right-hand side to resize them.
 **How quickly spots appear** (*new in v2.5.6-pre52*):
 
 - **I heard: within seconds.** YWC gets every decode from WSJT-X (or WS, JTDX) over the UDP link, so a station you decode goes on the map a second or two after the end of the period, without waiting for PSK Reporter. The top bar counts them, for example "WSJT-X decodes: 12". YWC needs the station's grid square to place it on the map. A station sends its grid in its CQ ("CQ AA9ZZZ FN42") or in its first reply to someone ("AA9YYY AA9ZZZ FN42"), and YWC remembers it. A station heard only in the middle of a QSO ("AA9YYY AA9ZZZ -10") goes on straight away at an **approximate position**: the middle of its country, worked out from the callsign (JY9ZZZ goes in the middle of Jordan). It is drawn as a **hollow, dashed ring** with a dashed line, its tooltip says "approximate position (from the callsign)", and the list shows its distance with a **~** in front. As soon as its real grid is known, from a PSK Reporter spot (for example, if it also heard you) or when YWC hears its grid later, it moves there and turns into a normal dot. Approximate stations never count for **Best DX**, because the middle of a big country says little about how far the signal went. This works only when the callsign comes from WSJT-X, not when you typed one in.
-- **Heard me: in bursts, every few minutes.** Only PSK Reporter knows who heard you. Each station that hears you sends its spots to PSK Reporter in a batch, usually every 5 minutes, and the live feed passes them on within seconds. So orange dots arrive in bursts, with quiet gaps of a minute or more. That's normal, and pskreporter.info and other sites have the same delay.
+- **Heard me: in bursts, every few minutes.** For most modes, only PSK Reporter knows who heard you. Each station that hears you sends its spots to PSK Reporter in a batch, usually every 5 minutes, and the live feed passes them on within seconds. So orange dots arrive in bursts, with quiet gaps of a minute or more. That's normal, and pskreporter.info and other sites have the same delay.
 - **Why another site can look faster.** Some sites, such as HamSpots, also take your decodes straight from your PC (through JTAlert or their own uploader) and mark them separately: HamSpots shows them as **S** and PSK Reporter's spots as **P**. Their **P** spots are as late as YWC's.
-- **Only the WSJT modes are instant.** The instant "I heard" comes from WSJT-X's decodes: FT8, FT4 and the other WSJT modes. CW, RTTY and PSK31 spots reach the map only through PSK Reporter, from programs such as fldigi and CW skimmers that report to it, with the same batch delay. YWC's own CW and RTTY decoders don't add anything to the map, because a CW or RTTY signal doesn't say where the station is.
+- **Only the WSJT modes are instant.** The instant "I heard" comes from WSJT-X's decodes: FT8, FT4 and the other WSJT modes. CW, RTTY and PSK31 spots reach the map through PSK Reporter, from programs such as fldigi and CW skimmers that report to it, with the same batch delay. With **RBN** on, receivers that hear your own CW or RTTY CQ show without it. YWC's own CW and RTTY decoders don't add anything to the map, because a CW or RTTY signal doesn't say where the station is.
 - With **Last** set to 5 minutes, the map thins out just before each burst. 15 minutes gives a steadier picture.
+
+<a id="spot-map-rbn"></a>
+**RBN: who hears your CW and RTTY** (*new in v2.5.8-pre12*): **RBN** at the top adds the [Reverse Beacon Network](https://www.reversebeacon.net/)'s automatic receivers that hear you. It is off until you click it. Call CQ on CW or RTTY, and each receiver that hears you shows on the map and in the list as a "Heard me" station, without PSK Reporter's wait. The signal figure is in dB, and the popup also gives your speed and says **Reverse Beacon Network**.
+
+- The network reports stations that are **calling CQ**, so an ordinary contact may not show. FT8 is not included.
+- It starts from when you switch it on. YWC keeps up to 24 hours of reports, until it is closed.
+- A receiver with no locator in the network's list is placed roughly, from its callsign, and its distance has a **~** in front.
+- YWC logs in to `telnet.reversebeacon.net` with the callsign the [DX cluster](dx-spots.md#dx-cluster) uses, or the map's callsign if you have not set one there. It also reads the network's public list of receivers.
+- The button is the same in every browser connected to YWC. It is separate from **RBN spots** in the [DX Spots list](dx-spots.md#reverse-beacon-network-spots), and that list's filters don't change the map.
 
 **What each station is doing** (*new in v2.5.6-pre52*): a station you decoded takes a colour for its last message, for 2 minutes after it. Then it goes back to blue.
 

@@ -29,16 +29,16 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         [GeneratedRegex(@"font-weight:\s*bold;?""\s*>\s*<a\s+href=""https://www\.qrz\.com/db/([A-Z0-9/]+)""", RegexOptions.IgnoreCase)]
         private static partial Regex Team();
 
-        /// <summary>Skimmer callsign to position. The callsign is the first cell of a row, the locator one of the next few.</summary>
-        public static Dictionary<string, (double Lat, double Lon)> ParseSkimmers(string html)
+        /// <summary>Skimmer callsign to locator. The callsign is the first cell of a row, the locator one of the next few.</summary>
+        public static Dictionary<string, string> ParseSkimmers(string html)
         {
-            var found = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
+            var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (Match row in Row().Matches(html))
             {
                 var cells = Cell().Matches(row.Groups[1].Value).Select(c => Tag().Replace(c.Groups[1].Value, "").Trim()).ToList();
                 if (cells.Count < 2 || cells[0].Length is 0 or > 15) continue;
                 var grid = cells.Skip(1).FirstOrDefault(c => Grid().IsMatch(c));
-                if (GridSquare.ToLatLon(grid) is { } at) found[cells[0]] = at;
+                if (grid is not null) found[cells[0]] = grid.ToUpperInvariant();
             }
             return found;
         }

@@ -6,7 +6,7 @@ import {
     KINDS, classifyMqtt, fromReceptionReport, SpotStore, listRows, utcHhmm, formatDistance,
     bestDx, utcHhmmss, subsolarPoint, nightPolygon, countryFor, spotLatLon,
     STATES, spotState, greatCirclePath, longPathKm, EARTH_ROUND_KM,
-    newestSecs, dotScale,
+    newestSecs, dotScale, fromRbn, rbnHeardText,
 } from '../../js/spotmap/spot-data.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
@@ -372,4 +372,33 @@ test('dots are small on the whole world and full size zoomed in', () => {
     assert.equal(dotScale(1), 0.6);
     assert.ok(dotScale(3.5) > 0.6 && dotScale(3.5) < 1);
     assert.equal(dotScale(8), 1);
+});
+
+test('Reverse Beacon Network: a receiver that heard me goes on the map, and off again', () => {
+    const s = new SpotStore();
+    const i = { seq: 1, call: 'KM3T-2', grid: 'FN42ET', f: 14021000, md: 'CW', rp: 24, speed: 22, t: 1000 };
+    const spot = s.add('heardMe', fromRbn(i, 'AA9ZZZ', 'IO85', 'a.1'));
+    assert.deepEqual([spot.call, spot.grid, spot.band, spot.mode, spot.snr, spot.speed, spot.rbn],
+        ['KM3T-2', 'FN42ET', '20m', 'CW', 24, '22 WPM', true]);
+    assert.equal(s.add('heardMe', fromRbn(i, 'AA9ZZZ', 'IO85', 'a.1')), null);     // a repeat
+
+    // No grid in the network's list: the middle of its country, marked as such.
+    const far = s.add('heardMe', fromRbn({ ...i, seq: 2, call: 'G4ABC-1', grid: '', md: 'RTTY', speed: 45 }, 'AA9ZZZ', '', 'a.1'));
+    assert.equal(far.approx, 'England');
+    assert.equal(far.speed, '45 baud');
+
+    s.add('heardMe', { rc: 'AA9YYY', rl: 'FN42', f: 14074000, t: 1000, sq: 5 });
+    s.dropRbn();
+    assert.deepEqual(s.within(1001, 60).map(x => x.call), ['AA9YYY']);
+    assert.equal(s.bandCounts(1001, 60)[0].heardMe, 1);
+    // Switched on again: the same report, read in a new pass, comes back.
+    assert.ok(s.add('heardMe', fromRbn(i, 'AA9ZZZ', 'IO85', 'a.2')));
+});
+
+test('Reverse Beacon Network: the words in the top bar', () => {
+    assert.equal(rbnHeardText({ enabled: false, status: 'off' }, 0), '');
+    assert.equal(rbnHeardText({ enabled: true, status: 'connected' }, 0), 'RBN: connected \u00b7 no reports yet');
+    assert.equal(rbnHeardText({ enabled: true, status: 'connected' }, 1), 'RBN: connected \u00b7 1 receiver heard you');
+    assert.match(rbnHeardText({ enabled: true, status: 'disconnected', detail: 'No answer' }, 3), /not connected \(No answer\)/);
+    assert.equal(rbnHeardText({ enabled: true, status: 'off', detail: 'No callsign set' }, 0), 'RBN: No callsign set');
 });

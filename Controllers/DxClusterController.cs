@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Yaesu_Web_Control.Services;
+using Yaesu_Web_Control.Models;
 using RadioWebControl.Core.Services.Spots.Rbn;
 
 namespace Yaesu_Web_Control.Controllers
@@ -256,14 +257,56 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> SaveRbn([FromBody] RbnDto dto)
         {
             var s = await _settings.GetSettingsAsync();
-            s.Rbn = dto.Cleaned();
-            var call = (dto.Callsign ?? "").Trim().ToUpperInvariant();
+            var rbn = dto.Cleaned();
+            rbn.HeardMe = s.Rbn?.HeardMe ?? false;      // the Spot Map's own switch
+            await SaveRbn(s, rbn, dto.Callsign);
+            return await GetRbn();
+        }
+
+        private async Task SaveRbn(ApplicationSettings s, RbnSettings rbn, string? callsign)
+        {
+            s.Rbn = rbn;
+            var call = (callsign ?? "").Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(s.DxClusterLoginCallsign)
                 && call.Length is >= 3 and <= 15 && call.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '-'))
                 s.DxClusterLoginCallsign = call;
             await _settings.SaveSettingsAsync(s);
             if (_rbn is not null) await _rbn.Feed.RefreshAsync();
-            return await GetRbn();
+        }
+
+        /// <summary>Who heard a callsign, for the Spot Map: its switch, and the reports after number since.</summary>
+        [HttpGet("rbn/heard-me")]
+        public async Task<IActionResult> GetRbnHeardMe([FromQuery] string? call = null, [FromQuery] long since = 0)
+        {
+            var s = await _settings.GetSettingsAsync();
+            var feed = _rbn?.Feed;
+            feed?.HeardMe.Watch(call);
+            var (seq, reports) = feed?.HeardMe.Since(call, since) ?? (0, []);
+            return Ok(new
+            {
+                enabled = s.Rbn?.HeardMe ?? false,
+                status  = feed?.Status ?? "off",
+                detail  = feed?.Detail ?? "",
+                run     = feed?.HeardMe.Run ?? "",
+                seq,
+                items   = reports.Select(r => new
+                {
+                    r.Seq, call = r.Receiver, r.Grid, f = r.FrequencyHz, md = r.Mode, rp = r.Db, r.Speed,
+                    t = new DateTimeOffset(r.Utc).ToUnixTimeSeconds(),
+                }),
+            });
+        }
+
+        public class RbnHeardMeDto { public bool Enabled { get; set; } public string? Callsign { get; set; } }
+
+        [HttpPut("rbn/heard-me")]
+        public async Task<IActionResult> SaveRbnHeardMe([FromBody] RbnHeardMeDto dto)
+        {
+            var s = await _settings.GetSettingsAsync();
+            var rbn = (s.Rbn ?? new()).Cleaned();
+            rbn.HeardMe = dto.Enabled;
+            await SaveRbn(s, rbn, dto.Callsign);
+            return Ok(new { enabled = rbn.HeardMe });
         }
 
         /// <summary>
