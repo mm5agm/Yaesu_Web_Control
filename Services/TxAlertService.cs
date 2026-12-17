@@ -44,6 +44,9 @@ namespace Yaesu_Web_Control.Services
 
         public TxAlertSnapshot Snapshot => _monitor.Snapshot;
 
+        /// <summary>The SWR now, with the meter calibration, or null if the radio hasn't given one. For SwrStopService.</summary>
+        public double? CurrentSwr => _state.SWRMeter is int raw ? Interpolate(_swrTable, raw) : null;
+
         /// <summary>ALC and SWR peaks per transmission, for the FT8 Tiles status line.</summary>
         public TxPeakTracker Peaks { get; } = new();
 

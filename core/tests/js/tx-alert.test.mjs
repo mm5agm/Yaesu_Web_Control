@@ -67,3 +67,23 @@ test('the dismiss list keeps the newest, once each', () => {
     assert.equal(list.filter(k => k === 'k10').length, 1);
     assert.deepEqual(rememberDismissed('junk', 'a'), ['a']);
 });
+
+const STOP = { id: 4, swr: 4.2, limit: 3, at: '2026-12-17T10:00:01Z', stillTransmitting: false };
+
+test('a stop shows even with the alerts off, and replaces the SWR alert of the same over', () => {
+    const swr = { id: 1, active: false, peak: 4.2, limit: 2.5, at: '2026-12-17T10:00:00Z' };
+    const off = alertCards({ enabled: false, run: 'r', stop: STOP, swr: null, alc: null }, () => false, () => '10:00:01');
+    assert.deepEqual(off.map(c => c.kind), ['stop']);
+    assert.match(off[0].title, /STOPPED/);
+    assert.match(off[0].detail, /3\.0 : 1 at 10:00:01/);
+    assert.deepEqual(alertCards({ enabled: true, run: 'r', stop: STOP, swr, alc: null }).map(c => c.kind), ['stop']);
+    const later = { ...swr, id: 2, at: '2026-12-17T10:01:00Z' };
+    assert.deepEqual(alertCards({ enabled: true, run: 'r', stop: STOP, swr: later, alc: null }).map(c => c.kind), ['stop', 'swr']);
+    assert.deepEqual(alertCards({ enabled: true, run: 'r', stop: STOP, swr, alc: null }, k => k === 'r:stop:4'), []);
+});
+
+test('a stop that did not work says the radio is still transmitting', () => {
+    const [c] = alertCards({ enabled: true, run: 'r', stop: { ...STOP, stillTransmitting: true }, swr: null, alc: null });
+    assert.equal(c.active, true);
+    assert.match(c.title, /STILL TRANSMITTING/);
+});

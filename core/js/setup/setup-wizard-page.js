@@ -4,7 +4,7 @@
 // core, never in a wwwroot copy.
 //
 // One question at a time: radio, port, baud rate, a connection test, band
-// plan. The radio choices are saved when the test step is left (or the test
+// plan, and the SWR above which the app turns transmit off. The radio choices are saved when the test step is left (or the test
 // is run), the band plan when its step is left. Nothing here transmits: the
 // test is the app's own Test Connection, which only reads the radio's ID.
 //
@@ -15,7 +15,7 @@
 // which accepts only those. The Done page lists what was set up, with links.
 
 import { STEPS, STEP_TITLES, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf,
-    buildSteps, extraOf, cleanCallsign, cleanGrid } from './setup-wizard-data.js';
+    buildSteps, extraOf, cleanCallsign, cleanGrid, cleanSwrLimit, SWR_STOP } from './setup-wizard-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -95,7 +95,7 @@ function el(tag, attrs = {}, ...kids) {
 
 /**
  * Draws the setup wizard into root.
- * options.api          the app's wizard API: GET state, POST radio, POST band-plan
+ * options.api          the app's wizard API: GET state, POST radio, POST band-plan, POST swr-stop
  * options.portsApi     the app's port list ({ ports, details? })
  * options.testApi      the app's Test Connection (POST, answers { success, message })
  * options.appName      "Yaesu Web Control"
@@ -108,6 +108,7 @@ function el(tag, attrs = {}, ...kids) {
  * options.portHelp     text under the port list
  * options.catRole / options.standardRole   port roles from portsApi details
  * options.findRadio    optional async () => { radioModel?, serialPort?, baudRate?, message }
+ * options.swrNote      optional text, or (model) => text, under the SWR step
  * options.doneHref     where Finish goes
  * options.settingsHref the Settings page, for the Done page
  * options.extras       optional [{ id, label, note, install, intro, fields, how, links, isOn }]:
@@ -138,7 +139,7 @@ export function startSetupWizard(root, options = {}) {
     const extras = Array.isArray(o.extras) ? o.extras.filter(x => x && x.id) : [];
     document.head.append(el('style', { text: CSS }));
 
-    const choice = { radioModel: '', serialPort: '', baudRate: 0, bandPlan: '', callsign: '', grid: '' };
+    const choice = { radioModel: '', serialPort: '', baudRate: 0, bandPlan: '', swrStopEnabled: true, swrStopLimit: SWR_STOP.suggested, callsign: '', grid: '' };
     const ticked = new Set();    // extras ticked on the extras step
     let values = {};             // the extras' field values, from GET api/extras then as typed
     let lists = {};              // option lists for select fields, from GET api/extras
@@ -219,6 +220,9 @@ export function startSetupWizard(root, options = {}) {
         try {
             if (dir > 0 && step === 'test') await saveRadio();
             if (dir > 0 && step === 'band') await post(`${o.api}/band-plan`, { bandPlan: choice.bandPlan });
+            if (dir > 0 && step === 'swr') {
+                await post(`${o.api}/swr-stop`, { enabled: !!choice.swrStopEnabled, limit: cleanSwrLimit(choice.swrStopLimit) || SWR_STOP.suggested });
+            }
             if (dir > 0 && step === 'you') await saveYou();
             const x = extraOf(step, extras);
             if (dir > 0 && x && (x.fields || []).length) {
@@ -421,13 +425,34 @@ export function startSetupWizard(root, options = {}) {
             case 'band':
                 return [el('p', { text: 'Sets the band edges and the CW, SSB, data and FT8 frequencies in the band lists.' }),
                     choices('band', o.bandPlans, choice.bandPlan, v => set('bandPlan', v))];
+            case 'swr': {
+                const on = el('input', { type: 'checkbox', id: 'setupSwrStop', checked: choice.swrStopEnabled });
+                const limit = el('input', { type: 'number', id: 'setupSwrLimit', min: SWR_STOP.min, max: SWR_STOP.max, step: '0.1',
+                    value: String(choice.swrStopLimit), disabled: !choice.swrStopEnabled, style: 'max-width:8em' });
+                const sync = () => {
+                    limit.disabled = !choice.swrStopEnabled;
+                    clearError();
+                    const n = wrap.querySelector('#setupNext'); if (n) n.disabled = !canAdvance(step, choice);
+                };
+                on.addEventListener('change', () => { choice.swrStopEnabled = on.checked; sync(); });
+                limit.addEventListener('input', () => { choice.swrStopLimit = limit.value; sync(); });
+                return [
+                    el('p', { text: `A high SWR usually means a broken feeder, a disconnected antenna or the wrong band. ${o.appName} can turn transmit off when it sees one, whichever program is transmitting.` }),
+                    el('div', { class: 'field' }, el('label', { class: 'check', for: 'setupSwrStop' }, on, el('span', { text: 'Stop transmitting when the SWR is too high' }))),
+                    el('div', { class: 'field' }, el('label', { for: 'setupSwrLimit', text: 'Stop above this SWR (: 1)' }), limit,
+                        el('small', { class: 'help', style: 'display:block; margin:2px 0 0', text: `I suggest ${SWR_STOP.suggested.toFixed(1)}. You can choose ${SWR_STOP.min} to ${SWR_STOP.max.toFixed(1)}. Set it higher if your antenna is normally near that.` })),
+                    el('p', { class: 'help', text: 'It leaves the radio’s own antenna tuner alone, and any transmission with the power set to 10 W or less, so you can still tune up. It can’t release a microphone PTT or footswitch you are holding down, and it depends on the radio reporting its SWR, so keep the radio’s own protection as well.' }),
+                    o.swrNote ? el('p', { class: 'help needs', text: typeof o.swrNote === 'function' ? o.swrNote(choice.radioModel) || '' : o.swrNote }) : null,
+                ];
+            }
             case 'done':
                 return [
                     el('p', { text: `${o.appName} is set up.` }),
                     el('dl', {},
                         el('dt', { text: 'Radio' }), el('dd', { text: labelOf(o.models, choice.radioModel) }),
                         el('dt', { text: 'Port' }), el('dd', { text: `${choice.serialPort} at ${choice.baudRate}` }),
-                        el('dt', { text: 'Band plan' }), el('dd', { text: labelOf(o.bandPlans, choice.bandPlan) })),
+                        el('dt', { text: 'Band plan' }), el('dd', { text: labelOf(o.bandPlans, choice.bandPlan) }),
+                        el('dt', { text: 'High SWR' }), el('dd', { text: choice.swrStopEnabled ? `Stop transmitting above ${(cleanSwrLimit(choice.swrStopLimit) || SWR_STOP.suggested).toFixed(1)} : 1` : 'Don’t stop transmitting' })),
                     restartNeeded ? el('p', { class: 'hint', text: `You changed the radio model: close ${o.appName} from its tray icon and start it again so every page uses the new radio.` }) : null,
                     ...doneExtras(),
                     el('p', { class: 'help' }, 'Everything else is in ', el('a', { href: o.settingsHref, style: 'color:#8fc1ff', text: 'Settings' }), '.'),
@@ -464,6 +489,8 @@ export function startSetupWizard(root, options = {}) {
         choice.serialPort = saved.serialPort || '';
         choice.baudRate = Number(saved.baudRate) || suggestedBaud(choice.radioModel, { baudFor: o.baudFor, fallback: o.baudFallback });
         choice.bandPlan = saved.bandPlan || (o.bandPlans[0]?.value ?? '');
+        if (typeof saved.swrStopEnabled === 'boolean') choice.swrStopEnabled = saved.swrStopEnabled;
+        choice.swrStopLimit = cleanSwrLimit(saved.swrStopLimit) || SWR_STOP.suggested;
         if (extras.length) {
             try {
                 const st = await json(`${o.api}/extras`);

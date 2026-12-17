@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using RadioWebControl.Core.Services.TxSafety;
 using Yaesu_Web_Control.Services;
 using Yaesu_Web_Control.Services.Audio;
 
@@ -9,9 +10,9 @@ namespace Yaesu_Web_Control.Controllers
     /// Backs the first-run setup wizard (/setup, core/js/setup).
     ///
     /// Like FeatureSetupController it is not a general settings-write
-    /// endpoint: it writes the radio model, serial port, baud rate and band
-    /// plan, nothing else, and only values the Settings page offers
-    /// (SetupWizardOptions). The connection test is the existing Test
+    /// endpoint: it writes the radio model, serial port, baud rate, band
+    /// plan and high SWR stop, nothing else, and only values the Settings page
+    /// offers (SetupWizardOptions, SwrStopLimits). The connection test is the existing Test
     /// Connection (POST api/cat/reinitialize), which only reads the radio's ID.
     ///
     /// The wizard's extra pages (About you, and one page per feature ticked)
@@ -38,6 +39,7 @@ namespace Yaesu_Web_Control.Controllers
 
         public sealed record RadioRequest(string? RadioModel, string? SerialPort, int BaudRate);
         public sealed record BandPlanRequest(string? BandPlan);
+        public sealed record SwrStopRequest(bool Enabled, double Limit);
 
         [HttpGet("state")]
         public async Task<IActionResult> State()
@@ -50,6 +52,8 @@ namespace Yaesu_Web_Control.Controllers
                 serialPort = s.SerialPort == "Not Set" ? "" : s.SerialPort ?? "",
                 baudRate = s.BaudRate,
                 bandPlan = SetupWizardOptions.IsBandPlan(s.BandPlan) ? s.BandPlan : "",
+                swrStopEnabled = s.SwrStopEnabled,
+                swrStopLimit = SwrStopLimits.Clamp(s.SwrStopLimit),
             });
         }
 
@@ -114,6 +118,20 @@ namespace Yaesu_Web_Control.Controllers
             current.BandPlan = request.BandPlan!;
             await _settings.SaveSettingsAsync(current);
             _logger.LogInformation("Setup wizard saved BandPlan={BandPlan}", current.BandPlan);
+            return Ok(new { saved = true });
+        }
+
+        /// <summary>The SWR above which YWC turns transmit off (SwrStopService).</summary>
+        [HttpPost("swr-stop")]
+        public async Task<IActionResult> SwrStop([FromBody] SwrStopRequest request)
+        {
+            if (!(request.Limit >= SwrStopLimits.MinLimit && request.Limit <= SwrStopLimits.MaxLimit))
+                return BadRequest(new { error = $"Enter an SWR from {SwrStopLimits.MinLimit:0.0} to {SwrStopLimits.MaxLimit:0.0}." });
+            var current = await _settings.GetSettingsAsync();
+            current.SwrStopEnabled = request.Enabled;
+            current.SwrStopLimit = SwrStopLimits.Clamp(request.Limit);
+            await _settings.SaveSettingsAsync(current);
+            _logger.LogInformation("Setup wizard saved SwrStop={On} at {Limit}", current.SwrStopEnabled, current.SwrStopLimit);
             return Ok(new { saved = true });
         }
 

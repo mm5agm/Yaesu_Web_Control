@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STEPS, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf,
-    BASE_STEPS, buildSteps, extraOf, cleanCallsign, cleanGrid } from '../../js/setup/setup-wizard-data.js';
+    BASE_STEPS, buildSteps, extraOf, cleanCallsign, cleanGrid, cleanSwrLimit } from '../../js/setup/setup-wizard-data.js';
 
 test('the steps run radio, port, baud, test, band plan, done', () => {
-    assert.deepEqual(STEPS, ['radio', 'port', 'baud', 'test', 'band', 'done']);
+    assert.deepEqual(STEPS, ['radio', 'port', 'baud', 'test', 'band', 'swr', 'done']);
     assert.equal(nextStep('radio'), 'port');
     assert.equal(nextStep('test'), 'band');
     assert.equal(nextStep('port', -1), 'radio');
@@ -23,6 +23,17 @@ test('Next needs a choice on the steps that ask for one', () => {
     assert.equal(canAdvance('baud', { baudRate: '38400' }), true);
     assert.equal(canAdvance('band', { bandPlan: 'Region1' }), true);
     assert.equal(canAdvance('test', {}), true);
+});
+
+test('the SWR limit is 1.5 to 5, to one decimal, and only needed when the stop is on', () => {
+    assert.equal(cleanSwrLimit('3'), 3);
+    assert.equal(cleanSwrLimit('2,56'), 2.6);
+    assert.equal(cleanSwrLimit('1.4'), 0);
+    assert.equal(cleanSwrLimit('6'), 0);
+    assert.equal(cleanSwrLimit(''), 0);
+    assert.equal(canAdvance('swr', { swrStopEnabled: true, swrStopLimit: '' }), false);
+    assert.equal(canAdvance('swr', { swrStopEnabled: true, swrStopLimit: 3 }), true);
+    assert.equal(canAdvance('swr', { swrStopEnabled: false, swrStopLimit: '' }), true);
 });
 
 const roles = { catRole: 'yaesu-cat', standardRole: 'yaesu-standard' };
@@ -82,10 +93,11 @@ test('with no extras offered the wizard is the plain steps', () => {
 
 test('with extras: About you and the tick boxes after the band plan, then a page per ticked feature in the app\'s order', () => {
     assert.deepEqual(buildSteps(EXTRAS, []), [...BASE_STEPS, 'done']);
-    assert.deepEqual(BASE_STEPS.slice(-3), ['band', 'you', 'extras']);
+    assert.deepEqual(BASE_STEPS.slice(-4), ['band', 'swr', 'you', 'extras']);
     const steps = buildSteps(EXTRAS, ['audio', 'ft8', 'nonsense']);
     assert.deepEqual(steps.slice(-4), ['extras', 'x:ft8', 'x:audio', 'done']);
-    assert.equal(nextStep('band', 1, steps), 'you');
+    assert.equal(nextStep('band', 1, steps), 'swr');
+    assert.equal(nextStep('swr', 1, steps), 'you');
     assert.equal(nextStep('extras', 1, steps), 'x:ft8');
     assert.equal(nextStep('x:audio', 1, steps), 'done');
     assert.equal(nextStep('x:ft8', -1, steps), 'extras');

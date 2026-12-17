@@ -46,9 +46,21 @@ export function fmtClock(iso) {
 // What to show for a snapshot from /api/txalert: one card per alert the
 // operator hasn't dismissed, SWR first.
 export function alertCards(snap, isDismissed = () => false, clock = fmtClock) {
-    if (!snap || !snap.enabled) return [];
+    if (!snap) return [];
     const cards = [];
-    const swr = snap.swr;
+    // The app turned transmit off (core TxSafety/SwrStop). Shown even with the
+    // alerts switched off: the operator has to know why the radio stopped.
+    const stop = snap.stop;
+    if (stop && !isDismissed(dismissKey(snap.run, 'stop', stop.id))) {
+        cards.push({ key: dismissKey(snap.run, 'stop', stop.id), kind: 'stop', active: !!stop.stillTransmitting,
+            title: stop.stillTransmitting ? 'HIGH SWR: STILL TRANSMITTING' : 'TRANSMIT STOPPED: HIGH SWR', value: fmtSwr(stop.swr),
+            detail: stop.stillTransmitting
+                ? 'Transmit off was sent but the radio is still transmitting. Release the PTT or footswitch, or turn the power off.'
+                : `Over your stop limit of ${fmtSwr(stop.limit)} at ${clock(stop.at)}. Check the antenna, tuner and feeder before you transmit again. The limit is in Settings, Transmit alerts.` });
+    }
+    if (!snap.enabled) return cards;
+    // One box for one over: the stop says all the SWR alert would.
+    const swr = stop && snap.swr && !(Date.parse(snap.swr.at) > Date.parse(stop.at) + 2000) ? null : snap.swr;
     if (swr && !isDismissed(dismissKey(snap.run, 'swr', swr.id))) {
         cards.push(swr.active
             ? { key: dismissKey(snap.run, 'swr', swr.id), kind: 'swr', active: true,

@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-17 - v2.5.8-pre9 (pre-release)
+
+*YWC turns transmit off when the SWR is too high. This is on when you update, at 3.0 : 1. Everything in v2.5.8-pre8 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**High SWR stop**
+
+- When the SWR goes over your limit, YWC turns transmit off, whichever program keyed the radio: WSJT-X, N1MM, a logger or YWC. It doesn't need a YWC page open. It also tells WSJT-X to halt. Until now YWC only showed a warning.
+- A red box gives the SWR, your limit and the time.
+- The limit is 3.0 : 1 unless you change it, from 1.5 to 5.0. The setup wizard asks for it, and it is in **Settings**, **Transmit alerts and high SWR stop**, where you can also turn it off. If your antenna is normally near 3 : 1 on a band you use, set it higher.
+- It leaves the radio's antenna tuner alone when you start a tune from YWC, and any transmission with the power set to 10 W or less, so you can still tune up.
+- It can't release a microphone PTT or footswitch you are holding down; the box tells you to let go. It does nothing on the FT-847, FT-817, FT-818, FT-857 and FT-897, which don't report their SWR. Keep the radio's own protection as well.
+- Tested with the simulated radio only, not yet with a real radio and a real mismatch. The manual has the details: [High SWR stop](https://mm5agm.co.uk/Yaesu_Web_Control/reference/settings.html#high-swr-stop).
+
 ## 2026-12-16 - v2.5.8-pre8 (pre-release)
 
 *YWC lets go of the rotator's COM port when you close the Rotator page. Everything in v2.5.8-pre7 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

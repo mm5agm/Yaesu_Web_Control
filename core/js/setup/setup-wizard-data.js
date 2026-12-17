@@ -4,7 +4,7 @@
 // core, never in a wwwroot copy.
 
 /** The wizard's steps, in order, before any extra features are ticked. */
-export const STEPS = ['radio', 'port', 'baud', 'test', 'band', 'done'];
+export const STEPS = ['radio', 'port', 'baud', 'test', 'band', 'swr', 'done'];
 
 /** Heading for each step. An extra feature's page uses the feature's label. */
 export const STEP_TITLES = {
@@ -13,13 +13,14 @@ export const STEP_TITLES = {
     baud: 'Which baud rate?',
     test: 'Test the connection',
     band: 'Which band plan?',
+    swr: 'Stop on high SWR?',
     you: 'About you',
     extras: 'What else do you want to use?',
     done: 'All set',
 };
 
 /** The steps every wizard with extra features has before the features' own pages. */
-export const BASE_STEPS = ['radio', 'port', 'baud', 'test', 'band', 'you', 'extras'];
+export const BASE_STEPS = ['radio', 'port', 'baud', 'test', 'band', 'swr', 'you', 'extras'];
 
 /**
  * The steps for a wizard that offers extras (options.extras), with the
@@ -66,6 +67,15 @@ export function nextStep(step, dir = 1, steps = STEPS) {
     return steps[Math.min(steps.length - 1, Math.max(0, i + dir))];
 }
 
+/** The SWR limit to suggest, and the range both apps accept (core SwrStopLimits). */
+export const SWR_STOP = { suggested: 3, min: 1.5, max: 5 };
+
+/** A typed SWR limit as a number to one decimal, or 0 if it isn't in the range. */
+export function cleanSwrLimit(text) {
+    const n = Number(String(text ?? '').trim().replace(',', '.'));
+    return n >= SWR_STOP.min && n <= SWR_STOP.max ? Math.round(n * 10) / 10 : 0;
+}
+
 /** Whether Next can be pressed on this step with these choices. */
 export function canAdvance(step, choice = {}) {
     switch (step) {
@@ -73,6 +83,7 @@ export function canAdvance(step, choice = {}) {
         case 'port': return !!choice.serialPort;
         case 'baud': return Number(choice.baudRate) > 0;
         case 'band': return !!choice.bandPlan;
+        case 'swr': return !choice.swrStopEnabled || cleanSwrLimit(choice.swrStopLimit) > 0;
         case 'you': return (!String(choice.callsign ?? '').trim() || !!cleanCallsign(choice.callsign))
             && (!String(choice.grid ?? '').trim() || !!cleanGrid(choice.grid));
         default: return true;
