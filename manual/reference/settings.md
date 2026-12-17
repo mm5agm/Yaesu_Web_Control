@@ -154,6 +154,15 @@ It leaves two cases alone, because both start with a bad match:
 - **The radio's antenna tuner**, when the tune is started from YWC or a program connected through it, until the tune ends (20 seconds at most). A tune started on the radio's own **TUNE** button may be stopped if the match is poor for long enough.
 - **Power set to 10 W or less**, so you can tune up by hand.
 
+### Why 10 W or less is left alone
+
+With a manual tuner you transmit at low power into a bad match, and adjust the tuner until the SWR comes down. If the stop worked at that power, it would cut you off before you got there. At 10 W the power coming back is also small for a radio built to give 100 W.
+
+- It goes by the power the radio is **set** to, not the power on the meter. A radio that is protecting itself from a high SWR cuts its output, so a 100 W radio might show only 8 W. The stop still works then.
+- **If you always run 10 W or less, the stop never acts.** The [high SWR alert](#transmit-alerts-high-swr-high-alc) still tells you, if it's switched on.
+- **If you drive an amplifier with 10 W or less, the stop doesn't act either**, however much the amplifier puts out. The radio only sees the SWR at the amplifier's input, so rely on the amplifier's own protection.
+- 10 W is a figure I chose. It doesn't come from the radio's manual, and you can't change it.
+
 **What it can't do:**
 
 - It can't release a microphone PTT, a footswitch or a keying line you are holding on. If the radio is still transmitting a second later, the box says so and YWC keeps sending transmit off, but you have to let go.
