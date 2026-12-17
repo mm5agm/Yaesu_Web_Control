@@ -131,6 +131,7 @@
         const conn = window.rwcHubConnection('/radioHub');
         conn.on('RadioStateUpdate', update => {
             if (update.property === 'DxSpot') panel.addSpot(update.value);
+            else if (update.property === 'DxSpotsChanged') loadSpots();
             else if (update.property === 'FrequencyA') panel.setVfoFrequency(update.value);
         });
         conn.onreconnected(loadSpots);

@@ -430,6 +430,79 @@ test('DxSpots pop-out shows a spot pushed over the hub', async () => {
     } finally { await page.close(); }
 });
 
+// Reverse Beacon Network strip (core/js/dx/rbn-bar.js). The state is faked and
+// the save is stubbed, so the app never connects to the network here.
+const RBN_STATE = { enabled: true, continent: '', continentOfSkimmer: false, wwaOnly: false, nearMiles: 0, grid: '',
+    callsign: 'AA9ZZZ', suggestedGrid: 'AB12', status: 'connected', detail: '', nearSkimmers: 0, knownSkimmers: 0 };
+const rbnOpen = (path, state = {}) => open(path, { settleMs: 1500, before: `
+    try { localStorage.setItem('dxOnlyWatched', '0'); localStorage.removeItem('rbnOnSpectrum'); } catch {}
+    __rwcTest.getOverrides['/api/dxcluster/spots'] = [];
+    __rwcTest.getOverrides['/api/dxcluster/rbn'] = ${JSON.stringify({ ...RBN_STATE, ...state })};` });
+
+test('DxSpots pop-out: the RBN filters show only with RBN spots on', async () => {
+    for (const enabled of [false, true]) {
+        const page = await rbnOpen('/DxSpots', { enabled });
+        try {
+            await page.waitFor(`document.getElementById('rbnEnabledChk')?.checked === ${enabled}`, { what: 'the RBN switch' });
+            const shown = await page.eval(`document.getElementById('rbnFilters').getClientRects().length > 0`);
+            expect(shown === enabled, `switch ${enabled}, filters shown ${shown}`);
+        } finally { await page.close(); }
+    }
+});
+
+test('DxSpots pop-out: Near me saves the distance and the grid square WSJT-X gave', async () => {
+    const page = await rbnOpen('/DxSpots');
+    try {
+        await page.waitFor(`document.getElementById('rbnEnabledChk')?.checked`, { what: 'the RBN switch' });
+        await page.clearWrites();
+        await page.click('#rbnNearChk');
+        await page.waitFor(`__rwcTest.writes.length > 0`, { what: 'the save' });
+        const w = (await page.writes()).filter(x => x.path === '/api/dxcluster/rbn');
+        expect(w.length === 1 && w[0].method === 'PUT' && w[0].body.enabled && w[0].body.nearMiles === 100 && w[0].body.grid === 'AB12',
+            `saved ${JSON.stringify(w)}`);
+    } finally { await page.close(); }
+});
+
+test('DxSpots pop-out marks an RBN spot and keeps it apart from a cluster one', async () => {
+    const page = await rbnOpen('/DxSpots');
+    try {
+        await page.state('FrequencyA', 14_200_000);
+        await page.state('DxSpot', SPOT);
+        await page.state('DxSpot', { ...SPOT, isRbn: true, spotter: 'AA9YYY-#' });
+        await page.waitFor(`document.querySelectorAll('#dxSpotsTbody tr[data-hz="${SPOT_HZ}"]').length === 2`, { timeoutMs: 3000, what: 'both spots' });
+        const tags = await page.eval(`[...document.querySelectorAll('#dxSpotsTbody tr[data-hz="${SPOT_HZ}"]')].filter(r => /RBN/.test(r.textContent)).length`);
+        expect(tags === 1, `${tags} rows say RBN`);
+    } finally { await page.close(); }
+});
+
+// Classic draws its labels on a canvas, the pop-out as elements: read both.
+for (const path of ['/', '/RadioSpectrum'])
+    test(`${path}: RBN spots are drawn on the spectrum, and go when switched off`, async () => {
+        const spot = (call, hz, extra) => ({ ...SPOT, callsign: call, frequencyHz: hz, ...extra });
+        const page = await open(path, { settleMs: path === '/' ? 2500 : 1500, before: `
+            try { localStorage.setItem('dxOnlyWatched', '0'); localStorage.removeItem('rbnOnSpectrum'); } catch {}
+            __rwcTest.getOverrides['/api/dxcluster/spots'] = ${JSON.stringify([spot('T3ST1', 14_070_000), spot('T3ST2', 14_080_000, { isRbn: true })])};
+            window.__text = new Set();
+            const ft = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__text.add(String(t)); return ft.call(this, t, ...a); };` });
+        try {
+            await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the spectrum hub handler' });
+            await page.state('FrequencyA', 14_074_000);
+            const seen = async () => {
+                await page.eval(`window.__text.clear()`);
+                await page.state('SdrStatus', { sdrId: 'A', status: 'streaming' });
+                await page.state('SpectrumUpdate', { sdrId: 'A', bins: Array.from({ length: 475 }, () => -110), centreHz: 14_074_000, spanHz: 50_000, rfOrdered: true });
+                await sleep(400);
+                return page.eval(`['T3ST1', 'T3ST2'].filter(c => window.__text.has(c) || [...document.querySelectorAll('.rp-spectrum *')].some(e => e.textContent.trim().startsWith(c))).join()`);
+            };
+            const on = await seen();
+            expect(on === 'T3ST1,T3ST2', `with RBN on the spectrum it drew "${on}"`);
+            await page.eval(`import('/js/dx/rbn-spots.js').then(m => m.setRbnOnSpectrum(false))`);
+            const off = await seen();
+            expect(off === 'T3ST1', `switched off, it drew "${off}"`);
+        } finally { await page.close(); }
+    });
+
 const dialogPos = page => page.eval(`(() => { const r = document.getElementById('dxSpotsDialog').getBoundingClientRect(); return { x: r.left, y: r.top }; })()`);
 const allBands = page => page.eval(`document.getElementById('dxSpotsAllBandsChk').checked`);
 

@@ -42,6 +42,33 @@ Click the **DX Spots** button on the toolbar to open a list of DX cluster spots 
 
 **Empty state** — if you see "No spots on this band", either no spots are in the buffer yet (cluster just connected, give it a few seconds), or the DX cluster feature isn't configured at all (see [DX Cluster](#dx-cluster)). In that second case the empty panel also offers a **Set up the DX cluster** button: it opens a small box with the host, port and callsign fields on it, saves them, and connects within about fifteen seconds — so you don't have to leave the Home page and go hunting for [DX Cluster](#dx-cluster) to get your first spots.
 
+## Reverse Beacon Network spots
+
+The [Reverse Beacon Network](https://www.reversebeacon.net/) (RBN) is a few hundred automatic receivers round the world, run by volunteers, that report every station they hear calling CQ. YWC can show the CW and RTTY ones in the DX Spots list and on the spectrum. FT8 is not included.
+
+It is off until you want it. In the **DX Spots** list, switch on **RBN spots**. YWC connects straight to the network, so you don't need a DX cluster set up. It logs in with your callsign, the same one the [DX cluster](#dx-cluster) uses; if you have not set one, type it in the box that appears.
+
+![DX Spots list with RBN spots on: the filters are in the strip under the title, and each RBN spot is marked RBN](../pictures/DX-Spots-RBN.png)
+
+There can be hundreds of RBN spots a minute, so use the filters to keep the ones you want:
+
+| Filter | What it does |
+|---|---|
+| On the spectrum | Draws RBN spots on the spectrum as well as listing them. Switch it off to keep the spectrum clear. Remembered in each browser |
+| Continent | Only one continent. Choose **where the station is**, or **where it was heard** to see what is being received there |
+| WWA only | Only stations taking part in the [World Wide Award](https://hamaward.cloud/wwa): callsigns ending in WWA, and the ones in the award's own list of stations |
+| Near me | Only stations heard by a receiver close to you, so you have a good chance of hearing them too. Set the distance in miles, and your grid square. If WSJT-X is running, YWC fills in the grid square from there. The strip says how many receivers are within the distance: if there are none, try a larger one |
+
+A spot has to pass every filter you have set. The filters, and the RBN switch, are the same in every browser connected to YWC.
+
+A station heard by many receivers is one line in the list, not one for each, and it is brought up to date about once a minute while it is still being heard. The **Spotter** column shows the receiver, marked **RBN**. RBN spots age off with the other spots, and your [watched callsigns](#dx-watch-panel) are picked out and alerted on as usual.
+
+Where the DX cluster has spotted the same station on the same frequency, the spectrum shows it once.
+
+If your DX cluster already sends you RBN spots because of `set/skimmer` in its [post-login commands](#dx-cluster), take that line out. These filters don't touch spots that come through the cluster. RBN spots are not passed on to N1MM Logger+.
+
+**What goes over the internet:** your callsign, to log in to `telnet.reversebeacon.net`. With **Near me** on, YWC also reads the network's public list of receivers, and with **WWA only** on, the award's list of stations. Your grid square stays on your PC.
+
 ## DX Watch Panel
 
 Click the **DX Watch** button on the toolbar to open the watched-callsign panel. This is where you tell the app which callsigns or callsign prefixes you want to be alerted on when they show up in the DX cluster feed.
@@ -85,7 +112,7 @@ Connect to a DX cluster server to overlay live DX spots on the SDR spectrum disp
 
 There is **no default cluster server** — pick one you have access to. The connection is only made when you tick the **Enable** switch below.
 
-This is one of only two parts of YWC that need an **internet connection** (the other is the update check). On a shack PC with no internet, leave the **Enable** switch off — if you switch it on anyway, nothing breaks: the status badge sits at *Disconnected* and YWC keeps retrying quietly in the background. Nothing else in the app is affected.
+This needs an **internet connection**, as do [RBN spots](#reverse-beacon-network-spots) and the update check. On a shack PC with no internet, leave the **Enable** switch off — if you switch it on anyway, nothing breaks: the status badge sits at *Disconnected* and YWC keeps retrying quietly in the background. Nothing else in the app is affected.
 
 | Setting | Description |
 |---------|-------------|
@@ -112,7 +139,7 @@ Common things to put in this textarea:
 ```
 set/qra YOUR-GRID         # your Maidenhead grid square, e.g. AB12CD — improves your spot list
 set/name YOUR-NAME        # your name as it appears to other users
-set/skimmer               # enable RBN/Skimmer spots on clusters that have an RBN feed (e.g. G6NHU-2)
+set/skimmer               # RBN spots through the cluster, unfiltered; the RBN switch in the DX Spots list is better
 set/filter ...            # whatever spot filters you prefer
 ```
 

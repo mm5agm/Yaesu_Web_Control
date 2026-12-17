@@ -477,6 +477,9 @@
         // Lines starting with # are ignored. Empty = feature off.
         public string? DxClusterWatchedCallsigns { get; set; } = "";
 
+        /// <summary>Reverse Beacon Network spots: on/off and filters, set in the DX Spots list.</summary>
+        public RadioWebControl.Core.Services.Spots.Rbn.RbnSettings? Rbn { get; set; } = new();
+
         // Optional roofing filters installed in the radio (FTdx101MP/D only).
         // "6"=12kHz and "7"=3kHz are always fitted. "8"=1.2kHz, "9"=600Hz, "A"=300Hz are optional.
         // FTdx10 has fixed roofing filters and ignores this setting.

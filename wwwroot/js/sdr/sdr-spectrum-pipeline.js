@@ -212,6 +212,11 @@ export class SdrSpectrumPipeline {
         this._pipeline.register('DxSpot', (value) => handler(value));
     }
 
+    /** The whole list of DX spots changed (RBN filters): read /api/dxcluster/spots again. */
+    onDxSpotsChanged(handler) {
+        this._pipeline.register('DxSpotsChanged', () => handler());
+    }
+
     /**
      * Register a handler for DX cluster connection-status changes.
      * Value is { status, detail }.

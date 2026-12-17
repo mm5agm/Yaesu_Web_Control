@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Yaesu_Web_Control.Services;
+using RadioWebControl.Core.Services.Spots.Rbn;
 
 namespace Yaesu_Web_Control.Controllers
 {
@@ -12,15 +13,21 @@ namespace Yaesu_Web_Control.Controllers
         private readonly DxClusterService _dxCluster;
         private readonly ISettingsService _settings;
         private readonly DxClusterCredentialsStore? _credentials;
+        private readonly RbnSpotService? _rbn;
+        private readonly WsjtxUdpService? _wsjtx;
 
         public DxClusterController(
             DxClusterService dxCluster,
             ISettingsService settings,
-            DxClusterCredentialsStore? credentials = null)
+            DxClusterCredentialsStore? credentials = null,
+            RbnSpotService? rbn = null,
+            WsjtxUdpService? wsjtx = null)
         {
             _dxCluster = dxCluster;
             _settings = settings;
             _credentials = credentials;
+            _rbn = rbn;
+            _wsjtx = wsjtx;
         }
 
         // ── Connection test ────────────────────────────────────────────────
@@ -216,7 +223,48 @@ namespace Yaesu_Web_Control.Controllers
         /// render existing spots without waiting for new ones to arrive.
         /// </summary>
         [HttpGet("spots")]
-        public IActionResult GetSpots() => Ok(_dxCluster.GetAllSpots());
+        public IActionResult GetSpots() => Ok(_dxCluster.GetAllSpots()
+            .Concat(_rbn?.Feed.Spots.All() ?? []).OrderByDescending(s => s.ReceivedUtc));
+
+        // ── Reverse Beacon Network ─────────────────────────────────────────
+        // Callsign is only used when none is set yet: it is the same one the
+        // DX cluster logs in with, changed on the Settings page.
+
+        public class RbnDto : RbnSettings { public string? Callsign { get; set; } }
+
+        [HttpGet("rbn")]
+        public async Task<IActionResult> GetRbn()
+        {
+            var s = await _settings.GetSettingsAsync();
+            var r = (s.Rbn ?? new()).Cleaned();
+            var feed = _rbn?.Feed;
+            return Ok(new
+            {
+                r.Enabled, r.Continent, r.ContinentOfSkimmer, r.WwaOnly, r.NearMiles, r.Grid,
+                callsign      = s.DxClusterLoginCallsign ?? "",
+                suggestedGrid = _wsjtx?.DeGrid ?? "",
+                status        = feed?.Status ?? "off",
+                detail        = feed?.Detail ?? "",
+                spotCount     = feed?.Spots.Count ?? 0,
+                nearSkimmers  = feed?.NearSkimmers ?? 0,
+                knownSkimmers = feed?.KnownSkimmers ?? 0,
+                knownWwa      = feed?.KnownWwa ?? 0,
+            });
+        }
+
+        [HttpPut("rbn")]
+        public async Task<IActionResult> SaveRbn([FromBody] RbnDto dto)
+        {
+            var s = await _settings.GetSettingsAsync();
+            s.Rbn = dto.Cleaned();
+            var call = (dto.Callsign ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(s.DxClusterLoginCallsign)
+                && call.Length is >= 3 and <= 15 && call.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '-'))
+                s.DxClusterLoginCallsign = call;
+            await _settings.SaveSettingsAsync(s);
+            if (_rbn is not null) await _rbn.Feed.RefreshAsync();
+            return await GetRbn();
+        }
 
         /// <summary>
         /// Returns the current cluster connection status — used by the
