@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text;
 using Yaesu_Web_Control.Services;
 
@@ -153,7 +154,7 @@ public sealed class Ftx1CatTests
         link.Open();
         var bytes = Encoding.ASCII.GetBytes("FR01;");
         radio.Write(bytes, 0, bytes.Length);
-        await Ask(link, "VS;FT;");
+        await Send(link, "VS;FT;");
         Assert.StartsWith("?;", await Ask(link, "VS1;"));
         Assert.Equal("VS0", radio.Peek("VS"));
         Assert.Empty(radio.Faults);
@@ -323,6 +324,8 @@ public sealed class Ftx1CatTests
 
     // ---- Against the simulated FTX-1 ----
 
+    // Sends commands that are answered. Waits for the answer (up to 2 s, as a slow
+    // CI machine can take longer than 250 ms), then until 150 ms pass with nothing new.
     private static async Task<string> Ask(Ftx1CatTransport link, string commands)
     {
         var replies = new ConcurrentQueue<string>();
@@ -330,9 +333,26 @@ public sealed class Ftx1CatTests
         link.DataReceived += OnData;
         var bytes = Encoding.ASCII.GetBytes(commands);
         link.Write(bytes, 0, bytes.Length);
-        await Task.Delay(250);
+        var waited = Stopwatch.StartNew();
+        while (replies.IsEmpty && waited.ElapsedMilliseconds < 2000)
+            await Task.Delay(10);
+        var count = -1;
+        while (count != replies.Count)
+        {
+            count = replies.Count;
+            await Task.Delay(150);
+        }
         link.DataReceived -= OnData;
         return string.Concat(replies);
+    }
+
+    // Sends commands whose answer, if any, the test doesn't need, and gives the
+    // transport time to pass them on.
+    private static async Task Send(Ftx1CatTransport link, string commands)
+    {
+        var bytes = Encoding.ASCII.GetBytes(commands);
+        link.Write(bytes, 0, bytes.Length);
+        await Task.Delay(250);
     }
 
     [Fact]
@@ -344,23 +364,23 @@ public sealed class Ftx1CatTests
 
         Assert.Equal("ID0840;", await Ask(link, "ID;"));
         Assert.Equal("PC050;", await Ask(link, "PC;"));
-        await Ask(link, "PC100;");
+        await Send(link, "PC100;");
         Assert.Equal("PC2100", radio.Peek("PC"));
-        await Ask(link, "NB01;");
+        await Send(link, "NB01;");
         Assert.Equal("NL0005", radio.Peek("NL0"));
         Assert.Contains("NB01;", await Ask(link, "NB0;"));
-        await Ask(link, "FT;VS;");
+        await Send(link, "FT;VS;");
         Assert.Equal("?;", await Ask(link, "ST1;"));
         Assert.Equal("FT0", radio.Peek("FT"));
-        await Ask(link, "VS1;");
+        await Send(link, "VS1;");
         Assert.Equal("FT1", radio.Peek("FT"));
         Assert.Equal("VS1", radio.Peek("VS"));
         Assert.Equal("ST0;", await Ask(link, "ST;"));
-        await Ask(link, "VS0;");
+        await Send(link, "VS0;");
         Assert.Equal("FT0", radio.Peek("FT"));
         Assert.Equal("VS0", radio.Peek("VS"));
         Assert.Equal("?;", await Ask(link, "EX030101;"));
-        await Ask(link, "VM;MW001014074000+000000200000;QI;AM;");
+        await Send(link, "VM;MW001014074000+000000200000;QI;AM;");
         Assert.Empty(radio.Faults);
     }
 
