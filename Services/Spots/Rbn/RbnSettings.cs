@@ -6,7 +6,14 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         public static readonly string[] Continents = ["EU", "NA", "SA", "AF", "AS", "OC"];
         public const int MaxNearMiles = 6000;
 
+        /// <summary>Spots in the DX Spots list and on the spectrum.</summary>
         public bool Enabled { get; set; }
+
+        /// <summary>Who hears the operator, on the Spot Map. The filters below play no part in it.</summary>
+        public bool HeardMe { get; set; }
+
+        /// <summary>Either use needs the connection.</summary>
+        internal bool Connects => Enabled || HeardMe;
 
         /// <summary>EU, NA, SA, AF, AS or OC; empty for all.</summary>
         public string? Continent { get; set; } = "";
@@ -31,6 +38,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
             return new RbnSettings
             {
                 Enabled = Enabled,
+                HeardMe = HeardMe,
                 Continent = Continents.Contains(cont) ? cont : "",
                 ContinentOfSkimmer = ContinentOfSkimmer,
                 WwaOnly = WwaOnly,

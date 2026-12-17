@@ -7,7 +7,8 @@
 // and the store of who heard whom. No DOM, no network, so it is tested in
 // tests/js/spot-data.test.mjs. spot-map-page.js draws what this holds.
 //
-// Two kinds of spot, both from PSK Reporter:
+// Two kinds of spot, from PSK Reporter (heardMe also from the Reverse Beacon
+// Network, iHeard also from the app's own WSJT-X decodes):
 //   heardMe - the operator transmitted and another station reported it;
 //   iHeard  - the operator's station reported hearing another.
 //
@@ -242,6 +243,30 @@ export function fromReceptionReport(r) {
     };
 }
 
+/**
+ * One Reverse Beacon Network report of the operator, as the app gives it, to
+ * the MQTT field names. A receiver with no grid goes at its country's centre.
+ * run tells one run of the app from the next (the numbers start again).
+ */
+export function fromRbn(i, call, grid, run) {
+    const country = gridToLatLon(i.grid) ? null : countryFor(String(i.call ?? '').split('-')[0]);
+    const speed = i.speed ? `${i.speed} ${/^RTTY/i.test(i.md) ? 'baud' : 'WPM'}` : '';
+    return {
+        sc: call, sl: grid || '', rc: i.call, rl: i.grid || '', f: i.f, md: i.md, rp: i.rp, t: i.t,
+        sq: `rbn${run}.${i.seq}`, rbn: true, speed,
+        ...(country ? { ll: [country.lat, country.lon], approx: country.name } : {}),
+    };
+}
+
+/** What the top bar says about the Reverse Beacon Network; n receivers have heard the operator. */
+export function rbnHeardText(s, n) {
+    if (!s?.enabled) return '';
+    if (s.status === 'connected') return `RBN: connected \u00b7 ${n ? `${n} receiver${n === 1 ? '' : 's'} heard you` : 'no reports yet'}`;
+    if (s.status === 'disconnected') return `RBN: not connected${s.detail ? ` (${s.detail})` : ''}, trying again shortly`;
+    if (s.detail) return `RBN: ${s.detail}`;
+    return 'RBN: connecting\u2026';
+}
+
 function toNumberOrNull(v) {
     if (v === undefined || v === null || v === '') return null;
     const n = Number(v);
@@ -302,6 +327,7 @@ export class SpotStore {
             snr: toNumberOrNull(raw.rp),
         };
         if (raw.st) { spot.st = String(raw.st); spot.to = String(raw.to ?? ''); }
+        if (raw.rbn) { spot.rbn = true; spot.speed = String(raw.speed ?? ''); }
         // From the app's own WSJT-X decodes, so its Call button can answer it.
         if (String(raw.sq ?? '').startsWith('ws')) spot.ws = true;
         if (approx !== null) { spot.grid = ''; spot.ll = [Number(raw.ll[0]), Number(raw.ll[1])]; spot.approx = approx; }
@@ -319,6 +345,15 @@ export class SpotStore {
         if (!beats(this.byKind[kind].get(other))) return newOnBand ? spot : null;
         this.byKind[kind].set(other, spot);
         return spot;
+    }
+
+    /** Takes off the Reverse Beacon Network's spots, when they are switched off. */
+    dropRbn() {
+        for (const kind of KINDS) {
+            for (const map of [this.byKind[kind], this.byBand[kind]]) {
+                for (const [key, s] of map) if (s.rbn) map.delete(key);
+            }
+        }
     }
 
     /** A station's grid from any spot held for it, or ''. */
