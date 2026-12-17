@@ -28,6 +28,13 @@ public sealed record RotatorStatus(
 /// <see cref="Turn"/> is called (the operator pressed Turn) and stops it on
 /// <see cref="Stop"/>. When there is no port set it holds nothing open.
 ///
+/// It holds the port only while something uses it: a page watching the
+/// heading, a Turn, a Stop or a new setup. <see cref="IdleMs"/> after the
+/// last of those (<see cref="ReleaseMs"/> after a watching page says it has
+/// closed) it lets the port go, so another rotator program can have it, and
+/// takes it back at the next use (Bruce VK2RT, 2026-12-16). Letting go sends
+/// nothing to the controller.
+///
 /// A loop thread does the talking, so a slow or silent controller never
 /// holds up a web request. Tests call <see cref="PollOnce"/> instead.
 /// </summary>
@@ -36,6 +43,13 @@ public sealed class RotatorService : IDisposable
     public const int PollMs = 1000;
     public const int ReplyTimeoutMs = 600;
     public const int ReopenMs = 5000;
+    /// <summary>
+    /// How long the port is kept after the last use. Longer than a minute,
+    /// because browsers slow a hidden page's timers to one a minute.
+    /// </summary>
+    public const int IdleMs = 75000;
+    /// <summary>How long the port is kept once a watching page has closed, unless another page asks.</summary>
+    public const int ReleaseMs = 5000;
     /// <summary>The heading is "there" when this close to the target.</summary>
     public const int ArrivedDegrees = 3;
 
@@ -57,6 +71,7 @@ public sealed class RotatorService : IDisposable
     private int? _heading;
     private string? _error;
     private int _silentPolls;
+    private DateTime _useUntil = DateTime.MinValue;
 
     /// <param name="log">
     /// Where a change of state goes in the app's log: an error, or the
@@ -73,6 +88,8 @@ public sealed class RotatorService : IDisposable
 
     // What was last written to the log: an error, "ok" (answering) or null (nothing yet).
     private string? _logged;
+    // The port just let go because nothing was using it, for the log.
+    private string? _letGo;
 
     public RotatorSettings Settings => _store.Load();
 
@@ -85,6 +102,42 @@ public sealed class RotatorService : IDisposable
             _thread = new Thread(Loop) { IsBackground = true, Name = "Rotator" };
             _thread.Start();
         }
+    }
+
+    /// <summary>
+    /// The status for a page that is showing the heading: it also keeps the
+    /// port in use. <see cref="Status"/> alone never takes the port.
+    /// </summary>
+    public RotatorStatus Watch()
+    {
+        InUse();
+        return Status;
+    }
+
+    /// <summary>
+    /// A watching page has closed: let the port go in a few seconds, unless
+    /// another page asks for the heading first.
+    /// </summary>
+    public void Release()
+    {
+        lock (_lock)
+        {
+            var soon = _now().AddMilliseconds(ReleaseMs);
+            if (soon < _useUntil) _useUntil = soon;
+        }
+    }
+
+    private void InUse()
+    {
+        bool wasIdle;
+        lock (_lock)
+        {
+            var now = _now();
+            wasIdle = now >= _useUntil;
+            _useUntil = now.AddMilliseconds(IdleMs);
+            if (wasIdle) _nextOpen = DateTime.MinValue;
+        }
+        if (wasIdle) _wake.Set();
     }
 
     public RotatorStatus Status
@@ -112,6 +165,7 @@ public sealed class RotatorService : IDisposable
             _error = null;
             _nextOpen = DateTime.MinValue;
         }
+        InUse();
         _wake.Set();
         return s;
     }
@@ -121,6 +175,7 @@ public sealed class RotatorService : IDisposable
     {
         if (!_store.Load().IsSetUp) return "Choose the rotator controller's COM port first.";
         var b = Gs232.Normalise(bearing);
+        InUse();
         lock (_lock)
         {
             _pending = Gs232.Turn(b);
@@ -134,6 +189,7 @@ public sealed class RotatorService : IDisposable
     public string? Stop()
     {
         if (!_store.Load().IsSetUp) return "No rotator controller is set up.";
+        InUse();
         lock (_lock)
         {
             _pending = Gs232.Stop;
@@ -157,6 +213,13 @@ public sealed class RotatorService : IDisposable
     {
         if (_log is null) return;
         string? line = null;
+        if (_letGo is { } port)
+        {
+            _letGo = null;
+            _logged = null;
+            line = $"Rotator: {port} let go, nothing is using the rotator";
+        }
+        else
         lock (_lock)
         {
             if (_error is { } e && e != _logged)
@@ -186,6 +249,19 @@ public sealed class RotatorService : IDisposable
             if (_port is not null && (!s.IsSetUp || _openPort != s.Port || _openBaud != s.Baud))
                 CloseLocked();
             if (!s.IsSetUp) { _pending = null; return; }
+            if (_now() >= _useUntil)
+            {
+                // Nothing is using the rotator. A Turn that never got out
+                // (the port was busy) is dropped, so it can't move the beam later.
+                if (_port is not null) _letGo = _openPort;
+                CloseLocked();
+                _pending = null;
+                _target = null;
+                _heading = null;
+                _error = null;
+                _silentPolls = 0;
+                return;
+            }
             if (_port is null)
             {
                 if (_now() < _nextOpen) return;

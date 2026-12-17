@@ -55,7 +55,7 @@ export function startRotatorSettings(root, { api = '/api/rotator' } = {}) {
         try {
             const [p, s] = await Promise.all([
                 fetch(`${api}/ports`, { cache: 'no-store' }).then(r => r.json()),
-                fetch(`${api}/status`, { cache: 'no-store' }).then(r => r.json()),
+                fetch(`${api}/status?peek=true`, { cache: 'no-store' }).then(r => r.json()),
             ]);
             port.replaceChildren(el('option', { value: '', text: 'None (rotator control off)' }));
             const names = new Set();

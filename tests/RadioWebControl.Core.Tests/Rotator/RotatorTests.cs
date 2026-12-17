@@ -61,17 +61,19 @@ public sealed class RotatorServiceTests : IDisposable
     private Exception? _openThrows;
     private readonly List<string> _log = new();
 
-    private RotatorService Make(string port = "COM9", int baud = 9600)
+    private RotatorService Make(string port = "COM9", int baud = 9600, bool watched = true)
     {
         var store = new RotatorSettingsStore(Path.Combine(_dir, "rotator.json"));
         if (port.Length > 0) store.Save(port, baud);
-        return new RotatorService(store, (p, b) =>
+        var r = new RotatorService(store, (p, b) =>
         {
             _opens++;
             if (_openThrows is not null) throw _openThrows;
             _fake.Port = p; _fake.Baud = b;
             return _fake;
         }, () => _now, _log.Add);
+        if (watched) r.Watch();
+        return r;
     }
 
     public void Dispose()
@@ -249,6 +251,103 @@ public sealed class RotatorServiceTests : IDisposable
         Assert.True(r.Status.TurnOnCall);
         Assert.Null(r.Status.Target);
         Assert.DoesNotContain(_fake.Written, w => w.StartsWith("M") || w.StartsWith("W"));
+    }
+
+    [Fact]
+    public void Asking_if_a_rotator_is_set_up_never_opens_the_port()
+    {
+        using var r = Make(watched: false);
+        Assert.Equal("COM9", r.Status.Port);
+        r.PollOnce();
+        Assert.Equal(0, _opens);
+    }
+
+    [Fact]
+    public void The_port_is_let_go_when_nothing_uses_it_and_taken_back_at_the_next_use()
+    {
+        using var r = Make();
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        _fake.Written.Clear();
+        _now = _now.AddMilliseconds(RotatorService.IdleMs + 1);
+        r.PollOnce();
+        r.PollOnce();
+        Assert.True(_fake.Disposed);
+        Assert.Empty(_fake.Written);
+        Assert.Equal(1, _opens);
+        Assert.False(r.Status.Connected);
+        Assert.Null(r.Status.Heading);
+        Assert.Single(_log, l => l.Contains("COM9 let go"));
+
+        r.Watch();
+        _fake.Replies.Enqueue("AZ=020");
+        r.PollOnce();
+        Assert.Equal(2, _opens);
+        Assert.Equal(20, r.Status.Heading);
+    }
+
+    [Fact]
+    public void A_page_watching_once_a_minute_keeps_the_port()
+    {
+        using var r = Make();
+        for (int i = 0; i < 5; i++)
+        {
+            _fake.Replies.Enqueue("AZ=010");
+            r.PollOnce();
+            _now = _now.AddSeconds(60);
+            r.Watch();
+        }
+        Assert.Equal(1, _opens);
+        Assert.False(_fake.Disposed);
+    }
+
+    [Fact]
+    public void A_closed_page_frees_the_port_in_seconds_unless_another_is_open()
+    {
+        using var r = Make();
+        r.PollOnce();
+        r.Release();
+        _now = _now.AddMilliseconds(1000);
+        r.Watch();   // another page's poll
+        _now = _now.AddMilliseconds(RotatorService.ReleaseMs + 1);
+        r.PollOnce();
+        Assert.False(_fake.Disposed);
+
+        r.Release();
+        _now = _now.AddMilliseconds(RotatorService.ReleaseMs + 1);
+        r.PollOnce();
+        Assert.True(_fake.Disposed);
+        r.Release();   // already free: nothing is taken back
+        r.PollOnce();
+        Assert.Equal(1, _opens);
+    }
+
+    [Fact]
+    public void Turn_takes_a_freed_port_back_and_is_sent()
+    {
+        using var r = Make(watched: false);
+        r.PollOnce();
+        Assert.Null(r.Turn(90));
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        Assert.Equal(new[] { "M090\r", "C\r" }, _fake.Written);
+    }
+
+    [Fact]
+    public void A_turn_that_never_got_out_is_dropped_when_idle()
+    {
+        using var r = Make(watched: false);
+        _openThrows = new UnauthorizedAccessException();
+        r.Turn(90);
+        r.PollOnce();
+        _now = _now.AddMilliseconds(RotatorService.IdleMs + 1);
+        r.PollOnce();
+        _openThrows = null;
+        r.Watch();
+        _fake.Replies.Enqueue("AZ=010");
+        r.PollOnce();
+        Assert.Equal(new[] { "C\r" }, _fake.Written);
+        Assert.Null(r.Status.Target);
     }
 
     private sealed class FakePort : IRotatorPort
