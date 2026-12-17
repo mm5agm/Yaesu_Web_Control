@@ -12,6 +12,32 @@ a different and much older format.
 
 ---
 
+## 2026-12-17 - v2.5.8-pre12 (pre-release)
+
+*HRD Logbook v6 gets the frequency again, and Reverse Beacon Network spots. Everything in v2.5.8-pre11 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**HRD Logbook v6: the frequency and band come through**
+
+- With HRD Logbook v6 connected to YWC, the Radio pane stayed blank and HRD Alert showed the band as "infm". Logbook v6 asks for the frequency in a way YWC didn't answer. YWC now answers the way HRD Rig Control does. Reported by Bruce VK2RT, who also checked what the real Rig Control sends.
+- Tested with unit tests only, not yet with HRD Logbook itself. If you use it, please say whether the Radio pane and the band are right now.
+
+**Reverse Beacon Network spots in DX Spots**
+
+- DX Spots can now list CW and RTTY spots from the Reverse Beacon Network (RBN), and show them on the spectrum. Off until you switch it on.
+- A strip under the DX Spots title has the switch and the filters: continent (where the station is, or where it was heard), World Wide Award stations only, and near me (heard by a receiver within a distance you set).
+- RBN spots can be kept off the spectrum while they are still listed. They are not passed to N1MM Logger+.
+- It connects straight to the network with your DX cluster callsign. You don't need a DX cluster.
+- The manual has the details: DX spots.
+
+**Spot Map: who hears me**
+
+- A new **RBN** button on the Spot Map shows the Reverse Beacon Network receivers that hear you calling CQ on CW or RTTY. Off by default, and separate from the DX Spots switch.
+- YWC keeps each receiver's latest report per band for 24 hours.
+
+The RBN parts were tested with unit tests, a stand-in RBN server and the simulated radio. A real login to the network and its live spots haven't been tried yet.
+
+---
+
 ## 2026-12-17 - v2.5.8-pre11 (pre-release)
 
 *VFO B's Filter Function Display shows its own receiver's signals. Everything in v2.5.8-pre10 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
