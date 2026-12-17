@@ -229,6 +229,58 @@ public sealed class HrdServerTests
         Assert.Equal(new[] { "get slider-pos Volume", "nonsense" }, seen);
     }
 
+    // Bruce VK2RT, 2026-12-17: HRD Logbook v6 sends tab-joined commands and
+    // then polls "get freqt" / "get freqx". The formats are from HRD Rig
+    // Control v6.10's own answers on his FTDX-101D.
+
+    [Fact]
+    public async Task Tab_joined_commands_get_tab_joined_answers()
+    {
+        var seen = new List<string>();
+        var h = new HrdCommandHandler(new FakeRadio()) { OnUnknown = seen.Add };
+        Assert.Equal("Mode\t\t", await Ask(h, "[511] get dropdowns\t[511] get buttons\t[511] get sliders"));
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public async Task Freqx_gives_both_VFOs_and_the_mode_in_HRD_names()
+    {
+        var h = new HrdCommandHandler(new FakeRadio { A = 7_057_190, B = 7_165_000, Mode = "CW-U" });
+        var parts = (await Ask(h, "[511] get freqx")).Split('$');
+        Assert.Equal(8, parts.Length);
+        Assert.Equal("7057190", parts[0]);
+        Assert.Equal("7165000", parts[1]);
+        Assert.Equal("0", parts[2]);
+        Assert.Equal("CW", parts[3]);
+        Assert.Contains("CW", parts[4].Split(','));
+        Assert.Contains("RTTY-LSB", parts[4].Split(','));
+        Assert.DoesNotContain("CW-U", parts[4].Split(','));
+        Assert.Equal("CW", parts[5]);
+        Assert.Equal(parts[4], parts[6]);
+        Assert.Equal("0", parts[7]);
+    }
+
+    [Fact]
+    public async Task Freqt_is_freqx_plus_XML_ordered()
+    {
+        var h = new HrdCommandHandler(new FakeRadio { Mode = "LSB" });
+        var x = await Ask(h, "get freqx");
+        Assert.StartsWith("14074000$7074000$0$LSB$", x);
+        Assert.Equal(x + "$XML-ordered", await Ask(h, "get freqt"));
+    }
+
+    [Theory]
+    [InlineData("CW-U", "CW")]
+    [InlineData("RTTY-L", "RTTY-LSB")]
+    [InlineData("RTTY-U", "RTTY-USB")]
+    [InlineData("DATA-U", "DATA-U")]
+    [InlineData("CW-L", "CW-L")]
+    public void HRD_mode_names_read_back_as_the_same_mode(string ywc, string hrd)
+    {
+        Assert.Equal(hrd, HrdCommandHandler.ToHrdModeName(ywc));
+        Assert.Equal(ywc, HrdCommandHandler.ToYaesuMode(hrd));
+    }
+
     [Fact]
     public void Port_is_kept_in_range()
     {
