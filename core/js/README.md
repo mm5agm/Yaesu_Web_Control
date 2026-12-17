@@ -126,6 +126,8 @@ two repositories.
   its pure helpers (tested in `tests/js/rotator-data.test.mjs`), and the compass
   buttons it gives a DX spots panel through `setBeam`. All talk only to the app's
   `/api/rotator`, whose server half is core `Services/Rotator` (GS-232: C, M, S).
+- `dx/spot-tuner.js` — click-to-tune for a window without `site.js`: the DX Spots
+  pop-out and the Spot Map's RBN stations.
 - `dx/dx-spots-panel.js` — `DxSpotsPanel`, the DX cluster spot list, for the
   main page's dialog and a pop-out window alike. It is fed `DxSpot` messages
   from the hub and tunes through `window.radioControl` / `window.setMode` on

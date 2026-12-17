@@ -12,8 +12,14 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         /// <summary>Who hears the operator, on the Spot Map. The filters below play no part in it.</summary>
         public bool HeardMe { get; set; }
 
-        /// <summary>Either use needs the connection.</summary>
-        internal bool Connects => Enabled || HeardMe;
+        /// <summary>The same spots as Enabled, filters and all, as dots on the Spot Map.</summary>
+        public bool OnMap { get; set; }
+
+        /// <summary>Filtered spots are wanted, for the list or the map.</summary>
+        internal bool WantsSpots => Enabled || OnMap;
+
+        /// <summary>Any use needs the connection.</summary>
+        internal bool Connects => WantsSpots || HeardMe;
 
         /// <summary>EU, NA, SA, AF, AS or OC; empty for all.</summary>
         public string? Continent { get; set; } = "";
@@ -39,6 +45,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
             {
                 Enabled = Enabled,
                 HeardMe = HeardMe,
+                OnMap = OnMap,
                 Continent = Continents.Contains(cont) ? cont : "",
                 ContinentOfSkimmer = ContinentOfSkimmer,
                 WwaOnly = WwaOnly,

@@ -213,6 +213,46 @@ namespace RadioWebControl.Core.Tests.Spots.Rbn
             server.Stop();
         }
 
+        // The Spot Map's stations go through the filters and are held for it,
+        // but nothing goes to the DX Spots list or sounds an alert.
+        [Fact]
+        public async Task Feed_for_the_stations_on_the_map()
+        {
+            var server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            var settings = new RbnSettings { OnMap = true, Continent = "EU" };
+            int listed = 0;
+            var feed = new RbnFeed(() => Task.FromResult(new RbnContext(settings, "AA9ZZZ", 15, _ => true)), new HttpClient())
+            {
+                Host = "127.0.0.1", Port = ((IPEndPoint)server.LocalEndpoint).Port, LoginDelay = TimeSpan.Zero,
+                SpotReady = (_, _) => { listed++; return Task.CompletedTask; },
+            };
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var run = feed.RunAsync(cts.Token);
+            using var peer = await server.AcceptTcpClientAsync(cts.Token);
+            var reader = new StreamReader(peer.GetStream());
+            var writer = new StreamWriter(peer.GetStream()) { AutoFlush = true, NewLine = "\r\n" };
+            Assert.Equal("AA9ZZZ", await reader.ReadLineAsync(cts.Token));
+            await writer.WriteLineAsync("DX de KM3T-2-#:  14021.0  W2AAA   CW  24 dB  22 WPM  CQ  1234Z");
+            await writer.WriteLineAsync("DX de KM3T-2-#:  14022.0  G4ABC   CW  24 dB  22 WPM  CQ  1234Z");
+            while (feed.Spots.Count == 0) await Task.Delay(10, cts.Token);
+            Assert.Equal("G4ABC", Assert.Single(feed.Spots.All()).Callsign);
+            Assert.Empty(feed.Listed);
+            Assert.Equal(0, listed);
+
+            // The list switched on as well: what is already held shows there.
+            settings = new RbnSettings { OnMap = true, Enabled = true, Continent = "EU" };
+            await feed.RefreshAsync();
+            Assert.Single(feed.Listed);
+
+            settings = new RbnSettings();
+            await feed.RefreshAsync();
+            Assert.Equal(0, feed.Spots.Count);
+            cts.Cancel();
+            await run;
+            server.Stop();
+        }
+
         private sealed class OnePage(string html) : HttpMessageHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
