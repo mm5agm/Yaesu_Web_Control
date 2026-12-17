@@ -59,7 +59,7 @@ public class RbnSettingsApiTests
     }
 
     [Fact]
-    public async Task The_spot_map_switch_and_the_dx_spots_switch_are_separate()
+    public async Task The_spot_maps_switches_and_the_dx_spots_switch_are_separate()
     {
         var s = new ApplicationSettings();
         var api = new DxClusterController(null!, new MemorySettings(s));
@@ -69,8 +69,17 @@ public class RbnSettingsApiTests
         Assert.True(s.Rbn is { HeardMe: true, Enabled: true, Continent: "EU" });
         Assert.Equal("AA9ZZZ", s.DxClusterLoginCallsign);
 
-        await Save(s, new() { Enabled = false });
-        Assert.True(s.Rbn is { HeardMe: true, Enabled: false });
+        await api.SaveRbnStations(new() { Enabled = true });
+        Assert.True(s.Rbn is { OnMap: true, HeardMe: true, Enabled: true, Continent: "EU" });
+
+        await Save(s, new() { Enabled = false, Continent = "EU" });
+        Assert.True(s.Rbn is { HeardMe: true, OnMap: true, Enabled: false });
+
+        var got = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(await api.GetRbnStations()).Value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.True(got.GetProperty("enabled").GetBoolean());
+        Assert.Equal("EU", got.GetProperty("continent").GetString());
+        await api.SaveRbnStations(new() { Enabled = false });
+        Assert.True(s.Rbn is { HeardMe: true, OnMap: false });
 
         await api.SaveRbnHeardMe(new() { Enabled = false });
         Assert.False(s.Rbn!.HeardMe);

@@ -225,7 +225,7 @@ namespace Yaesu_Web_Control.Controllers
         /// </summary>
         [HttpGet("spots")]
         public IActionResult GetSpots() => Ok(_dxCluster.GetAllSpots()
-            .Concat(_rbn?.Feed.Spots.All() ?? []).OrderByDescending(s => s.ReceivedUtc));
+            .Concat(_rbn?.Feed.Listed ?? []).OrderByDescending(s => s.ReceivedUtc));
 
         // ── Reverse Beacon Network ─────────────────────────────────────────
         // Callsign is only used when none is set yet: it is the same one the
@@ -241,7 +241,7 @@ namespace Yaesu_Web_Control.Controllers
             var feed = _rbn?.Feed;
             return Ok(new
             {
-                r.Enabled, r.Continent, r.ContinentOfSkimmer, r.WwaOnly, r.NearMiles, r.Grid,
+                r.Enabled, r.OnMap, r.Continent, r.ContinentOfSkimmer, r.WwaOnly, r.NearMiles, r.Grid,
                 callsign      = s.DxClusterLoginCallsign ?? "",
                 suggestedGrid = _wsjtx?.DeGrid ?? "",
                 status        = feed?.Status ?? "off",
@@ -258,7 +258,8 @@ namespace Yaesu_Web_Control.Controllers
         {
             var s = await _settings.GetSettingsAsync();
             var rbn = dto.Cleaned();
-            rbn.HeardMe = s.Rbn?.HeardMe ?? false;      // the Spot Map's own switch
+            rbn.HeardMe = s.Rbn?.HeardMe ?? false;      // the Spot Map's own switches
+            rbn.OnMap = s.Rbn?.OnMap ?? false;
             await SaveRbn(s, rbn, dto.Callsign);
             return await GetRbn();
         }
@@ -297,16 +298,51 @@ namespace Yaesu_Web_Control.Controllers
             });
         }
 
-        public class RbnHeardMeDto { public bool Enabled { get; set; } public string? Callsign { get; set; } }
+        public class RbnSwitchDto { public bool Enabled { get; set; } public string? Callsign { get; set; } }
 
         [HttpPut("rbn/heard-me")]
-        public async Task<IActionResult> SaveRbnHeardMe([FromBody] RbnHeardMeDto dto)
+        public async Task<IActionResult> SaveRbnHeardMe([FromBody] RbnSwitchDto dto)
         {
             var s = await _settings.GetSettingsAsync();
             var rbn = (s.Rbn ?? new()).Cleaned();
             rbn.HeardMe = dto.Enabled;
             await SaveRbn(s, rbn, dto.Callsign);
             return Ok(new { enabled = rbn.HeardMe });
+        }
+
+        /// <summary>The stations calling CQ that pass the DX Spots list's filters, for the Spot Map, and its switch.</summary>
+        [HttpGet("rbn/stations")]
+        public async Task<IActionResult> GetRbnStations()
+        {
+            var s = await _settings.GetSettingsAsync();
+            var r = (s.Rbn ?? new()).Cleaned();
+            var feed = _rbn?.Feed;
+            return Ok(new
+            {
+                enabled = r.OnMap,
+                status  = feed?.Status ?? "off",
+                detail  = feed?.Detail ?? "",
+                r.Continent, r.ContinentOfSkimmer, r.WwaOnly, r.NearMiles,
+                items   = (r.OnMap ? feed?.Spots.All() ?? [] : []).Select(x =>
+                {
+                    var (mode, db, speed) = RbnLine.Details(x.Comment);
+                    return new
+                    {
+                        call = x.Callsign, f = x.FrequencyHz, md = mode, rp = db, speed, by = x.Spotter,
+                        t = new DateTimeOffset(x.ReceivedUtc).ToUnixTimeSeconds(),
+                    };
+                }),
+            });
+        }
+
+        [HttpPut("rbn/stations")]
+        public async Task<IActionResult> SaveRbnStations([FromBody] RbnSwitchDto dto)
+        {
+            var s = await _settings.GetSettingsAsync();
+            var rbn = (s.Rbn ?? new()).Cleaned();
+            rbn.OnMap = dto.Enabled;
+            await SaveRbn(s, rbn, dto.Callsign);
+            return Ok(new { enabled = rbn.OnMap });
         }
 
         /// <summary>
