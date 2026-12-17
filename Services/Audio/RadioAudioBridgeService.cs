@@ -64,6 +64,10 @@ namespace Yaesu_Web_Control.Services.Audio
         private float[] _cbCapRaw = Array.Empty<float>();
         private float[] _cbCapMono = Array.Empty<float>();
         private float[] _cbCapResampled = Array.Empty<float>();
+        private float[] _cbCapSide = Array.Empty<float>();
+        private float[] _cbCapLeft = Array.Empty<float>();
+        private float[] _cbCapRight = Array.Empty<float>();
+        private volatile bool _rxIsStereo;
         private float[] _cbPlayBridge = Array.Empty<float>();
         private float[] _cbPlayMono = Array.Empty<float>();
         private float[] _cbPlayInterleaved = Array.Empty<float>();
@@ -101,6 +105,24 @@ namespace Yaesu_Web_Control.Services.Audio
         /// blocks here is an audio dropout for the listening operator.
         /// </summary>
         public event Action<ReadOnlyMemory<float>>? RxFrameCaptured;
+
+        /// <summary>The two sides of the radio's USB audio, before they are mixed.</summary>
+        public delegate void RxChannelsHandler(ReadOnlySpan<float> left, ReadOnlySpan<float> right);
+
+        /// <summary>
+        /// Raised with the left and right channels kept apart, each at
+        /// AudioConstants.SampleRate, when the capture device is stereo. The
+        /// Filter Function Display uses it on radios that put MAIN on the left
+        /// and SUB on the right. Each side is at half level, as it is in the
+        /// mono mix, so a display reads the same from either.
+        ///
+        /// Raised ON THE PORTAUDIO CALLBACK THREAD, and the spans are only
+        /// good for the length of the call. Block length varies.
+        /// </summary>
+        public event RxChannelsHandler? RxChannelsCaptured;
+
+        /// <summary>True when the open capture device delivers two channels.</summary>
+        public bool RxIsStereo => _rxIsStereo;
 
         public float RxLevel => _rxLevel;
         public float TxLevel => _txLevel;
@@ -599,6 +621,7 @@ namespace Yaesu_Web_Control.Services.Audio
                     // (typically stereo). Opening mono against a 2-ch USB CODEC
                     // fails with InvalidChannelCount — open stereo and mix to mono.
                     int inCh = rxInfo.maxInputChannels >= 2 ? 2 : Math.Max(1, rxInfo.maxInputChannels);
+                    _rxIsStereo = inCh == 2;
                     int outCh = captureOnly ? 0 : (txInfo.maxOutputChannels >= 2 ? 2 : Math.Max(1, txInfo.maxOutputChannels));
 
                     // Same for sample rate: WASAPI rejects a rate that isn't the
@@ -661,6 +684,8 @@ namespace Yaesu_Web_Control.Services.Audio
                                 rxRate,
                                 AudioConstants.SampleRate,
                                 ref _cbCapResampled);
+                            if (inCh == 2)
+                                RaiseRxChannels((int)frameCount, rxRate);
                             OnCaptureSamples(_cbCapResampled.AsSpan(0, resampledLen));
                         }
                         catch (Exception ex)
@@ -834,6 +859,38 @@ namespace Yaesu_Web_Control.Services.Audio
             var output = new float[len];
             scratch.AsSpan(0, len).CopyTo(output);
             return output;
+        }
+
+        // PortAudio callback thread; reads the interleaved block in _cbCapRaw.
+        private void RaiseRxChannels(int frameCount, int rxRate)
+        {
+            var listeners = RxChannelsCaptured;
+            if (listeners is null) return;
+            try
+            {
+                int left  = TakeSide(0, frameCount, rxRate, ref _cbCapLeft);
+                int right = TakeSide(1, frameCount, rxRate, ref _cbCapRight);
+                listeners(_cbCapLeft.AsSpan(0, left), _cbCapRight.AsSpan(0, right));
+            }
+            catch (Exception ex)
+            {
+                // A broken listener must never take the audio bridge down with it.
+                _logger.LogDebug(ex, "RxChannelsCaptured listener threw - ignoring");
+            }
+        }
+
+        private int TakeSide(int side, int frameCount, int rxRate, ref float[] output)
+        {
+            EnsureCallbackBuffer(ref _cbCapSide, frameCount);
+            TakeChannel(_cbCapRaw, side, 0.5f * _rxGain, _cbCapSide.AsSpan(0, frameCount));
+            return ResampleInto(_cbCapSide.AsSpan(0, frameCount), rxRate, AudioConstants.SampleRate, ref output);
+        }
+
+        /// <summary>One side of an interleaved stereo block: 0 is left, 1 is right.</summary>
+        internal static void TakeChannel(ReadOnlySpan<float> interleaved, int side, float gain, Span<float> output)
+        {
+            for (int i = 0; i < output.Length; i++)
+                output[i] = Math.Clamp(interleaved[i * 2 + side] * gain, -1f, 1f);
         }
 
         private void OnCaptureSamples(ReadOnlySpan<float> samples)

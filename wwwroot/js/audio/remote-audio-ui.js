@@ -100,9 +100,9 @@ function ensureRemoteAudioTooltips() {
   window.addEventListener('load', () => initRemoteAudioTooltips(), { once: true });
 }
 
-// Live FFT is MAIN/USB mono only today — attach to VFO A alone. VFO B keeps
-// the decorative random bars until stereo L→A / R→B lands (see
-// .cursor/plans/remote-audio-stereo-filter-scopes.plan.md).
+// The browser hears both receivers mixed to mono, so this goes to VFO A alone.
+// On radios that send MAIN and SUB on separate channels the host's own spectra
+// take over for both panels (filterSpectrumFeed in site.js).
 function attachFilterScopeSpectrum(provider) {
   window.filterScopePanelA?.setSpectrumProvider?.(provider);
   window.filterScopePanelB?.setSpectrumProvider?.(null);

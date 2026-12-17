@@ -1344,9 +1344,11 @@ window.isCwMode = isCwMode;
 // ---------------------------------------------------------------------------
 const filterSpectrumFeed = {
     latest: null,          // { data: Uint8Array, sampleRate, fftSize, at }
+    latestB: null,         // the same for VFO B, on radios that send SUB on its own channel
     reasonLogged: false,
-    provider() {
-        const f = filterSpectrumFeed.latest;
+    provider() { return filterSpectrumFeed.fresh(filterSpectrumFeed.latest); },
+    providerB() { return filterSpectrumFeed.fresh(filterSpectrumFeed.latestB); },
+    fresh(f) {
         // A stale frame means the capture stopped (device unplugged, host
         // busy); better an empty passband than a frozen one.
         if (!f || Date.now() - f.at > 1000) return null;
@@ -1364,23 +1366,35 @@ const filterSpectrumFeed = {
         connection.invoke("SubscribeFilterSpectrum").then(function (reason) {
             if (reason) {
                 filterSpectrumFeed.latest = null;
+                filterSpectrumFeed.latestB = null;
                 if (!filterSpectrumFeed.reasonLogged) {
                     console.info("Filter display: no host audio spectrum - " + reason);
                     filterSpectrumFeed.reasonLogged = true;
                 }
                 return;
             }
-            window.filterScopePanelA.setHostSpectrumProvider(filterSpectrumFeed.provider);
+            window.filterScopePanelA.setHostSpectrumProvider(filterSpectrumFeed.provider, filterSpectrumFeed.split);
         }).catch(function () { /* older host without the hub method */ });
     },
     receive(value) {
         if (!value || typeof value.bins !== 'string') return;
-        const raw = atob(value.bins);
+        const split = typeof value.binsB === 'string';
+        filterSpectrumFeed.latest = filterSpectrumFeed.decode(value.bins, value);
+        filterSpectrumFeed.latestB = split ? filterSpectrumFeed.decode(value.binsB, value) : null;
+        if (split !== filterSpectrumFeed.split) {
+            filterSpectrumFeed.split = split;
+            // Remote Audio plays both receivers mixed, so when the host can
+            // tell them apart its picture of VFO A is the better one.
+            window.filterScopePanelA?.setHostSpectrumProvider(filterSpectrumFeed.provider, split);
+            window.filterScopePanelB?.setHostSpectrumProvider(split ? filterSpectrumFeed.providerB : null, split);
+        }
+    },
+    split: false,
+    decode(bins, value) {
+        const raw = atob(bins);
         const data = new Uint8Array(raw.length);
         for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
-        filterSpectrumFeed.latest = {
-            data, sampleRate: value.sampleRate, fftSize: value.fftSize, at: Date.now()
-        };
+        return { data, sampleRate: value.sampleRate, fftSize: value.fftSize, at: Date.now() };
     }
 };
 // Group membership dies with the connection, so ask again after a reconnect.

@@ -12,6 +12,26 @@ a different and much older format.
 
 ---
 
+## 2026-12-17 - v2.5.8-pre11 (pre-release)
+
+*VFO B's Filter Function Display shows its own receiver's signals. Everything in v2.5.8-pre10 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Filter Function Display: bars for VFO B**
+
+- VFO B's display only ever showed the filter shape, with no signal bars, on every radio. On the FTdx101D, FTdx101MP and FTX-1 it now shows SUB's signals, and VFO A's display shows only MAIN's. Before, VFO A's bars were both receivers mixed together. Reported by Don KE2DC.
+- A receiver that is muted on the radio shows no bars.
+- It needs the radio's USB sound device to be stereo in Windows. If it is mono, only VFO A has bars, as before.
+- The other radios are unchanged: VFO A has bars, and VFO B shows the filter shape alone.
+- The APF marker is now drawn only in CW, the only mode where APF works.
+
+I checked the bars with a real FTdx101MP's audio, on the Classic and Experimental pages. The FTX-1 hasn't been checked: I've assumed it sends its two receivers the same way. If you have one, please say whether each display follows its own receiver.
+
+**FTX-1: the VFO B S-meter is confirmed**
+
+- An owner has tried the pre10 fix on a real FTX-1: in dual receive both S-meters match the radio's.
+
+---
+
 ## 2026-12-17 - v2.5.8-pre10 (pre-release)
 
 *The FTX-1's VFO B S-meter. Everything in v2.5.8-pre9 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
