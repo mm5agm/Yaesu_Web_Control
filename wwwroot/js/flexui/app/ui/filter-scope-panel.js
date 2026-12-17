@@ -98,6 +98,7 @@ export class FilterScopePanel {
         this._spectrumProvider = null;
         /** Same shape, fed by the host over SignalR; used when the above is not attached. */
         this._hostSpectrumProvider = null;
+        this._preferHost = false;
 
         this._init();
     }
@@ -127,15 +128,19 @@ export class FilterScopePanel {
      * The fallback source: the host's own FFT of the radio's RX audio,
      * pushed over SignalR whenever the Radio RX device is configured, with
      * no Remote Audio session needed. The browser-side provider above wins
-     * while it is attached because it is the same audio with less latency.
+     * while it is attached because it is the same audio with less latency --
+     * unless preferHost is set, which means the host's is this receiver alone
+     * and the browser's is both receivers mixed.
      * @param {(() => ({ data: Uint8Array, sampleRate: number, fftSize: number } | null)) | null} provider
      */
-    setHostSpectrumProvider(provider) {
+    setHostSpectrumProvider(provider, preferHost = false) {
         this._hostSpectrumProvider = typeof provider === 'function' ? provider : null;
+        this._preferHost = preferHost && this._hostSpectrumProvider !== null;
         this._render();
     }
 
     _activeSpectrumProvider() {
+        if (this._preferHost) return this._hostSpectrumProvider;
         return this._spectrumProvider ?? this._hostSpectrumProvider;
     }
 
@@ -573,9 +578,9 @@ export class FilterScopePanel {
             ctx.stroke();
         }
 
-        // --- APF marker ---
-        if (this._state.apfOn) {
-            const mode    = (this._state.mode || '').toUpperCase();
+        // --- APF marker --- (CW only: the radio keeps APF's setting in other
+        // modes, but the peak sits at the CW pitch and means nothing there)
+        if (this._state.apfOn && (this._state.mode || '').toUpperCase().startsWith('CW')) {
             const cwCentre = this._cwPitchHz() + (this._state.ifShiftHz || 0);
             const apfPx   = x(cwCentre + (this._state.apfFreqHz || 0));
             const peakHalf = Math.max(3, Math.round(W * 0.015));

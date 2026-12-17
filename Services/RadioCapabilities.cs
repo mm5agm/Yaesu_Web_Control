@@ -156,6 +156,17 @@ public static class RadioCapabilities
     public static bool IsSingleReceiver(string radioModel) => !IsDualReceiver(radioModel);
 
     /// <summary>
+    /// True when the radio's USB audio has MAIN on the left channel and SUB on
+    /// the right. Measured on an FTdx101MP on 2026-12-17: turning either
+    /// receiver's RF gain to 0 silenced its own channel and left the other
+    /// alone. The FTdx101D is the same radio at lower power. The FTX-1 is NOT
+    /// measured: it is here so its owners can say whether it's right. The
+    /// FTDX5000 has no USB audio.
+    /// </summary>
+    public static bool HasSplitUsbAudio(string? radioModel) =>
+        radioModel is "FTdx101MP" or "FTdx101D" or "FTX-1";
+
+    /// <summary>
     /// The radio's maximum TX power in watts. Drives the RF Power slider's
     /// range, the Power meter's dial scale, and the server-side range check in
     /// CatController.SetPower.

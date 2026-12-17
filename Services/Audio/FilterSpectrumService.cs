@@ -28,6 +28,11 @@ namespace Yaesu_Web_Control.Services.Audio
     /// The frame is shaped like the browser's own AnalyserNode output so the
     /// panel draws it with the code it already had for Remote Audio.
     ///
+    /// On a radio that sends MAIN on the left channel and SUB on the right
+    /// (<see cref="RadioCapabilities.HasSplitUsbAudio"/>) each side gets its own
+    /// spectrum: "bins" is VFO A's and "binsB" is VFO B's. Anywhere else there
+    /// is one spectrum, of both channels mixed, and no "binsB".
+    ///
     /// Nothing is opened until a page subscribes, and the hold is released
     /// when the last one goes, so a host with no RX device configured -- or
     /// the setting switched off -- costs nothing and the panel stays empty.
@@ -54,6 +59,10 @@ namespace Yaesu_Web_Control.Services.Audio
         private readonly AudioSpectrumAnalyser _analyser =
             new(AudioConstants.SampleRate, FftSize, MaxHz);
 
+        private readonly AudioSpectrumAnalyser _analyserB =
+            new(AudioConstants.SampleRate, FftSize, MaxHz);
+
+        private volatile bool _splitRadio;
         private bool _holdingCapture;
         private bool _listening;
         private int  _frameCounter;
@@ -91,6 +100,8 @@ namespace Yaesu_Web_Control.Services.Audio
             if (!settings.FilterScopeAudioEnabled)
                 return "Filter display audio is switched off in Settings > Remote Audio.";
 
+            _splitRadio = RadioCapabilities.HasSplitUsbAudio(settings.RadioModel);
+
             bool first;
             lock (_gate)
             {
@@ -121,8 +132,10 @@ namespace Yaesu_Web_Control.Services.Audio
                 if (!_listening)
                 {
                     _analyser.Reset();
+                    _analyserB.Reset();
                     _frameCounter = 0;
                     _bridge.RxFrameCaptured += OnFrame;
+                    _bridge.RxChannelsCaptured += OnChannels;
                     _listening = true;
                 }
             }
@@ -182,6 +195,7 @@ namespace Yaesu_Web_Control.Services.Audio
                 if (_listening)
                 {
                     _bridge.RxFrameCaptured -= OnFrame;
+                    _bridge.RxChannelsCaptured -= OnChannels;
                     _listening = false;
                 }
                 if (!_holdingCapture)
@@ -202,9 +216,25 @@ namespace Yaesu_Web_Control.Services.Audio
         // off, never awaited here.
         private void OnFrame(ReadOnlyMemory<float> frame)
         {
-            if (!_analyser.Push(frame.Span))
+            if (Split || !_analyser.Push(frame.Span))
                 return;
+            SendBins(null);
+        }
 
+        private bool Split => _splitRadio && _bridge.RxIsStereo;
+
+        private void OnChannels(ReadOnlySpan<float> left, ReadOnlySpan<float> right)
+        {
+            if (!Split)
+                return;
+            bool ready = _analyser.Push(left);
+            _analyserB.Push(right);
+            if (ready)
+                SendBins(_analyserB);
+        }
+
+        private void SendBins(AudioSpectrumAnalyser? vfoB)
+        {
             if (++_frameCounter % SendEvery != 0)
                 return;
 
@@ -216,12 +246,14 @@ namespace Yaesu_Web_Control.Services.Audio
                 _logger.LogWarning("Filter spectrum: a frame send has not finished after {Ms} ms; sending again", SendGate.StuckMs);
 
             var bins = _analyser.Bins.ToArray();
+            var binsB = vfoB?.Bins.ToArray();
             var payload = new
             {
                 property = "FilterSpectrum",
                 value = new
                 {
                     bins,
+                    binsB,
                     binHz      = _analyser.BinHz,
                     sampleRate = _analyser.SampleRate,
                     fftSize    = _analyser.FftSize,
@@ -255,6 +287,7 @@ namespace Yaesu_Web_Control.Services.Audio
                 if (_listening)
                 {
                     _bridge.RxFrameCaptured -= OnFrame;
+                    _bridge.RxChannelsCaptured -= OnChannels;
                     _listening = false;
                 }
                 _subscribers.Clear();
