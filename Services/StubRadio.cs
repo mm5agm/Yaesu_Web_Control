@@ -99,6 +99,9 @@ namespace Yaesu_Web_Control.Services
         private readonly Random _random = new();
         private readonly int[] _sMeter = { 60, 30 };
         private readonly bool _eightDigitFrequency;
+        private readonly int _swrRaw = 20;
+        private readonly bool _pttHeld;
+        private readonly bool _keyAtOpen;
         private bool _open;
         private bool _poweredOn = true;
         private bool _autoInformation;
@@ -111,10 +114,18 @@ namespace Yaesu_Web_Control.Services
             _eightDigitFrequency = RadioCapabilities.IsFtdx3000Family(radioModel);
 
             _ftx1 = RadioCapabilities.IsFtx1(radioModel);
+            // To see the high SWR stop work: YWC_STUB_SWR is the raw SWR meter
+            // (0-255) while transmitting, and YWC_STUB_TX starts the simulated
+            // radio transmitting 15 s after it opens, as if from a PTT: "once", or "held" to ignore
+            // transmit off like a PTT held down.
+            if (int.TryParse(Environment.GetEnvironmentVariable("YWC_STUB_SWR"), out var swr)) _swrRaw = Math.Clamp(swr, 0, 255);
+            var startTx = Environment.GetEnvironmentVariable("YWC_STUB_TX");
+            _pttHeld = startTx == "held";
 
             foreach (var answer in _ftx1 ? Ftx1Defaults : Defaults)
                 _values[Key(answer)] = answer;
             _values["ID"] = "ID" + ModelId(radioModel);
+            _keyAtOpen = startTx is "once" or "held";
             if (_eightDigitFrequency)
             {
                 _values["FA"] = "FA14074000";
@@ -135,6 +146,7 @@ namespace Yaesu_Web_Control.Services
         {
             _open = true;
             _sender = Task.Run(SendRepliesAsync);
+            if (_keyAtOpen) _ = Task.Delay(15_000).ContinueWith(_ => { lock (_lock) _values["TX"] = "TX2"; }, TaskScheduler.Default);
         }
 
         public string ReadExisting() => string.Empty;
@@ -223,6 +235,8 @@ namespace Yaesu_Web_Control.Services
                         if (body == "1") return new[] { "DT1" + DateTime.Now.ToString("HHmmss") };
                         if (body == "2") return new[] { "DT2+0000" };
                         return Array.Empty<string>();
+                    case "TX" when _pttHeld && body.Length > 0:
+                        return Array.Empty<string>();
                     case "SM":
                         return new[] { $"SM{Receiver(body)}{NextSMeter(Receiver(body)):D3}" };
                     case "RM":
@@ -304,12 +318,13 @@ namespace Yaesu_Web_Control.Services
             var meter = body.Length > 0 ? body[0] : '1';
             var transmitting = _values.TryGetValue("TX", out var tx) && tx != "TX0";
             var power = _values.TryGetValue("PC", out var pc) && int.TryParse(pc.AsSpan(_ftx1 ? 3 : 2), out var w) ? w : 0;
+            if (meter == '0') return $"RM0000{(transmitting ? _swrRaw : 0):D3}";
             int value = meter switch
             {
                 '1' => NextSMeter(0),
                 '2' => NextSMeter(1),
                 '5' => transmitting ? Math.Min(255, power) : 0,
-                '6' => transmitting ? 20 : 0,
+                '6' => transmitting ? _swrRaw : 0,
                 '7' => transmitting ? 90 : 10,
                 '8' => 190,             // VDD, about 13.8 V
                 '9' => 60,              // temperature

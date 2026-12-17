@@ -136,13 +136,38 @@ These two settings decide what the **Reader Mode** button on the CW reader does 
 
 I have set the default to 250 Hz because that is what fixed it on my own bench. My FTdx101MP's built-in decoder could not read a signal I could copy by ear with the filters wide open, and was still poor at 600 Hz. What a decoder is fed matters more than how it decodes, and a 2.4 kHz filter full of adjacent signals will defeat any decoder there is.
 
+## High SWR stop
+
+*New in v2.5.8-pre9.* YWC turns transmit off when the SWR goes over your limit. It works in every mode, whichever program keyed the radio (WSJT-X, N1MM, a logger, YWC itself), and whether or not a YWC page is open. It is on, at 3.0 : 1, unless you change it, including after updating from an older version. The setup wizard asks for it too.
+
+When it stops a transmission it sends transmit off to the radio, tells WSJT-X to halt, and ends a voice message being sent from the PC. A red box at the top of the page gives the SWR, your limit and the time. Check the antenna, tuner and feeder before you transmit again.
+
+| Setting | Description |
+|---------|-------------|
+| Stop transmitting on a high SWR | Default **on**. |
+| Stop transmitting above | Default **3.0 : 1**, from 1.5 to 5.0. It uses the same figure as the SWR gauge, so your meter calibration counts ([Calibrate the meters](../how-to/calibrate-meters.md)). If your antenna is normally near 3 : 1 on a band you use, set it higher. |
+
+The SWR has to be over the limit for about half a second in total. Gaps between words or CW characters hardly count against that, so it works on voice and CW too, but takes a little longer.
+
+It leaves two cases alone, because both start with a bad match:
+
+- **The radio's antenna tuner**, when the tune is started from YWC or a program connected through it, until the tune ends (20 seconds at most). A tune started on the radio's own **TUNE** button may be stopped if the match is poor for long enough.
+- **Power set to 10 W or less**, so you can tune up by hand.
+
+**What it can't do:**
+
+- It can't release a microphone PTT, a footswitch or a keying line you are holding on. If the radio is still transmitting a second later, the box says so and YWC keeps sending transmit off, but you have to let go.
+- It needs the radio connected to YWC and reporting its SWR. The FT-847, FT-817, FT-818, FT-857 and FT-897 don't report it, so it does nothing on those.
+- On the FTdx101 the radio reports only the two transmit meters chosen on its screen. If you have chosen two others on the Radio Display page, such as temperature and voltage, YWC can't see the SWR.
+- It isn't fast enough to replace the radio's own protection, or an amplifier's.
+
 ## Transmit alerts (high SWR, high ALC)
 
 A large red box at the top of the page when you transmit into a high SWR, or overdrive a data mode. It is there for the times when another program is keying the radio (N1MM, WSJT-X, a logger) and you are not watching the meters. It shows on every Yaesu Web Control page and pop-out window, whichever program put the radio into transmit, as long as one of those pages is open.
 
 While the reading is over your limit the box pulses and shows the reading. When it drops back, or you stop transmitting, the box stays with the peak and the time, so you can still see what happened if you were looking away. **Dismiss** closes it in every open tab; the next high reading opens a new one. An alert you don't dismiss goes by itself after five minutes. Each alert is also written to the log as a warning.
 
-Yaesu Web Control only reads the meters. It never stops the transmission or changes the power: what to do about the alert is up to you.
+The alerts only tell you. They don't stop the transmission or change the power; the [High SWR stop](#high-swr-stop) turns transmit off.
 
 | Setting | Description |
 |---------|-------------|

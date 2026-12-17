@@ -7,7 +7,7 @@ using Yaesu_Web_Control.Services;
 namespace YaesuWebControl.Tests;
 
 /// <summary>
-/// The setup wizard writes four settings and nothing else, and only values
+/// The setup wizard writes six settings and nothing else, and only values
 /// the Settings page offers. No radio: reconnecting is skipped (null init).
 /// </summary>
 public class SetupWizardControllerTests
@@ -80,6 +80,21 @@ public class SetupWizardControllerTests
         Assert.Equal("Japan", s.Saved!.BandPlan);
         Assert.Equal("FTdx10", s.Saved.RadioModel);
         Assert.IsType<BadRequestObjectResult>(await New(new ApplicationSettings()).Item1.BandPlan(new("Region9")));
+    }
+
+    [Fact]
+    public async Task Swr_stop_saves_only_itself_and_refuses_a_limit_out_of_range()
+    {
+        var (c, s) = New(new ApplicationSettings { BandPlan = "Region2" });
+        Assert.True(new ApplicationSettings().SwrStopEnabled);
+        Assert.Equal(3.0, new ApplicationSettings().SwrStopLimit);
+        Assert.IsType<OkObjectResult>(await c.SwrStop(new(false, 2.5)));
+        Assert.False(s.Saved!.SwrStopEnabled);
+        Assert.Equal(2.5, s.Saved.SwrStopLimit);
+        Assert.Equal("Region2", s.Saved.BandPlan);
+        Assert.Equal(2.5, Prop(Assert.IsType<OkObjectResult>(await c.State()), "swrStopLimit"));
+        foreach (var bad in new[] { 1.0, 9.0, double.NaN })
+            Assert.IsType<BadRequestObjectResult>(await c.SwrStop(new(true, bad)));
     }
 
     [Fact]

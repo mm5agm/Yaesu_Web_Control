@@ -727,6 +727,20 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
+        private long _tuneStartedMs = -1;
+
+        /// <summary>
+        /// When a tuner cycle was last started through YWC, by a page or by any
+        /// program on its ports, as Environment.TickCount64, or null. The radio
+        /// doesn't report one started on its own TUNE button. For SwrStopService.
+        /// </summary>
+        public long? TuneStartedMs => Interlocked.Read(ref _tuneStartedMs) is var t && t >= 0 ? t : null;
+
+        /// <summary>AC with 2 in the last place starts a tuner cycle (3 on the FTX-1).</summary>
+        internal static bool StartsTuner(string command) =>
+            command.Split(';').Any(c => c.Trim() is { Length: 5 } ac
+                && ac.StartsWith("AC", StringComparison.OrdinalIgnoreCase) && ac[4] is '2' or '3');
+
         private async Task SendToSerialPortAsync(string command, CancellationToken cancellationToken)
         {
             if (_link?.IsOpen != true)
@@ -736,6 +750,7 @@ namespace Yaesu_Web_Control.Services
             fullCommand = NormalizeFrequencyWidth(fullCommand);
             var commandBytes = Encoding.ASCII.GetBytes(fullCommand);
 
+            if (StartsTuner(fullCommand)) Interlocked.Exchange(ref _tuneStartedMs, Environment.TickCount64);
             _link.Write(commandBytes, 0, commandBytes.Length);
             await Task.Delay(15, cancellationToken);
         }

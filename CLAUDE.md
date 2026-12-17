@@ -316,7 +316,10 @@ the automated suite.
 the COM port; the log says `STUB RADIO` at connect. The stub stands in for
 whatever model Settings names. It answers reads with real FTdx101MP values,
 keeps every set so it reads back, reports sets back under AI1, and goes
-silent after PS0 until PS1. It is a CAT-level stand-in, not a model of the
+silent after PS0 until PS1. `YWC_STUB_SWR` (raw 0-255) sets the SWR it
+reports while transmitting, and `YWC_STUB_TX=once` or `held` makes it start
+transmitting 15 s after opening (`held` ignores TX0;, like a held PTT).
+It is a CAT-level stand-in, not a model of the
 radio: menus (`EX`) and anything it has no value for answer `?;`, and the
 SDR spectrum, USB audio and TFT video still need the hardware. Use it for
 page, layout, HTTP and SignalR work; anything about how a real radio

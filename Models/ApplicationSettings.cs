@@ -53,6 +53,15 @@
         public double TxAlertAlcPercent { get; set; } = 50;
 
         /// <summary>
+        /// Send transmit off when the SWR goes over the limit (1.5-5.0),
+        /// whichever program keyed the radio. On at 3.0 by default, so a
+        /// settings file from an older version gets it too. The setup wizard
+        /// asks for it. See core Services/TxSafety/SwrStop.
+        /// </summary>
+        public bool SwrStopEnabled { get; set; } = true;
+        public double SwrStopLimit { get; set; } = 3.0;
+
+        /// <summary>
         /// The TCP CAT port for N1MM Logger+ (Services/N1mm/N1mmCatServer).
         /// Off by default: it passes N1MM's commands, transmit included, to
         /// the radio. Port 1024-65535. AllowNetwork listens on every

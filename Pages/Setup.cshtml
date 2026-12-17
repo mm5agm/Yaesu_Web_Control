@@ -52,6 +52,8 @@
             baudNote: m => rateMenu[m]
                 ? `Set the same rate in the radio's CAT RATE (${rateMenu[m]}); 4800 is its default.`
                 : 'Set the same rate in the radio’s CAT RATE menu.',
+            swrNote: m => ['FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(m)
+                ? `The ${m} doesn't report its SWR over CAT, so this can't work with it. The setting is kept for another radio.` : '',
             doneHref: '/radio',
             settingsHref: '/Settings',
             extras: extras(),

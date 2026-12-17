@@ -2119,14 +2119,30 @@
 
     <!-- Transmit alerts (Discussion #257) -->
     <details class="settings-section" data-tab="radio" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
-        <summary><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>&nbsp;Transmit alerts (high SWR, high ALC)</summary>
+        <summary><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>&nbsp;Transmit alerts and high SWR stop</summary>
         <div class="section-body">
                 <p class="form-text mt-0">
                     A large red box at the top of every page while you transmit into a high SWR, or overdrive a
                     data mode. It works whichever program is keying the radio (N1MM, WSJT-X, a logger), as long as a
                     Yaesu Web Control page is open. After the transmission it stays, with the peak, until you dismiss
-                    it. Yaesu Web Control only reads the meters; it never stops the transmission itself.
+                    it. The alerts only tell you. The high SWR stop turns transmit off.
                 </p>
+                <div class="mb-3 form-check form-switch">
+                    <input class="form-check-input" type="checkbox" asp-for="Settings.SwrStopEnabled" />
+                    <label class="form-check-label" asp-for="Settings.SwrStopEnabled">Stop transmitting on a high SWR</label>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Settings.SwrStopLimit" class="form-label">Stop transmitting above (: 1)</label>
+                    <input asp-for="Settings.SwrStopLimit" class="form-control" type="number" min="1.5" max="5" step="0.1" style="max-width: 10em" />
+                    <div class="form-text">
+                        In every mode, whichever program is transmitting, and with no page open. Not while the radio's
+                        antenna tuner is tuning after you started it here, nor with the power set to 10 W or less, so you
+                        can still tune up. It can't release a microphone PTT or a footswitch you are holding down, and it
+                        needs the radio to report its SWR over CAT: the FT-847, FT-817, FT-818, FT-857 and FT-897 don't.
+                        Keep the radio's own protection as well.
+                        <br /><strong>Default:</strong> 3.0 &nbsp;|&nbsp; <strong>Range:</strong> 1.5&ndash;5.0
+                    </div>
+                </div>
                 <div class="mb-3 form-check form-switch">
                     <input class="form-check-input" type="checkbox" asp-for="Settings.TxAlertEnabled" />
                     <label class="form-check-label" asp-for="Settings.TxAlertEnabled">Show transmit alerts</label>

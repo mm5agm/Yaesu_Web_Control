@@ -342,6 +342,8 @@ namespace Yaesu_Web_Control.Pages
                 current.TxAlertSwrLimit   = TxAlertLimits.ClampSwr(Settings.TxAlertSwrLimit);
                 current.TxAlertAlcEnabled = Settings.TxAlertAlcEnabled;
                 current.TxAlertAlcPercent = TxAlertLimits.ClampAlcPercent(Settings.TxAlertAlcPercent);
+                current.SwrStopEnabled    = Settings.SwrStopEnabled;
+                current.SwrStopLimit      = RadioWebControl.Core.Services.TxSafety.SwrStopLimits.Clamp(Settings.SwrStopLimit);
                 current.N1mmCatServerEnabled      = Settings.N1mmCatServerEnabled;
                 current.N1mmCatServerPort         = Yaesu_Web_Control.Services.N1mm.N1mmCatServer.ClampPort(Settings.N1mmCatServerPort);
                 current.N1mmCatServerAllowNetwork = Settings.N1mmCatServerAllowNetwork;
