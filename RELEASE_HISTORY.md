@@ -12,6 +12,28 @@ a different and much older format.
 
 ---
 
+## 2026-12-18 - v2.5.8-pre13 (pre-release)
+
+*Reverse Beacon Network stations on the Spot Map, and a CW mode fix. Everything in v2.5.8-pre12 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Spot Map: RBN stations calling CQ**
+
+- A new **RBN stations** button on the Spot Map shows the stations the Reverse Beacon Network hears calling CQ on CW and RTTY, as small dots. Off until you click it.
+- It uses the same filters as the RBN strip in DX Spots: continent, World Wide Award stations only, and near me.
+- A station's position is approximate, worked out from its callsign.
+- Click a dot and press **Tune** to put VFO A on its frequency and mode.
+- Tested with live RBN spots and Tune on an FTdx101MP.
+
+**Spot Map: close the "No spots yet" notice**
+
+- The notice now has an **×** at its top right. It stays closed until you open the Spot Map again.
+
+**CW mode change no longer reported as refused**
+
+- Changing to CW straight after a frequency change could say the radio refused, when it had changed mode. The FTdx101MP answers the first CW mode command after a frequency change with an error but changes mode anyway. YWC now goes by the mode the radio reports back. Found with the Spot Map's Tune button on an FTdx101MP.
+
+---
+
 ## 2026-12-17 - v2.5.8-pre12 (pre-release)
 
 *HRD Logbook v6 gets the frequency again, and Reverse Beacon Network spots. Everything in v2.5.8-pre11 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
