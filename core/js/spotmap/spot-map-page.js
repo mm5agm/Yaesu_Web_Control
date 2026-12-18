@@ -164,6 +164,9 @@ const CSS = `
   width: max-content; max-width: min(760px, calc(100% - 120px)); padding: 10px 14px; border: 1px solid #555;
   border-radius: 6px; background: rgba(22, 24, 28, .93); color: #eee; font-size: 14px; line-height: 1.45; }
 .sm-nospots[hidden] { display: none; }
+.sm-nospots-x { float: right; margin: -6px -8px 4px 10px; padding: 0 6px; border: 0; background: none;
+  color: #ccc; font-size: 22px; line-height: 1; cursor: pointer; }
+.sm-nospots-x:hover, .sm-nospots-x:focus-visible { color: #fff; }
 .sm-colours { position: absolute; top: 12px; right: 12px; z-index: 700; background: #1d1f23; color: #eee;
   border: 1px solid #555; border-radius: 6px; padding: 10px 12px; font-size: 13px; max-width: 290px; }
 .sm-colours[hidden], .sm-colours [hidden] { display: none; }
@@ -985,22 +988,31 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     let rbnOn = false;
     let rbnItems = [];       // the RBN stations as the app last gave them, empty when switched off
     let rbnShown = null;     // says how many are on the map
+    // The notice's X closes it until the page is opened again (Colin, 2026-12-18).
+    let emptyClosed = false;
+    const closeX = '<button type="button" class="sm-nospots-x" data-sm-close title="Close" aria-label="Close this notice">&times;</button>';
+    $('nospots').addEventListener('click', e => {
+        if (!e.target.closest('[data-sm-close]')) return;
+        e.stopPropagation();
+        emptyClosed = true;
+        $('nospots').hidden = true;
+    });
     function showEmpty(now) {
         const el = $('nospots');
-        if (store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
+        if (emptyClosed || store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
         // Why an empty map can stay empty for a few minutes (Colin, 2026-12-04).
         const why = 'Spots can take several minutes to show. Programs such as WSJT-X send their reports to PSK Reporter '
             + 'in batches, about every 5 minutes, so a new spot can be that late. And PSK Reporter lets this page ask '
             + 'for the last 24 hours only about once every 5 minutes, so the <b>Heard me</b> history loads first '
             + 'and <b>I heard</b> about 5 minutes later.';
         if (!empty.asked) {
-            el.innerHTML = `<b>Waiting for spots for ${esc(CALL)}.</b> ${why}`;
+            el.innerHTML = `${closeX}<b>Waiting for spots for ${esc(CALL)}.</b> ${why}`;
             el.hidden = false;
             return;
         }
         const hhmm = s => new Date(s * 1000).toISOString().slice(11, 16);
         const known = KINDS.map(k => empty.heardAt[k]).filter(t => t && now - t < 86400);
-        let html = `<b>No spots yet for ${esc(CALL)}.</b> `;
+        let html = `${closeX}<b>No spots yet for ${esc(CALL)}.</b> `;
         html += known.length
             ? `PSK Reporter says ${esc(CALL)} was last spotted at ${hhmm(Math.max(...known))} UTC, but it sent no reports for the last 24 hours. Its history service is probably running behind. `
             : 'PSK Reporter has nothing for the last 24 hours. ';
