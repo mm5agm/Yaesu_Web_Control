@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+## 2026-12-18 - v2.5.8-pre14 (pre-release)
+
+*An FTdx10 ACC scope fix. Everything in v2.5.8-pre13 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**ACC scope: some FTdx10s showed no spectrum**
+
+- Some FTdx10s send a few more bytes in each ACC scope frame than others. YWC took those radios for an FTdx101, looked for the frequency in the wrong place, and drew no spectrum. It now tells the two radios apart by the frequency in the frame (YaesuAccScope library 0.4.2).
+- Found with a recording from an FTdx10 owner's board. Checked with that recording and the earlier FTdx10 and FTdx101MP recordings, not yet on a radio.
+
+---
+
 ## 2026-12-18 - v2.5.8-pre13 (pre-release)
 
 *Reverse Beacon Network stations on the Spot Map, and a CW mode fix. Everything in v2.5.8-pre12 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
