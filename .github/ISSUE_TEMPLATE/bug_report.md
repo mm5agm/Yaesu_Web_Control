@@ -36,6 +36,18 @@ covering version, radio, browser, OS, etc.
 (paste diagnostics here)
 ```
 
+## Radio firmware
+
+Which firmware is your radio running? Give the version shown in the
+radio's menu, and say whether it is Yaesu's own firmware or a modified
+one (and whose). Only Yaesu's own firmware is supported. If you use a
+modified firmware, please check that the fault also happens on Yaesu's
+own firmware before reporting it.
+
+```
+(e.g. "Yaesu's own, version [x.xx]" or "modified, from [who]")
+```
+
 ## Screenshots / logs
 
 If the bug is visual, drop in a screenshot (just drag-and-drop into
