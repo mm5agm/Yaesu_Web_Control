@@ -16,6 +16,17 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         [GeneratedRegex(@"\s+")]
         private static partial Regex Spaces();
 
+        [GeneratedRegex(@"^(\S+)\s+(?:(-?\d+)\s*dB)?(?:\s+(\d+)\s*(?:WPM|BPS))?", RegexOptions.IgnoreCase)]
+        private static partial Regex CommentParts();
+
+        /// <summary>The mode, signal and speed (WPM, or bauds for RTTY) from a spot's comment: "CW 24 dB 22 WPM CQ".</summary>
+        public static (string Mode, int? Db, int? Speed) Details(string? comment)
+        {
+            var m = CommentParts().Match(comment ?? "");
+            return (m.Groups[1].Value.ToUpperInvariant(), Number(m.Groups[2]), Number(m.Groups[3]));
+            static int? Number(Group g) => int.TryParse(g.Value, out var n) ? n : null;
+        }
+
         /// <summary>Null for a line that isn't a spot. The spotter keeps its own number (KM3T-2), without the feed's -#.</summary>
         public static DxSpot? Parse(string? line, DateTime utc)
         {

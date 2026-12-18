@@ -6,7 +6,7 @@ import {
     KINDS, classifyMqtt, fromReceptionReport, SpotStore, listRows, utcHhmm, formatDistance,
     bestDx, utcHhmmss, subsolarPoint, nightPolygon, countryFor, spotLatLon,
     STATES, spotState, greatCirclePath, longPathKm, EARTH_ROUND_KM,
-    newestSecs, dotScale, fromRbn, rbnHeardText,
+    newestSecs, dotScale, fromRbn, rbnHeardText, rbnStations, rbnStationsText, roughPlace,
 } from '../../js/spotmap/spot-data.js';
 
 const near = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
@@ -401,4 +401,32 @@ test('Reverse Beacon Network: the words in the top bar', () => {
     assert.equal(rbnHeardText({ enabled: true, status: 'connected' }, 1), 'RBN: connected \u00b7 1 receiver heard you');
     assert.match(rbnHeardText({ enabled: true, status: 'disconnected', detail: 'No answer' }, 3), /not connected \(No answer\)/);
     assert.equal(rbnHeardText({ enabled: true, status: 'off', detail: 'No callsign set' }, 0), 'RBN: No callsign set');
+});
+
+test('RBN stations: the latest of each in the window, on the picked band', () => {
+    const i = (call, f, t, more = {}) => ({ call, f, t, md: 'CW', rp: 12, speed: 25, by: 'KM3T-2', ...more });
+    const items = [i('G4ABC', 14021000, 900), i('G4ABC', 7021000, 950), i('W6AAA', 14030000, 990, { md: 'RTTY', speed: 45, rp: null }),
+        i('AA9ZZZ', 14022000, 999), i('DL1AAA', 14025000, 100), i('G4ABC/MM', 14026000, 999)];
+    const opts = { nowSecs: 1000, windowSecs: 300, own: 'AA9ZZZ' };
+    const all = rbnStations(items, opts);
+    assert.deepEqual(all.map(s => [s.call, s.band, s.speed, s.snr]), [['G4ABC', '40m', '25 WPM', 12], ['W6AAA', '20m', '45 baud', null]]);
+    assert.deepEqual(rbnStations(items, { ...opts, band: '20m' }).map(s => [s.call, s.hz]), [['G4ABC', 14021000], ['W6AAA', 14030000]]);
+});
+
+test('a rough place is steady, near its country or US area, and not all on one point', () => {
+    assert.deepEqual(roughPlace('G4ABC'), roughPlace('G4ABC'));
+    assert.notDeepEqual(roughPlace('G4ABC').ll, roughPlace('G4ABD').ll);
+    const [la, lo] = roughPlace('K6XYZ').ll;
+    assert.ok(Math.abs(la - 37) < 3 && Math.abs(lo + 120) < 4);
+    assert.ok(roughPlace('W1AAA/6').ll[1] < -115);
+    const spread = new Set(Array.from({ length: 50 }, (_, n) => roughPlace('DL1A' + String.fromCharCode(65 + n % 26) + (n > 25 ? 'A' : 'B')).ll.map(v => v.toFixed(2)).join()));
+    assert.equal(spread.size, 50);
+    assert.equal(roughPlace('G4ABC/MM'), null);
+});
+
+test('what the bar says about RBN stations', () => {
+    assert.equal(rbnStationsText({ enabled: false }, 3), '');
+    assert.equal(rbnStationsText({ enabled: true, status: 'connected', nearMiles: 0 }, 3), 'RBN stations: 3');
+    assert.equal(rbnStationsText({ enabled: true, status: 'connected', continent: 'EU', wwaOnly: true, nearMiles: 100 }, 3), 'RBN stations: 3 (Europe, WWA only, heard within 100 miles)');
+    assert.equal(rbnStationsText({ enabled: true, status: 'connecting' }, 0), 'RBN stations: connecting\u2026');
 });

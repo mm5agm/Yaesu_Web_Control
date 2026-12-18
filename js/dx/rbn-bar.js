@@ -16,7 +16,7 @@ const POLL_MS = 5000;
 
 /** What the strip says about the feed. */
 export function rbnStatusText(s) {
-    if (!s?.enabled) return '';
+    if (!s?.enabled) return s?.onMap ? 'These filters are for RBN stations on the Spot Map.' : '';
     if (!s.callsign) return 'Type your callsign to log in to the Reverse Beacon Network.';
     if (s.nearMiles > 0 && !s.grid) return 'Type your grid square for Near me.';
     if (s.nearMiles > 0 && !s.knownSkimmers) return 'Reading where the receivers are…';
@@ -84,7 +84,9 @@ export function mountRbnBar(dialog, reload) {
         state = s;
         const put = (box, key, v) => { if (document.activeElement !== box) box[key] = v; };
         el('rbnEnabledChk').checked = !!s.enabled;
-        el('rbnFilters').hidden = !s.enabled;
+        // The Spot Map's RBN stations go through the same filters, with a switch of their own.
+        el('rbnFilters').hidden = !s.enabled && !s.onMap;
+        el('rbnSpectrumChk').parentElement.hidden = !s.enabled;
         put(el('rbnContinentSel'), 'value', s.continent ?? '');
         put(el('rbnContinentOfSel'), 'value', s.continentOfSkimmer ? 'skimmer' : 'station');
         el('rbnContinentOfSel').hidden = !s.continent;

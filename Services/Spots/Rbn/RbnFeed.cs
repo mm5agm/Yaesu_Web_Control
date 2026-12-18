@@ -9,9 +9,9 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
     /// <summary>
     /// The app's own connection to the Reverse Beacon Network: CW and RTTY
     /// stations calling CQ, as heard by automatic receivers round the world.
-    /// Serves two things, each with its own switch and off until then: the DX
-    /// Spots list, and who hears the operator on the Spot Map. Logs in with the callsign set for
-    /// the DX cluster, filters here rather than in the browser (a contest sends
+    /// Serves three things, each with its own switch and off until then: the DX
+    /// Spots list, the same stations on the Spot Map, and who hears the operator
+    /// on the Spot Map. Logs in with the callsign set for the DX cluster, filters here rather than in the browser (a contest sends
     /// dozens of lines a second), and reconnects on its own.
     ///
     /// Only listens. The app passes the events on to its browsers.
@@ -41,7 +41,12 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         public int NearSkimmers => _filter.NearCount;
         public int KnownSkimmers => _skimmers.Count;
         public int KnownWwa => _wwa.Count;
+
+        /// <summary>The spots that pass the filters, held while the DX Spots list or the Spot Map wants them.</summary>
         public RbnSpotStore Spots { get; } = new();
+
+        /// <summary>The spots for the DX Spots list: none while only the Spot Map wants them.</summary>
+        public List<DxSpot> Listed => _ctx?.Settings.Enabled == true ? Spots.All() : [];
 
         /// <summary>Who heard the operator, for the Spot Map.</summary>
         public RbnHeardMe HeardMe { get; } = new();
@@ -105,7 +110,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
                 if (changed)
                 {
                     var filter = _filter;
-                    Spots.RemoveWhere(s => !ctx.Settings.Enabled || !filter.Passes(s));
+                    Spots.RemoveWhere(s => !ctx.Settings.WantsSpots || !filter.Passes(s));
                     if (ListChanged is { } listChanged) await listChanged();
                     if (StatusChanged is { } statusChanged) await statusChanged();
                 }
@@ -122,13 +127,13 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         {
             bool changed = false;
             var now = DateTime.UtcNow;
-            if ((s.HeardMe || (s.Enabled && s.NearMiles > 0)) && now >= _skimmersDue)
+            if ((s.HeardMe || (s.WantsSpots && s.NearMiles > 0)) && now >= _skimmersDue)
             {
                 var got = await ReadListAsync(RbnLists.SkimmersUrl, RbnLists.ParseSkimmers);
                 _skimmersDue = now + (got is { Count: > 0 } ? ListLife : ListRetry);
                 if (got is { Count: > 0 }) { _skimmers = got; changed = true; }
             }
-            if (s.Enabled && s.WwaOnly && now >= _wwaDue)
+            if (s.WantsSpots && s.WwaOnly && now >= _wwaDue)
             {
                 var got = await ReadListAsync(RbnLists.WwaUrl, RbnLists.ParseWwaStations);
                 _wwaDue = now + (got is { Count: > 0 } ? ListLife : ListRetry);
@@ -183,7 +188,7 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
                     if (RbnLine.Parse(line, now) is not { } spot) continue;
                     var settings = _ctx!.Settings;
                     if (settings.HeardMe) HeardMe.Add(spot, GridOf(spot.Spotter));
-                    if (settings.Enabled && _filter.Passes(spot)) await AddAsync(spot);
+                    if (settings.WantsSpots && _filter.Passes(spot)) await AddAsync(spot);
                 }
                 await SetStatusAsync("disconnected", "The network closed the connection");
             }
@@ -203,7 +208,8 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
         {
             spot.IsWatched = _ctx!.IsWatched(spot.Callsign);
             var (kept, send, isNew) = Spots.Add(spot);
-            if (send && SpotReady is { } ready) await ready(kept, isNew);
+            // For the Spot Map alone it is only held: the map asks for it.
+            if (send && _ctx!.Settings.Enabled && SpotReady is { } ready) await ready(kept, isNew);
         }
 
         private async Task SetStatusAsync(string status, string detail)
