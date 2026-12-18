@@ -67,7 +67,7 @@ Where the DX cluster has spotted the same station on the same frequency, the spe
 
 If your DX cluster already sends you RBN spots because of `set/skimmer` in its [post-login commands](#dx-cluster), take that line out. These filters don't touch spots that come through the cluster. RBN spots are not passed on to N1MM Logger+.
 
-To see which receivers hear **you**, use the **RBN** button on the [Spot Map](spot-map.md#spot-map-rbn). It has its own switch.
+To see which receivers hear **you**, use **RBN: heard me** on the [Spot Map](spot-map.md#spot-map-rbn). To see these stations on the map, use [**RBN stations**](spot-map.md#spot-map-rbn-stations) there. Each has its own switch.
 
 **What goes over the internet:** your callsign, to log in to `telnet.reversebeacon.net`. With **Near me** on, YWC also reads the network's public list of receivers, and with **WWA only** on, the award's list of stations. Your grid square stays on your PC.
 

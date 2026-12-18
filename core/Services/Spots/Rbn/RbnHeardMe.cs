@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using RadioWebControl.Core.Models;
 
 namespace RadioWebControl.Core.Services.Spots.Rbn
@@ -12,13 +11,10 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
     /// receiver counts, and the DX Spots filters play no part. Kept for a day,
     /// in memory only.
     /// </summary>
-    public sealed partial class RbnHeardMe
+    public sealed class RbnHeardMe
     {
         public const int Capacity = 2000;
         private static readonly TimeSpan Life = TimeSpan.FromHours(24);
-
-        [GeneratedRegex(@"^(\S+)\s+(?:(-?\d+)\s*dB)?(?:\s+(\d+)\s*(?:WPM|BPS))?", RegexOptions.IgnoreCase)]
-        private static partial Regex Details();
 
         private readonly object _lock = new();
         private readonly HashSet<string> _watched = [];
@@ -42,9 +38,8 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
             lock (_lock)
             {
                 if (!_watched.Contains(call)) return false;
-                var d = Details().Match(spot.Comment ?? "");
-                var report = new RbnReport(++_seq, spot.Spotter, grid ?? "", spot.FrequencyHz, d.Groups[1].Value.ToUpperInvariant(),
-                    Number(d.Groups[2]), Number(d.Groups[3]), spot.ReceivedUtc);
+                var (mode, db, speed) = RbnLine.Details(spot.Comment);
+                var report = new RbnReport(++_seq, spot.Spotter, grid ?? "", spot.FrequencyHz, mode, db, speed, spot.ReceivedUtc);
                 // Whole MHz tells the bands apart well enough to keep one report of each.
                 _reports[(call, spot.Spotter, (spot.FrequencyHz / 1_000_000).ToString())] = report;
                 foreach (var (key, old) in _reports.ToList())
@@ -61,8 +56,6 @@ namespace RadioWebControl.Core.Services.Spots.Rbn
             lock (_lock)
                 return (_seq, _reports.Where(r => r.Key.Call == call && r.Value.Seq > seq).Select(r => r.Value).OrderBy(r => r.Seq).ToList());
         }
-
-        private static int? Number(Group g) => int.TryParse(g.Value, out var n) ? n : null;
 
         // EA8/AA9ZZZ/P and the login AA9ZZZ-2 are all AA9ZZZ.
         private static string Home(string? callsign) =>

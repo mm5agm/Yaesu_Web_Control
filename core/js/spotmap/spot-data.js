@@ -250,12 +250,80 @@ export function fromReceptionReport(r) {
  */
 export function fromRbn(i, call, grid, run) {
     const country = gridToLatLon(i.grid) ? null : countryFor(String(i.call ?? '').split('-')[0]);
-    const speed = i.speed ? `${i.speed} ${/^RTTY/i.test(i.md) ? 'baud' : 'WPM'}` : '';
     return {
         sc: call, sl: grid || '', rc: i.call, rl: i.grid || '', f: i.f, md: i.md, rp: i.rp, t: i.t,
-        sq: `rbn${run}.${i.seq}`, rbn: true, speed,
+        sq: `rbn${run}.${i.seq}`, rbn: true, speed: speedText(i),
         ...(country ? { ll: [country.lat, country.lon], approx: country.name } : {}),
     };
+}
+
+// Roughly the middle of each US call area. The callsign says no more than
+// that, and people keep their callsign when they move, so these are no more
+// than a guess; without them every US station would be in Missouri.
+const US_AREAS = [[41.5, -97], [43.5, -71.5], [42.5, -75.5], [40.5, -77.5], [34.5, -82], [32.5, -96], [37, -120], [43.5, -112], [40, -83], [41.5, -88.5]];
+// Countries big enough to spread their stations out over more room (degrees).
+const WIDE = { Canada: 4, 'European Russia': 5, 'Asiatic Russia': 8, Australia: 7, Brazil: 6, China: 6, India: 4, Argentina: 4, Kazakhstan: 5 };
+
+/**
+ * Roughly where a station is, from its callsign alone: { ll, approx }, or
+ * null when the callsign is of no country. Each callsign is put a little way
+ * from the middle, always the same way, so a country's stations don't all lie
+ * on one point.
+ */
+export function roughPlace(call) {
+    const country = countryFor(call);
+    if (!country) return null;
+    let { lat, lon } = country, room = WIDE[country.name] ?? 1.3;
+    const area = country.name === 'United States' 
+        ? (/\/(\d)(?=\/|$)/.exec(call) ?? /^[A-Z]+(\d)/i.exec(call))?.[1] : undefined;   // W1AW/4 is in area 4
+    if (area !== undefined) { [lat, lon] = US_AREAS[area]; room = 2.2; }
+    let h = 2166136261;
+    for (const c of String(call).toUpperCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    const angle = (h % 3600) / 3600 * 2 * Math.PI, far = Math.sqrt((h >>> 12) % 1000 / 1000) * room;
+    return {
+        ll: [Math.max(-85, Math.min(85, lat + far * Math.sin(angle))), lon + far * Math.cos(angle) / Math.max(0.3, Math.cos(lat * Math.PI / 180))],
+        approx: country.name,
+    };
+}
+
+/**
+ * The stations calling CQ that the Reverse Beacon Network heard, as the app
+ * gives them ({ call, f, md, rp, speed, by, t }), for the map: the latest of
+ * each in the window, on one band if band is given, oldest first, without the
+ * operator's own callsign. Kept out of SpotStore: they say nothing about who
+ * the operator hears, so they don't belong in its counts, bands or Best DX.
+ */
+export function rbnStations(items, { nowSecs, windowSecs, band = '', own = '' }) {
+    const latest = new Map();
+    for (const i of items ?? []) {
+        const call = String(i.call ?? '').toUpperCase();
+        const on = bandOf(i.f);
+        if (!call || call === own || nowSecs - i.t > windowSecs || (band && on !== band)) continue;
+        const held = latest.get(call);
+        if (held && held.t >= i.t) continue;
+        const place = roughPlace(call);
+        if (!place) continue;
+        latest.set(call, {
+            call, t: i.t, hz: i.f, band: on, mode: i.md || '', snr: toNumberOrNull(i.rp), by: i.by || '', speed: speedText(i), ...place,
+        });
+    }
+    return [...latest.values()].sort((a, b) => a.t - b.t);
+}
+
+const speedText = i => i.speed ? `${i.speed} ${/^RTTY/i.test(i.md) ? 'baud' : 'WPM'}` : '';
+
+const CONTINENT = { EU: 'Europe', NA: 'North America', SA: 'South America', AF: 'Africa', AS: 'Asia', OC: 'Oceania' };
+
+/** What the top bar says about those stations: how many are on the map, and the filters in use. */
+export function rbnStationsText(s, n) {
+    if (!s?.enabled) return '';
+    if (s.status !== 'connected') return rbnHeardText(s, 0).replace('RBN:', 'RBN stations:');
+    const filters = [
+        CONTINENT[s.continent] ? (s.continentOfSkimmer ? `heard in ${CONTINENT[s.continent]}` : CONTINENT[s.continent]) : '',
+        s.wwaOnly ? 'WWA only' : '', s.nearMiles > 0 ? `heard within ${s.nearMiles} miles` : '',
+    ].filter(Boolean).join(', ');
+    return `RBN stations: ${n}${filters ? ` (${filters})` : ''}`;
 }
 
 /** What the top bar says about the Reverse Beacon Network; n receivers have heard the operator. */

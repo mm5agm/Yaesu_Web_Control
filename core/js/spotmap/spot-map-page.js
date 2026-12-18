@@ -35,7 +35,7 @@
 import {
     KINDS, STATES, STATE_LABEL, spotState, SpotStore, gridToLatLon, spotLatLon, countryFor, isCallsign, topicsFor, topicCall, classifyMqtt,
     fromReceptionReport, listRows, utcHhmm, formatDistance, bestDx, utcHhmmss, nightPolygon, subsolarPoint, greatCirclePath, longPathKm, distanceKm, newestSecs, dotScale,
-    fromRbn, rbnHeardText,
+    fromRbn, rbnHeardText, rbnStations, rbnStationsText,
 } from './spot-data.js';
 import { decodeRegions, decodeCountries, decodeLakes, borderLines, gridFor, locatorAt } from './map-overlays.js';
 import { BASE_MAPS, DEFAULT_MAP, SEA_COLOUR, COUNTRY_COLOURS, baseMap, tileUrl, thumbUrl } from './base-maps.js';
@@ -50,7 +50,7 @@ import { addSpotMapPanels } from './spot-map-panels.js';
 // too, so nothing depends on colour alone.
 const DEFAULT_COLOURS = {
     heardMe: '#ff6b3d', iHeard: '#2f80ff',
-    cq: '#ffe14d', you: '#ffffff', qso: '#6f747c', fin: '#5ee6d0',
+    cq: '#ffe14d', you: '#ffffff', qso: '#6f747c', fin: '#5ee6d0', rbn: '#b4a5ff',
 };
 const COLOURS = { ...DEFAULT_COLOURS };
 // Short tags for the list, where width is tight. The tooltip has the full words.
@@ -75,6 +75,7 @@ const STATION_POLL_MS = 15000;
 // How often the app's WSJT-X decodes are fetched for the instant "I heard".
 const HEARD_POLL_MS = 3000;
 const RBN_POLL_MS = 5000;
+const RBN_STATIONS_POLL_MS = 10000;
 const GREY_LINE_MS = 60000;      // the grey line moves a quarter of a degree a minute
 const KEY = 'spotmap.';
 
@@ -163,6 +164,9 @@ const CSS = `
   width: max-content; max-width: min(760px, calc(100% - 120px)); padding: 10px 14px; border: 1px solid #555;
   border-radius: 6px; background: rgba(22, 24, 28, .93); color: #eee; font-size: 14px; line-height: 1.45; }
 .sm-nospots[hidden] { display: none; }
+.sm-nospots-x { float: right; margin: -6px -8px 4px 10px; padding: 0 6px; border: 0; background: none;
+  color: #ccc; font-size: 22px; line-height: 1; cursor: pointer; }
+.sm-nospots-x:hover, .sm-nospots-x:focus-visible { color: #fff; }
 .sm-colours { position: absolute; top: 12px; right: 12px; z-index: 700; background: #1d1f23; color: #eee;
   border: 1px solid #555; border-radius: 6px; padding: 10px 12px; font-size: 13px; max-width: 290px; }
 .sm-colours[hidden], .sm-colours [hidden] { display: none; }
@@ -268,12 +272,17 @@ async function fetchStation(url) {
  * options.rbnUrl      GET (?call=&since=) and PUT { enabled, callsign } endpoint
  *                     for who heard the operator on the Reverse Beacon
  *                     Network, or ''.
+ * options.rbnStationsUrl  GET and PUT { enabled, callsign } endpoint for the
+ *                     stations calling CQ that the Reverse Beacon Network
+ *                     hears, or ''.
+ * options.tune        async (hz, mode) => bool that puts VFO A on a frequency,
+ *                     or null: the button in an RBN station's popup.
  * options.rotatorApi  the app's rotator API ('/api/rotator'), or ''. Once a
  *                     rotator port is set up, a click on a station, or on
  *                     any empty part of the map, gives Turn rotator buttons;
  *                     it only turns when one is pressed.
  */
-export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '', propagationUrl = '', lookupUrl = '', rotatorSetupUrl = '', rbnUrl = '' } = {}) {
+export async function startSpotMap(root, { app = 'rwc', stationUrl = '', programName = 'WSJT-X', heardUrl = '', callUrl = '', rotatorApi = '', propagationUrl = '', lookupUrl = '', rotatorSetupUrl = '', rbnUrl = '', rbnStationsUrl = '', tune = null } = {}) {
     const L = window.L, mqtt = window.mqtt;
     for (const [k, v] of Object.entries(load('colours', {}) || {})) {
         if (k in DEFAULT_COLOURS && /^#[0-9a-f]{6}$/i.test(String(v))) COLOURS[k] = v;
@@ -315,9 +324,11 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         <button type="button" data-sm="bandsBtn" aria-pressed="true" title="Show or hide the stations per band">Bands</button>
         <button type="button" data-sm="listBtn" aria-pressed="true" title="Show or hide the spot list">List</button>
         <button type="button" data-sm="coloursBtn" aria-pressed="false" aria-controls="sm-colours" title="Change the spot colours">Colours</button>
-        <button type="button" data-sm="rbnBtn" aria-pressed="false" hidden title="Also show the Reverse Beacon Network's automatic receivers that hear you calling CQ on CW or RTTY. The app logs in to the network with your callsign.">RBN</button>
+        <button type="button" data-sm="rbnBtn" aria-pressed="false" hidden title="Also show the Reverse Beacon Network's automatic receivers that hear you calling CQ on CW or RTTY. The app logs in to the network with your callsign.">RBN: heard me</button>
+        <button type="button" data-sm="rbnStBtn" aria-pressed="false" hidden title="Also show stations calling CQ on CW or RTTY, as heard by the Reverse Beacon Network's automatic receivers. Click one to tune to it. They are the same stations as RBN spots in the DX Spots list, with the filters set there. The app logs in to the network with your callsign.">RBN stations</button>
         <span class="sm-status sm-muted" data-sm="live">Live feed: connecting…</span>
         <span class="sm-muted" data-sm="rbn" role="status" hidden></span>
+        <span class="sm-muted" data-sm="rbnSt" hidden><span class="sm-dot" data-col="rbn"></span><span data-sm="rbnStText"></span></span>
         <span class="sm-muted" data-sm="history"></span>
         <span class="sm-muted"><span data-sm="source"></span> <a href="#" data-sm="change">Change callsign</a></span>
       </div>
@@ -335,6 +346,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             <h2>Spot colours</h2>
             <label><input type="color" data-colour="heardMe"> Heard me</label>
             <label><input type="color" data-colour="iHeard"> I heard</label>
+            <label data-sm="rbnColour" hidden><input type="color" data-colour="rbn"> RBN stations</label>
             <div data-sm="stateColours">
               ${STATES.map(st => `<label><input type="color" data-colour="${st}"> ${esc(STATE_LABEL[st])}</label>`).join('')}
               <p data-sm="stateColoursNote" hidden>These four come from WSJT-X's decodes. They show on the map when the callsign is from WSJT-X: start it, then reload this page.</p>
@@ -817,7 +829,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     showCountries().then(drawOverlays);
     showGrid(load('gridShown', false) === true);
     showStates(load('statesShown', true) !== false);
-    const layers = { heardMe: L.layerGroup().addTo(map), iHeard: L.layerGroup().addTo(map) };
+    const layers = { rbn: L.layerGroup().addTo(map), heardMe: L.layerGroup().addTo(map), iHeard: L.layerGroup().addTo(map) };
     const markers = new Map();   // kind:call -> marker, for a click in the list
     const store = new SpotStore();
     let home = gridToLatLon(station.grid);
@@ -962,6 +974,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // turns the rotator to the short-path heading too. A single click never does.
     let turnOnCall = false;
     const callBeams = new Map();   // call -> short-path heading, for stations that can be called
+    const RBN_HIT_RADIUS = 9;
     const HIT_RADIUS = 16;   // pixels round a dot that hover and click it
     map.on('popupopen', e => { openCall = e.popup.getElement()?.querySelector('.sm-pop')?.dataset.key ?? ''; });
     let lastPopupClose = 0;
@@ -973,22 +986,33 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     // can know a callsign was heard (its search answer) yet send no reports.
     const empty = { asked: 0, heardAt: {} };
     let rbnOn = false;
+    let rbnItems = [];       // the RBN stations as the app last gave them, empty when switched off
+    let rbnShown = null;     // says how many are on the map
+    // The notice's X closes it until the page is opened again (Colin, 2026-12-18).
+    let emptyClosed = false;
+    const closeX = '<button type="button" class="sm-nospots-x" data-sm-close title="Close" aria-label="Close this notice">&times;</button>';
+    $('nospots').addEventListener('click', e => {
+        if (!e.target.closest('[data-sm-close]')) return;
+        e.stopPropagation();
+        emptyClosed = true;
+        $('nospots').hidden = true;
+    });
     function showEmpty(now) {
         const el = $('nospots');
-        if (store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
+        if (emptyClosed || store.within(now, 86400, KINDS).length) { el.hidden = true; return; }
         // Why an empty map can stay empty for a few minutes (Colin, 2026-12-04).
         const why = 'Spots can take several minutes to show. Programs such as WSJT-X send their reports to PSK Reporter '
             + 'in batches, about every 5 minutes, so a new spot can be that late. And PSK Reporter lets this page ask '
             + 'for the last 24 hours only about once every 5 minutes, so the <b>Heard me</b> history loads first '
             + 'and <b>I heard</b> about 5 minutes later.';
         if (!empty.asked) {
-            el.innerHTML = `<b>Waiting for spots for ${esc(CALL)}.</b> ${why}`;
+            el.innerHTML = `${closeX}<b>Waiting for spots for ${esc(CALL)}.</b> ${why}`;
             el.hidden = false;
             return;
         }
         const hhmm = s => new Date(s * 1000).toISOString().slice(11, 16);
         const known = KINDS.map(k => empty.heardAt[k]).filter(t => t && now - t < 86400);
-        let html = `<b>No spots yet for ${esc(CALL)}.</b> `;
+        let html = `${closeX}<b>No spots yet for ${esc(CALL)}.</b> `;
         html += known.length
             ? `PSK Reporter says ${esc(CALL)} was last spotted at ${hhmm(Math.max(...known))} UTC, but it sent no reports for the last 24 hours. Its history service is probably running behind. `
             : 'PSK Reporter has nothing for the last 24 hours. ';
@@ -1027,6 +1051,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         markers.clear();
         callBeams.clear();
         globeSpots = [];
+        const rbnGlobe = drawRbnStations(now, windowSecs, scale);
         for (const kind of KINDS) {
             layers[kind].clearLayers();
             const spots = store.within(now, windowSecs, [kind], bandFilter);
@@ -1116,6 +1141,7 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
             }
         }
         globeSpots.sort((a, b) => a.t - b.t);
+        globeSpots.unshift(...rbnGlobe);   // under the others there too
         if (globeOn && globe) { globeOverlay(); globe.setSpots(globeSpots); }
         redrawing = false;
         const again = reopen ? markers.get(reopen) : null;
@@ -1130,6 +1156,63 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         drawList(now, windowSecs, shown);
         drawBands(now, windowSecs, shown);
         drawBest(now, windowSecs, shown);
+    }
+
+    // Stations calling CQ that the Reverse Beacon Network heard: small dots with
+    // no line, under the others, since the operator may hear none of them.
+    // Returns them for the globe.
+    function drawRbnStations(now, windowSecs, scale) {
+        layers.rbn.clearLayers();
+        const list = rbnStations(rbnItems, { nowSecs: now, windowSecs, band: bandFilter, own: CALL });
+        rbnShown?.(list.length);
+        return list.map(s => {
+            const key = 'rbn:' + s.call;
+            const beam = home ? bearingDeg(home, s.ll) : null;
+            const tip = `<b>${esc(s.call)}</b> calling CQ<br>${rbnFacts(s)}<br>Heard by ${esc(s.by)} (Reverse Beacon Network) · ${ago(s.t)}`
+                + `<br>${esc(s.approx)}, approximate position (from the callsign)`
+                + (tune ? '<br><i>Click to tune to it</i>' : '')
+                + (panels.has('lookup') ? '<br><i>Right-click for station details</i>' : '');
+            const popup = () => rbnPopup(s, key, beam);
+            for (const shift of COPIES) {
+                const at = [s.ll[0], s.ll[1] + shift];
+                L.circleMarker(at, {
+                    radius: 5 * scale, color: base.tone === 'dark' ? '#111' : '#000', weight: 1, opacity: 0.9,
+                    fillColor: COLOURS.rbn, fillOpacity: 0.95, interactive: false,
+                }).addTo(layers.rbn);
+                // A smaller ring for the mouse than the others': they are often close together.
+                const m = L.circleMarker(at, {
+                    radius: RBN_HIT_RADIUS, stroke: false, fill: true, fillColor: '#000', fillOpacity: 0, bubblingMouseEvents: false,
+                }).bindTooltip(tip).bindPopup(popup, { maxWidth: 280 }).addTo(layers.rbn);
+                m.on('contextmenu', e => { L.DomEvent.stop(e); lookupCall(s.call); });
+                if (shift === 0) markers.set(key, m);
+            }
+            return {
+                key, ll: s.ll, path: null, col: COLOURS.rbn, fresh: false, approx: false, tip, popup, size: 5,
+                scale: linesSel.value === 'new' ? dotScale : null, t: s.t, onDouble: null, onContext: () => lookupCall(s.call),
+            };
+        });
+    }
+    const rbnFacts = s => [`${(s.hz / 1000).toFixed(1)} kHz`, s.mode, s.speed, s.snr !== null ? `${s.snr} dB` : ''].filter(Boolean).map(esc).join(' · ');
+    const tuneMsgs = new Map();   // call -> the last result of its Tune button, kept through redraws
+    function rbnPopup(s, key, beam) {
+        const last = tuneMsgs.get(s.call);
+        return `<div class="sm-pop" data-key="${esc(key)}"><p><b>${esc(s.call)}</b> · ${rbnFacts(s)}</p>`
+            + `<p class="sm-popnote">Calling CQ. Heard by ${esc(s.by)}, ${ago(s.t)}. You may not hear it yourself.</p>`
+            + (tune ? `<button type="button" data-tune="${s.hz}" data-tunemode="${esc(s.mode)}" data-tunecall="${esc(s.call)}">Tune VFO A to ${(s.hz / 1000).toFixed(1)} kHz</button>`
+                + `<p class="sm-popnote" data-tunemsg role="status">${last && Date.now() - last.t < 60000 ? esc(last.text) : ''}</p>` : '')
+            + (rotatorOn && beam !== null ? `<p class="sm-popnote">Approximate heading: ${esc(s.approx)} (from the callsign).</p>${turnButtons(beam)}` : '') + '</div>';
+    }
+    async function tuneTo(btn) {
+        const { tunecall: call, tunemode: mode } = btn.dataset, hz = Number(btn.dataset.tune);
+        btn.disabled = true;
+        const ok = await tune(hz, mode).catch(() => false);
+        btn.disabled = false;
+        const text = ok ? `VFO A is on ${(hz / 1000).toFixed(1)} kHz.` : 'The radio could not be tuned.';
+        tuneMsgs.set(call, { text, t: Date.now() });
+        // A redraw may have put a new popup in this one's place.
+        for (const b of root.querySelectorAll('button[data-tunecall]')) {
+            if (b.dataset.tunecall === call) b.closest('.sm-pop').querySelector('[data-tunemsg]').textContent = text;
+        }
     }
 
     function drawBest(now, windowSecs, shown) {
@@ -1479,6 +1562,8 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         if (btn) sendCall(btn.dataset.call);
         const turn = e.target.closest?.('button[data-turn]');
         if (turn && rotatorOn) turnRotator(turn);
+        const to = e.target.closest?.('button[data-tune]');
+        if (to && tune) tuneTo(to);
     }, true);
     async function pollHeard() {
         try {
@@ -1513,6 +1598,55 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
     if (useHeard) { pollHeard(); setInterval(pollHeard, HEARD_POLL_MS); }
     connectLive();
 
+    let rbnStationsOn = false;
+    const showRbnCredit = () => { $('rbnCredit').hidden = !rbnOn && !rbnStationsOn; };
+
+    // ---- Stations calling CQ on the Reverse Beacon Network ----
+    // The spots of the DX Spots list, with its filters, but their own switch.
+    if (rbnStationsUrl) {
+        const btn = $('rbnStBtn');
+        let state = null, shown = 0, asked = 0;
+        const say = text => { $('rbnStText').textContent = text; $('rbnSt').hidden = !text; };
+        rbnShown = n => { shown = n; if (state) say(rbnStationsText(state, n)); };
+        const take = d => {
+            state = d;
+            rbnStationsOn = !!d.enabled;
+            btn.hidden = $('rbnColour').hidden = false;
+            btn.setAttribute('aria-pressed', String(rbnStationsOn));
+            showRbnCredit();
+            const had = rbnItems.length;
+            rbnItems = d.enabled ? d.items ?? [] : [];
+            if (had || rbnItems.length) scheduleDraw();
+            say(rbnStationsText(d, shown));
+        };
+        const poll = async () => {
+            const mine = ++asked;      // an answer from before a click must not undo it
+            try {
+                const r = await fetch(rbnStationsUrl, { cache: 'no-store' });
+                if (!r.ok) throw new Error(r.status);
+                const d = await r.json();
+                if (mine === asked) take(d);
+            } catch {
+                if (rbnStationsOn) { state = { enabled: true, status: 'disconnected', detail: 'no answer from the app' }; say(rbnStationsText(state, shown)); }
+            }
+        };
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            asked++;
+            try {
+                const r = await fetch(rbnStationsUrl, {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: !rbnStationsOn, callsign: CALL }),
+                });
+                if (!r.ok) throw new Error(r.status);
+                await poll();
+            } catch {
+                say('RBN stations: that could not be saved.');
+            } finally { btn.disabled = false; }
+        });
+        poll();
+        setInterval(poll, RBN_STATIONS_POLL_MS);
+    }
+
     // ---- Who heard me on the Reverse Beacon Network (CW and RTTY) ----
     // The app's own connection and switch, so it is on or off in every browser.
     if (rbnUrl) {
@@ -1528,9 +1662,9 @@ export async function startSpotMap(root, { app = 'rwc', stationUrl = '', program
         const show = on => {
             btn.hidden = false;
             btn.setAttribute('aria-pressed', String(on));
-            $('rbnCredit').hidden = !on;
             if (on === rbnOn) return;
             rbnOn = on;
+            showRbnCredit();
             rbnSeq = 0;
             pass++;
             if (!on) store.dropRbn();

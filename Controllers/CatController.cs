@@ -1122,7 +1122,13 @@ namespace Yaesu_Web_Control.Controllers
                 // when the operator edited the inactive one.
                 bool requestedB = recv == "B";
                 string mdP1 = RadioCapabilities.ModeP1(recv);
-                await _catClient.SendSetAsync($"MD{mdP1}{modeCode};", "User");
+                // The FTdx101MP answers "?;" to the first CW command after a
+                // frequency change, and changes mode all the same (bench,
+                // 2026-12-17). So a refusal counts only if the mode read back
+                // below is not the one asked for.
+                CatRejectedException? refused = null;
+                try { await _catClient.SendSetAsync($"MD{mdP1}{modeCode};", "User"); }
+                catch (CatRejectedException ex) { refused = ex; }
 
                 // The radio is the source of truth: read the mode back and
                 // report what it says, not what was asked for.
@@ -1135,6 +1141,7 @@ namespace Yaesu_Web_Control.Controllers
                 }
                 if (outcome != CatCommands.ModeWriteOutcome.Applied)
                 {
+                    if (refused is not null) return RadioRefused(refused);
                     _logger.LogWarning("Mode {Requested} for Receiver {Receiver} not applied: the radio reports {Actual}", displayMode, recv, actualMode ?? "no answer");
                     return StatusCode(502, new { error = $"The radio did not switch to {displayMode}", requested = displayMode, actual = actualMode });
                 }

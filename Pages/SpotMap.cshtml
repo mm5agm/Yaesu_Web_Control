@@ -28,6 +28,8 @@
     </script>
     <script type="module">
         import { startSpotMap } from "/js/spotmap/spot-map-page.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { spotTuner } from "/js/dx/spot-tuner.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { autoModeForSpot } from "/js/ui/band-plan.js?v=@Yaesu_Web_Control.AppVersion.Current";
         startSpotMap(document.getElementById('spotMap'), {
             app: 'ywc',
             stationUrl: '/api/wsjtx/station',
@@ -35,6 +37,8 @@
             callUrl: '/api/wsjtx/call',
             rotatorApi: '/api/rotator',
             rbnUrl: '/api/dxcluster/rbn/heard-me',
+            rbnStationsUrl: '/api/dxcluster/rbn/stations',
+            tune: spotTuner({ autoModeForSpot, flag: 'ywcAutoModeChangeOnTune' }),
             programName: 'WSJT-X',
             propagationUrl: '/propagation',
             lookupUrl: '/lookup',
