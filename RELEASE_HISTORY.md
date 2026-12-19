@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-19 - v2.5.8-pre15 (pre-release)
+
+*A safety fix for radios that transmit when the RTS or DTR line is raised. Everything in v2.5.8-pre14 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**The radio's COM port now opens with DTR and RTS low**
+
+- Until now YWC raised the DTR and RTS lines on the radio's CAT port for as long as it was connected. A radio whose PC KEYING (or similar) setting uses RTS or DTR can then go into transmit and stay there until YWC is closed. One user's FTdx101D did this.
+- YWC now opens the port with both lines low. If the radio doesn't answer, as happens when its CAT RTS menu is on, YWC raises RTS only (DTR stays low) and says so in the log.
+- If your radio ever transmits on its own, check that its PC KEYING settings don't use RTS or DTR.
+- Tested on an FTdx101MP with CAT RTS off and on: it connects, follows the radio and stays on receive both ways.
+
+---
+
 ## 2026-12-18 - v2.5.8-pre14 (pre-release)
 
 *An FTdx10 ACC scope fix. Everything in v2.5.8-pre13 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
