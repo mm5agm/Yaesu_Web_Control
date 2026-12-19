@@ -23,6 +23,13 @@ namespace Yaesu_Web_Control.Services
 
         /// <summary>Drops DTR/RTS, discards both buffers and closes.</summary>
         void Close();
+
+        /// <summary>
+        /// Raises RTS (never DTR) on a link that opened with it low. Only for a
+        /// radio that won't answer CAT until RTS is up (its CAT RTS menu is on).
+        /// True when this changed the line; links with no RTS do nothing.
+        /// </summary>
+        bool RaiseRts() => false;
     }
 
     public sealed class SerialCatTransport : ICatTransport
@@ -41,8 +48,12 @@ namespace Yaesu_Web_Control.Services
                 Handshake = Handshake.None,
                 ReadTimeout = 500,
                 WriteTimeout = 500,
-                DtrEnable = true,
-                RtsEnable = true
+                // Both low (VK2RT: his FTdx101D went into transmit with YWC
+                // running and stopped when YWC closed). A radio whose PC KEYING
+                // is set to RTS or DTR transmits while that line is up, and CAT
+                // doesn't need either; RaiseRts is the fallback for CAT RTS.
+                DtrEnable = false,
+                RtsEnable = false
             };
             _port.DataReceived += (s, e) => DataReceived?.Invoke(_port.ReadExisting());
         }
@@ -54,7 +65,21 @@ namespace Yaesu_Web_Control.Services
 
         public event Action<string>? DataReceived;
 
-        public void Open() => _port.Open();
+        public void Open()
+        {
+            _port.Open();
+            // Some drivers keep the lines from the port's last user; set them again.
+            _port.DtrEnable = false;
+            _port.RtsEnable = false;
+        }
+
+        public bool RaiseRts()
+        {
+            if (_port.RtsEnable) return false;
+            _port.RtsEnable = true;
+            return true;
+        }
+
         public string ReadExisting() => _port.ReadExisting();
         public void Write(byte[] buffer, int offset, int count) => _port.Write(buffer, offset, count);
 

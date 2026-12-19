@@ -234,6 +234,17 @@ namespace Yaesu_Web_Control.Services
 
                 logger.LogInformation("Sending FA; command...");
                 var faResponse = await multiplexer.SendCommandAsync("FA;", "Initialization", stoppingToken);
+                // The port opens with DTR and RTS low, as a radio whose PC KEYING
+                // uses either line transmits while it is up. A radio with its CAT
+                // RTS menu on won't answer until RTS is up, so raise RTS only and ask again.
+                if ((string.IsNullOrWhiteSpace(faResponse) || !faResponse.StartsWith("FA"))
+                    && multiplexer.RaiseRtsForCat())
+                {
+                    await Task.Delay(100, stoppingToken);
+                    faResponse = await multiplexer.SendCommandAsync("FA;", "Initialization", stoppingToken);
+                    if (!string.IsNullOrWhiteSpace(faResponse) && faResponse.StartsWith("FA"))
+                        logger.LogWarning("[RadioInitializationService] The radio answers only with RTS raised (its CAT RTS menu is probably on). If it ever transmits on its own, check that its PC KEYING settings don't use RTS.");
+                }
                 if (string.IsNullOrWhiteSpace(faResponse) || !faResponse.StartsWith("FA"))
                 {
                     // Radio not responding - likely OFF. Attempt to power on.

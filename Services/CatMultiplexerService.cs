@@ -49,6 +49,19 @@ namespace Yaesu_Web_Control.Services
             _link.Open();
         }
 
+        /// <summary>
+        /// Raises RTS only, for a radio that won't answer CAT with it low. The
+        /// port opens with DTR and RTS low; see SerialCatTransport. True when
+        /// RTS went up just now.
+        /// </summary>
+        public bool RaiseRtsForCat()
+        {
+            var link = _link;
+            if (link == null || !link.RaiseRts()) return false;
+            _logger.LogWarning("CAT: no answer with RTS low, so RTS is now raised on {PortName} (DTR stays low)", link.PortName);
+            return true;
+        }
+
         public CatMultiplexerService(
             ILogger<CatMultiplexerService> logger,
             CatMessageBuffer messageBuffer,
