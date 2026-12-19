@@ -1,6 +1,6 @@
 # The FTX-1
 
-*New in v2.5.8-pre2.* I don't have an FTX-1, so this is built from its CAT manual. One owner has tried it on a real radio so far. Frequencies, modes, width, noise blanker, noise reduction, memory import, the power slider, the CW keyer and the CW decoder all worked. The VFO B S-meter needs v2.5.8-pre10 or later, where the owner found that both S-meters match the radio's in dual receive. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+*New in v2.5.8-pre2.* I don't have an FTX-1, so this is built from its CAT manual. One owner has tried it on a real radio so far. Frequencies, modes, width, noise blanker, noise reduction, memory import, the power slider, the CW keyer and the CW decoder all worked. The VFO B S-meter needs v2.5.8-pre10 or later, where the owner found that both S-meters match the radio's in dual receive. From v2.5.8-pre11 each VFO's [Filter Function Display](receive-transmit.md) shows its own receiver's signals: with SUB's RF gain turned right down, only VFO B's meter and displays go quiet. If you have one, please try it and say how it goes on the [Discussions tab](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
 
 ## Setting it up
 
@@ -61,7 +61,6 @@ YWC sends the FTX-1 only the commands I've checked against its CAT manual. Owner
 - Do both frequencies and modes follow the radio, on HF and on 2 m or 70 cm?
 - Do memories imported from 2 m and 70 cm have the right frequency?
 - Does the power slider match the radio's own setting?
-- In dual receive, does each VFO's [Filter Function Display](receive-transmit.md) show its own receiver's signals?
 - In dual receive, into a dummy load, does changing between MAIN and SUB in YWC work without the radio transmitting?
 
 If something is wrong, send the log from the **Diagnostics** page: [how to send a log](../how-to/send-a-log.md).
