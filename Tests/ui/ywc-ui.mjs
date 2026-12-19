@@ -87,8 +87,9 @@ test('CW audio pop-out: lists the devices from /state, saves only the one picked
         expect(sel.v === 'Line (USB AUDIO  CODEC) [Windows WASAPI]', `selected "${sel.v}"`);
         expect(sel.opts.some(t => /CODEC\) \[Windows WASAPI\] \(looks like the radio\)/.test(t)), `options ${JSON.stringify(sel.opts)}`);
         await page.eval(`(() => { const s = document.getElementById('fsCwRx'); s.value = 'Microphone (Webcam) [Windows WASAPI]'; document.getElementById('featureSetupSave').click(); })()`);
-        await page.waitFor(`__rwcTest.writes.length > 0`, { what: 'the save' });
-        const w = await page.writes();
+        // The page also posts the voice nudge steps as it loads: count only the set-up saves.
+        await page.waitFor(`__rwcTest.writes.some(w => w.path.startsWith('/api/feature-setup/'))`, { what: 'the save' });
+        const w = (await page.writes()).filter(x => x.path.startsWith('/api/feature-setup/'));
         expect(w.length === 1 && w[0].path === '/api/feature-setup/audio-rx' && w[0].body.device === 'Microphone (Webcam) [Windows WASAPI]', `wrote ${JSON.stringify(w)}`);
     } finally { await page.close(); }
 });
@@ -104,8 +105,8 @@ test('DX cluster pop-out: saves the four cluster fields', async () => {
             document.getElementById('fsDxCall').value = 'n0call';
             document.getElementById('featureSetupSave').click();
         })()`);
-        await page.waitFor(`__rwcTest.writes.length > 0`, { what: 'the save' });
-        const w = await page.writes();
+        await page.waitFor(`__rwcTest.writes.some(w => w.path.startsWith('/api/feature-setup/'))`, { what: 'the save' });
+        const w = (await page.writes()).filter(x => x.path.startsWith('/api/feature-setup/'));
         expect(w.length === 1 && w[0].path === '/api/feature-setup/dx-cluster'
             && JSON.stringify(w[0].body) === JSON.stringify({ enabled: true, host: 'dx.example.org', port: 7300, callsign: 'n0call' }),
             `wrote ${JSON.stringify(w)}`);
@@ -895,12 +896,14 @@ test('/rtty-contest: PWR, WIDTH and SHIFT show the radio and write what is picke
 
 // Bruce VK2RT, 2026-10-26: he never uses SUB, and wants only the bands he
 // works. BANDS hides band keys per row, and SUB with its tab and its row.
-test('/rtty-contest: BANDS hides band keys per row, and SUB with its tab and band row', async () => {
+test('/rtty-contest: BANDS hides band keys per row, and SUB with its tab and band row', async note => {
     const page = await open('/rtty-contest', { settleMs: 1500 });
     const clear = `['hiddenReceivers', 'hiddenBands.A', 'hiddenBands.B', 'receiver'].forEach(k => localStorage.removeItem('ywc.rttyContest.' + k))`;
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the contest hub handler' });
-        expect(await page.eval(`!!document.querySelector('.rc-brow-B') && !!document.querySelector('.rp-spop-tab:nth-child(2)')`), 'this test wants a radio with SUB');
+        if (!await page.eval(`!!document.querySelector('.rc-brow-B') && !!document.querySelector('.rp-spop-tab:nth-child(2)')`)) {
+            note('needs a radio with SUB and an SDR B set in Settings (the MAIN / SUB tabs come with SDR B)'); return;
+        }
         const seen = sel => page.eval(`[...document.querySelectorAll('${sel}')].filter(e => e.offsetParent !== null).length`);
         await page.eval(`document.querySelector('.rc-bandset-key').click()`);
         expect(await page.eval(`document.querySelector('.rc-bandset').open`), 'BANDS did not open its dialog');
@@ -1758,10 +1761,11 @@ test('Settings search looks in every tab, and a result or a link opens its tab',
         await page.eval(`${port}.dispatchEvent(new Event('invalid', { cancelable: true }))`);
         expect(await tabNow(page) === 'network', 'a rejected value did not bring up its tile');
 
-        // Arrow keys move along the tiles.
+        // Arrow keys move along the tiles: ArrowLeft goes to the one before Network.
+        const before = await page.eval(`(() => { let b = document.querySelector('[data-show-tab="network"]').previousElementSibling; while (b && b.hidden) b = b.previousElementSibling; return b?.dataset.showTab; })()`);
         await page.eval(`document.querySelector('[data-show-tab="network"]').focus()`);
         await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
-        expect(await tabNow(page) === 'voice', `ArrowLeft went to ${await tabNow(page)}`);
+        expect(await tabNow(page) === before, `ArrowLeft went to ${await tabNow(page)}, want ${before}`);
     } finally {
         await page.close();
     }
