@@ -537,6 +537,7 @@ namespace Yaesu_Web_Control.Services
         public void Open() => _inner.Open();
         public string ReadExisting() => Received(_inner.ReadExisting());
         public void Close() => _inner.Close();
+        public bool RaiseRts() => _inner.RaiseRts();
         public void Dispose() => _inner.Dispose();
 
         public void Write(byte[] buffer, int offset, int count)
