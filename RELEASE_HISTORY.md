@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+## 2026-12-19 - v2.5.8-pre16 (pre-release)
+
+*The log now notes radio changes that YWC didn't make. Everything in v2.5.8-pre15 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Log: transmit and split changes, and who made them**
+
+- When the radio goes into transmit, or its split or transmit VFO changes, the log says whether a command from YWC, or from a program connected through YWC, could have caused it. If none did, it says another program or the radio's own controls did it. An unexplained transmit is logged as a warning.
+- Once a minute the log lists the messages from the radio that YWC didn't ask for. When another program shares the radio's port through a splitter, these show what that program is asking.
+- Nothing extra is sent to the radio.
+- Tested on an FTdx101MP: split from the front panel and from the YWC page are logged correctly. The transmit lines are checked by unit tests only.
+
+---
+
 ## 2026-12-19 - v2.5.8-pre15 (pre-release)
 
 *A safety fix for radios that transmit when the RTS or DTR line is raised. Everything in v2.5.8-pre14 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
