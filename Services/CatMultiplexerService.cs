@@ -75,7 +75,31 @@ namespace Yaesu_Web_Control.Services
 
             _messageBuffer.MessageReceived += OnMessageReceived;
             _messageDispatcher.OnInitializationComplete = SignalInitializationComplete;
+
+            ChangeWatch = new RadioChangeWatch(logger);
+            _radioStateService.PropertyChanged += OnRadioStateChanged;
             _messageDispatcher.OnActiveVfoChanged = SchedulePostVsRequery;
+        }
+
+        /// <summary>Logs transmit and split changes YWC didn't cause, and replies it didn't ask for.</summary>
+        public RadioChangeWatch ChangeWatch { get; }
+
+        private void OnRadioStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // Changes during connect are YWC reading the radio, not changes.
+            if (!_radioStateService.IsInitialized || _link?.IsOpen != true) return;
+            switch (e.PropertyName)
+            {
+                case nameof(RadioStateService.IsTransmitting):
+                    ChangeWatch.OnTransmitChanged(_radioStateService.IsTransmitting);
+                    break;
+                case nameof(RadioStateService.SplitMode):
+                    ChangeWatch.OnSplitChanged(_radioStateService.SplitMode);
+                    break;
+                case nameof(RadioStateService.TxVfo):
+                    ChangeWatch.OnTxVfoChanged(_radioStateService.TxVfo);
+                    break;
+            }
         }
 
         private void SchedulePostVsRequery()
@@ -150,7 +174,11 @@ namespace Yaesu_Web_Control.Services
 
             if (!_pendingResponses.TryAnswer(prefix, message.TrimEnd(';')))
             {
-                if (prefix != "RM") Interlocked.Increment(ref _unsolicitedCount);
+                if (prefix != "RM")
+                {
+                    Interlocked.Increment(ref _unsolicitedCount);
+                    ChangeWatch.NoteUnasked(message);
+                }
                 _messageDispatcher.DispatchMessage(message);
             }
         }
@@ -512,6 +540,7 @@ namespace Yaesu_Web_Control.Services
 
                 _logger.LogDebug("[{ClientId}] >>> #{RequestId}: {Command}", request.ClientId, request.RequestId, fullCommand.TrimEnd(';'));
 
+                ChangeWatch.NoteSent(fullCommand);
                 _link.Write(commandBytes, 0, commandBytes.Length);
 
                 _logger.LogDebug("[{ClientId}] <<< #{RequestId}: (response will be handled asynchronously)", request.ClientId, request.RequestId);
@@ -655,6 +684,7 @@ namespace Yaesu_Web_Control.Services
                 var fullCommand = cmd.EndsWith(";") ? cmd : cmd + ";";
                 var commandBytes = Encoding.ASCII.GetBytes(fullCommand);
 
+                ChangeWatch.NoteSent(fullCommand);
                 _link.Write(commandBytes, 0, commandBytes.Length);
 
                 await Task.Delay(interCommandDelayMs);
@@ -764,6 +794,7 @@ namespace Yaesu_Web_Control.Services
             var commandBytes = Encoding.ASCII.GetBytes(fullCommand);
 
             if (StartsTuner(fullCommand)) Interlocked.Exchange(ref _tuneStartedMs, Environment.TickCount64);
+            ChangeWatch.NoteSent(fullCommand);
             _link.Write(commandBytes, 0, commandBytes.Length);
             await Task.Delay(15, cancellationToken);
         }
