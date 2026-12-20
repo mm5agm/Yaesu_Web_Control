@@ -244,6 +244,8 @@ namespace Yaesu_Web_Control.Services
                     faResponse = await multiplexer.SendCommandAsync("FA;", "Initialization", stoppingToken);
                     if (!string.IsNullOrWhiteSpace(faResponse) && faResponse.StartsWith("FA"))
                         logger.LogWarning("[RadioInitializationService] The radio answers only with RTS raised (its CAT RTS menu is probably on). If it ever transmits on its own, check that its PC KEYING settings don't use RTS.");
+                    else
+                        multiplexer.LowerRtsForCat(); // RTS didn't help: don't leave it up
                 }
                 if (string.IsNullOrWhiteSpace(faResponse) || !faResponse.StartsWith("FA"))
                 {

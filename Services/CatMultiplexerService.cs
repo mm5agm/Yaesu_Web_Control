@@ -62,6 +62,19 @@ namespace Yaesu_Web_Control.Services
             return true;
         }
 
+        /// <summary>
+        /// Puts RTS back low when raising it didn't make the radio answer (it's
+        /// probably off). Otherwise RTS would stay up until YWC closes, and a
+        /// radio switched on later with PC KEYING on RTS could transmit.
+        /// </summary>
+        public void LowerRtsForCat()
+        {
+            var link = _link;
+            if (link == null) return;
+            link.LowerRts();
+            _logger.LogInformation("CAT: still no answer with RTS raised, so RTS is low again on {PortName}", link.PortName);
+        }
+
         public CatMultiplexerService(
             ILogger<CatMultiplexerService> logger,
             CatMessageBuffer messageBuffer,
