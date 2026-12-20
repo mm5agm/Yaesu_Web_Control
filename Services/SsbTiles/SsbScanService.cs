@@ -123,8 +123,9 @@ namespace Yaesu_Web_Control.Services.SsbTiles
             _logger.LogInformation("[SsbTiles] scan stopped: {Why}", why);
         }
 
-        // Stop click. Goes back backSeconds if it was moving; returns the
-        // frequency it went to, or null if it was not moving.
+        // Stop click. After a scan it goes back backSeconds; a fine glide stops
+        // where it is, since the user stops it when the voice sounds right.
+        // Returns the frequency it went to, or null if it was not moving.
         public async Task<long?> StopAsync(double backSeconds)
         {
             long hz;
@@ -133,7 +134,7 @@ namespace Yaesu_Web_Control.Services.SsbTiles
                 if (!_track.Running) { _cts?.Cancel(); _cts = null; Kind = ""; return null; }
                 _cts?.Cancel();
                 _cts = null;
-                hz = _track.Stop(Now, Math.Clamp(backSeconds, 0, 30));
+                hz = _track.Stop(Now, Kind == "fine" ? 0 : Math.Clamp(backSeconds, 0, 30));
                 Kind = "";
                 StoppedBy = "";
                 _lastSentHz = hz;

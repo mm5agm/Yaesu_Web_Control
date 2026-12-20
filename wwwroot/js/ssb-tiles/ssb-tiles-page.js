@@ -88,11 +88,11 @@ async function onClick(id) {
         return say(`Stop now goes back ${delay} s. Set it to how long it takes you to reach Stop.`);
     }
     if (id === "stop") {
-        const moving = st?.kind;
+        const scanning = st?.kind === "scan";
         const r = await post("/api/ssbtiles/stop", { backSeconds: delay });
         if (!r) return;
         if (st) { st.kind = ""; if (r.frequency) st.frequency = r.frequency; }
-        return say(moving && delay && r.frequency ? `Stopped, and went back ${delay} s to where you were when you heard it.` : "Stopped.");
+        return say(scanning && delay && r.frequency ? `Stopped, and went back ${delay} s to where you were when you heard it.` : "Stopped.");
     }
     if (id === "back") {
         const r = await post("/api/ssbtiles/back", { backSeconds: delay });
@@ -152,7 +152,7 @@ const half = (id, txt, lab, on) => `<button type="button" id="${id}" aria-label=
 function gridHtml() {
     const kind = st?.kind || "", d = st?.direction || 0, b = band();
     const mode = st?.mode || "";
-    const stopTile = tile("stop", "Stop", view === "tune" ? `goes back ${delay} s` : "scan or fine", "", "Stop");
+    const stopTile = tile("stop", "Stop", view !== "tune" ? "scan or fine" : st?.kind === "fine" ? "stays here" : `goes back ${delay} s`, "", "Stop");
     if (view === "band") {
         const sb = usualSideband(b);
         const bt = k => tile("b" + k, k, k === b ? "now" : "", k === b ? "blue on" : "blue", k);
@@ -182,7 +182,7 @@ function gridHtml() {
         + tile("bandbtn", "Band and mode", `${b ?? "other band"} ${mode}`, "blue", "Band and mode")
         + tile("next", "More spots", pages > 1 ? `page ${page + 1} of ${pages}` : spots.length ? "no more on this band" : "none yet", "", "More spots")
         + tile("delay", "Stop goes back", `${delay} s · click to change`, "", "Stop goes back")
-        + `<a class="t" id="home" href="/radio" aria-label="Main page"><b>Main page</b><span>Radio</span></a>`;
+        + `<a class="t" id="home" href="/tiles" aria-label="Tiles pages"><b>Tiles pages</b><span>back to the list</span></a>`;
 }
 
 function bandBar(i, hz) {

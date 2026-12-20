@@ -97,6 +97,8 @@
     <script type="module">
         import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
         keepHostAlive();
+        // The Tiles list and the Radio page's back button return here.
+        try { sessionStorage.setItem("ywc.tilesLast", "ssb-tiles"); } catch { }
     </script>
     <script type="module" src="~/js/ssb-tiles/ssb-tiles-page.js" asp-append-version="true"></script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>

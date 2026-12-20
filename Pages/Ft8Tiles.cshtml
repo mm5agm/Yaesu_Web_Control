@@ -153,9 +153,9 @@
             <button type="button" class="ft-tile ft-action" id="ftTurnOn" aria-label="Use FT8 Tiles" aria-describedby="ftOffTitle ftOffText">
                 <span class="ft-big">Use FT8 Tiles</span>
             </button>
-            <a class="ft-tile ft-action" id="ftOffBack" href="/radio" aria-label="Main page">
-                <span class="ft-big">Main page</span>
-                <span class="ft-small">Radio</span>
+            <a class="ft-tile ft-action" id="ftOffBack" href="/tiles" aria-label="Tiles pages">
+                <span class="ft-big">Tiles pages</span>
+                <span class="ft-small">back to the list</span>
             </a>
         </div>
         <span id="ftOffError" role="alert"></span>
@@ -202,9 +202,9 @@
             <span class="ft-big">Sort</span>
             <span class="ft-small" id="ftSortNow">as heard</span>
         </button>
-        <a class="ft-tile ft-action" id="ftMainPage" href="/radio" aria-label="Main page">
-            <span class="ft-big">Main page</span>
-            <span class="ft-small">Radio</span>
+        <a class="ft-tile ft-action" id="ftMainPage" href="/tiles" aria-label="Tiles pages">
+            <span class="ft-big">Tiles pages</span>
+            <span class="ft-small">back to the list</span>
         </a>
     </main>
 
@@ -223,6 +223,8 @@
     <script type="module">
         import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
         keepHostAlive();
+        // The Tiles list and the Radio page's back button return here.
+        try { sessionStorage.setItem("ywc.tilesLast", "ft8-tiles"); } catch { }
     </script>
     <script type="module" src="~/js/ft8-tiles/ft8-tiles-page.js" asp-append-version="true"></script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
