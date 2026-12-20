@@ -56,6 +56,7 @@ YWC has other pages. You don't need them to start:
 | **Experimental** | Panels you can drag, dock and pop out onto a second monitor. Optional. |
 | **RTTY Contest** | RTTY contesting only. Optional, and still being tested. |
 | **FT8 Tiles** | Working FT8 with one click per tile, for a switch, eye gaze or voice. Needs WSJT-Z ([Use FT8 Tiles](../how-to/ft8-tiles.md)). |
+| **SSB Tiles** | Scanning the voice part of a band with one click per tile, for a switch, eye gaze or voice ([Use SSB Tiles](../how-to/ssb-tiles.md)). |
 
 All of them control the same radio, and you can have several open at once.
 

@@ -1,0 +1,104 @@
+@page "/ssb-tiles"
+@model Yaesu_Web_Control.Pages.SsbTilesModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en" data-app="ywc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>SSB Tiles - Yaesu Web Control</title>
+    <style>
+        :root { color-scheme: light; --bg: #eef1f5; --head: #1b2433; --ink: #1b2433; --muted: #4f5969;
+                --green: #7cb342; --blue: #1e63c6; --red: #c62828; --grey: #6b7685; }
+        * { box-sizing: border-box; min-width: 0; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+               background: var(--bg); color: var(--ink); font: 16px/1.35 "Segoe UI", system-ui, sans-serif; }
+        button { font: inherit; color: inherit; cursor: pointer; }
+        header { position: sticky; top: 0; z-index: 2; background: var(--head); color: #fff; padding: .45rem 1.2rem .55rem; }
+        #top { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.2rem; }
+        #freq { font-size: 2.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+        #mode { font-size: 1.3rem; color: #cfd6e2; }
+        #seg { font-size: 1.1rem; font-weight: 600; padding: .15rem .7rem; border-radius: .4rem; }
+        .cw { background: #6a4c9c; } .data { background: #2e7378; } .voice { background: #3b5f8f; } .other { background: #555b64; }
+        #meter { display: flex; align-items: center; gap: .6rem; font-size: 1.1rem; }
+        #meter i { display: block; width: 130px; height: 16px; border-radius: 8px; background: #3a465a; overflow: hidden; }
+        #bar { display: block; height: 100%; width: 0; background: #8bd14f; }
+        #state { margin-left: auto; font-size: 1.2rem; font-weight: 600; padding: .2rem 1rem; border-radius: .5rem; background: #2e7d32; }
+        #state.search { background: #1e63c6; } #state.send { background: var(--red); } #state.off { background: #5b6575; }
+        #close { font-size: 1.1rem; font-weight: 600; padding: .3rem .9rem; border-radius: .5rem; background: var(--red);
+                 color: #fff; text-decoration: none; border: 2px solid #fff; }
+        #band { position: relative; height: 46px; overflow: hidden; margin-top: .45rem; border-radius: .4rem; background: #2b3648; }
+        #band em { position: absolute; top: 0; bottom: 0; border-right: 2px solid #1b2433; font-style: normal; font-weight: 600;
+                   font-size: .8rem; line-height: 1; color: #eef1f5; text-align: center; white-space: nowrap; overflow: hidden; padding-top: 2px; }
+        #band u { position: absolute; bottom: 2px; font-size: .8rem; color: #e6ebf2; text-decoration: none; }
+        #band s { position: absolute; top: 16px; height: 12px; width: 5px; margin-left: -2px; background: #8bd14f; border-radius: 2px; }
+        #band i { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #ff5252; border-radius: 3px; }
+        #line { margin: .6rem 1.2rem 0; padding: .4rem 1rem; border-radius: .6rem; background: #fff; font-size: 1.25rem; font-weight: 600; }
+        #line.err { color: var(--red); }
+        main { flex: 1 0 auto; display: grid; gap: .6rem; padding: .6rem 1.2rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        main.bandview { align-content: start; }
+        main.bandview .t { min-height: 120px; }
+        a.t { color: var(--ink); }
+        .lbl { grid-column: 1 / -1; font-size: 1.25rem; font-weight: 600; padding: .3rem .2rem 0; }
+        .lbl span { font-weight: 400; color: var(--muted); }
+        .wide { grid-column: span 2; }
+        .t { position: relative; min-height: 84px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+             text-align: center; padding: .4rem .6rem; border: 4px solid var(--grey); border-radius: .8rem; background: #fff; text-decoration: none; }
+        .t b { font-size: clamp(1.1rem, 1.7vw, 1.6rem); line-height: 1.15; }
+        .t span { font-size: clamp(.95rem, 1.15vw, 1.1rem); color: var(--muted); }
+        button.t:active, .pair button:active { transform: scale(.98); }
+        button:focus-visible, a:focus-visible { outline: 5px solid var(--blue); outline-offset: 3px; }
+        .spot { align-items: flex-start; text-align: left; border-color: var(--green); }
+        .spot small { font-size: .9rem; font-weight: 600; color: var(--muted); }
+        .spot b { font-size: clamp(1.2rem, 2vw, 1.9rem); }
+        .on { border-color: var(--blue); box-shadow: 0 0 0 4px #bcd3f5; }
+        .blue { border-color: var(--blue); } .teal { border-color: #00796b; }
+        #stop { background: var(--red); border-color: #8e0000; color: #fff; }
+        #stop span { color: #fff; }
+        #stop::before { content: ""; width: 1.5rem; height: 1.5rem; background: #fff; margin-bottom: .25rem; }
+        .pair { padding: .3rem; gap: .25rem; justify-content: flex-start; }
+        .pair > span { font-weight: 600; color: var(--ink); }
+        .pair div { flex: 1; display: flex; gap: .35rem; width: 100%; }
+        .pair button { flex: 1; border: 0; border-radius: .5rem; background: #e3eaf3; font-size: clamp(1rem, 1.4vw, 1.3rem); font-weight: 600; }
+        .pair button.on { background: #bcd3f5; box-shadow: none; }
+        .empty { border: 3px dashed #b9c0ca; background: none; }
+        footer { padding: 0 1.2rem .8rem; color: var(--muted); }
+        @@media (max-width: 700px) {
+            main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #stop { order: -1; grid-column: span 2; }
+            #state { margin-left: 0; } #freq { font-size: 1.8rem; }
+        }
+        @@media (prefers-reduced-motion: reduce) { button.t:active, .pair button:active { transform: none; } }
+    </style>
+</head>
+<body data-band-plan="@Model.BandPlan">
+    <header>
+        <div id="top">
+            <span id="freq">—</span><span id="mode"></span><span id="seg"></span>
+            <span id="meter"><span id="sval">S0</span><i><span id="bar"></span></i></span>
+            <span id="state" class="off">Not connected</span>
+            <a id="close" href="/exit" aria-label="Close YWC" title="Close Yaesu Web Control and free the radio's COM port">Close YWC</a>
+        </div>
+        <div id="band" aria-hidden="true"></div>
+    </header>
+    <div id="line" role="status" aria-live="polite"></div>
+    <main id="grid"></main>
+    <footer>Nothing on this page transmits. Scan stops at the end of the voice part of the band, when the radio transmits,
+        or if the dial is turned. The CW, data and voice parts are a simplified band plan, a guide only.
+        Spots come from the DX cluster (Settings).</footer>
+
+    @* No _Layout, so this page holds the host up itself: on a tablet it may
+       be the only YWC tab open. *@
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module" src="~/js/ssb-tiles/ssb-tiles-page.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>

@@ -843,6 +843,9 @@ builder.Services.AddSingleton<MacSystemTrayService>();
 // Exit page (POST api/app/exit): closes YWC from a browser, as the tray's Exit does.
 builder.Services.AddSingleton<AppExitService>();
 
+// SSB Tiles (/ssb-tiles): Scan and Fine move receiver A's dial from here.
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.SsbTiles.SsbScanService>();
+
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
 // Each QSO WSJT-X logs, passed on to loggers that can't hear WSJT-X
 // themselves because YWC holds its UDP port (the N3FJP link).
