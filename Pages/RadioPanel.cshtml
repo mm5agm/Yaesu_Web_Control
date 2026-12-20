@@ -35,6 +35,32 @@
 </head>
 <body class="@(Model.LimitedCat ? (Model.CanSelectRxVfo ? "ywc-limited-cat ywc-vfo-ab" : "ywc-limited-cat") : null)">
     <div id="radioPanel"></div>
+    @* Back to the tiles page this tab came from (its Main page tile adds
+       ?back=). One big click back for switch and eye-gaze users; the VIEWS
+       dropdown is small. Kept for the tab so a reload still shows it. *@
+    <a id="tilesBack" hidden></a>
+    <style>
+        #tilesBack { position: fixed; left: 12px; top: 12px; z-index: 2000; padding: 14px 22px;
+            font: 700 20px system-ui, sans-serif; color: #fff; background: #1565c0; border: 3px solid #fff;
+            border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.45); text-decoration: none; }
+        #tilesBack:hover, #tilesBack:focus { background: #0d47a1; outline: 3px solid #ffd54f; }
+    </style>
+    <script>
+        (function () {
+            const pages = { 'ssb-tiles': 'SSB Tiles', 'ft8-tiles': 'FT8 Tiles', 'tiles': 'Tiles' };
+            const key = 'ywc.tilesBack';
+            let back = new URLSearchParams(location.search).get('back');
+            try {
+                if (pages[back]) sessionStorage.setItem(key, back);
+                else back = sessionStorage.getItem(key);
+            } catch { }
+            if (!pages[back]) return;
+            const a = document.getElementById('tilesBack');
+            a.href = '/' + back;
+            a.textContent = '\u25C0 Back to ' + pages[back];
+            a.hidden = false;
+        })();
+    </script>
 
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
@@ -93,8 +119,7 @@
                 { label: 'Experimental', href: '/flexui' },
                 { label: 'Radio', href: '/radio', on: true },
                 { label: 'RTTY Contest', href: '/rtty-contest' },
-                { label: 'FT8 Tiles', href: '/ft8-tiles' },
-                { label: 'SSB Tiles', href: '/ssb-tiles' },
+                { label: 'Tiles', href: '/tiles' },
             ],
             menu: [
                 { group: 'SETUP', items: [

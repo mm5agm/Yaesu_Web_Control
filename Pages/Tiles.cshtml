@@ -1,0 +1,70 @@
+@page "/tiles"
+@{
+    Layout = null;
+}
+@* Tiles pages (#332): one big tile per tiles page, so Views has one entry
+   and a new tiles page (CW one day) only needs a tile here. Each tiles page's
+   "Tiles pages" tile comes back here. Main page opens the Radio page with a
+   big button straight back to the tiles page last used in this tab. *@
+<!DOCTYPE html>
+<html lang="en" data-app="ywc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Current">
+    <title>Tiles - Yaesu Web Control</title>
+    <style>
+        :root { color-scheme: light; --bg: #eef1f5; --head: #1b2433; --ink: #1b2433; --muted: #4f5969; --blue: #1e63c6; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+               background: var(--bg); color: var(--ink); font: 16px/1.35 "Segoe UI", system-ui, sans-serif; }
+        header { background: var(--head); color: #fff; padding: .6rem 1.2rem; display: flex; align-items: center; gap: 1rem; }
+        h1 { margin: 0; font-size: 2rem; font-weight: 600; }
+        #close { margin-left: auto; font-size: 1.1rem; font-weight: 600; padding: .3rem .9rem; border-radius: .5rem;
+                 background: #c62828; color: #fff; text-decoration: none; border: 2px solid #fff; }
+        main { flex: 1 0 auto; display: grid; gap: 1rem; padding: 1rem 1.2rem;
+               grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); grid-auto-rows: minmax(11rem, 1fr); }
+        .t { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+             padding: 1rem; border: 5px solid #6b7685; border-radius: 1rem; background: #fff; color: var(--ink); text-decoration: none; }
+        .t b { font-size: clamp(1.8rem, 3.5vw, 2.8rem); line-height: 1.15; }
+        .t span { font-size: clamp(1rem, 1.5vw, 1.3rem); color: var(--muted); margin-top: .3rem; }
+        #ft8 { border-color: #2e7d32; } #ssb { border-color: #00796b; } #main { border-color: var(--blue); }
+        .last { box-shadow: 0 0 0 5px #bcd3f5; }
+        .t:active { transform: scale(.98); }
+        a:focus-visible { outline: 5px solid var(--blue); outline-offset: 3px; }
+        @@media (prefers-reduced-motion: reduce) { .t:active { transform: none; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Tiles</h1>
+        <a id="close" href="/exit" aria-label="Close YWC" title="Close Yaesu Web Control and free the radio's COM port">Close YWC</a>
+    </header>
+    <main>
+        <a class="t" id="ft8" href="/ft8-tiles" aria-label="FT8 Tiles"><b>FT8 Tiles</b><span>call stations from WSJT-Z</span></a>
+        <a class="t" id="ssb" href="/ssb-tiles" aria-label="SSB Tiles"><b>SSB Tiles</b><span>scan the band for voice stations</span></a>
+        <a class="t" id="main" href="/radio?back=tiles" aria-label="Main page"><b>Main page</b><span>Radio</span></a>
+    </main>
+
+    <script>
+        // The tiles page used last in this tab (each tiles page notes itself)
+        // gets a ring, and Main page's back button returns straight to it.
+        (function () {
+            let last = null;
+            try { last = sessionStorage.getItem('ywc.tilesLast'); } catch { }
+            const ids = { 'ft8-tiles': 'ft8', 'ssb-tiles': 'ssb' };
+            if (!ids[last]) return;
+            document.getElementById(ids[last]).classList.add('last');
+            document.getElementById('main').href = '/radio?back=' + last;
+        })();
+    </script>
+    @* No _Layout, so this page holds the host up itself, like the tiles pages. *@
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { keepHostAlive } from "/js/ui/host-presence.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        keepHostAlive();
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>

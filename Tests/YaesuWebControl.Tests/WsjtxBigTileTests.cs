@@ -336,17 +336,22 @@ public sealed class WsjtxBigTileTests
     }
 
     // Easy to find (Colin, 2026-12-15): always in the menu bar and in the views
-    // lists, and nothing to look for in Settings.
+    // lists, and nothing to look for in Settings. Since 2026-12-20 the menus
+    // open the Tiles list (/tiles), which always has the FT8 Tiles tile.
     [Fact]
     public void Ft8TilesIsAlwaysInTheMenus()
     {
         string pages = Path.Combine(FindRepoRoot(), "Pages");
         string layout = File.ReadAllText(Path.Combine(pages, "Shared", "_Layout.cshtml"));
-        Assert.Contains("asp-page=\"/Ft8Tiles\"", layout);
-        Assert.Contains("asp-page=\"/Ft8Tiles\"", File.ReadAllText(Path.Combine(pages, "Shared", "_FlexLayout.cshtml")));
+        Assert.Contains("asp-page=\"/Tiles\"", layout);
+        Assert.Contains("asp-page=\"/Tiles\"", File.ReadAllText(Path.Combine(pages, "Shared", "_FlexLayout.cshtml")));
         Assert.DoesNotContain("Ft8TilesEnabled", layout);
         foreach (string view in new[] { "RadioPanel.cshtml", "RttyContest.cshtml" })
-            Assert.Contains("{ label: 'FT8 Tiles', href: '/ft8-tiles' }", File.ReadAllText(Path.Combine(pages, view)));
+            Assert.Contains("{ label: 'Tiles', href: '/tiles' }", File.ReadAllText(Path.Combine(pages, view)));
+        string list = File.ReadAllText(Path.Combine(pages, "Tiles.cshtml"));
+        Assert.Contains("@page \"/tiles\"", list);
+        Assert.Contains("href=\"/ft8-tiles\"", list);
+        Assert.DoesNotContain("Ft8TilesEnabled", list);
         // Application Setup must not own the answer, or saving it would undo it.
         Assert.DoesNotContain("Ft8TilesEnabled", File.ReadAllText(Path.Combine(pages, "ApplicationSetup.cshtml")));
         Assert.DoesNotContain("Ft8TilesEnabled", File.ReadAllText(Path.Combine(pages, "ApplicationSetup.cshtml.cs")));

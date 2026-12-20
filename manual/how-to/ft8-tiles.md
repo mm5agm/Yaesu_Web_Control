@@ -16,10 +16,10 @@ The page works best with **WSJT-Z** ([sq9fve/wsjt-z](https://github.com/sq9fve/w
 
 ## Opening it
 
-- On the Classic page or the Experimental UI, click **FT8 Tiles** in the menu bar.
-- On the Radio panel or RTTY Contest, click **VIEWS**, then **FT8 Tiles**.
+- On the Classic page or the Experimental UI, click **Tiles** in the menu bar, then **FT8 Tiles**.
+- On the Radio panel or RTTY Contest, click **VIEWS**, then **Tiles**, then **FT8 Tiles**.
 
-The first time, YWC tells you that the tiles can make the radio transmit. Click **Use FT8 Tiles** to carry on, or **Main page** to go back. It asks once, for every browser. Until somebody has said yes, YWC refuses the tiles' clicks from any browser, apart from **Stop transmit**.
+The first time, YWC tells you that the tiles can make the radio transmit. Click **Use FT8 Tiles** to carry on, or **Tiles pages** to go back. It asks once, for every browser. Until somebody has said yes, YWC refuses the tiles' clicks from any browser, apart from **Stop transmit**.
 
 ## Setting up WSJT-Z
 
@@ -42,7 +42,7 @@ In YWC, **Enable WSJT-X integration** must be on. It is unless you turned it off
 | **Next page** | Shows the next nine stations when there are more than nine. |
 | **Change band** | Opens a page of band tiles. Choose a band to put the radio on its FT8 frequency (FT4 if WSJT-Z is in FT4), or **Back** to stay where you are. WSJT-Z follows the radio within a few seconds. |
 | **Sort** | Puts the stations in a new order, once, and steps to the next order each time you click it: **as heard**, **by strength** (strongest first), **newest first** (most recently heard first) and **by callsign**. Stations calling you stay first in every order. The tile shows the order in use, and the page remembers it. From v2.5.6-pre38. |
-| **Main page** | Goes to YWC's Radio page. From v2.5.6-pre38. |
+| **Tiles pages** | Goes back to the **Tiles** list, which has **Main page** for YWC's Radio page. The Radio page then shows a big **◀ Back to FT8 Tiles** button at the top left. From v2.5.8-pre18; before that this tile was **Main page**. |
 
 The bar at the top shows the frequency, band and mode, who WSJT-Z is working, and whether WSJT-Z is **Receiving**, **Waiting to transmit** (Enable Tx on, between transmissions) or **Transmitting** (red).
 
