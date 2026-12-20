@@ -41,6 +41,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 
 | Field | Description |
 |-------|-------------|
+| Ch | The radio memory channel (1-99) this memory came from or goes to. Filled in by Import; leave it blank and Export puts the memory in the first free channel |
 | Label | Name shown on the memory tile (up to 12 characters) |
 | Frequency (MHz) | Frequency in MHz, e.g. 14.074 |
 | Mode | Operating mode (LSB, USB, CW-U, DATA-U, FM, etc.) |
@@ -69,9 +70,9 @@ The editor shows all your saved memories in a table. For each memory you can edi
 
 Click **Save** to save all changes. Click **Add Memory** to append a blank row. Click the **trash** icon on any row to delete that memory.
 
-**Putting the list in order.** The order of the rows in the editor is the order everywhere else: the Mem panel tiles on the main page, and the order memories go to the radio ([Exporting to the Radio](#exporting-to-the-radio) - **Export to Radio** writes the first 99 in list order, so if your list is longer than the radio this is how you choose which 99 it gets). Two ways to change it:
+**Putting the list in order.** The order of the rows in the editor is the order everywhere else: the Mem panel tiles on the main page, and, for memories with no radio channel in the **Ch** column, the order they go to the radio ([Exporting to the Radio](#exporting-to-the-radio)). Two ways to change it:
 
-- Click the **Label**, **Frequency** or **Mode** column heading to sort the whole list by that column; click it again to reverse the sort. Sorting by Mode keeps each mode's memories in frequency order.
+- Click the **Ch**, **Label**, **Frequency** or **Mode** column heading to sort the whole list by that column; click it again to reverse the sort. Sorting by Mode keeps each mode's memories in frequency order.
 - The three buttons at the right of each row move that memory **to the top**, **up one** or **down one**.
 
 Either way the row numbers change as you go and the message above the table says what you did - and reminds you that the new order is only kept when you press **Save**. Reload without saving and the list goes back to how it was.
@@ -91,7 +92,7 @@ The radio's built-in memory channels can be read into the app using the **Import
 | **Import (Replace)** | Reads channels 001–099 from the radio and replaces ALL app memories with what is found. Your existing app memories are lost. |
 | **Import (Add)** | Reads channels 001–099 from the radio and adds them to your existing app memories without deleting anything. |
 
-Import reads up to 99 channels and takes up to 30 seconds. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically. Once it has finished, reload the page to see the imported channels in the table; you can then edit their labels and save as normal (before the fix for [discussion #167](https://github.com/mm5agm/Yaesu_Web_Control/discussions/167), Save failed outright once the table held more than about fifty memories - see [Memories Editor](#memories-editor)).
+Import reads up to 99 channels and takes up to 30 seconds. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically. Each imported memory keeps its radio channel number in the **Ch** column, so exporting it again puts it back on the same channel ([issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678)). Before that fix the channel number was dropped, and an import followed by an export packed the memories together from channel 001 - on the FT-991A, which groups its channels in fixed ranges (01-19, 20-39 and so on, menu 034 MEM GROUP), that moved them into different groups. Once it has finished, reload the page to see the imported channels in the table; you can then edit their labels and save as normal (before the fix for [discussion #167](https://github.com/mm5agm/Yaesu_Web_Control/discussions/167), Save failed outright once the table held more than about fifty memories - see [Memories Editor](#memories-editor)).
 
 > **Note:** Importing does not affect the radio — it only reads from it.
 
@@ -125,12 +126,14 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 
 | Button | What it does |
 |--------|-------------|
-| **Export to Radio** | Writes your app memories to the radio starting at channel 001, overwriting ALL existing radio channels. |
-| **Export to Radio (Add)** | Scans the radio for empty channels and writes your app memories into those slots only. Existing radio channels are not touched. |
+| **Export to Radio** | Writes each app memory to its own radio channel (the **Ch** column). Memories with no channel go into the channels your list doesn't use, lowest first. Whatever was in a channel that gets written is overwritten. |
+| **Export to Radio (Add)** | Reads the radio to find its empty channels and writes only into those. A memory whose own channel is empty goes there; the rest fill the other empty channels, lowest first. Channels in use on the radio are not touched. |
 
-> **Warning:** Export to Radio (Replace) overwrites all 99 radio memory channels. Make sure you have imported or backed up anything you want to keep first.
+> **Warning:** Export to Radio (Replace) overwrites every channel it writes to. Channels it doesn't write to are left as they were - it does not clear them. Import the radio first, or back it up, if there is anything on it you want to keep.
 
-The radio has only 99 channels and YWC can hold 1,000 memories, so if your list is longer than the radio, **Export to Radio** writes the first 99 in list order and stops; **Export to Radio (Add)** fills whatever empty channels it found and reports how many memories had no room. To choose which 99 go, put them at the top of the list first - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
+> **Versions before the fix for [issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678):** Export to Radio (Add) checked each channel with the wrong command, so it could see channels in use as empty and overwrite them. Don't use it on those versions if the radio holds memories you want to keep.
+
+The radio has only 99 channels and YWC can hold 1,000 memories, so if your list is longer than the radio, both Export buttons write what fits and report how many memories had no room. Memories with a channel number get their channel - with Export to Radio (Add), only if it is empty - and if two claim the same one, the higher one in the list wins and the other is treated as having none. Memories without one fill the rest in list order. To choose which go, give them channel numbers, or put them at the top of the list - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
 
 ## Memory Banks
 

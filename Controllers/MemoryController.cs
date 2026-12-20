@@ -316,11 +316,9 @@ namespace Yaesu_Web_Control.Controllers
                     // Format: MR{ch3}{freq9}{clardir1}{claroff4}{rx1}{tx1}{mode1}... (27 chars)
                     // Note: MR{ch}0; is the RECALL command (no response); MR{ch}; is the READ command.
                     var mrResp = await _catClient.SendCommandAsync($"MR{channel};", "MemImport", cancellationToken, timeoutMs: 500);
-                    if (string.IsNullOrWhiteSpace(mrResp) || !mrResp.StartsWith("MR") || mrResp.Length < 22)
+                    if (IsEmptyChannelReply(mrResp))
                         continue;
-
-                    if (!long.TryParse(mrResp.Substring(5, 9), out long freqHz) || freqHz == 0)
-                        continue;
+                    long freqHz = long.Parse(mrResp!.Substring(5, 9));
 
                     char clarDir = mrResp[14];
                     int clarOffset = 0;
@@ -351,6 +349,7 @@ namespace Yaesu_Web_Control.Controllers
 
                     imported.Add(new AppMemory
                     {
+                        Channel           = ch,
                         Label             = label,
                         FrequencyHz       = freqHz,
                         Mode              = mode,
@@ -389,15 +388,18 @@ namespace Yaesu_Web_Control.Controllers
             if (RadioCapabilities.IsFtx1(settings.RadioModel))
                 return Conflict(new { error = Ftx1NoMemoryWrite });
             bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
-            var memories = _memoryService.GetAll();
+
+            // Each memory goes back to its own channel (YWC #678); those with
+            // none fill the channels nobody claimed.
+            var plan = MemoryChannelPlanner.PlanReplace(_memoryService.GetAll().ToList());
             int written = 0;
-            for (int i = 0; i < Math.Min(memories.Count, 99); i++)
+            foreach (var (mem, ch) in plan.Writes)
             {
                 if (cancellationToken.IsCancellationRequested) break;
-                await WriteMemoryToChannel(memories[i], i + 1, hasMt, cancellationToken);
+                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
                 written++;
             }
-            return Ok(new { written });
+            return Ok(new { written, noRoom = plan.NoRoom });
         }
 
         [HttpPost("export-radio-add")]
@@ -408,34 +410,54 @@ namespace Yaesu_Web_Control.Controllers
                 return Conflict(new { error = Ftx1NoMemoryWrite });
             bool hasMt = !RadioCapabilities.IsFtdx3000Family(settings.RadioModel);
 
-            // Scan rig to find empty channels
+            // Scan the radio for empty channels. MR{ch}; with a three-digit
+            // channel is the READ command; until YWC #678 this scan sent
+            // MR{ch}0;, which is the RECALL command and gets no reply, so
+            // every channel looked empty and channels in use were
+            // overwritten. Auto-Information is off during the scan, as in
+            // Import, so the replies come back as answers to the query.
             var emptyChannels = new List<int>();
-            for (int ch = 1; ch <= 99; ch++)
+            await _catClient.SendCommandAsync("AI0;", "MemExportAdd", cancellationToken);
+            await Task.Delay(50, cancellationToken);
+            try
             {
-                if (cancellationToken.IsCancellationRequested)
-                    return Ok(new { written = 0, noRoom = 0, cancelled = true });
+                for (int ch = MemoryChannelPlanner.FirstChannel; ch <= MemoryChannelPlanner.LastChannel; ch++)
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return Ok(new { written = 0, noRoom = 0, cancelled = true });
 
-                var mrResp = await _catClient.SendCommandAsync($"MR{ch:D3}0;", "MemExportAdd", cancellationToken);
-                bool isEmpty = string.IsNullOrWhiteSpace(mrResp)
-                    || mrResp.Length < 14
-                    || !long.TryParse(mrResp.Substring(5, 9), out long f)
-                    || f == 0;
-                if (isEmpty) emptyChannels.Add(ch);
+                    var mrResp = await _catClient.SendCommandAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                    if (IsEmptyChannelReply(mrResp)) emptyChannels.Add(ch);
+                }
+            }
+            finally
+            {
+                await _catClient.SendCommandAsync("AI1;", "MemExportAdd", CancellationToken.None);
             }
 
-            var memories = _memoryService.GetAll();
-            int written = 0, noRoom = 0;
-
-            for (int i = 0; i < memories.Count; i++)
+            var plan = MemoryChannelPlanner.PlanAdd(_memoryService.GetAll().ToList(), emptyChannels);
+            int written = 0;
+            foreach (var (mem, ch) in plan.Writes)
             {
                 if (cancellationToken.IsCancellationRequested) break;
-                if (i >= emptyChannels.Count) { noRoom++; continue; }
-                await WriteMemoryToChannel(memories[i], emptyChannels[i], hasMt, cancellationToken);
+                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
                 written++;
             }
 
-            return Ok(new { written, noRoom, totalEmpty = emptyChannels.Count });
+            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count });
         }
+
+        /// <summary>
+        /// True when an MR{ch}; reply means the channel holds nothing: no
+        /// reply, a malformed one, or a frequency of zero. The same test
+        /// Import uses to skip a channel, so the two always agree.
+        /// </summary>
+        internal static bool IsEmptyChannelReply(string? mrResp)
+            => string.IsNullOrWhiteSpace(mrResp)
+               || !mrResp.StartsWith("MR")
+               || mrResp.Length < 22
+               || !long.TryParse(mrResp.Substring(5, 9), out long freqHz)
+               || freqHz == 0;
 
         private async Task WriteMemoryToChannel(
             AppMemory mem, int channel, bool hasMt, CancellationToken cancellationToken)

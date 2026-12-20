@@ -609,14 +609,18 @@ window.importMemories = async function (mode) {
 window.exportMemories = async function (mode) {
     if (mode === 'replace') {
         const count = _memories.length;
-        const msg = `Save to Rig (Replace all):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, replacing ALL existing radio channels.\n\nAny memories stored on the rig that are not in the app will be lost.\n\nContinue?`;
+        const msg = `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
+
+Channels nothing is written to are left as they are.
+
+Continue?`;
         if (!await _memConfirm(msg)) return;
         _setToolbarBusy(true, 'Writing to rig…');
         try {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                _setToolbarBusy(false, `✓ Saved ${data.written} to rig${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}`);
             } else {
                 _setToolbarBusy(false, '✗ Save failed — is the radio connected?');
             }
