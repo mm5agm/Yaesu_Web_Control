@@ -16,6 +16,8 @@ The keyer takes **A–Z, 0–9, space, and `? / . ,`**. Anything else is dropped
 
 **The transmit VFO must be in CW** (CW-U or CW-L). In any other mode the radio accepts the text and keys nothing, not even the sidetone, so CW Send checks first. If VFO A is in DATA-U, say, a banner says *"VFO A is in DATA-U, so the radio won't play CW"* and nothing is sent. The **Switch VFO A to CW** button beside it puts that VFO into CW-U. The mode is changed only when you press it, never behind your back.
 
+On the **FTDX3000, FTDX1200 and FT-991A**, CAT can only change the mode of the VFO the radio is receiving on. If you're working split and the transmit VFO is the other one, the button can't switch it. A line under the panel then says so, and you set that VFO's mode on the radio itself.
+
 **Break-in decides whether it goes out**, exactly as it does for M1–M5 ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). With Break-in **Semi** or **Full** the line is transmitted. With Break-in **Off** the radio plays it to the sidetone monitor and no RF leaves the set — a yellow banner across the top of the panel says so while that is the case, and each line is tagged **monitor only** rather than **sent**.
 
 ## Practising without transmitting

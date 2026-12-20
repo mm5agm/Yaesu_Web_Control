@@ -359,6 +359,28 @@
             return 0;
         }
 
+        /// <summary>
+        /// The query list as this model needs it: where MD reaches only the
+        /// receiving VFO (<see cref="RadioCapabilities.ModeIsReceivingVfoOnly"/>)
+        /// MD1; is refused, so the other VFO's mode is read with OI; instead.
+        /// </summary>
+        public static string[] ForModel(string[] queries, string? radioModel) =>
+            RadioCapabilities.ModeIsReceivingVfoOnly(radioModel)
+                ? Array.ConvertAll(queries, q => q == "MD1;" ? "OI;" : q)
+                : queries;
+
+        /// <summary>
+        /// The mode in an OI (opposite band information) answer, the P6
+        /// field. P2 is eight digits on the FTDX3000/1200 and nine on the
+        /// FT-991A, so the field is counted from the end: P6 is followed by
+        /// P7, P8, P9 (two digits) and P10. Null when the answer is too short.
+        /// </summary>
+        public static char? ParseOiModeCode(string message)
+        {
+            var body = message.TrimEnd(';');
+            return body.Length >= 22 && body.StartsWith("OI") ? body[^6] : null;
+        }
+
         // Initialization commands for the transceiver
         public static readonly string[] InitializationCommands = new[]
         {

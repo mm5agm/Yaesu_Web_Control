@@ -133,7 +133,7 @@ namespace Yaesu_Web_Control.Services
                     _logger.LogDebug(
                         "Post-VS re-query: reading active VFO {Vfo} receive controls after A/B switch",
                         _radioStateService.ActiveVfo == 0 ? "A" : "B");
-                    foreach (var q in CatCommands.SingleReceiverPerVfoQueries)
+                    foreach (var q in CatCommands.ForModel(CatCommands.SingleReceiverPerVfoQueries, _radioStateService.RadioModel))
                         await SendCommandAndDispatchAsync(q, "VsRequery", token);
                 }
                 catch (OperationCanceledException)
@@ -729,7 +729,8 @@ namespace Yaesu_Web_Control.Services
 
             _logger.LogInformation("[CatMultiplexerService] Sending {Count} initialization commands (fast mode)...",
                 CatCommands.InitializationCommands.Length);
-            await SendInitializationCommandsFastAsync(CatCommands.InitializationCommands);
+            await SendInitializationCommandsFastAsync(
+                CatCommands.ForModel(CatCommands.InitializationCommands, _radioStateService.RadioModel));
 
             // Settle time after the fast burst before sending DT0
             await Task.Delay(100);

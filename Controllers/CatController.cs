@@ -1122,6 +1122,21 @@ namespace Yaesu_Web_Control.Controllers
                 // when the operator edited the inactive one.
                 bool requestedB = recv == "B";
                 string mdP1 = RadioCapabilities.ModeP1(recv);
+
+                // The FTDX3000, FTDX1200 and FT-991A have no MD1: MD0 sets the
+                // VFO the radio is receiving on, and nothing reaches the other
+                // one. Say so rather than send a command the radio refuses
+                // (D#673: HTTP 502 from "Switch VFO B to CW").
+                if (RadioCapabilities.ModeIsReceivingVfoOnly(_radioStateService.RadioModel))
+                {
+                    if ((_radioStateService.ActiveVfo == 1) != requestedB)
+                        return StatusCode(409, new
+                        {
+                            error = $"The {_radioStateService.RadioModel} can only change the mode of the VFO it is receiving on. Change VFO {recv}'s mode on the radio.",
+                            code = "otherVfoMode"
+                        });
+                    mdP1 = "0";
+                }
                 // The FTdx101MP answers "?;" to the first CW command after a
                 // frequency change, and changes mode all the same (bench,
                 // 2026-12-17). So a refusal counts only if the mode read back
