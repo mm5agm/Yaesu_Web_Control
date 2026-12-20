@@ -145,7 +145,7 @@ public sealed class Ft991aCapabilityTests
     [Fact]
     public void IfWidthSet_IsUnchanged_OnEveryOtherModel()
     {
-        foreach (var model in OtherModels)
+        foreach (var model in OtherModels.Where(m => m != "FTDX3000"))
         {
             Assert.Equal("SH0014;", CatCommands.FormatIfWidth(model, "0", 14));
             Assert.Equal("SH1003;", CatCommands.FormatIfWidth(model, "1", 3));
@@ -188,7 +188,7 @@ public sealed class Ft991aCapabilityTests
     [Fact]
     public void IfShiftSet_IsUnchanged_OnEveryOtherModel()
     {
-        foreach (var model in OtherModels)
+        foreach (var model in OtherModels.Where(m => m != "FTDX3000"))
         {
             Assert.Equal("IS00+1000;", CatCommands.FormatIfShift(model, "0", 1000));
             Assert.Equal("IS10-0240;", CatCommands.FormatIfShift(model, "1", -240));

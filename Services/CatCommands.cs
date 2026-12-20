@@ -140,23 +140,20 @@
         }
 
         /// <summary>
-        /// SH set command for an IF width code. Every model but one takes
-        /// SH{P1}0{nn}; with a fixed '0' before the two-digit code. The FT-991A
-        /// has no fixed digit - SH{P1}{nn}; - so the long form would hand it
-        /// "0n" plus a stray digit.
+        /// SH set command for an IF width code. The FT-991A and FTDX3000
+        /// use SH{P1}{nn}; while other models use SH{P1}0{nn};.
         /// </summary>
         public static string FormatIfWidth(string? radioModel, string p1, int code)
-            => radioModel == "FT-991A" ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+            => radioModel is "FT-991A" or "FTDX3000" ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
 
         /// <summary>
-        /// IS set command for an IF shift in Hz. The same story as SH: other
-        /// models take IS{P1}0{sign}{nnnn}; and the FT-991A has no fixed '0',
-        /// IS{P1}{sign}{nnnn}; (its CAT manual's own example is "IS0+1000").
+        /// IS set command for an IF shift in Hz. The FT-991A and FTDX3000
+        /// use IS{P1}{sign}{nnnn}; while other models include a fixed '0' after P1.
         /// </summary>
         public static string FormatIfShift(string? radioModel, string p1, int shiftHz)
         {
             char sign = shiftHz >= 0 ? '+' : '-';
-            string zero = radioModel == "FT-991A" ? "" : "0";
+            string zero = radioModel is "FT-991A" or "FTDX3000" ? "" : "0";
             return $"IS{p1}{zero}{sign}{Math.Abs(shiftHz):D4};";
         }
 
