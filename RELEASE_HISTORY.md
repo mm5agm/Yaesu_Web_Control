@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+## 2026-12-20 - v2.5.8-pre19 (pre-release)
+
+*A fix for VFO B's mode on the FTDX3000, FTDX1200 and FT-991A. Everything in v2.5.8-pre18 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Fixes**
+
+- On the FTDX3000, FTDX1200 and FT-991A, YWC showed a wrong mode for VFO B, often USB. These radios can't report VFO B's mode with the command YWC used, so YWC kept an old value. It now reads VFO B's mode the way these radios report it. Thanks to Kelvin for the report and the screenshot ([D#673](https://github.com/mm5agm/Yaesu_Web_Control/discussions/673)).
+- On those radios, **Switch VFO B to CW** in CW Send failed with "HTTP 502". These radios can only change the mode of the VFO they're receiving on. YWC now says so in plain words, and you set the other VFO's mode on the radio itself.
+- Tested by unit tests only, not yet on any of the three radios.
+
+---
+
 ## 2026-12-20 - v2.5.8-pre18 (pre-release)
 
 *A Tiles page that leads to FT8 Tiles and SSB Tiles, an easy way back from the Radio page, and two fixes. Everything in v2.5.8-pre17 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
