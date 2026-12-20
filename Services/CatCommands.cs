@@ -140,20 +140,20 @@
         }
 
         /// <summary>
-        /// SH set command for an IF width code. The FT-991A and FTDX3000
+        /// SH set command for an IF width code. The FT-991A, FTDX3000 and FTDX1200
         /// use SH{P1}{nn}; while other models use SH{P1}0{nn};.
         /// </summary>
         public static string FormatIfWidth(string? radioModel, string p1, int code)
-            => radioModel is "FT-991A" or "FTDX3000" ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
+            => radioModel is "FT-991A" or "FTDX3000" or "FTDX1200" ? $"SH{p1}{code:D2};" : $"SH{p1}0{code:D2};";
 
         /// <summary>
-        /// IS set command for an IF shift in Hz. The FT-991A and FTDX3000
+        /// IS set command for an IF shift in Hz. The FT-991A, FTDX3000 and FTDX1200
         /// use IS{P1}{sign}{nnnn}; while other models include a fixed '0' after P1.
         /// </summary>
         public static string FormatIfShift(string? radioModel, string p1, int shiftHz)
         {
             char sign = shiftHz >= 0 ? '+' : '-';
-            string zero = radioModel is "FT-991A" or "FTDX3000" ? "" : "0";
+            string zero = radioModel is "FT-991A" or "FTDX3000" or "FTDX1200" ? "" : "0";
             return $"IS{p1}{zero}{sign}{Math.Abs(shiftHz):D4};";
         }
 
