@@ -30,6 +30,12 @@ namespace Yaesu_Web_Control.Services
         /// True when this changed the line; links with no RTS do nothing.
         /// </summary>
         bool RaiseRts() => false;
+
+        /// <summary>
+        /// Puts RTS back low after RaiseRts didn't make the radio answer, so a
+        /// radio switched on later doesn't find it up. Links with no RTS do nothing.
+        /// </summary>
+        void LowerRts() { }
     }
 
     public sealed class SerialCatTransport : ICatTransport
@@ -79,6 +85,8 @@ namespace Yaesu_Web_Control.Services
             _port.RtsEnable = true;
             return true;
         }
+
+        public void LowerRts() => _port.RtsEnable = false;
 
         public string ReadExisting() => _port.ReadExisting();
         public void Write(byte[] buffer, int offset, int count) => _port.Write(buffer, offset, count);
