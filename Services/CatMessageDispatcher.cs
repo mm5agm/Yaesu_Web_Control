@@ -166,9 +166,24 @@
                             string? mode = CatCommands.ModeFromCode(modeCode, _stateService.RadioModel);
                             if (mode != null)
                             {
-                                if (message[2] == '1') _stateService.ModeB = mode;
-                                else                   _stateService.ModeA = mode;
+                                // Except where MD has no VFO-B form (FTDX3000,
+                                // FTDX1200, FT-991A): MD0 there is the VFO the
+                                // radio is receiving on, so it routes like GT/PA.
+                                if (RadioCapabilities.ModeIsReceivingVfoOnly(_stateService.RadioModel))
+                                    SetPerVfo('0', toB => { if (toB) _stateService.ModeB = mode; else _stateService.ModeA = mode; });
+                                else if (message[2] == '1') _stateService.ModeB = mode;
+                                else                        _stateService.ModeA = mode;
                             }
+                        }
+                        break;
+                    case "OI":
+                        // Opposite band information: the VFO the radio is NOT
+                        // receiving on. Read only for its mode (P6), on the
+                        // models where MD1 does not exist (D#673).
+                        if (CatCommands.ParseOiModeCode(message) is char oiCode
+                            && CatCommands.ModeFromCode(oiCode, _stateService.RadioModel) is string oiMode)
+                        {
+                            SetPerVfo('0', toB => { if (toB) _stateService.ModeA = oiMode; else _stateService.ModeB = oiMode; });
                         }
                         break;
                     case "PC":

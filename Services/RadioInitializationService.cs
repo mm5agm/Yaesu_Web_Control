@@ -582,7 +582,7 @@ namespace Yaesu_Web_Control.Services
                     "CT0;",                  // CTCSS mode, MAIN
                     "CN00;",                 // CTCSS tone number, MAIN
                 };
-                foreach (var q in readQueries)
+                foreach (var q in CatCommands.ForModel(readQueries, settings.RadioModel))
                     await multiplexer.SendCommandAndDispatchAsync(q, "Initialization", stoppingToken);
 
                 // CW BK-IN TYPE (Semi/Full) is a menu item, not part of BI.
@@ -633,7 +633,7 @@ namespace Yaesu_Web_Control.Services
                     // routes through SetPerVfo's 300 ms buffer; by the time
                     // the buffer flushes, ActiveVfo is still = otherVfo, so
                     // they land in the right slot.
-                    foreach (var q in CatCommands.SingleReceiverPerVfoQueries)
+                    foreach (var q in CatCommands.ForModel(CatCommands.SingleReceiverPerVfoQueries, settings.RadioModel))
                         await multiplexer.SendCommandAndDispatchAsync(q, "Initialization", stoppingToken);
 
                     // Wait for the buffered dispatches to drain (BufferDelayMs

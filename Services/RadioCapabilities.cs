@@ -583,6 +583,17 @@ public static class RadioCapabilities
         receiver.Equals("B", StringComparison.OrdinalIgnoreCase) ? "1" : "0";
 
     /// <summary>
+    /// True where MD has no VFO-B form: the FTDX3000, FTDX1200 and FT-991A
+    /// CAT manuals give MD's P1 as "0: Fixed" / "0: MAIN RX". MD0 there
+    /// reads and sets the VFO the radio is receiving on, and MD1 is refused,
+    /// so the other VFO's mode comes from OI (P6). On these models a mode
+    /// change for the VFO the radio is not receiving on cannot be sent
+    /// (D#673: "Switch VFO B to CW" answered HTTP 502 on an FTDX3000).
+    /// </summary>
+    public static bool ModeIsReceivingVfoOnly(string? radioModel) =>
+        radioModel is "FTDX3000" or "FTDX1200" or "FT-991A";
+
+    /// <summary>
     /// Returns true if the per-VFO state write should target *B (vs *A) for
     /// a targeted receiver. On single-receiver radios the change always
     /// applies to whichever VFO is currently active -- the targeted panel

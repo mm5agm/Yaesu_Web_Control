@@ -250,7 +250,14 @@ export class CwSendPanel {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ mode: '3' }),
             });
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            if (!r.ok) {
+                // The server's own words where it gave some: on an FTDX3000,
+                // FTDX1200 or FT-991A it explains that the other VFO's mode
+                // can only be changed on the radio.
+                let msg = `HTTP ${r.status}`;
+                try { const j = await r.json(); if (j?.error) msg = j.error; } catch { /* not JSON */ }
+                throw new Error(msg);
+            }
             this.setMode(bad.vfo, 'CW-U');
             this._say(`VFO ${bad.vfo} switched to CW-U.`);
         } catch (e) {
