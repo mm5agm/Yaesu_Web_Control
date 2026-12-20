@@ -17,6 +17,7 @@ Each guide does one job, step by step. They assume YWC is installed and talking 
 - [Use the voice keyer](voice-keyer.md)
 - [Key CW with a paddle](cw-paddle.md)
 - [Use FT8 Tiles](ft8-tiles.md)
+- [Use SSB Tiles](ssb-tiles.md)
 
 ## Remote and access
 

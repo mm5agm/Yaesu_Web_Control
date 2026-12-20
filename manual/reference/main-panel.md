@@ -6,7 +6,7 @@ The Classic page is YWC's home page, at `http://localhost:8080`. The pictures sh
 
 ![The top of the Classic page with numbered callouts: the top bar, the meters, the power and mic gain row, the window keys, Remote Audio and the Radio Display](../pictures/Callouts_Classic_Top.png)
 
-1. Page links: Experimental UI, Radio, RTTY Contest, FT8 Tiles, Settings and the rest ([Top Bar](#top-bar)).
+1. Page links: Experimental UI, Radio, RTTY Contest, FT8 Tiles, SSB Tiles, Settings and the rest ([Top Bar](#top-bar)).
 2. User Manual, About and Close YWC.
 3. Buttons that start WSJT-X, Log4OM and JTAlert ([Use other programs with YWC](../how-to/other-programs.md)).
 4. UTC clock.

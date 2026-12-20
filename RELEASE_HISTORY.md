@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-20 - v2.5.8-pre17 (pre-release)
+
+*A new page, SSB Tiles, for scanning the voice part of a band with one click per tile. Everything in v2.5.8-pre16 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**SSB Tiles**
+
+- A page of large tiles (`/ssb-tiles`, in the menus next to FT8 Tiles) for listening round a band with a switch, eye gaze or Windows Voice Access. Every tile is one click.
+- **Scan** keeps tuning down or up the voice part of the band until you click **Stop**. Stop goes back a few seconds (you choose 0 to 10), to where you were when you heard someone, and **Back 2 s** goes further back each click. **Fine** glides 100 Hz a second to get the voice clear. Fast and slow scan speeds.
+- Spot tiles show voice stations spotted on the band in the last 30 minutes, when the DX cluster is on. One click tunes to the station.
+- Band and mode tiles for 160 m to 10 m, with the usual sideband set for you.
+- A scan stops by itself at the end of the voice part, when the radio transmits, when the dial is turned, or when the page is closed.
+- Nothing on the page transmits. Tune and voice message tiles are not in this version.
+- Designed with, and for, Mike 2E0UMF. Tested on the simulated radio and by unit tests only so far, not yet on a real radio. See [Use SSB Tiles](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/ssb-tiles.html) in the manual.
+
+---
+
 ## 2026-12-19 - v2.5.8-pre16 (pre-release)
 
 *The log now notes radio changes that YWC didn't make. Everything in v2.5.8-pre15 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
