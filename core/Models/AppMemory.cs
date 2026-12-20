@@ -19,6 +19,16 @@ namespace RadioWebControl.Core.Models
         public bool TxClarOn { get; set; }
         public int SortOrder { get; set; }
 
+        /// <summary>
+        /// The radio memory channel this memory came from or should go to,
+        /// as the radio numbers it (1-99 on the Yaesu radios). Null = no
+        /// channel: export puts it in the first free one. Kept so that an
+        /// import followed by an export leaves every memory where it was;
+        /// the FT-991A's memory groups are fixed channel ranges, so packing
+        /// memories from channel 1 moved them between groups (YWC #678).
+        /// </summary>
+        public int? Channel { get; set; }
+
         // Optional / "advanced" fields. Null = don't apply this on recall, leave the
         // radio's current value alone. Existing memories.json files without these
         // properties deserialize with nulls automatically — backwards compatible.

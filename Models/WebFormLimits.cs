@@ -25,12 +25,12 @@ namespace Yaesu_Web_Control;
 public static class WebFormLimits
 {
     /// <summary>
-    /// Form fields each memory row contributes. Eighteen names, two of which
+    /// Form fields each memory row contributes. Nineteen names, two of which
     /// (RxClarOn, TxClarOn) post twice — a checkbox plus the hidden "false"
     /// that makes an unticked box bind. MemoriesFormSizeTests counts the real
     /// markup against this, so adding a column can't quietly lower the ceiling.
     /// </summary>
-    public const int MemoryRowFields = 20;
+    public const int MemoryRowFields = 21;
 
     /// <summary>
     /// Memories the page must handle. A radio holds 99 channels; the ADIF

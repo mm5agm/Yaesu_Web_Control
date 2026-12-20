@@ -152,6 +152,12 @@
                 <thead class="table-dark">
                     <tr>
                         <th style="width:40px">#</th>
+                        <th style="width:80px" aria-sort="none" data-sort-key="ch" class="sort-th" onclick="if (event.target === this) this.querySelector('button').click()">
+                            <button type="button" class="btn btn-link btn-sm p-0 text-reset text-decoration-none fw-bold sort-btn d-block w-100 text-start"
+                                    onclick="sortRows('ch', this)" title="Sort by radio channel (memories with no channel go last)">
+                                Ch <span class="sort-arrow" aria-hidden="true"></span>
+                            </button>
+                        </th>
                         <th style="min-width:140px" aria-sort="none" data-sort-key="label" class="sort-th" onclick="if (event.target === this) this.querySelector('button').click()">
                             <button type="button" class="btn btn-link btn-sm p-0 text-reset text-decoration-none fw-bold sort-btn d-block w-100 text-start"
                                     onclick="sortRows('label', this)" title="Sort by label">
@@ -192,6 +198,16 @@
                         var m = Model.Memories[i];
                         <tr>
                             <td class="align-middle text-muted small row-num">@(i + 1)</td>
+                            <td>
+                                <input class="form-control form-control-sm"
+                                       name="Memories[@i].Channel"
+                                       type="number"
+                                       value="@(m.Channel?.ToString() ?? "")"
+                                       min="1" max="99"
+                                       aria-label="Radio channel for memory @(i + 1)"
+                                       title="Radio memory channel (1-99). Blank: Export to Radio puts it in the first free channel."
+                                       placeholder="—" />
+                            </td>
                             <td>
                                 <input type="hidden" name="Memories[@i].Id" value="@m.Id" />
                                 <input type="hidden" class="sort-order" name="Memories[@i].SortOrder" value="@m.SortOrder" />
@@ -408,6 +424,7 @@
         if (key === 'label') return (tr.querySelector('input[name$=".Label"]')?.value || '').trim().toLowerCase();
         if (key === 'freq')  return parseInt(tr.querySelector('input[name$=".FrequencyHz"]')?.value, 10) || 0;
         if (key === 'mode')  return tr.querySelector('select[name$=".Mode"]')?.value || '';
+        if (key === 'ch')    return parseInt(tr.querySelector('input[name$=".Channel"]')?.value, 10) || 1000;  // blank sorts last
         return '';
     }
 
@@ -445,7 +462,7 @@
         });
         const tbody = document.querySelector('#memoriesTable tbody');
         rows.forEach(r => tbody.appendChild(r.tr));
-        const name = key === 'freq' ? 'frequency' : key;
+        const name = key === 'freq' ? 'frequency' : key === 'ch' ? 'channel' : key;
         _renumber(`Sorted by ${name}, ${dir}.`);
     }
 
@@ -795,7 +812,11 @@
     async function exportToRadio() {
         const count = document.querySelectorAll('#memoriesTable tbody tr').length;
         if (!await pageConfirm(
-            `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, replacing ALL existing radio channels.\n\nAny memories on the rig that are not in the app will be lost.\n\nContinue?`))
+            `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
+
+Channels nothing is written to are left as they are.
+
+Continue?`))
             return;
 
         const btns = _allBtns();
@@ -811,7 +832,7 @@
             if (resp.ok) {
                 const data = await resp.json();
                 statusEl.className = 'alert alert-success';
-                statusEl.textContent = `✓ Saved ${data.written} to rig.`;
+                statusEl.textContent = `✓ Saved ${data.written} to rig.${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}`;
             } else {
                 statusEl.className = 'alert alert-danger';
                 statusEl.textContent = 'Save failed. Check that the radio is connected.';
