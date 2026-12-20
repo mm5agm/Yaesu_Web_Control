@@ -12,6 +12,25 @@ a different and much older format.
 
 ---
 
+## 2026-12-20 - v2.5.8-pre18 (pre-release)
+
+*A Tiles page that leads to FT8 Tiles and SSB Tiles, an easy way back from the Radio page, and two fixes. Everything in v2.5.8-pre17 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Tiles**
+
+- **Views** and the menu bars now have one **Tiles** entry. It opens a page of big tiles: **FT8 Tiles**, **SSB Tiles** and **Main page**. The tiles page you used last has a ring round it.
+- On FT8 Tiles and SSB Tiles, the **Main page** tile is now **Tiles pages**, back to that list.
+- After you've used a tiles page, the Radio page shows a big **◀ Back to FT8 Tiles** (or SSB Tiles) button at the top left. One click takes you straight back.
+- SSB Tiles: **Stop** after a **Fine** glide now stays where it is. Before, it jumped back as it does after a scan.
+- SSB Tiles has now been tried on a real FTdx101MP: scan, stop, back, fine, spots and band tiles. See [Use SSB Tiles](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/ssb-tiles.html) and [Use FT8 Tiles](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/ft8-tiles.html).
+
+**Fixes**
+
+- If the radio didn't answer when YWC connected, YWC raised the CAT port's RTS line to try again and left it up. It now puts it back down. Tested by unit tests only.
+- In the Settings window, the tabs scrolled away with the page. They stay at the top again.
+
+---
+
 ## 2026-12-20 - v2.5.8-pre17 (pre-release)
 
 *A new page, SSB Tiles, for scanning the voice part of a band with one click per tile. Everything in v2.5.8-pre16 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
