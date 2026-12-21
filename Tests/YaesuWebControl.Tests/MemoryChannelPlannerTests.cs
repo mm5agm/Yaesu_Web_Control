@@ -126,7 +126,8 @@ namespace YaesuWebControl.Tests
             // Export (Add) kept the recall form until #678.
             string src = File.ReadAllText(LocateRepoPath("Controllers/MemoryController.cs"));
             Assert.DoesNotContain("$\"MR{ch:D3}0;\"", src);
-            Assert.Contains("$\"MR{ch:D3};\"", src);
+            Assert.DoesNotContain("RadioModel)}0;\"", src);
+            Assert.Contains("$\"MR{MemoryChannelPlanner.CatChannel(ch, settings.RadioModel)};\"", src);
         }
 
         private static string LocateRepoPath(string relative)

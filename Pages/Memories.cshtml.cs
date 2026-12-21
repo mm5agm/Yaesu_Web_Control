@@ -41,13 +41,13 @@ namespace Yaesu_Web_Control.Pages
                 .OrderBy(m => m.SortOrder)
                 .ToList();
 
-            // Assign sort order from list position. A channel outside the
-            // radio's 1-99 is dropped rather than refused, so Save never fails
+            // Assign sort order from list position. A channel outside 1-117
+            // (1-99, plus the PMS channels 100-117) is dropped rather than refused, so Save never fails
             // on it; Export to Radio then treats the memory as having none.
             for (int i = 0; i < Memories.Count; i++)
             {
                 Memories[i].SortOrder = i + 1;
-                if (Memories[i].Channel is < MemoryChannelPlanner.FirstChannel or > MemoryChannelPlanner.LastChannel)
+                if (Memories[i].Channel is < MemoryChannelPlanner.FirstChannel or > MemoryChannelPlanner.LastPmsChannel)
                     Memories[i].Channel = null;
             }
 
