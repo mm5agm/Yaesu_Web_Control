@@ -578,20 +578,70 @@ namespace Yaesu_Web_Control.Controllers
         {
             int written = 0;
             var refused = new List<int>();
-            foreach (var (mem, ch) in plan.Writes)
+            var dial = await ReadMainDial(cancellationToken);
+            try
             {
-                if (cancellationToken.IsCancellationRequested) break;
-                try
+                foreach (var (mem, ch) in plan.Writes)
                 {
-                    await WriteMemoryToChannel(mem, ch, hasMt, radioModel, cancellationToken);
-                    written++;
-                }
-                catch (CatRejectedException)
-                {
-                    refused.Add(ch);
+                    if (cancellationToken.IsCancellationRequested) break;
+                    try
+                    {
+                        await WriteMemoryToChannel(mem, ch, hasMt, radioModel, cancellationToken);
+                        written++;
+                    }
+                    catch (CatRejectedException)
+                    {
+                        refused.Add(ch);
+                    }
                 }
             }
+            finally
+            {
+                if (dial != null && plan.Writes.Count > 0)
+                    await PutMainDialBack(dial.Value);
+            }
             return (written, refused);
+        }
+
+        // The FTdx101MP moves VFO A to each channel as it is written
+        // (2026-12-21: the radio reported FA for channels 1, 2, 5 and 11 in
+        // turn), so Export notes MAIN's frequency and mode first and puts
+        // them back after. Only in VFO mode: IF's P7, fifth from the end,
+        // is 0 for VFO. In memory mode the radio is left as it ends up.
+        private async Task<(string Fa, string Md)?> ReadMainDial(CancellationToken ct)
+        {
+            try
+            {
+                var info = (await _catClient.SendReadOrRefusalAsync("IF;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                if (info == null || !info.StartsWith("IF") || info.Length < 10) return null;
+                if (info[^5] != '0')
+                {
+                    _logger.LogInformation("[Memories] The radio is not in VFO mode, so Export won't put the dial back afterwards");
+                    return null;
+                }
+                var fa = (await _catClient.SendReadOrRefusalAsync("FA;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                var md = (await _catClient.SendReadOrRefusalAsync("MD0;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                if (fa == null || !fa.StartsWith("FA") || md == null || !md.StartsWith("MD0")) return null;
+                return (fa, md);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Memories] Could not read VFO A before Export");
+                return null;
+            }
+        }
+
+        private async Task PutMainDialBack((string Fa, string Md) dial)
+        {
+            try
+            {
+                await _catClient.SendSetAsync(dial.Fa + ";", "MemExport", CancellationToken.None);
+                await _catClient.SendSetAsync(dial.Md + ";", "MemExport", CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[Memories] Could not put VFO A back to {Freq} after Export", dial.Fa);
+            }
         }
 
         // MW and MT are sets: the radio gives no reply when it takes one, so
