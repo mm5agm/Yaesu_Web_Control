@@ -69,6 +69,24 @@ namespace Yaesu_Web_Control.Controllers
         [HttpGet]
         public IActionResult GetAll() => Ok(_memoryService.GetAll());
 
+        // What the memory windows may offer for this radio: Import and Export
+        // are hidden where the radio has no memory CAT commands, and Export
+        // where YWC can't write them yet (FTX-1). Every window asks this, so
+        // they all show the same buttons.
+        [HttpGet("radio-support")]
+        public async Task<IActionResult> RadioSupport()
+        {
+            var model = (await _settingsService.GetSettingsAsync()).RadioModel;
+            bool cat = !MemoryCatFormat.HasNoMemoryCommands(model);
+            return Ok(new
+            {
+                canImport = cat,
+                canExport = cat && !RadioCapabilities.IsFtx1(model),
+                lastChannel = MemoryChannelPlanner.LastChannelFor(model),
+                dual = RadioCapabilities.IsDualReceiver(model),
+            });
+        }
+
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] AppMemory memory)
         {

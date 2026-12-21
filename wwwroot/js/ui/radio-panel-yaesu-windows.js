@@ -45,7 +45,7 @@ import { sMeterFraction, sMeterText, txMeterFraction } from '/js/radio-panel/pan
 import { SMeterHistoryPanel } from '/js/guages/smeter-history-panel.js';
 import { TxTimeout, stepTimeout, timeoutText } from '/js/radio-panel/tx-timeout.js';
 import { PopoutHost, screenShare } from '/js/popout/popout.js';
-import { wheelSteps, launchWithPopouts } from '/js/radio-panel/window-kit.js';
+import { wheelSteps, launchWithPopouts, memoriesWindow } from '/js/radio-panel/window-kit.js';
 
 const LATER = 'Comes in a later build.';
 
@@ -68,7 +68,7 @@ export const YAESU_WINDOWS = [
     { id: 'mem', key: 'MEMORIES', title: 'MEMORIES', tip: "Open or close YWC's memories and banks", pos: [560, 150, 940, 460], popout: { width: 960, height: 500 }, panels: [
         { id: 'memBank', title: 'BANK', w: 200 },
         { id: 'memTiles', title: 'CHANNELS' },
-        { id: 'memRadio', title: 'SAVE', w: 170 },
+        { id: 'memRadio', title: 'RADIO', w: 190 },
     ] },
     { id: 'dx', key: 'DX', title: 'DX CLUSTER', tip: 'Open or close the DX cluster spots', pos: [700, 150, 860, 480], panels: [
         { id: 'dxSpots', title: 'SPOTS',
@@ -550,115 +550,8 @@ export function startYaesuWindows(windows, ctx) {
     })();
 
     // ---- memories --------------------------------------------------------
-    const memories = (() => {
-        const STARTER = '__ywc_starter__';
-        const bankBody = slot('mem', 'memBank');
-        const sel = h('select', 'rp-wselect');
-        const loadBtn = key('LOAD', () => loadBank());
-        const saveBtn = key('SAVE TO BANK', () => saveBank());
-        saveBtn.title = 'Write the memories you have now over the chosen bank';
-        const IDLE = 'LOAD replaces the memories you have now with the bank. SAVE TO BANK writes them over the bank.';
-        const bankMsg = h('div', 'rp-wnote', IDLE);
-        const bb = h('div', 'rp-wbtns');
-        bb.append(loadBtn, saveBtn);
-        bankBody.append(sel, bb, bankMsg);
-
-        const tilesBody = slot('mem', 'memTiles');
-        const tiles = h('div', 'rp-wtiles');
-        tilesBody.append(tiles);
-
-        const saveBody = slot('mem', 'memRadio');
-        const saveMsg = h('div', 'rp-wnote', '');
-        const sb = h('div', 'rp-wbtns');
-        sb.append(key(ctx.dual ? 'SAVE MAIN' : 'SAVE VFO-A', () => saveVfo('A')),
-                  key(ctx.dual ? 'SAVE SUB' : 'SAVE VFO-B', () => saveVfo('B')));
-        const edit = key('EDIT…', () => window.open('/Memories', '_blank', 'noopener'));
-        saveBody.append(sb, saveMsg, edit);
-
-        let list = [], armed = null, armTimer = null;    // armed: 'load' or 'save', waiting for its second press
-
-        async function refreshBanks() {
-            const names = (await getJson('/api/memorybank')) ?? [];
-            const keep = sel.value;
-            sel.textContent = '';
-            sel.append(new Option('Choose a bank…', ''), new Option('YWC starter bank', STARTER));
-            for (const n of names) sel.append(new Option(String(n), String(n)));
-            if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
-        }
-        async function refreshTiles() {
-            const got = await getJson('/api/memory');
-            if (!got) { tiles.textContent = ''; note(tiles, 'Could not read the memories.'); return; }
-            list = [...got].sort((a, b) => num(a.frequencyHz) - num(b.frequencyHz));
-            tiles.textContent = '';
-            if (!list.length) { note(tiles, 'No memories yet. SAVE puts the VFO here; EDIT… opens the editor.'); return; }
-            for (const m of list) {
-                const t = h('button', 'rp-wtile');
-                t.type = 'button';
-                t.dataset.memId = m.id;
-                t.append(h('span', 't', m.label || ('Mem ' + m.id)), h('span', 'f', mhzText(m.frequencyHz)), h('span', 'm', m.mode ?? ''));
-                t.title = 'Tune the selected receiver here';
-                t.addEventListener('click', () => ctx.post(`/api/memory/${m.id}/recall`));
-                tiles.append(t);
-            }
-            mark();
-        }
-        // The tile the selected receiver is sitting on.
-        function mark() {
-            const hz = ctx.freq(ctx.selected());
-            for (const t of tiles.children) {
-                const m = list.find(x => String(x.id) === t.dataset.memId);
-                t.classList.toggle('on', !!m && num(m.frequencyHz) === hz);
-            }
-        }
-        // Both bank keys take two presses: each replaces a whole list.
-        function arm(which, btn, text, msg) {
-            if (armed === which) return true;
-            disarm();
-            armed = which;
-            btn.textContent = text;
-            btn.classList.add('warn');
-            bankMsg.textContent = msg;
-            armTimer = setTimeout(disarm, 4000);
-            return false;
-        }
-        async function loadBank() {
-            const name = sel.value;
-            if (!name) { bankMsg.textContent = 'Choose a bank first.'; return; }
-            if (!arm('load', loadBtn, 'SURE? LOAD', 'Press again to replace your memories with this bank.')) return;
-            disarm();
-            const res = name === STARTER
-                ? await ctx.post('/api/memory/starter-bank/load', { mode: 'replace' })
-                : await ctx.post(`/api/memorybank/${encodeURIComponent(name)}/load`);
-            bankMsg.textContent = res?.ok ? 'Loaded.' : 'That bank did not load.';
-            refreshTiles();
-        }
-        async function saveBank() {
-            const name = sel.value;
-            if (!name) { bankMsg.textContent = 'Choose a bank first.'; return; }
-            if (name === STARTER) { bankMsg.textContent = "The starter bank is built in and can't be saved over. Use EDIT… to save as a new bank."; return; }
-            if (!arm('save', saveBtn, 'SURE? SAVE', `Press again to write your memories over ${name}.`)) return;
-            disarm();
-            const res = await ctx.post('/api/memorybank/save', { name });
-            bankMsg.textContent = res?.ok ? `Saved to ${name}.` : 'That bank was not saved.';
-        }
-        function disarm() {
-            armed = null;
-            clearTimeout(armTimer);
-            loadBtn.textContent = 'LOAD';
-            saveBtn.textContent = 'SAVE TO BANK';
-            loadBtn.classList.remove('warn');
-            saveBtn.classList.remove('warn');
-            bankMsg.textContent = IDLE;
-        }
-        async function saveVfo(vfo) {
-            const res = await ctx.post(`/api/memory/save-vfo/${vfo.toLowerCase()}`, { label: '' });
-            saveMsg.textContent = res?.ok ? 'Saved ' + mhzText(ctx.freq(vfo)) + ' MHz.' : 'Not saved.';
-            refreshTiles();
-        }
-        shows['mem/memBank'] = shown => { if (shown) refreshBanks(); };
-        shows['mem/memTiles'] = shown => { if (shown) refreshTiles(); };
-        return { mark };
-    })();
+    // The shared memories window (core window-kit.js), the same as IWC's.
+    const memories = memoriesWindow({ windows, shows }, { post: ctx.post, selected: ctx.selected, freq: ctx.freq, dual: ctx.dual, appShort: 'YWC' });
 
     // ---- DX watch list ---------------------------------------------------
     (() => {
