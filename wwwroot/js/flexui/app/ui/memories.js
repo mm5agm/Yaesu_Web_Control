@@ -579,10 +579,10 @@ function _setToolbarBusy(busy, status) {
 
 window.importMemories = async function (mode) {
     const msg = mode === 'replace'
-        ? 'Load from Rig (Replace all):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
-        : 'Load from Rig (Add new):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
+        ? 'Import (Replace):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
+        : 'Import (Add):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
     if (!await _memConfirm(msg)) return;
-    _setToolbarBusy(true, 'Reading rig — this may take up to 30 s…');
+    _setToolbarBusy(true, 'Reading the radio — this may take up to 30 s…');
     try {
         const resp = await fetch('/api/memory/import-radio', {
             method: 'POST',
@@ -594,7 +594,7 @@ window.importMemories = async function (mode) {
             if (data.warning) {
                 _setToolbarBusy(false, `⚠ ${data.warning}`);
             } else {
-                _setToolbarBusy(false, `✓ Loaded ${data.imported} from rig`);
+                _setToolbarBusy(false, `✓ Loaded ${data.imported} from the radio`);
                 await _loadAndRender();
             }
         } else {
@@ -609,18 +609,18 @@ window.importMemories = async function (mode) {
 window.exportMemories = async function (mode) {
     if (mode === 'replace') {
         const count = _memories.length;
-        const msg = `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
+        const msg = `Export to Radio:\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
 
 Channels nothing is written to are left as they are.
 
 Continue?`;
         if (!await _memConfirm(msg)) return;
-        _setToolbarBusy(true, 'Writing to rig…');
+        _setToolbarBusy(true, 'Writing to the radio…');
         try {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to rig${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}`);
+                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}`);
             } else {
                 _setToolbarBusy(false, '✗ Save failed — is the radio connected?');
             }
@@ -630,21 +630,21 @@ Continue?`;
         }
     } else {
         const count = _memories.length;
-        const msg = `Save to Rig (Add new):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the rig.\n\nExisting rig channels will not be touched.\n\nContinue?`;
+        const msg = `Export to Radio (Add):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the radio.\n\nChannels in use on the radio will not be touched.\n\nContinue?`;
         if (!await _memConfirm(msg)) return;
-        _setToolbarBusy(true, 'Scanning rig for empty channels…');
+        _setToolbarBusy(true, 'Scanning the radio for empty channels…');
         try {
             const resp = await fetch('/api/memory/export-radio-add', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
                 if (data.written === 0 && data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `Rig is full — no empty channels available. Use "Save to Rig (Replace all)" or free up some channels first.`);
+                        `The radio is full — no empty channels. Use "Export to Radio" or free up some channels first.`);
                 } else if (data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `✓ Saved ${data.written} to rig. ${data.noRoom} couldn't fit — rig is full.`);
+                        `✓ Saved ${data.written} to the radio. ${data.noRoom} couldn't fit — the radio is full.`);
                 } else {
-                    _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                    _setToolbarBusy(false, `✓ Saved ${data.written} to the radio`);
                 }
             } else {
                 _setToolbarBusy(false, '✗ Save failed — is the radio connected?');

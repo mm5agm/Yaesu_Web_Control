@@ -8,6 +8,15 @@ const MEM_PANEL_KEY = 'memoriesPanel';
 let _app = { short: '', name: 'the app' };
 
 // Failure text for a load/save call: a 409 carries the reason (port busy).
+// Channels the radio answered "?" to. A radio with its memory list on screen
+// refuses memory writes (seen on the FTdx101MP), so say how to fix that.
+function _refusedText(data) {
+    const r = (data && data.refused) || [];
+    if (!r.length) return '';
+    return ` The radio refused channel${r.length === 1 ? '' : 's'} ${r.join(', ')}.`
+        + ' If the memory list is open on the radio, close it and export again.';
+}
+
 async function _failText(resp, fallback) {
     if (resp.status === 409) {
         const d = await resp.json().catch(() => null);
@@ -584,10 +593,10 @@ function _setToolbarBusy(busy, status) {
 
 window.importMemories = async function (mode) {
     const msg = mode === 'replace'
-        ? 'Load from Rig (Replace all):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
-        : 'Load from Rig (Add new):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
+        ? 'Import (Replace):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
+        : 'Import (Add):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
     if (!await _memConfirm(msg)) return;
-    _setToolbarBusy(true, 'Reading rig — this may take up to 30 s…');
+    _setToolbarBusy(true, 'Reading the radio — this may take up to 30 s…');
     try {
         const resp = await fetch('/api/memory/import-radio', {
             method: 'POST',
@@ -599,7 +608,7 @@ window.importMemories = async function (mode) {
             if (data.warning) {
                 _setToolbarBusy(false, `⚠ ${data.warning}`);
             } else {
-                _setToolbarBusy(false, `✓ Loaded ${data.imported} from rig`);
+                _setToolbarBusy(false, `✓ Loaded ${data.imported} from the radio`);
                 await _loadAndRender();
             }
         } else {
@@ -614,14 +623,14 @@ window.importMemories = async function (mode) {
 window.exportMemories = async function (mode) {
     if (mode === 'replace') {
         const count = _memories.length;
-        const msg = `Save to Rig (Replace all):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, replacing ALL existing radio channels.\n\nAny memories stored on the rig that are not in the app will be lost.\n\nContinue?`;
+        const msg = `Export to Radio:\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, overwriting whatever is in the channels it writes to.\n\nContinue?`;
         if (!await _memConfirm(msg)) return;
-        _setToolbarBusy(true, 'Writing to rig…');
+        _setToolbarBusy(true, 'Writing to the radio…');
         try {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.` + _refusedText(data));
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }
@@ -631,21 +640,21 @@ window.exportMemories = async function (mode) {
         }
     } else {
         const count = _memories.length;
-        const msg = `Save to Rig (Add new):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the rig.\n\nExisting rig channels will not be touched.\n\nContinue?`;
+        const msg = `Export to Radio (Add):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the radio.\n\nChannels in use on the radio will not be touched.\n\nContinue?`;
         if (!await _memConfirm(msg)) return;
-        _setToolbarBusy(true, 'Scanning rig for empty channels…');
+        _setToolbarBusy(true, 'Scanning the radio for empty channels…');
         try {
             const resp = await fetch('/api/memory/export-radio-add', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
                 if (data.written === 0 && data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `Rig is full — no empty channels available. Use "Save to Rig (Replace all)" or free up some channels first.`);
+                        `The radio is full — no empty channels. Use "Export to Radio" or free up some channels first.`);
                 } else if (data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `✓ Saved ${data.written} to rig. ${data.noRoom} couldn't fit — rig is full.`);
+                        `✓ Saved ${data.written} to the radio. ${data.noRoom} couldn't fit — the radio is full.` + _refusedText(data));
                 } else {
-                    _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                    _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.` + _refusedText(data));
                 }
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));

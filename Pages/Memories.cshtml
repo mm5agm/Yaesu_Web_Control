@@ -11,6 +11,11 @@
     }.Concat(Yaesu_Web_Control.Services.RadioCapabilities.DigitalModes(radioModel)).ToArray();
     // The FTX-1's memories can be read but not written (MemoryController).
     var canExport = !Yaesu_Web_Control.Services.RadioCapabilities.IsFtx1(radioModel);
+    // The FT-817/857/897/847 have no memory commands: no radio buttons there.
+    var radioMemories = !Yaesu_Web_Control.Services.MemoryCatFormat.HasNoMemoryCommands(radioModel);
+    // The PMS pairs are channels 100-117 (P-1L to P-9U) where the radio has them.
+    var lastChannel = Yaesu_Web_Control.Services.MemoryChannelPlanner.LastChannelFor(radioModel);
+    var channelRange = lastChannel > 99 ? "001–117 (100–117 are PMS P-1L to P-9U)" : "001–099";
 }
 
 <style>
@@ -82,18 +87,22 @@
     </div>
 
     <!-- Import / Export bar -->
-    <div class="card mb-3 border-secondary">
+    @if (!radioMemories)
+    {
+        <p class="text-muted small mb-3">The @radioModel has no CAT commands for its memory channels, so these memories stay in YWC.</p>
+    }
+    <div class="card mb-3 border-secondary" hidden="@(!radioMemories)">
         <div class="card-body py-2 px-3">
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="fw-bold me-1">Radio Channels:</span>
                 <button type="button" class="btn btn-sm btn-outline-primary" id="importReplaceBtn"
                         onclick="importFromRadio('replace')"
-                        title="Read channels 001–099 from radio and replace all app memories">
+                        title="Read channels @channelRange from radio and replace all app memories">
                     <i class="bi bi-cloud-download" aria-hidden="true"></i> Import (Replace)
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="importMergeBtn"
                         onclick="importFromRadio('merge')"
-                        title="Read channels 001–099 from radio and add to existing app memories">
+                        title="Read channels @channelRange from radio and add to existing app memories">
                     <i class="bi bi-cloud-download" aria-hidden="true"></i> Import (Add)
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-warning" id="exportBtn" hidden="@(!canExport)"
@@ -203,9 +212,9 @@
                                        name="Memories[@i].Channel"
                                        type="number"
                                        value="@(m.Channel?.ToString() ?? "")"
-                                       min="1" max="99"
+                                       min="1" max="@lastChannel"
                                        aria-label="Radio channel for memory @(i + 1)"
-                                       title="Radio memory channel (1-99). Blank: Export to Radio puts it in the first free channel."
+                                       title="Radio memory channel (1-@lastChannel@(lastChannel > 99 ? "; 100-117 are PMS P-1L to P-9U" : "")). Blank: Export to Radio puts it in the first free channel from 1-99."
                                        placeholder="—" />
                             </td>
                             <td>
@@ -779,7 +788,7 @@
 
         const statusEl = document.getElementById('importExportStatus');
         statusEl.className = 'alert alert-info';
-        statusEl.innerHTML = _spinner('Reading channels 001–099 from radio…');
+        statusEl.innerHTML = _spinner('Reading channels @channelRange from radio…');
         statusEl.classList.remove('d-none');
 
         try {
@@ -833,9 +842,10 @@ Continue?`))
                 const data = await resp.json();
                 const refused = data.refused || [];
                 statusEl.className = refused.length ? 'alert alert-warning' : 'alert alert-success';
-                statusEl.textContent = `✓ Saved ${data.written} to rig.`
+                statusEl.textContent = `✓ Saved ${data.written} to the radio.`
                     + (data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : '')
-                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.` : '');
+                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.`
+                        + ' If the memory list is open on the radio, close it and export again.' : '');
             } else {
                 statusEl.className = 'alert alert-danger';
                 statusEl.textContent = 'Save failed. Check that the radio is connected.';

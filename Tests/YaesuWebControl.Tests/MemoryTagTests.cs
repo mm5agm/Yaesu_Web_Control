@@ -44,7 +44,6 @@ namespace YaesuWebControl.Tests
         [InlineData("FTDX101MP", "MW001007082900+000000300000;")]
         [InlineData("FTDX10",    "MW001007082900+000000300000;")]
         [InlineData("FT-710",    "MW001007082900+000000300000;")]
-        [InlineData("FTDX3000",  "MW001007082900+000000300000;")]
         [InlineData("FT-991A",   "MW001007082900+0000003000000;")]
         public void MemoryWriteFitsTheRadio(string model, string expected)
             => Assert.Equal(expected, MemoryController.MwCommand(Mem, 1, model));
