@@ -12,6 +12,40 @@ a different and much older format.
 
 ---
 
+## 2026-12-21 - v2.5.8-pre20 (pre-release)
+
+*Radio memories: Import and Export keep each memory's channel number, include the PMS channels, and are much faster; and every memory window now has the same controls. Everything in v2.5.8-pre19 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Please test, whatever Yaesu you have.** Before you start, back up: open **Memories**, press **Import (Replace)**, then save the list as a bank. Then try Import, **Export to Radio** and **Export to Radio (Add)**, and tell us on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) what worked and what didn't. Only the FTdx101MP has been tried so far. FT-991A, FTDX5000, FTDX3000, FTDX1200, FTdx10, FT-710 and FTX-1 owners especially welcome.
+
+**Close the radio's memory list first.** While the radio's memory channel list is on its screen, it refuses memory writes. YWC tries again, then tells you which channels were refused and to close the list and export again.
+
+**Radio memories** ([#678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678))
+
+- Import keeps each memory's channel number, shown in a new **Ch** column on the Memories page. Export to Radio puts each memory back in its own channel, so memories stay in the right memory group on the FT-991A (menu 034). Memories with no channel go into channels the list doesn't use, lowest first.
+- **Export to Radio (Add)** checked each channel the wrong way, so it could see channels in use as empty and write over them. Fixed: it reads each channel properly, and checks again before writing.
+- The **PMS** channels (P-1L to P-9U, numbered 100 to 117) are now imported and exported on the radios that have them.
+- Import and Export are much faster. An empty channel no longer costs half a second.
+- Frequencies are shown to the Hz.
+- The FTDX5000, FTDX3000 and FTDX1200 now use the right memory command layout.
+- Tested on a real FTdx101MP: Import, Export, Export (Add), tags and PMS P-1L. Not yet tried on any other model.
+- Thanks to Chuck for raising it.
+
+**The same memory controls everywhere**
+
+- The memory panel (Classic page and Experimental UI), the Radio page's Memories window and the Memories page now have the same buttons: **Import (Replace)**, **Import (Add)**, **Export to Radio**, **Export to Radio (Add)**. Buttons your radio can't use are hidden.
+- The memory panel adds **Save VFO-A**/**Save VFO-B** (**Save MAIN**/**Save SUB** on two-receiver radios) and **Save to Bank…**, and asks before loading a bank replaces your memories.
+- The Radio page's Memories window has a new **RADIO** card for Import and Export. Each button needs two presses.
+- The Memories page has a new **Export to Radio (Add)** button.
+- Long messages in the panel now wrap instead of being cut off.
+- The manual now lists what the radio keeps in a memory and what only YWC keeps (antenna, IF width and shift, roofing, NB, NR, AGC, power and notes). See [Use radio memories](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html).
+
+**Fixes**
+
+- Application Setup's Log4OM hint now says port 2237 (multicast), not 2236 ([#680](https://github.com/mm5agm/Yaesu_Web_Control/issues/680)). Not tested in Log4OM.
+
+---
+
 ## 2026-12-20 - v2.5.8-pre19 (pre-release)
 
 *A fix for VFO B's mode on the FTDX3000, FTDX1200 and FT-991A. Everything in v2.5.8-pre18 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
