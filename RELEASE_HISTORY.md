@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-21 - v2.5.8-pre21 (pre-release)
+
+*Export to Radio (Add) no longer copies memories the radio already has. Everything in v2.5.8-pre20 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Radio memories**
+
+- **Export to Radio (Add)** leaves out any memory the radio already holds with the same frequency and mode. Until now, Import followed by Export (Add) wrote a second copy of every channel into the empty ones. The message after the export says how many were left out.
+- Tested on a real FTdx101MP: after Import (Replace), Export (Add) wrote nothing and left out all 13 memories. Not yet tried on any other model.
+- A single radio channel can't be cleared from YWC: none of the Yaesu CAT manuals has a command for it.
+
+**Please keep testing memories, whatever Yaesu you have**, and tell us on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions) what worked and what didn't. Back up first: open **Memories**, press **Import (Replace)**, then save the list as a bank.
+
+---
+
 ## 2026-12-21 - v2.5.8-pre20 (pre-release)
 
 *Radio memories: Import and Export keep each memory's channel number, include the PMS channels, and are much faster; and every memory window now has the same controls. Everything in v2.5.8-pre19 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
