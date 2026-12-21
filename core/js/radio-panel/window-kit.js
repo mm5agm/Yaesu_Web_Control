@@ -327,6 +327,7 @@ export function memoriesWindow(kit, ctx) {
                         ? 'The radio is full — no empty channels.'
                         : `✓ Saved ${d?.written ?? 0} to the radio.`)
                     + (d?.noRoom > 0 && d?.written > 0 ? ` ${d.noRoom} didn't fit: no free channel.` : '')
+                    + (d?.skipped > 0 ? ` ${d.skipped} already on the radio, not written again.` : '')
                     + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.`
                         + ' If the memory list is open on the radio, close it and export again.' : '');
             }

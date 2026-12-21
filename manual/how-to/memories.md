@@ -178,7 +178,7 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 | Button | What it does |
 |--------|-------------|
 | **Export to Radio** | Writes each app memory to its own radio channel (the **Ch** column). Memories with no channel go into the channels your list doesn't use, lowest first. Whatever was in a channel that gets written is overwritten. |
-| **Export to Radio (Add)** | Reads the radio to find its empty channels and writes only into those. A memory whose own channel is empty goes there; the rest fill the other empty channels, lowest first. Channels in use on the radio are not touched. |
+| **Export to Radio (Add)** | Reads the radio to find its empty channels and writes only into those. A memory whose own channel is empty goes there; the rest fill the other empty channels, lowest first. Channels in use on the radio are not touched. A memory the radio already has, with the same frequency and mode, is not written again, so Import followed by Export to Radio (Add) doesn't make a second copy of every channel. The message after the export says how many were left out. |
 
 > **Warning:** Export to Radio (Replace) overwrites every channel it writes to. Channels it doesn't write to are left as they were - it does not clear them. Import the radio first, or back it up, if there is anything on it you want to keep.
 

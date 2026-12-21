@@ -434,7 +434,10 @@ namespace Yaesu_Web_Control.Controllers
             // overwritten. Auto-Information is off during the scan, as in
             // Import, so the replies come back as answers to the query.
             var emptyChannels = new List<int>();
-            var memories = _memoryService.GetAll().ToList();
+            var onRadio = new List<(long, char)>();   // channels in use: frequency and mode code
+            var all = _memoryService.GetAll().ToList();
+            List<AppMemory> memories;
+            int skipped;
             var scan = new ScanCounts(settings.RadioModel);
             var started = System.Diagnostics.Stopwatch.StartNew();
             MemoryChannelPlanner.Plan plan;
@@ -449,7 +452,9 @@ namespace Yaesu_Web_Control.Controllers
 
                     var mrResp = await _catClient.SendReadOrRefusalAsync($"MR{MemoryChannelPlanner.CatChannel(ch, settings.RadioModel)};", "MemExportAdd", cancellationToken, timeoutMs: 500);
                     scan.Note(mrResp);
-                    if (IsEmptyChannelReply(mrResp, settings.RadioModel)) emptyChannels.Add(ch);
+                    var used = MemoryCatFormat.ParseMr(mrResp, settings.RadioModel);
+                    if (used == null) emptyChannels.Add(ch);
+                    else onRadio.Add((used.FrequencyHz, used.ModeCode));
                 }
 
                 // The fast scan takes any "?;" for an empty channel. Before a
@@ -460,16 +465,21 @@ namespace Yaesu_Web_Control.Controllers
                 var checkedEmpty = new HashSet<int>();
                 while (true)
                 {
+                    // A memory the radio already holds (same frequency and mode)
+                    // is not written again.
+                    (memories, skipped) = MemoryChannelPlanner.SkipAlreadyOnRadio(all, onRadio, ModeCodeFor);
                     plan = MemoryChannelPlanner.PlanAdd(memories, emptyChannels, MemoryChannelPlanner.LastChannelFor(settings.RadioModel));
                     var toCheck = plan.Writes.Select(w => w.Channel).Where(c => !checkedEmpty.Contains(c)).ToList();
                     if (toCheck.Count == 0) break;
                     foreach (int ch in toCheck)
                     {
                         var again = await _catClient.SendCommandAsync($"MR{MemoryChannelPlanner.CatChannel(ch, settings.RadioModel)};", "MemExportAdd", cancellationToken, timeoutMs: 500);
-                        if (IsEmptyChannelReply(again, settings.RadioModel)) checkedEmpty.Add(ch);
+                        var inUse = MemoryCatFormat.ParseMr(again, settings.RadioModel);
+                        if (inUse == null) checkedEmpty.Add(ch);
                         else
                         {
                             emptyChannels.Remove(ch);
+                            onRadio.Add((inUse.FrequencyHz, inUse.ModeCode));
                             _logger.LogWarning("[Memories] Channel {Channel} looked empty in the scan but is in use; not overwritten", ch);
                         }
                     }
@@ -481,11 +491,15 @@ namespace Yaesu_Web_Control.Controllers
             }
 
             var (written, refused) = await WriteAll(plan, hasMt, settings.RadioModel, cancellationToken);
-            _logger.LogInformation("[Memories] Export (Add) took {Seconds:F1} s: scan {Scan}; wrote {Written}, {Refused} refused",
-                started.Elapsed.TotalSeconds, scan, written, refused.Count);
+            _logger.LogInformation("[Memories] Export (Add) took {Seconds:F1} s: scan {Scan}; wrote {Written}, {Skipped} already on the radio, {Refused} refused",
+                started.Elapsed.TotalSeconds, scan, written, skipped, refused.Count);
 
-            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count, refused });
+            return Ok(new { written, skipped, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count, refused });
         }
+
+        /// <summary>The mode code Export writes for a memory: USB when its mode has none.</summary>
+        private static char ModeCodeFor(AppMemory mem)
+            => ModeToCode.TryGetValue(mem.Mode, out char mc) ? mc : '2';
 
         /// <summary>
         /// True when an MR{ch}; reply means the channel holds nothing: no
@@ -704,7 +718,7 @@ namespace Yaesu_Web_Control.Controllers
         // Channel, frequency, clarifier and mode: the part MW and MT share.
         private static string ChannelHead(AppMemory mem, int channel, string? radioModel)
         {
-            char modeCode = ModeToCode.TryGetValue(mem.Mode, out char mc) ? mc : '2';
+            char modeCode = ModeCodeFor(mem);
             return MemoryCatFormat.Head(MemoryChannelPlanner.CatChannel(channel, radioModel),
                 mem.FrequencyHz, mem.ClarifierOffsetHz, mem.RxClarOn, mem.TxClarOn, modeCode, radioModel);
         }

@@ -730,21 +730,22 @@ Continue?`;
         }
     } else {
         const count = _memories.length;
-        const msg = `Export to Radio (Add):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the radio.\n\nChannels in use on the radio will not be touched.\n\nContinue?`;
+        const msg = `Export to Radio (Add):\n\nThis will write your ${count} app ${count === 1 ? 'memory' : 'memories'} into empty channels on the radio.\n\nChannels in use on the radio will not be touched, and a memory the radio already has (same frequency and mode) is not written again.\n\nContinue?`;
         if (!await _memConfirm(msg)) return;
         _setToolbarBusy(true, 'Scanning the radio for empty channels…');
         try {
             const resp = await fetch('/api/memory/export-radio-add', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
+                const skip = data.skipped > 0 ? ` ${data.skipped} already on the radio, not written again.` : '';
                 if (data.written === 0 && data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `The radio is full — no empty channels. Use "Export to Radio" or free up some channels first.`);
+                        `The radio is full — no empty channels. Use "Export to Radio" or free up some channels first.` + skip);
                 } else if (data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `✓ Saved ${data.written} to the radio. ${data.noRoom} couldn't fit — the radio is full.` + _refusedText(data));
+                        `✓ Saved ${data.written} to the radio.${skip} ${data.noRoom} couldn't fit — the radio is full.` + _refusedText(data));
                 } else {
-                    _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.` + _refusedText(data));
+                    _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.${skip}` + _refusedText(data));
                 }
             } else {
                 _setToolbarBusy(false, '✗ Save failed — is the radio connected?');
