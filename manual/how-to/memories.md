@@ -59,7 +59,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 
 **The toolbar at the top of the floating panel** carries the four rig-transfer actions and the Banks dropdown:
 
-![Floating memory panel toolbar — Load from Rig (Replace all / Add new), Save to Rig (Replace all / Add new), and Banks dropdown](../pictures/Memories_Banks_Bar.png)
+![Floating memory panel toolbar — Import (Replace all / Add new), Save to Rig (Replace all / Add new), and Banks dropdown](../pictures/Memories_Banks_Bar.png)
 
 **Right-click any tile** to get a context menu with **Recall**, **Rename**, **Change Mode** and **Delete** — quick edits without having to open the full editor:
 
@@ -69,7 +69,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 
 ![The Save to Mem button on a VFO panel, directly below the Filter Function Display and above the QMB row](../pictures/QMB_Button_Placement.png)
 
-**Banks dropdown** — a **Banks** dropdown sits in the floating panel's toolbar alongside the Save to Rig buttons. The first entry is always **📥 YWC Starter Bank (built-in)** — the bundled set of common watering-hole memories shipped with the app ([Memory Banks](#memory-banks)). Below that, any banks you've saved yourself appear ([Exporting to the Radio](#exporting-to-the-radio)). Select any entry to switch — the memory list is replaced with that bank's contents and the tiles refresh automatically. The dropdown resets to its placeholder after loading.
+**Banks dropdown** — a **Banks** dropdown sits in the floating panel's toolbar alongside the Import and Export buttons. The first entry is always **📥 YWC Starter Bank (built-in)** — the bundled set of common watering-hole memories shipped with the app ([Memory Banks](#memory-banks)). Below that, any banks you've saved yourself appear ([Exporting to the Radio](#exporting-to-the-radio)). Select any entry to switch — the memory list is replaced with that bank's contents and the tiles refresh automatically. The dropdown resets to its placeholder after loading.
 
 For full memory management — editing labels and frequencies, reordering, importing from and exporting to the radio, and memory banks — see [Use radio memories](#).
 
