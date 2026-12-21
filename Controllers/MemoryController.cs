@@ -303,6 +303,8 @@ namespace Yaesu_Web_Control.Controllers
             await Task.Delay(50, cancellationToken);
 
             var imported = new List<AppMemory>();
+            var scan = new ScanCounts();
+            var started = System.Diagnostics.Stopwatch.StartNew();
 
             try
             {
@@ -315,7 +317,9 @@ namespace Yaesu_Web_Control.Controllers
                     // MR{ch}; queries memory data without recalling to VFO.
                     // Format: MR{ch3}{freq9}{clardir1}{claroff4}{rx1}{tx1}{mode1}... (27 chars)
                     // Note: MR{ch}0; is the RECALL command (no response); MR{ch}; is the READ command.
-                    var mrResp = await _catClient.SendCommandAsync($"MR{channel};", "MemImport", cancellationToken, timeoutMs: 500);
+                    // An empty channel's "?;" ends the read at once (SendReadOrRefusalAsync).
+                    var mrResp = await _catClient.SendReadOrRefusalAsync($"MR{channel};", "MemImport", cancellationToken, timeoutMs: 500);
+                    scan.Note(mrResp);
                     if (IsEmptyChannelReply(mrResp))
                         continue;
                     long freqHz = long.Parse(mrResp!.Substring(5, 9));
@@ -364,6 +368,8 @@ namespace Yaesu_Web_Control.Controllers
                 // Always re-enable Auto-Information, even if import was cancelled or failed
                 await _catClient.SendCommandAsync("AI1;", "MemImport", CancellationToken.None);
             }
+            _logger.LogInformation("[Memories] Import read the radio's channels in {Seconds:F1} s: {Scan}",
+                started.Elapsed.TotalSeconds, scan);
 
             if (imported.Count == 0)
                 return Ok(new { imported = 0, mode = request.Mode, warning = "No channels found on radio — existing app memories were not changed." });
@@ -392,14 +398,11 @@ namespace Yaesu_Web_Control.Controllers
             // Each memory goes back to its own channel (YWC #678); those with
             // none fill the channels nobody claimed.
             var plan = MemoryChannelPlanner.PlanReplace(_memoryService.GetAll().ToList());
-            int written = 0;
-            foreach (var (mem, ch) in plan.Writes)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
-                written++;
-            }
-            return Ok(new { written, noRoom = plan.NoRoom });
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var (written, refused) = await WriteAll(plan, hasMt, cancellationToken);
+            _logger.LogInformation("[Memories] Export wrote {Written} channels in {Seconds:F1} s, {Refused} refused",
+                written, started.Elapsed.TotalSeconds, refused.Count);
+            return Ok(new { written, noRoom = plan.NoRoom, refused });
         }
 
         [HttpPost("export-radio-add")]
@@ -417,6 +420,10 @@ namespace Yaesu_Web_Control.Controllers
             // overwritten. Auto-Information is off during the scan, as in
             // Import, so the replies come back as answers to the query.
             var emptyChannels = new List<int>();
+            var memories = _memoryService.GetAll().ToList();
+            var scan = new ScanCounts();
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            MemoryChannelPlanner.Plan plan;
             await _catClient.SendCommandAsync("AI0;", "MemExportAdd", cancellationToken);
             await Task.Delay(50, cancellationToken);
             try
@@ -426,8 +433,32 @@ namespace Yaesu_Web_Control.Controllers
                     if (cancellationToken.IsCancellationRequested)
                         return Ok(new { written = 0, noRoom = 0, cancelled = true });
 
-                    var mrResp = await _catClient.SendCommandAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                    var mrResp = await _catClient.SendReadOrRefusalAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                    scan.Note(mrResp);
                     if (IsEmptyChannelReply(mrResp)) emptyChannels.Add(ch);
+                }
+
+                // The fast scan takes any "?;" for an empty channel. Before a
+                // channel is overwritten, read it again the slow way, which
+                // only a real MR reply can answer, so a stray "?;" can never
+                // cost a memory. Only the channels about to be written are
+                // checked, so this adds little.
+                var checkedEmpty = new HashSet<int>();
+                while (true)
+                {
+                    plan = MemoryChannelPlanner.PlanAdd(memories, emptyChannels);
+                    var toCheck = plan.Writes.Select(w => w.Channel).Where(c => !checkedEmpty.Contains(c)).ToList();
+                    if (toCheck.Count == 0) break;
+                    foreach (int ch in toCheck)
+                    {
+                        var again = await _catClient.SendCommandAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                        if (IsEmptyChannelReply(again)) checkedEmpty.Add(ch);
+                        else
+                        {
+                            emptyChannels.Remove(ch);
+                            _logger.LogWarning("[Memories] Channel {Channel} looked empty in the scan but is in use; not overwritten", ch);
+                        }
+                    }
                 }
             }
             finally
@@ -435,16 +466,11 @@ namespace Yaesu_Web_Control.Controllers
                 await _catClient.SendCommandAsync("AI1;", "MemExportAdd", CancellationToken.None);
             }
 
-            var plan = MemoryChannelPlanner.PlanAdd(_memoryService.GetAll().ToList(), emptyChannels);
-            int written = 0;
-            foreach (var (mem, ch) in plan.Writes)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
-                written++;
-            }
+            var (written, refused) = await WriteAll(plan, hasMt, cancellationToken);
+            _logger.LogInformation("[Memories] Export (Add) took {Seconds:F1} s: scan {Scan}; wrote {Written}, {Refused} refused",
+                started.Elapsed.TotalSeconds, scan, written, refused.Count);
 
-            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count });
+            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count, refused });
         }
 
         /// <summary>
@@ -459,6 +485,49 @@ namespace Yaesu_Web_Control.Controllers
                || !long.TryParse(mrResp.Substring(5, 9), out long freqHz)
                || freqHz == 0;
 
+        /// <summary>What a memory scan's MR{ch}; reads got back, for the log.</summary>
+        internal sealed class ScanCounts
+        {
+            public int InUse, Refused, NoReply;
+            public void Note(string? reply)
+            {
+                if (reply == "?") Refused++;
+                else if (string.IsNullOrWhiteSpace(reply)) NoReply++;
+                else if (!IsEmptyChannelReply(reply)) InUse++;
+                else Refused++;
+            }
+            public override string ToString() =>
+                $"{InUse} in use, {Refused} answered empty or \"?;\", {NoReply} gave no answer";
+        }
+
+        // Writes every planned memory. The channels that the radio refused
+        // (answered "?;") are returned so the page can name them; before,
+        // a refused write counted as written.
+        private async Task<(int Written, List<int> Refused)> WriteAll(
+            MemoryChannelPlanner.Plan plan, bool hasMt, CancellationToken cancellationToken)
+        {
+            int written = 0;
+            var refused = new List<int>();
+            foreach (var (mem, ch) in plan.Writes)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+                try
+                {
+                    await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
+                    written++;
+                }
+                catch (CatRejectedException)
+                {
+                    refused.Add(ch);
+                }
+            }
+            return (written, refused);
+        }
+
+        // MW and MT are sets: the radio gives no reply when it takes one, so
+        // they go by SendSetAsync, which doesn't wait out a read timeout
+        // (150 ms each before, about 30 s for 99 memories) and throws
+        // CatRejectedException if the radio answers "?;".
         private async Task WriteMemoryToChannel(
             AppMemory mem, int channel, bool hasMt, CancellationToken cancellationToken)
         {
@@ -470,13 +539,13 @@ namespace Yaesu_Web_Control.Controllers
             int txBit      = mem.TxClarOn ? 1 : 0;
             char modeCode  = ModeToCode.TryGetValue(mem.Mode, out char mc) ? mc : '2';
 
-            await _catClient.SendCommandAsync(
+            await _catClient.SendSetAsync(
                 $"MW{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000;", "MemExport", cancellationToken);
 
             if (hasMt)
             {
                 string tag = mem.Label.Length > 12 ? mem.Label[..12] : mem.Label.PadRight(12);
-                await _catClient.SendCommandAsync(
+                await _catClient.SendSetAsync(
                     $"MT{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000{0}{tag};", "MemExport", cancellationToken);
             }
         }

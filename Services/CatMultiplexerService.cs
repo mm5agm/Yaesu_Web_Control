@@ -176,6 +176,12 @@ namespace Yaesu_Web_Control.Services
             // SendSetAsync watches this count (see there).
             if (message == "?;")
             {
+                // A memory scan's read of an empty channel is answered "?;"
+                // (see SendReadOrRefusalAsync): hand it to that read.
+                var refusalKey = Volatile.Read(ref _refusalReadKey);
+                if (refusalKey != null && _pendingResponses.TryAnswer(refusalKey, "?"))
+                    return;
+
                 // A refusal comes alone. A "?;" after other unsolicited
                 // messages is part of the radio's own burst: the FT-991A
                 // answers MD03; with "... MD03; ?; NA01; ..." and applies it
@@ -463,6 +469,36 @@ namespace Yaesu_Web_Control.Services
                 return text.Substring(0, 3);
             }
             return text.Substring(0, 2);
+        }
+
+        // A read the radio may refuse, such as MR{ch}; for an empty memory
+        // channel. SendCommandAsync ignores the radio's "?;", so each empty
+        // channel waited out its whole timeout: reading 99 channels with 3 in
+        // use took about 50 s (FTdx101MP, 2026-12-21). Here a "?;" ends the
+        // read at once and comes back as "?". One such read at a time, so a
+        // "?;" can only be meant for it; one from an unrelated read in the
+        // same moment would also end it, so a caller that is about to
+        // overwrite a channel it took for empty checks it again first.
+        private string? _refusalReadKey;
+        private readonly SemaphoreSlim _refusalReadGate = new(1, 1);
+
+        public async Task<string?> SendReadOrRefusalAsync(string command, CancellationToken cancellationToken, int timeoutMs)
+        {
+            if (_link?.IsOpen != true)
+                return null;
+            await _refusalReadGate.WaitAsync(cancellationToken);
+            try
+            {
+                var key = ReplyKey(command);
+                Volatile.Write(ref _refusalReadKey, key);
+                return await _pendingResponses.AskAsync(key, command.EndsWith(";") ? command : command + ";",
+                    () => SendToSerialPortAsync(command, cancellationToken), timeoutMs, cancellationToken);
+            }
+            finally
+            {
+                Volatile.Write(ref _refusalReadKey, null);
+                _refusalReadGate.Release();
+            }
         }
 
         // A plain read already waiting for its answer isn't sent again; the
