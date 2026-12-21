@@ -1,4 +1,5 @@
 using Xunit;
+using RadioWebControl.Core.Models;
 using Yaesu_Web_Control.Controllers;
 
 namespace YaesuWebControl.Tests
@@ -31,5 +32,29 @@ namespace YaesuWebControl.Tests
         [InlineData("MT002014074000+0000002100000")]  // no tag field at all
         [InlineData("MT002014074000+0000002100000            ")]  // blank tag
         public void NoTag(string? reply) => Assert.Null(MemoryController.MemoryTag(reply));
+
+        // MW and MT layouts from the CAT manuals (YWC #682): the FTdx101MP
+        // refused the FT-991A's longer MW with "?;".
+        private static readonly AppMemory Mem = new()
+        {
+            Label = "EXPORT-TEST", FrequencyHz = 7_082_900, Mode = "CW-U"
+        };
+
+        [Theory]
+        [InlineData("FTDX101MP", "MW001007082900+000000300000;")]
+        [InlineData("FTDX10",    "MW001007082900+000000300000;")]
+        [InlineData("FT-710",    "MW001007082900+000000300000;")]
+        [InlineData("FTDX3000",  "MW001007082900+000000300000;")]
+        [InlineData("FT-991A",   "MW001007082900+0000003000000;")]
+        public void MemoryWriteFitsTheRadio(string model, string expected)
+            => Assert.Equal(expected, MemoryController.MwCommand(Mem, 1, model));
+
+        [Fact]
+        public void TagWritePutsTheTagWhereTheRadioReadsIt()
+        {
+            var cmd = MemoryController.MtCommand(Mem, 1);
+            Assert.Equal("MT001007082900+0000003000000EXPORT-TEST ;", cmd);
+            Assert.Equal("EXPORT-TEST", MemoryController.MemoryTag(cmd.TrimEnd(';')));
+        }
     }
 }

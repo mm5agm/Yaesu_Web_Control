@@ -391,7 +391,7 @@ namespace Yaesu_Web_Control.Controllers
             // none fill the channels nobody claimed.
             var plan = MemoryChannelPlanner.PlanReplace(_memoryService.GetAll().ToList());
             var started = System.Diagnostics.Stopwatch.StartNew();
-            var (written, refused) = await WriteAll(plan, hasMt, cancellationToken);
+            var (written, refused) = await WriteAll(plan, hasMt, settings.RadioModel, cancellationToken);
             _logger.LogInformation("[Memories] Export wrote {Written} channels in {Seconds:F1} s, {Refused} refused",
                 written, started.Elapsed.TotalSeconds, refused.Count);
             return Ok(new { written, noRoom = plan.NoRoom, refused });
@@ -458,7 +458,7 @@ namespace Yaesu_Web_Control.Controllers
                 await _catClient.SendCommandAsync("AI1;", "MemExportAdd", CancellationToken.None);
             }
 
-            var (written, refused) = await WriteAll(plan, hasMt, cancellationToken);
+            var (written, refused) = await WriteAll(plan, hasMt, settings.RadioModel, cancellationToken);
             _logger.LogInformation("[Memories] Export (Add) took {Seconds:F1} s: scan {Scan}; wrote {Written}, {Refused} refused",
                 started.Elapsed.TotalSeconds, scan, written, refused.Count);
 
@@ -574,7 +574,7 @@ namespace Yaesu_Web_Control.Controllers
         // (answered "?;") are returned so the page can name them; before,
         // a refused write counted as written.
         private async Task<(int Written, List<int> Refused)> WriteAll(
-            MemoryChannelPlanner.Plan plan, bool hasMt, CancellationToken cancellationToken)
+            MemoryChannelPlanner.Plan plan, bool hasMt, string? radioModel, CancellationToken cancellationToken)
         {
             int written = 0;
             var refused = new List<int>();
@@ -583,7 +583,7 @@ namespace Yaesu_Web_Control.Controllers
                 if (cancellationToken.IsCancellationRequested) break;
                 try
                 {
-                    await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
+                    await WriteMemoryToChannel(mem, ch, hasMt, radioModel, cancellationToken);
                     written++;
                 }
                 catch (CatRejectedException)
@@ -599,25 +599,40 @@ namespace Yaesu_Web_Control.Controllers
         // (150 ms each before, about 30 s for 99 memories) and throws
         // CatRejectedException if the radio answers "?;".
         private async Task WriteMemoryToChannel(
-            AppMemory mem, int channel, bool hasMt, CancellationToken cancellationToken)
+            AppMemory mem, int channel, bool hasMt, string? radioModel, CancellationToken cancellationToken)
         {
-            string ch      = channel.ToString("D3");
-            string freq    = mem.FrequencyHz.ToString("D9");
+            await _catClient.SendSetAsync(MwCommand(mem, channel, radioModel), "MemExport", cancellationToken);
+            if (hasMt)
+                await _catClient.SendSetAsync(MtCommand(mem, channel), "MemExport", cancellationToken);
+        }
+
+        // Channel, frequency, clarifier and mode: the part MW and MT share.
+        private static string ChannelHead(AppMemory mem, int channel)
+        {
             string clarDir = mem.ClarifierOffsetHz >= 0 ? "+" : "-";
             string clarOff = Math.Abs(mem.ClarifierOffsetHz).ToString("D4");
             int rxBit      = mem.RxClarOn ? 1 : 0;
             int txBit      = mem.TxClarOn ? 1 : 0;
             char modeCode  = ModeToCode.TryGetValue(mem.Mode, out char mc) ? mc : '2';
+            return $"{channel:D3}{mem.FrequencyHz:D9}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}";
+        }
 
-            await _catClient.SendSetAsync(
-                $"MW{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000;", "MemExport", cancellationToken);
+        // MW ends P7 P8 P9 P9 P10 after the mode: tone off, simplex. P7 is
+        // two characters on the FT-991A ("00") and one on every other radio
+        // (FTdx101, FTdx10, FT-710, FTDX5000/3000/1200 CAT manuals). The
+        // FT-991A layout was sent to all of them, and the FTdx101MP refused
+        // every channel with "?;" (2026-12-21).
+        internal static string MwCommand(AppMemory mem, int channel, string? radioModel) =>
+            $"MW{ChannelHead(mem, channel)}{(radioModel == "FT-991A" ? "000000" : "00000")};";
 
-            if (hasMt)
-            {
-                string tag = mem.Label.Length > 12 ? mem.Label[..12] : mem.Label.PadRight(12);
-                await _catClient.SendSetAsync(
-                    $"MT{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000{0}{tag};", "MemExport", cancellationToken);
-            }
+        // MT ends P7 P8 P9 P9 P10 P11 and then the 12-character tag, the same
+        // on every radio that has it (FT-991A and FTdx101 manuals; the
+        // FTdx101MP's MT reply has the tag at index 28). An extra "0" here
+        // had pushed the tag one place along.
+        internal static string MtCommand(AppMemory mem, int channel)
+        {
+            string tag = mem.Label.Length > 12 ? mem.Label[..12] : mem.Label.PadRight(12);
+            return $"MT{ChannelHead(mem, channel)}000000{tag};";
         }
 
         // ── YWC starter bank (bundled with the app) ──────────────────────────
