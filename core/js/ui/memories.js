@@ -26,7 +26,7 @@ async function _failText(resp, fallback) {
 }
 
 // Prompt dialog (same dark style as _memConfirm but with a text input).
-function _memPrompt(message, defaultValue = '') {
+function _memPrompt(message, defaultValue = '', maxLength = 12) {
     return new Promise(resolve => {
         const dlg = document.createElement('dialog');
         dlg.style.cssText = [
@@ -36,7 +36,7 @@ function _memPrompt(message, defaultValue = '') {
         ].join(';');
         dlg.innerHTML =
             `<p style="margin:0 0 12px;font-size:0.88rem">${_esc(message)}</p>` +
-            `<input type="text" maxlength="12" value="${_esc(defaultValue)}" ` +
+            `<input type="text" maxlength="${maxLength}" value="${_esc(defaultValue)}" ` +
             `style="width:100%;padding:6px 10px;border-radius:5px;border:1px solid #666;` +
             `background:#2d2d44;color:#e0e0e0;font-size:0.88rem;margin-bottom:14px;box-sizing:border-box;">` +
             `<div style="display:flex;justify-content:flex-end;gap:8px">` +
@@ -145,9 +145,13 @@ export function initMemoriesPanel(opts = {}) {
     // Bank switcher
     document.getElementById('memBankSelect')?.addEventListener('change', e => _switchBank(e.target.value));
 
+    // Save MAIN / SUB and Save to Bank, as the /radio page's Memories window
+    // has them. Added here so every page with this panel gets them.
+    _addToolbarKeys();
+
     // Reload when dialog opened
     dialog.addEventListener('toggle', () => {
-        if (dialog.open) { _loadBanks(); _loadAndRender(); }
+        if (dialog.open) { _loadBanks(); _loadAndRender(); _applyRadioSupport(); }
     });
 
     // Escape always closes the panel (show() does not auto-close on Escape).
@@ -268,6 +272,12 @@ async function _switchBank(name) {
         return;
     }
     const statusEl = document.getElementById('memToolbarStatus');
+    const shown = name === STARTER_BANK_VALUE ? `the ${_app.short} starter bank`.replace('  ', ' ') : `"${name}"`;
+    if (!await _memConfirm(`Load ${shown}?\n\nThis replaces the memories you have now with the bank.`)) {
+        const sel = document.getElementById('memBankSelect');
+        if (sel) sel.value = '';
+        return;
+    }
     if (statusEl) statusEl.textContent = 'Loading bank…';
     try {
         // Built-in starter bank uses its own endpoint, otherwise the standard
@@ -575,7 +585,82 @@ function _savePosition(dialog) {
 
 // ── Import / Export ──────────────────────────────────────────────────────────
 
-const _TOOLBAR_BTNS = ['memImportReplaceBtn', 'memImportAddBtn', 'memExportReplaceBtn', 'memExportAddBtn'];
+const _TOOLBAR_BTNS = ['memImportReplaceBtn', 'memImportAddBtn', 'memExportReplaceBtn', 'memExportAddBtn',
+    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn'];
+
+function _toolBtn(id, html, title, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mem-tool-btn';
+    b.id = id;
+    b.title = title;
+    b.innerHTML = html;
+    b.addEventListener('click', onClick);
+    return b;
+}
+
+// Save MAIN / SUB (or VFO-A / VFO-B) and Save to Bank, put before the bank
+// list. Labels follow /api/memory/radio-support's dual once it answers.
+function _addToolbarKeys() {
+    const bar = document.getElementById('memoriesToolbar');
+    if (!bar || document.getElementById('memSaveVfoABtn')) return;
+    const before = document.getElementById('memBankSelect');
+    const keys = [
+        _toolBtn('memSaveVfoABtn', '<i class="bi bi-plus-circle" aria-hidden="true"></i> Save VFO-A',
+            'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('a')),
+        _toolBtn('memSaveVfoBBtn', '<i class="bi bi-plus-circle" aria-hidden="true"></i> Save VFO-B',
+            'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('b')),
+        _toolBtn('memSaveBankBtn', '<i class="bi bi-save" aria-hidden="true"></i> Save to Bank…',
+            'Save the memories you have now as a bank', () => _saveToBank()),
+    ];
+    for (const k of keys) bar.insertBefore(k, before);
+}
+
+// Hide Import / Export where this radio can't do them (the same rule as the
+// Memories page), and name the VFO keys MAIN / SUB on a two-receiver radio.
+async function _applyRadioSupport() {
+    let s = null;
+    try { const r = await fetch('/api/memory/radio-support'); if (r.ok) s = await r.json(); } catch { /* show them all */ }
+    if (!s) return;
+    const hide = (id, h) => { const el = document.getElementById(id); if (el) el.hidden = h; };
+    hide('memImportReplaceBtn', !s.canImport);
+    hide('memImportAddBtn', !s.canImport);
+    hide('memExportReplaceBtn', !s.canExport);
+    hide('memExportAddBtn', !s.canExport);
+    const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');
+    if (a) a.lastChild.textContent = s.dual ? ' Save MAIN' : ' Save VFO-A';
+    if (b) b.lastChild.textContent = s.dual ? ' Save SUB' : ' Save VFO-B';
+}
+
+async function _saveVfo(vfo) {
+    _setToolbarBusy(true, 'Saving…');
+    try {
+        const r = await fetch(`/api/memory/save-vfo/${vfo}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: '' }),
+        });
+        _setToolbarBusy(false, r.ok ? '✓ Saved as a new memory' : await _failText(r, '✗ Not saved'));
+        if (r.ok) await _loadAndRender();
+    } catch {
+        _setToolbarBusy(false, '✗ Error');
+    }
+}
+
+async function _saveToBank() {
+    const name = (await _memPrompt('Save the memories you have now as a bank. Bank name:', '', 40))?.trim();
+    if (!name) return;
+    if ((_banks || []).some(b => String(b).toLowerCase() === name.toLowerCase())
+        && !await _memConfirm(`A bank called "${name}" already exists. Write your memories over it?`)) return;
+    _setToolbarBusy(true, 'Saving bank…');
+    try {
+        const r = await fetch('/api/memorybank/save', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+        });
+        _setToolbarBusy(false, r.ok ? `✓ Saved to bank "${name}"` : await _failText(r, '✗ That bank was not saved'));
+        if (r.ok) await _loadBanks();
+    } catch {
+        _setToolbarBusy(false, '✗ Error');
+    }
+}
 
 function _setToolbarBusy(busy, status) {
     _TOOLBAR_BTNS.forEach(id => {

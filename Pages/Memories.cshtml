@@ -110,6 +110,11 @@
                         title="Write app memories to radio channels 001 onwards">
                     <i class="bi bi-cloud-upload" aria-hidden="true"></i> Export to Radio
                 </button>
+                <button type="button" class="btn btn-sm btn-outline-warning" id="exportAddBtn" hidden="@(!canExport)"
+                        onclick="exportToRadio('add')"
+                        title="Write app memories into the radio's empty channels only">
+                    <i class="bi bi-cloud-upload" aria-hidden="true"></i> Export to Radio (Add)
+                </button>
                 <span id="radioProgress" class="text-muted small ms-2" style="display:none;">
                     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                     <span id="radioProgressText">Working…</span>
@@ -774,7 +779,7 @@
         });
     })();
 
-    const _allBtns = () => ['importReplaceBtn','importMergeBtn','exportBtn']
+    const _allBtns = () => ['importReplaceBtn','importMergeBtn','exportBtn','exportAddBtn']
         .map(id => document.getElementById(id));
 
     async function importFromRadio(mode) {
@@ -818,10 +823,15 @@
         }
     }
 
-    async function exportToRadio() {
+    async function exportToRadio(how) {
         const count = document.querySelectorAll('#memoriesTable tbody tr').length;
-        if (!await pageConfirm(
-            `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
+        const add = how === 'add';
+        if (add) {
+            if (!await pageConfirm(
+                `Export to Radio (Add):\n\nThis writes ${count} app ${count === 1 ? 'memory' : 'memories'} into the radio's empty channels only. Channels that already hold something are left as they are.\n\nContinue?`))
+                return;
+        } else if (!await pageConfirm(
+            `Export to Radio:\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio. Each memory goes to its own channel (the Ch column); memories with no channel go into the channels the list doesn't use, lowest first, overwriting what is there.
 
 Channels nothing is written to are left as they are.
 
@@ -837,9 +847,10 @@ Continue?`))
         statusEl.classList.remove('d-none');
 
         try {
-            const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
+            const resp = await fetch(add ? '/api/memory/export-radio-add' : '/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
+                if (data.cancelled) { statusEl.className = 'alert alert-secondary'; statusEl.textContent = 'Export cancelled.'; return; }
                 const refused = data.refused || [];
                 statusEl.className = refused.length ? 'alert alert-warning' : 'alert alert-success';
                 statusEl.textContent = `✓ Saved ${data.written} to the radio.`
