@@ -7,6 +7,48 @@ There are two separate sets of memories, and it helps to keep them apart:
 
 So a full import from the radio fills 99 of YWC's 1,000, and you can keep adding your own beside them. This section is about YWC's list.
 
+## What the radio keeps, and what YWC keeps
+
+**A memory saved in the radio holds only part of your setup. A memory saved in YWC holds much more.** This matters when you choose where to save, and when you export to the radio: everything in the second list below stays on your PC and never reaches the radio.
+
+**The radio's own memory channel**, as the CAT commands YWC uses to read and write it see it, holds:
+
+| Kept in the radio | Notes |
+|---|---|
+| Frequency | To the hertz |
+| Mode | LSB, USB, CW-U, DATA-U, FM and so on |
+| Clarifier offset, and RX and TX clarifier on or off | |
+| CTCSS tone setting and repeater shift | For FM. YWC doesn't keep these: Import leaves them out, and Export writes tone off and simplex |
+| Tag (the channel's name) | Not read or written on the FTDX3000 and FTDX1200, so YWC labels their channels CH001, CH002 and so on |
+
+Saving with the radio's own **V►M** button stores the frequency, mode and "status", in Yaesu's words. The radio's manual doesn't say what "status" covers. Whatever else it keeps, the CAT commands can't read or write it, so YWC can't see it or copy it.
+
+**A YWC memory** - saved with **Save to Mem**, the Memories editor or a memory bank - holds:
+
+| Kept in YWC | |
+|---|---|
+| Label | Up to 12 characters, shown on the tile. It goes to the radio as the tag |
+| Frequency, mode, clarifier offset, RX and TX clarifier | The same as the radio |
+| Channel number (Ch) | Which radio channel it came from or goes back to |
+| Antenna | 1, 2 or 3 |
+| IF Width | The filter width |
+| IF Shift | −1000 to +1000 Hz |
+| Roofing filter | Not on the FTDX10 or FT-710 |
+| Noise blanker | On or off, and its level |
+| Noise reduction (DNR) | On or off |
+| AGC | Off, Fast, Mid, Slow or Auto |
+| Transmit power | In watts |
+| Notes | Free text, up to 100 characters |
+| Its place in the list | The order of the tiles |
+
+Clicking a YWC memory sets the radio to all of these that you have filled in, and leaves the rest as they are ([Memories Editor](#memories-editor)). Memory banks keep every field too ([Memory Banks](#memory-banks)).
+
+So:
+
+- **Export to Radio** writes the label, frequency, mode and clarifier. The antenna, IF width and shift, roofing, NB, NR, AGC, power and notes stay in YWC.
+- **Import from the radio** brings in the tag, frequency, mode and clarifier. The extra fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
+- To keep a full setup - "20 m FT8 on antenna 2, 2.4 kHz filter, AGC Slow, 25 W" - save it in YWC, not in the radio.
+
 ## Memory Panel
 
 The **Mem** button in the toolbar (bold black text) opens a floating memory panel showing all your saved memory channels as clickable tiles. Each tile shows the label, frequency, and mode. **Click a tile to QSY VFO A to that frequency** — and any of the memory's saved advanced settings (mode, AGC, NB, NR, power, IF Width, IF Shift, antenna, roofing filter) are sent to the radio at the same time. Fields that aren't set in the memory are left as-is on the radio.
@@ -66,7 +108,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 
 **Each advanced field is applied on recall only if you have set a value.** Leave any field blank and the radio's current value for that setting is left alone. This means you can save a memory that only changes frequency and mode (the simple use case), or one that fully configures the radio (e.g. "20m FT8" with antenna 2, IF Width 8, DNR on, 50 W, AGC Auto).
 
-> **Important:** Advanced fields are **app-side only**. They are stored in `memories.json` on your PC but the radio's own memory channels (used by the Import/Export buttons) cannot hold these fields. Exporting to the radio writes only label, frequency, mode, and clarifier values.
+> **Important:** Advanced fields are **kept by YWC only**, in `memories.json` on your PC. The radio's own memory channels can't hold them, so Export to Radio writes only the label, frequency, mode and clarifier. See [What the radio keeps, and what YWC keeps](#what-the-radio-keeps-and-what-ywc-keeps).
 
 Click **Save** to save all changes. Click **Add Memory** to append a blank row. Click the **trash** icon on any row to delete that memory.
 
