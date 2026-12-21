@@ -338,21 +338,10 @@ namespace Yaesu_Web_Control.Controllers
                     else CodeToMode.TryGetValue(mrMode, out mode!);
                     mode ??= "USB";
 
-                    // Read label via MT{ch}; — only available on non-FTDX3000 radios.
-                    string label = $"CH{channel}";
-                    if (hasMt)
-                    {
-                        var mtResp = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", cancellationToken, timeoutMs: 500);
-                        var tag = MemoryTag(mtResp);
-                        if (tag != null) label = tag;
-                        else _logger.LogInformation("[Memories] Channel {Channel} has no tag we could read: MT answered {Reply}",
-                            channel, mtResp == null ? "nothing" : $"\"{mtResp}\"");
-                    }
-
                     imported.Add(new AppMemory
                     {
                         Channel           = ch,
-                        Label             = label,
+                        Label             = $"CH{channel}",   // the tag replaces it below
                         FrequencyHz       = freqHz,
                         Mode              = mode,
                         ClarifierOffsetHz = clarOffset,
@@ -360,6 +349,11 @@ namespace Yaesu_Web_Control.Controllers
                         TxClarOn          = txClar
                     });
                 }
+
+                // Tags via MT{ch}; — the FTDX3000 family has no tag command.
+                if (hasMt && imported.Count > 0 && !cancellationToken.IsCancellationRequested)
+                    await ReadTags(imported,
+                        mayPressVm: !RadioCapabilities.IsFtx1(settings.RadioModel), cancellationToken);
             }
             finally
             {
@@ -482,6 +476,69 @@ namespace Yaesu_Web_Control.Controllers
                || mrResp.Length < 22
                || !long.TryParse(mrResp.Substring(5, 9), out long freqHz)
                || freqHz == 0;
+
+        /// <summary>
+        /// Puts each imported channel's tag in its label. The FTdx101MP
+        /// answers MT{ch}; with "?;" while in VFO mode and with the tag in
+        /// memory mode (found 2026-12-21; both FTDX101 CAT manuals list MT as
+        /// readable and say nothing of this). So on the first refusal this
+        /// presses [V/M] (VM;, which every CAT manual's command list gives as
+        /// the [V/M] key; some detail pages carry the AM page's heading by
+        /// mistake), asks again, and presses [V/M] once more at the end to put
+        /// the radio back. A radio that answers in VFO mode is never switched.
+        /// Never on the FTX-1: there a bare VM; stores the VFO in a memory channel.
+        /// </summary>
+        private async Task ReadTags(List<AppMemory> memories, bool mayPressVm, CancellationToken ct)
+        {
+            bool switched = false, triedSwitch = false;
+            try
+            {
+                foreach (var m in memories)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    string channel = m.Channel!.Value.ToString("D3");
+                    var reply = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", ct, timeoutMs: 500);
+
+                    if (reply == "?" && mayPressVm && !triedSwitch)
+                    {
+                        triedSwitch = true;
+                        try
+                        {
+                            await _catClient.SendSetAsync("VM;", "MemImport", ct);
+                            switched = true;
+                            _logger.LogInformation("[Memories] The radio would not give tags in this mode; pressed [V/M] to read them");
+                            await Task.Delay(200, ct);
+                            reply = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", ct, timeoutMs: 500);
+                        }
+                        catch (CatRejectedException)
+                        {
+                            _logger.LogInformation("[Memories] The radio refused [V/M] too; tags not read");
+                        }
+                    }
+
+                    var tag = MemoryTag(reply);
+                    if (tag != null) m.Label = tag;
+                    else if (reply == null || !reply.StartsWith("MT"))
+                        _logger.LogInformation("[Memories] Channel {Channel}: the radio would not give its tag (MT answered {Reply})",
+                            channel, reply == null ? "nothing" : $"\"{reply}\"");
+                }
+            }
+            finally
+            {
+                if (switched)
+                {
+                    try
+                    {
+                        await _catClient.SendSetAsync("VM;", "MemImport", CancellationToken.None);
+                        _logger.LogInformation("[Memories] Pressed [V/M] again to put the radio back");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "[Memories] Could not press [V/M] to put the radio back after reading tags");
+                    }
+                }
+            }
+        }
 
         /// <summary>
         /// The tag in an MT{ch}; reply, or null if it has none. The tag
