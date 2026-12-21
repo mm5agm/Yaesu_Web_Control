@@ -221,10 +221,10 @@
                             <td>
                                 <input class="form-control form-control-sm"
                                        type="number"
-                                       value="@(m.FrequencyHz > 0 ? (m.FrequencyHz / 1_000_000.0).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) : "")"
+                                       value="@(m.FrequencyHz > 0 ? (m.FrequencyHz / 1_000_000.0).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) : "")"
                                        min="0.03"
                                        max="75"
-                                       step="0.001"
+                                       step="0.000001"
                                        placeholder="e.g. 14.074"
                                        oninput="updateFreqHz(this, @i)" />
                                 <input type="hidden"
@@ -779,7 +779,7 @@
 
         const statusEl = document.getElementById('importExportStatus');
         statusEl.className = 'alert alert-info';
-        statusEl.innerHTML = _spinner('Reading channels 001–099 from radio. This may take up to 30 seconds…');
+        statusEl.innerHTML = _spinner('Reading channels 001–099 from radio…');
         statusEl.classList.remove('d-none');
 
         try {
@@ -831,8 +831,11 @@ Continue?`))
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                statusEl.className = 'alert alert-success';
-                statusEl.textContent = `✓ Saved ${data.written} to rig.${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}`;
+                const refused = data.refused || [];
+                statusEl.className = refused.length ? 'alert alert-warning' : 'alert alert-success';
+                statusEl.textContent = `✓ Saved ${data.written} to rig.`
+                    + (data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : '')
+                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.` : '');
             } else {
                 statusEl.className = 'alert alert-danger';
                 statusEl.textContent = 'Save failed. Check that the radio is connected.';

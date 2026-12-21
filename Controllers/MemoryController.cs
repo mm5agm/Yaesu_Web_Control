@@ -303,6 +303,8 @@ namespace Yaesu_Web_Control.Controllers
             await Task.Delay(50, cancellationToken);
 
             var imported = new List<AppMemory>();
+            var scan = new ScanCounts();
+            var started = System.Diagnostics.Stopwatch.StartNew();
 
             try
             {
@@ -315,7 +317,9 @@ namespace Yaesu_Web_Control.Controllers
                     // MR{ch}; queries memory data without recalling to VFO.
                     // Format: MR{ch3}{freq9}{clardir1}{claroff4}{rx1}{tx1}{mode1}... (27 chars)
                     // Note: MR{ch}0; is the RECALL command (no response); MR{ch}; is the READ command.
-                    var mrResp = await _catClient.SendCommandAsync($"MR{channel};", "MemImport", cancellationToken, timeoutMs: 500);
+                    // An empty channel's "?;" ends the read at once (SendReadOrRefusalAsync).
+                    var mrResp = await _catClient.SendReadOrRefusalAsync($"MR{channel};", "MemImport", cancellationToken, timeoutMs: 500);
+                    scan.Note(mrResp);
                     if (IsEmptyChannelReply(mrResp))
                         continue;
                     long freqHz = long.Parse(mrResp!.Substring(5, 9));
@@ -334,23 +338,10 @@ namespace Yaesu_Web_Control.Controllers
                     else CodeToMode.TryGetValue(mrMode, out mode!);
                     mode ??= "USB";
 
-                    // Read label via MT{ch}; — only available on non-FTDX3000 radios.
-                    // The label sits at position 28 of the 40-char MT response.
-                    string label = $"CH{channel}";
-                    if (hasMt)
-                    {
-                        var mtResp = await _catClient.SendCommandAsync($"MT{channel};", "MemImport", cancellationToken, timeoutMs: 500);
-                        if (!string.IsNullOrWhiteSpace(mtResp) && mtResp.Length >= 40)
-                        {
-                            label = mtResp.Substring(28, Math.Min(12, mtResp.Length - 29)).TrimEnd();
-                            if (string.IsNullOrWhiteSpace(label)) label = $"CH{channel}";
-                        }
-                    }
-
                     imported.Add(new AppMemory
                     {
                         Channel           = ch,
-                        Label             = label,
+                        Label             = $"CH{channel}",   // the tag replaces it below
                         FrequencyHz       = freqHz,
                         Mode              = mode,
                         ClarifierOffsetHz = clarOffset,
@@ -358,12 +349,19 @@ namespace Yaesu_Web_Control.Controllers
                         TxClarOn          = txClar
                     });
                 }
+
+                // Tags via MT{ch}; — the FTDX3000 family has no tag command.
+                if (hasMt && imported.Count > 0 && !cancellationToken.IsCancellationRequested)
+                    await ReadTags(imported,
+                        mayPressVm: !RadioCapabilities.IsFtx1(settings.RadioModel), cancellationToken);
             }
             finally
             {
                 // Always re-enable Auto-Information, even if import was cancelled or failed
                 await _catClient.SendCommandAsync("AI1;", "MemImport", CancellationToken.None);
             }
+            _logger.LogInformation("[Memories] Import read the radio's channels in {Seconds:F1} s: {Scan}",
+                started.Elapsed.TotalSeconds, scan);
 
             if (imported.Count == 0)
                 return Ok(new { imported = 0, mode = request.Mode, warning = "No channels found on radio — existing app memories were not changed." });
@@ -392,14 +390,11 @@ namespace Yaesu_Web_Control.Controllers
             // Each memory goes back to its own channel (YWC #678); those with
             // none fill the channels nobody claimed.
             var plan = MemoryChannelPlanner.PlanReplace(_memoryService.GetAll().ToList());
-            int written = 0;
-            foreach (var (mem, ch) in plan.Writes)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
-                written++;
-            }
-            return Ok(new { written, noRoom = plan.NoRoom });
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var (written, refused) = await WriteAll(plan, hasMt, settings.RadioModel, cancellationToken);
+            _logger.LogInformation("[Memories] Export wrote {Written} channels in {Seconds:F1} s, {Refused} refused",
+                written, started.Elapsed.TotalSeconds, refused.Count);
+            return Ok(new { written, noRoom = plan.NoRoom, refused });
         }
 
         [HttpPost("export-radio-add")]
@@ -417,6 +412,10 @@ namespace Yaesu_Web_Control.Controllers
             // overwritten. Auto-Information is off during the scan, as in
             // Import, so the replies come back as answers to the query.
             var emptyChannels = new List<int>();
+            var memories = _memoryService.GetAll().ToList();
+            var scan = new ScanCounts();
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            MemoryChannelPlanner.Plan plan;
             await _catClient.SendCommandAsync("AI0;", "MemExportAdd", cancellationToken);
             await Task.Delay(50, cancellationToken);
             try
@@ -426,8 +425,32 @@ namespace Yaesu_Web_Control.Controllers
                     if (cancellationToken.IsCancellationRequested)
                         return Ok(new { written = 0, noRoom = 0, cancelled = true });
 
-                    var mrResp = await _catClient.SendCommandAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                    var mrResp = await _catClient.SendReadOrRefusalAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                    scan.Note(mrResp);
                     if (IsEmptyChannelReply(mrResp)) emptyChannels.Add(ch);
+                }
+
+                // The fast scan takes any "?;" for an empty channel. Before a
+                // channel is overwritten, read it again the slow way, which
+                // only a real MR reply can answer, so a stray "?;" can never
+                // cost a memory. Only the channels about to be written are
+                // checked, so this adds little.
+                var checkedEmpty = new HashSet<int>();
+                while (true)
+                {
+                    plan = MemoryChannelPlanner.PlanAdd(memories, emptyChannels);
+                    var toCheck = plan.Writes.Select(w => w.Channel).Where(c => !checkedEmpty.Contains(c)).ToList();
+                    if (toCheck.Count == 0) break;
+                    foreach (int ch in toCheck)
+                    {
+                        var again = await _catClient.SendCommandAsync($"MR{ch:D3};", "MemExportAdd", cancellationToken, timeoutMs: 500);
+                        if (IsEmptyChannelReply(again)) checkedEmpty.Add(ch);
+                        else
+                        {
+                            emptyChannels.Remove(ch);
+                            _logger.LogWarning("[Memories] Channel {Channel} looked empty in the scan but is in use; not overwritten", ch);
+                        }
+                    }
                 }
             }
             finally
@@ -435,16 +458,11 @@ namespace Yaesu_Web_Control.Controllers
                 await _catClient.SendCommandAsync("AI1;", "MemExportAdd", CancellationToken.None);
             }
 
-            var plan = MemoryChannelPlanner.PlanAdd(_memoryService.GetAll().ToList(), emptyChannels);
-            int written = 0;
-            foreach (var (mem, ch) in plan.Writes)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                await WriteMemoryToChannel(mem, ch, hasMt, cancellationToken);
-                written++;
-            }
+            var (written, refused) = await WriteAll(plan, hasMt, settings.RadioModel, cancellationToken);
+            _logger.LogInformation("[Memories] Export (Add) took {Seconds:F1} s: scan {Scan}; wrote {Written}, {Refused} refused",
+                started.Elapsed.TotalSeconds, scan, written, refused.Count);
 
-            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count });
+            return Ok(new { written, noRoom = plan.NoRoom, totalEmpty = emptyChannels.Count, refused });
         }
 
         /// <summary>
@@ -459,26 +477,212 @@ namespace Yaesu_Web_Control.Controllers
                || !long.TryParse(mrResp.Substring(5, 9), out long freqHz)
                || freqHz == 0;
 
-        private async Task WriteMemoryToChannel(
-            AppMemory mem, int channel, bool hasMt, CancellationToken cancellationToken)
+        /// <summary>
+        /// Puts each imported channel's tag in its label. The FTdx101MP
+        /// answers MT{ch}; with "?;" while in VFO mode and with the tag in
+        /// memory mode (found 2026-12-21; both FTDX101 CAT manuals list MT as
+        /// readable and say nothing of this). So on the first refusal this
+        /// presses [V/M] (VM;, which every CAT manual's command list gives as
+        /// the [V/M] key; some detail pages carry the AM page's heading by
+        /// mistake), asks again, and presses [V/M] once more at the end to put
+        /// the radio back. A radio that answers in VFO mode is never switched.
+        /// Never on the FTX-1: there a bare VM; stores the VFO in a memory channel.
+        /// </summary>
+        private async Task ReadTags(List<AppMemory> memories, bool mayPressVm, CancellationToken ct)
         {
-            string ch      = channel.ToString("D3");
-            string freq    = mem.FrequencyHz.ToString("D9");
+            bool switched = false, triedSwitch = false;
+            try
+            {
+                foreach (var m in memories)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    string channel = m.Channel!.Value.ToString("D3");
+                    var reply = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", ct, timeoutMs: 500);
+
+                    if (reply == "?" && mayPressVm && !triedSwitch)
+                    {
+                        triedSwitch = true;
+                        try
+                        {
+                            await _catClient.SendSetAsync("VM;", "MemImport", ct);
+                            switched = true;
+                            _logger.LogInformation("[Memories] The radio would not give tags in this mode; pressed [V/M] to read them");
+                            await Task.Delay(200, ct);
+                            reply = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", ct, timeoutMs: 500);
+                        }
+                        catch (CatRejectedException)
+                        {
+                            _logger.LogInformation("[Memories] The radio refused [V/M] too; tags not read");
+                        }
+                    }
+
+                    var tag = MemoryTag(reply);
+                    if (tag != null) m.Label = tag;
+                    else if (reply == null || !reply.StartsWith("MT"))
+                        _logger.LogInformation("[Memories] Channel {Channel}: the radio would not give its tag (MT answered {Reply})",
+                            channel, reply == null ? "nothing" : $"\"{reply}\"");
+                }
+            }
+            finally
+            {
+                if (switched)
+                {
+                    try
+                    {
+                        await _catClient.SendSetAsync("VM;", "MemImport", CancellationToken.None);
+                        _logger.LogInformation("[Memories] Pressed [V/M] again to put the radio back");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "[Memories] Could not press [V/M] to put the radio back after reading tags");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The tag in an MT{ch}; reply, or null if it has none. The tag
+        /// starts at character 29 (index 28) and is "up to 12 characters"
+        /// (FTDX101 CAT manual). Import used to want the reply padded to the
+        /// full 40 and took only 11 characters even then, so on the FTdx101MP
+        /// channel 2's tag TEST-14MHz came in as CH002 (2026-12-21).
+        /// </summary>
+        internal static string? MemoryTag(string? mtResp)
+        {
+            if (string.IsNullOrEmpty(mtResp) || !mtResp.StartsWith("MT") || mtResp.Length <= 28)
+                return null;
+            var tag = mtResp.Substring(28, Math.Min(12, mtResp.Length - 28)).TrimEnd(';').Trim();
+            return tag.Length == 0 ? null : tag;
+        }
+
+        /// <summary>What a memory scan's MR{ch}; reads got back, for the log.</summary>
+        internal sealed class ScanCounts
+        {
+            public int InUse, Refused, NoReply;
+            public void Note(string? reply)
+            {
+                if (reply == "?") Refused++;
+                else if (string.IsNullOrWhiteSpace(reply)) NoReply++;
+                else if (!IsEmptyChannelReply(reply)) InUse++;
+                else Refused++;
+            }
+            public override string ToString() =>
+                $"{InUse} in use, {Refused} answered empty or \"?;\", {NoReply} gave no answer";
+        }
+
+        // Writes every planned memory. The channels that the radio refused
+        // (answered "?;") are returned so the page can name them; before,
+        // a refused write counted as written.
+        private async Task<(int Written, List<int> Refused)> WriteAll(
+            MemoryChannelPlanner.Plan plan, bool hasMt, string? radioModel, CancellationToken cancellationToken)
+        {
+            int written = 0;
+            var refused = new List<int>();
+            var dial = await ReadMainDial(cancellationToken);
+            try
+            {
+                foreach (var (mem, ch) in plan.Writes)
+                {
+                    if (cancellationToken.IsCancellationRequested) break;
+                    try
+                    {
+                        await WriteMemoryToChannel(mem, ch, hasMt, radioModel, cancellationToken);
+                        written++;
+                    }
+                    catch (CatRejectedException)
+                    {
+                        refused.Add(ch);
+                    }
+                }
+            }
+            finally
+            {
+                if (dial != null && plan.Writes.Count > 0)
+                    await PutMainDialBack(dial.Value);
+            }
+            return (written, refused);
+        }
+
+        // The FTdx101MP moves VFO A to each channel as it is written
+        // (2026-12-21: the radio reported FA for channels 1, 2, 5 and 11 in
+        // turn), so Export notes MAIN's frequency and mode first and puts
+        // them back after. Only in VFO mode: IF's P7, fifth from the end,
+        // is 0 for VFO. In memory mode the radio is left as it ends up.
+        private async Task<(string Fa, string Md)?> ReadMainDial(CancellationToken ct)
+        {
+            try
+            {
+                var info = (await _catClient.SendReadOrRefusalAsync("IF;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                if (info == null || !info.StartsWith("IF") || info.Length < 10) return null;
+                if (info[^5] != '0')
+                {
+                    _logger.LogInformation("[Memories] The radio is not in VFO mode, so Export won't put the dial back afterwards");
+                    return null;
+                }
+                var fa = (await _catClient.SendReadOrRefusalAsync("FA;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                var md = (await _catClient.SendReadOrRefusalAsync("MD0;", "MemExport", ct, timeoutMs: 500))?.TrimEnd(';');
+                if (fa == null || !fa.StartsWith("FA") || md == null || !md.StartsWith("MD0")) return null;
+                return (fa, md);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Memories] Could not read VFO A before Export");
+                return null;
+            }
+        }
+
+        private async Task PutMainDialBack((string Fa, string Md) dial)
+        {
+            try
+            {
+                await _catClient.SendSetAsync(dial.Fa + ";", "MemExport", CancellationToken.None);
+                await _catClient.SendSetAsync(dial.Md + ";", "MemExport", CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[Memories] Could not put VFO A back to {Freq} after Export", dial.Fa);
+            }
+        }
+
+        // MW and MT are sets: the radio gives no reply when it takes one, so
+        // they go by SendSetAsync, which doesn't wait out a read timeout
+        // (150 ms each before, about 30 s for 99 memories) and throws
+        // CatRejectedException if the radio answers "?;".
+        private async Task WriteMemoryToChannel(
+            AppMemory mem, int channel, bool hasMt, string? radioModel, CancellationToken cancellationToken)
+        {
+            await _catClient.SendSetAsync(MwCommand(mem, channel, radioModel), "MemExport", cancellationToken);
+            if (hasMt)
+                await _catClient.SendSetAsync(MtCommand(mem, channel), "MemExport", cancellationToken);
+        }
+
+        // Channel, frequency, clarifier and mode: the part MW and MT share.
+        private static string ChannelHead(AppMemory mem, int channel)
+        {
             string clarDir = mem.ClarifierOffsetHz >= 0 ? "+" : "-";
             string clarOff = Math.Abs(mem.ClarifierOffsetHz).ToString("D4");
             int rxBit      = mem.RxClarOn ? 1 : 0;
             int txBit      = mem.TxClarOn ? 1 : 0;
             char modeCode  = ModeToCode.TryGetValue(mem.Mode, out char mc) ? mc : '2';
+            return $"{channel:D3}{mem.FrequencyHz:D9}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}";
+        }
 
-            await _catClient.SendCommandAsync(
-                $"MW{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000;", "MemExport", cancellationToken);
+        // MW ends P7 P8 P9 P9 P10 after the mode: tone off, simplex. P7 is
+        // two characters on the FT-991A ("00") and one on every other radio
+        // (FTdx101, FTdx10, FT-710, FTDX5000/3000/1200 CAT manuals). The
+        // FT-991A layout was sent to all of them, and the FTdx101MP refused
+        // every channel with "?;" (2026-12-21).
+        internal static string MwCommand(AppMemory mem, int channel, string? radioModel) =>
+            $"MW{ChannelHead(mem, channel)}{(radioModel == "FT-991A" ? "000000" : "00000")};";
 
-            if (hasMt)
-            {
-                string tag = mem.Label.Length > 12 ? mem.Label[..12] : mem.Label.PadRight(12);
-                await _catClient.SendCommandAsync(
-                    $"MT{ch}{freq}{clarDir}{clarOff}{rxBit}{txBit}{modeCode}000000{0}{tag};", "MemExport", cancellationToken);
-            }
+        // MT ends P7 P8 P9 P9 P10 P11 and then the 12-character tag, the same
+        // on every radio that has it (FT-991A and FTdx101 manuals; the
+        // FTdx101MP's MT reply has the tag at index 28). An extra "0" here
+        // had pushed the tag one place along.
+        internal static string MtCommand(AppMemory mem, int channel)
+        {
+            string tag = mem.Label.Length > 12 ? mem.Label[..12] : mem.Label.PadRight(12);
+            return $"MT{ChannelHead(mem, channel)}000000{tag};";
         }
 
         // ── YWC starter bank (bundled with the app) ──────────────────────────

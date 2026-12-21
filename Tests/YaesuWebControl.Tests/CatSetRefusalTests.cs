@@ -69,6 +69,56 @@ public sealed class CatSetRefusalTests
         await mux.SendSetAsync("MD02;");
     }
 
+    // Memory scans (2026-12-21): an empty channel's MR read is answered "?;",
+    // which must end the read at once instead of waiting out its timeout.
+    [Fact]
+    public async Task RefusableRead_AnsweredWithQuestionMark_ReturnsAtOnce()
+    {
+        var (mux, link) = NewMultiplexer();
+        link.Script["MR006;"] = ("?;", 10);
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var reply = await mux.SendReadOrRefusalAsync("MR006;", CancellationToken.None, timeoutMs: 2000);
+
+        Assert.Equal("?", reply);
+        Assert.True(sw.ElapsedMilliseconds < 1000, $"took {sw.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task RefusableRead_GetsARealReply()
+    {
+        var (mux, link) = NewMultiplexer();
+        link.Script["MR005;"] = ("MR005007040900+000000300000;", 10);
+
+        var reply = await mux.SendReadOrRefusalAsync("MR005;", CancellationToken.None, timeoutMs: 2000);
+
+        Assert.Equal("MR005007040900+000000300000", reply);
+    }
+
+    // A plain read still ignores "?;", as before: only the refusable read takes it.
+    [Fact]
+    public async Task PlainRead_StillIgnoresQuestionMark()
+    {
+        var (mux, link) = NewMultiplexer();
+        link.Script["MR006;"] = ("?;", 10);
+
+        var reply = await mux.SendCommandAsync("MR006;", "test", CancellationToken.None, timeoutMs: 200);
+
+        Assert.Null(reply);
+    }
+
+    // A refused set after a refusable read is still reported as refused.
+    [Fact]
+    public async Task SetAfterRefusableRead_StillReportsRefusal()
+    {
+        var (mux, link) = NewMultiplexer();
+        link.Script["MR006;"] = ("?;", 10);
+        link.Script["MW006;"] = ("?;", 10);
+
+        await mux.SendReadOrRefusalAsync("MR006;", CancellationToken.None, timeoutMs: 2000);
+        await Assert.ThrowsAsync<CatRejectedException>(() => mux.SendSetAsync("MW006;"));
+    }
+
     [Fact]
     public async Task ClientDefault_SendsThroughSendCommand()
     {

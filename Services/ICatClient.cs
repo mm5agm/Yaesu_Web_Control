@@ -36,6 +36,15 @@ namespace Yaesu_Web_Control.Services
         async Task SendSetAsync(string command, string clientId, CancellationToken cancellationToken = default)
             => await SendCommandAsync(command, clientId, cancellationToken);
 
+        /// <summary>
+        /// Send a read the radio may refuse, such as MR{ch}; for an empty
+        /// memory channel, and return "?" as soon as the radio answers "?;"
+        /// rather than waiting out the timeout. Null if nothing came.
+        /// The default (for stand-ins) is a plain SendCommandAsync.
+        /// </summary>
+        async Task<string?> SendReadOrRefusalAsync(string command, string clientId, CancellationToken cancellationToken = default, int timeoutMs = 150)
+            => await SendCommandAsync(command, clientId, cancellationToken, timeoutMs);
+
         // VFO-A (Main) Methods
         Task<long> ReadFrequencyAsync();
         Task<long> ReadFrequencyAAsync();

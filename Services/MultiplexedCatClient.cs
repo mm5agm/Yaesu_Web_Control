@@ -58,6 +58,12 @@ namespace Yaesu_Web_Control.Services
             return _multiplexer.SendWithoutReplyAsync(command, cancellationToken);
         }
 
+        public Task<string?> SendReadOrRefusalAsync(string command, string clientId, CancellationToken cancellationToken = default, int timeoutMs = 150)
+        {
+            _logger.LogDebug("[read, refusal ends it] {Command}", command.Trim());
+            return _multiplexer.SendReadOrRefusalAsync(command, cancellationToken, timeoutMs);
+        }
+
         public Task SendSetAsync(string command, string clientId, CancellationToken cancellationToken = default)
         {
             _logger.LogDebug("[set] {Command}", command.Trim());
