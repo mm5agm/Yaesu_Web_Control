@@ -339,16 +339,14 @@ namespace Yaesu_Web_Control.Controllers
                     mode ??= "USB";
 
                     // Read label via MT{ch}; — only available on non-FTDX3000 radios.
-                    // The label sits at position 28 of the 40-char MT response.
                     string label = $"CH{channel}";
                     if (hasMt)
                     {
-                        var mtResp = await _catClient.SendCommandAsync($"MT{channel};", "MemImport", cancellationToken, timeoutMs: 500);
-                        if (!string.IsNullOrWhiteSpace(mtResp) && mtResp.Length >= 40)
-                        {
-                            label = mtResp.Substring(28, Math.Min(12, mtResp.Length - 29)).TrimEnd();
-                            if (string.IsNullOrWhiteSpace(label)) label = $"CH{channel}";
-                        }
+                        var mtResp = await _catClient.SendReadOrRefusalAsync($"MT{channel};", "MemImport", cancellationToken, timeoutMs: 500);
+                        var tag = MemoryTag(mtResp);
+                        if (tag != null) label = tag;
+                        else _logger.LogInformation("[Memories] Channel {Channel} has no tag we could read: MT answered {Reply}",
+                            channel, mtResp == null ? "nothing" : $"\"{mtResp}\"");
                     }
 
                     imported.Add(new AppMemory
@@ -484,6 +482,21 @@ namespace Yaesu_Web_Control.Controllers
                || mrResp.Length < 22
                || !long.TryParse(mrResp.Substring(5, 9), out long freqHz)
                || freqHz == 0;
+
+        /// <summary>
+        /// The tag in an MT{ch}; reply, or null if it has none. The tag
+        /// starts at character 29 (index 28) and is "up to 12 characters"
+        /// (FTDX101 CAT manual). Import used to want the reply padded to the
+        /// full 40 and took only 11 characters even then, so on the FTdx101MP
+        /// channel 2's tag TEST-14MHz came in as CH002 (2026-12-21).
+        /// </summary>
+        internal static string? MemoryTag(string? mtResp)
+        {
+            if (string.IsNullOrEmpty(mtResp) || !mtResp.StartsWith("MT") || mtResp.Length <= 28)
+                return null;
+            var tag = mtResp.Substring(28, Math.Min(12, mtResp.Length - 28)).TrimEnd(';').Trim();
+            return tag.Length == 0 ? null : tag;
+        }
 
         /// <summary>What a memory scan's MR{ch}; reads got back, for the log.</summary>
         internal sealed class ScanCounts
