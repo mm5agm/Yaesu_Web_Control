@@ -1,6 +1,6 @@
 // memories.js (the Classic page's floating Memories panel) is shared by YWC
 // and IWC. The page passes its names to initMemoriesPanel({ appShort,
-// appName }), and a 409 from Load from Rig / Save to Rig shows the server's
+// appName }), and a 409 from Import / Export to Radio shows the server's
 // reason (for example, the port is busy). Runs against a fake DOM and fetch.
 
 import { test, beforeEach } from 'node:test';
@@ -101,7 +101,7 @@ test('init makes the panel reachable from keyboard shortcuts', () => {
 
 // ---- 409 shows the server's reason ----
 
-test('Load from Rig: a 409 shows the reason', async () => {
+test('Import: a 409 shows the reason', async () => {
     page({ '/api/memory/import-radio': { status: 409, body: { error: 'COM6 is busy: close the other program.' } } });
     mem.initMemoriesPanel({ appShort: 'IWC', appName: 'Icom Web Control' });
     await window.importMemories('add');
@@ -109,28 +109,28 @@ test('Load from Rig: a 409 shows the reason', async () => {
     assert.equal(doc.getElementById('memImportAddBtn').disabled, false, 'buttons enabled again');
 });
 
-test('Load from Rig: a 409 with no JSON body falls back to the usual text', async () => {
+test('Import: a 409 with no JSON body falls back to the usual text', async () => {
     page({ '/api/memory/import-radio': { status: 409, body: 'not json{' } });
     mem.initMemoriesPanel();
     await window.importMemories('replace');
     assert.equal(status(), '✗ Load failed — is the radio connected?');
 });
 
-test('Load from Rig: other failures keep the usual text', async () => {
+test('Import: other failures keep the usual text', async () => {
     page({ '/api/memory/import-radio': { status: 500, body: { error: 'boom' } } });
     mem.initMemoriesPanel();
     await window.importMemories('add');
     assert.equal(status(), '✗ Load failed — is the radio connected?');
 });
 
-test('Save to Rig (Replace all): a 409 shows the reason', async () => {
+test('Export to Radio: a 409 shows the reason', async () => {
     page({ '/api/memory/export-radio': { status: 409, body: { error: 'Port busy' } } });
     mem.initMemoriesPanel();
     await window.exportMemories('replace');
     assert.equal(status(), '✗ Port busy');
 });
 
-test('Save to Rig (Add new): a 409 shows the reason, other failures the usual text', async () => {
+test('Export to Radio (Add): a 409 shows the reason, other failures the usual text', async () => {
     page({ '/api/memory/export-radio-add': { status: 409, body: { error: 'Port busy' } } });
     mem.initMemoriesPanel();
     await window.exportMemories('add');
@@ -142,9 +142,9 @@ test('Save to Rig (Add new): a 409 shows the reason, other failures the usual te
     assert.equal(status(), '✗ Save failed — is the radio connected?');
 });
 
-test('Load from Rig: success still reports the count', async () => {
+test('Import: success still reports the count', async () => {
     page({ '/api/memory/import-radio': { body: { imported: 4 } } });
     mem.initMemoriesPanel();
     await window.importMemories('add');
-    assert.equal(status(), '✓ Loaded 4 from rig');
+    assert.equal(status(), '✓ Loaded 4 from the radio');
 });
