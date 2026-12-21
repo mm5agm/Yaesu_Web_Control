@@ -1150,7 +1150,7 @@ dialog[open]:not(:modal) {
     background: #232335;
     border-bottom: 1px solid #444;
     flex-shrink: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
 }
 
 .mem-tool-btn {
@@ -1170,10 +1170,10 @@ dialog[open]:not(:modal) {
     font-size: 0.72rem;
     color: #aaa;
     margin-left: 4px;
-    flex: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* A long message ("The radio refused ... close it and export again")
+       wraps onto its own line under the buttons instead of being cut off. */
+    flex: 1 1 14em;
+    white-space: normal;
 }
 
 .mem-bank-select {
