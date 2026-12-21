@@ -131,10 +131,10 @@ The radio's built-in memory channels can be read into the app using the **Import
 
 | Button | What it does |
 |--------|-------------|
-| **Import (Replace)** | Reads channels 001–099 from the radio and replaces ALL app memories with what is found. Your existing app memories are lost. |
-| **Import (Add)** | Reads channels 001–099 from the radio and adds them to your existing app memories without deleting anything. |
+| **Import (Replace)** | Reads the radio's memory channels (001–099, and the PMS channels on radios that have them) and replaces ALL app memories with what is found. Your existing app memories are lost. |
+| **Import (Add)** | Reads the radio's memory channels (001–099, and the PMS channels on radios that have them) and adds them to your existing app memories without deleting anything. |
 
-Import reads up to 99 channels and takes up to 30 seconds. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically. Each imported memory keeps its radio channel number in the **Ch** column, so exporting it again puts it back on the same channel ([issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678)). Before that fix the channel number was dropped, and an import followed by an export packed the memories together from channel 001 - on the FT-991A, which groups its channels in fixed ranges (01-19, 20-39 and so on, menu 034 MEM GROUP), that moved them into different groups. Once it has finished, reload the page to see the imported channels in the table; you can then edit their labels and save as normal (before the fix for [discussion #167](https://github.com/mm5agm/Yaesu_Web_Control/discussions/167), Save failed outright once the table held more than about fifty memories - see [Memories Editor](#memories-editor)).
+Import reads up to 117 channels and takes up to 30 seconds. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically. Each imported memory keeps its radio channel number in the **Ch** column, so exporting it again puts it back on the same channel ([issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678)). Before that fix the channel number was dropped, and an import followed by an export packed the memories together from channel 001 - on the FT-991A, which groups its channels in fixed ranges (01-19, 20-39 and so on, menu 034 MEM GROUP), that moved them into different groups. Once it has finished, reload the page to see the imported channels in the table; you can then edit their labels and save as normal (before the fix for [discussion #167](https://github.com/mm5agm/Yaesu_Web_Control/discussions/167), Save failed outright once the table held more than about fifty memories - see [Memories Editor](#memories-editor)).
 
 > **Note:** Importing does not affect the radio — it only reads from it.
 
@@ -173,9 +173,15 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 
 > **Warning:** Export to Radio (Replace) overwrites every channel it writes to. Channels it doesn't write to are left as they were - it does not clear them. Import the radio first, or back it up, if there is anything on it you want to keep.
 
+> **Close the radio's memory list first.** While the radio shows its memory channel list (opened with [V→M]), it refuses memory writes from YWC. Export then reports "The radio refused channels ...". Press [V→M] briefly to go back to the normal screen and export again. Tested on the FTdx101MP; other models may do the same. YWC can't tell from the radio whether the list is open, so it can't warn you first.
+
+### PMS channels
+
+On radios with programmable memory scan (PMS) channels, YWC numbers them 100 to 117 in the **Ch** column: 100 is P-1L, 101 is P-1U, and so on up to 117, which is P-9U. Import reads them, and Export writes a memory into one only when you put that channel number on it; memories without a channel never go there. The FT-991A, FTDX5000, FTDX3000, FTDX1200, FTdx101MP/D, FTdx10 and FT-710 have them. The FTX-1 isn't covered yet. PMS reading and writing has been tested on the FTdx101MP only.
+
 > **Versions before the fix for [issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678):** Export to Radio (Add) checked each channel with the wrong command, so it could see channels in use as empty and overwrite them. Don't use it on those versions if the radio holds memories you want to keep.
 
-The radio has only 99 channels and YWC can hold 1,000 memories, so if your list is longer than the radio, both Export buttons write what fits and report how many memories had no room. Memories with a channel number get their channel - with Export to Radio (Add), only if it is empty - and if two claim the same one, the higher one in the list wins and the other is treated as having none. Memories without one fill the rest in list order. To choose which go, give them channel numbers, or put them at the top of the list - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
+The radio has 99 memory channels (plus the PMS channels, which only take memories that name them) and YWC can hold 1,000 memories, so if your list is longer than the radio, both Export buttons write what fits and report how many memories had no room. Memories with a channel number get their channel - with Export to Radio (Add), only if it is empty - and if two claim the same one, the higher one in the list wins and the other is treated as having none. Memories without one fill the rest in list order. To choose which go, give them channel numbers, or put them at the top of the list - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
 
 ## Memory Banks
 

@@ -651,9 +651,36 @@ namespace Yaesu_Web_Control.Controllers
         private async Task WriteMemoryToChannel(
             AppMemory mem, int channel, bool hasMt, string? radioModel, CancellationToken cancellationToken)
         {
-            await _catClient.SendSetAsync(MwCommand(mem, channel, radioModel), "MemExport", cancellationToken);
+            await SendWithRetry(MwCommand(mem, channel, radioModel), channel, cancellationToken);
             if (hasMt)
-                await _catClient.SendSetAsync(MtCommand(mem, channel, radioModel), "MemExport", cancellationToken);
+                await SendWithRetry(MtCommand(mem, channel, radioModel), channel, cancellationToken);
+        }
+
+        // The FTdx101MP sometimes answers "?;" to a write that comes about
+        // 60 ms after the last one, then takes the same command later
+        // (2026-12-21: MW and MT refused on some channels, accepted on the
+        // rest and on the run before). It looks busy storing the last
+        // memory, so a refused write waits and is sent again, twice at most.
+        // Sending the same data again is harmless.
+        private static readonly int[] RetryDelaysMs = [150, 400];
+
+        private async Task SendWithRetry(string command, int channel, CancellationToken ct)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    await _catClient.SendSetAsync(command, "MemExport", ct);
+                    if (attempt > 0)
+                        _logger.LogInformation("[Memories] Channel {Channel}: the radio took {Cmd} at try {Try}",
+                            channel, command[..2], attempt + 1);
+                    return;
+                }
+                catch (CatRejectedException) when (attempt < RetryDelaysMs.Length)
+                {
+                    await Task.Delay(RetryDelaysMs[attempt], ct);
+                }
+            }
         }
 
         // Channel, frequency, clarifier and mode: the part MW and MT share.

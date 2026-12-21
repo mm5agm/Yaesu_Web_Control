@@ -8,6 +8,15 @@ const MEM_PANEL_KEY = 'memoriesPanel';
 let _app = { short: '', name: 'the app' };
 
 // Failure text for a load/save call: a 409 carries the reason (port busy).
+// Channels the radio answered "?" to. A radio with its memory list on screen
+// refuses memory writes (seen on the FTdx101MP), so say how to fix that.
+function _refusedText(data) {
+    const r = (data && data.refused) || [];
+    if (!r.length) return '';
+    return ` The radio refused channel${r.length === 1 ? '' : 's'} ${r.join(', ')}.`
+        + ' If the memory list is open on the radio, close it and export again.';
+}
+
 async function _failText(resp, fallback) {
     if (resp.status === 409) {
         const d = await resp.json().catch(() => null);
@@ -621,7 +630,7 @@ window.exportMemories = async function (mode) {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                _setToolbarBusy(false, `✓ Saved ${data.written} to rig.` + _refusedText(data));
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }
@@ -643,9 +652,9 @@ window.exportMemories = async function (mode) {
                         `Rig is full — no empty channels available. Use "Save to Rig (Replace all)" or free up some channels first.`);
                 } else if (data.noRoom > 0) {
                     _setToolbarBusy(false,
-                        `✓ Saved ${data.written} to rig. ${data.noRoom} couldn't fit — rig is full.`);
+                        `✓ Saved ${data.written} to rig. ${data.noRoom} couldn't fit — rig is full.` + _refusedText(data));
                 } else {
-                    _setToolbarBusy(false, `✓ Saved ${data.written} to rig`);
+                    _setToolbarBusy(false, `✓ Saved ${data.written} to rig.` + _refusedText(data));
                 }
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));

@@ -844,7 +844,8 @@ Continue?`))
                 statusEl.className = refused.length ? 'alert alert-warning' : 'alert alert-success';
                 statusEl.textContent = `✓ Saved ${data.written} to rig.`
                     + (data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : '')
-                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.` : '');
+                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.`
+                        + ' If the memory list is open on the radio, close it and export again.' : '');
             } else {
                 statusEl.className = 'alert alert-danger';
                 statusEl.textContent = 'Save failed. Check that the radio is connected.';
