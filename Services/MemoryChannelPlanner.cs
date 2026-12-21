@@ -72,6 +72,22 @@ namespace Yaesu_Web_Control.Services
             int lastChannel = LastChannel)
             => Assign(memories, emptyChannels, lastChannel);
 
+        /// <summary>
+        /// Export (Add) leaves out a memory the radio already holds: one whose
+        /// frequency and mode code match a channel in use. Without this an
+        /// Import followed by Export (Add) copied every channel a second time.
+        /// Mode is compared as the code Export would write, so names that
+        /// share a code (C4FM and PSK on the FT-991A) match as the radio sees them.
+        /// </summary>
+        public static (List<AppMemory> ToWrite, int Skipped) SkipAlreadyOnRadio(
+            IReadOnlyList<AppMemory> memories, IReadOnlyCollection<(long FrequencyHz, char ModeCode)> onRadio,
+            Func<AppMemory, char> modeCode)
+        {
+            var have = new HashSet<(long, char)>(onRadio.Select(o => (o.FrequencyHz, char.ToUpperInvariant(o.ModeCode))));
+            var toWrite = memories.Where(m => !have.Contains((m.FrequencyHz, char.ToUpperInvariant(modeCode(m))))).ToList();
+            return (toWrite, memories.Count - toWrite.Count);
+        }
+
         private static Plan Assign(IReadOnlyList<AppMemory> memories, IEnumerable<int> available, int lastChannel)
         {
             var free = new SortedSet<int>(available.Where(c => c >= FirstChannel && c <= lastChannel));

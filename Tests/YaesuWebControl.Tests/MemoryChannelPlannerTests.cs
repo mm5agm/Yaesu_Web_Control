@@ -105,6 +105,35 @@ namespace YaesuWebControl.Tests
             Assert.Equal(2, plan.NoRoom);
         }
 
+        [Fact]
+        public void Add_SkipsAMemoryTheRadioAlreadyHas_SameFrequencyAndMode()
+        {
+            // Import then Export (Add) used to copy every channel again.
+            var onRadio = new[] { (14_074_000L, 'C'), (7_100_000L, '1') };
+            var list = new[]
+            {
+                new AppMemory { Label = "Same", FrequencyHz = 14_074_000, Mode = "DATA-U" },
+                new AppMemory { Label = "OtherMode", FrequencyHz = 14_074_000, Mode = "USB" },
+                new AppMemory { Label = "OtherFreq", FrequencyHz = 7_101_000, Mode = "LSB" },
+                new AppMemory { Label = "SameLsb", FrequencyHz = 7_100_000, Mode = "LSB" },
+            };
+            var code = new Dictionary<string, char> { ["DATA-U"] = 'C', ["USB"] = '2', ["LSB"] = '1' };
+
+            var (toWrite, skipped) = MemoryChannelPlanner.SkipAlreadyOnRadio(list, onRadio, m => code[m.Mode]);
+
+            Assert.Equal(2, skipped);
+            Assert.Equal(new[] { "OtherMode", "OtherFreq" }, toWrite.Select(m => m.Label));
+        }
+
+        [Fact]
+        public void Add_SkipCompare_IgnoresTheCaseOfTheModeCode()
+        {
+            var (toWrite, skipped) = MemoryChannelPlanner.SkipAlreadyOnRadio(
+                new[] { Mem("A") }, new[] { (14_074_000L, 'c') }, _ => 'C');
+            Assert.Empty(toWrite);
+            Assert.Equal(1, skipped);
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]
