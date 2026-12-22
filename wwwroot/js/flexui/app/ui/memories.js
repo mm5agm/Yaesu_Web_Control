@@ -694,7 +694,8 @@ window.importMemories = async function (mode) {
             if (data.warning) {
                 _setToolbarBusy(false, `⚠ ${data.warning}`);
             } else {
-                _setToolbarBusy(false, `✓ Loaded ${data.imported} from the radio`);
+                const skippedNote = data.skipped > 0 ? ` (${data.skipped} already in your list, left out)` : '';
+                _setToolbarBusy(false, `✓ Loaded ${data.imported} from the radio${skippedNote}`);
                 await _loadAndRender();
             }
         } else {

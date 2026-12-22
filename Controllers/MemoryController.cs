@@ -387,11 +387,12 @@ namespace Yaesu_Web_Control.Controllers
             {
                 await _memoryService.ReplaceAllAsync(imported);
                 _bankService.ForgetLoadedBank();
+                return Ok(new { imported = imported.Count, mode = request.Mode, skipped = 0 });
             }
-            else
-                await _memoryService.MergeAsync(imported);
 
-            return Ok(new { imported = imported.Count, mode = request.Mode });
+            // Add: a memory already in the list (same frequency and mode) isn't added again.
+            int added = await _memoryService.MergeNewAsync(imported);
+            return Ok(new { imported = added, mode = request.Mode, skipped = imported.Count - added });
         }
 
         // ── Export to Radio ──────────────────────────────────────────────────

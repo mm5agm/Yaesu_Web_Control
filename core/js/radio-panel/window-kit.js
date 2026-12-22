@@ -319,7 +319,8 @@ export function memoriesWindow(kit, ctx) {
                 radioMsg.textContent = r.status === 409 && d?.error ? '✗ ' + d.error
                     : reading ? '✗ Import failed — is the radio connected?' : '✗ Export failed — is the radio connected?';
             } else if (reading) {
-                radioMsg.textContent = d?.warning ? '⚠ ' + d.warning : `✓ Imported ${d?.imported ?? 0} from the radio.`;
+                radioMsg.textContent = d?.warning ? '⚠ ' + d.warning
+                    : `✓ Imported ${d?.imported ?? 0} from the radio.` + (d?.skipped > 0 ? ` ${d.skipped} already in your list, left out.` : '');
                 refreshTiles();
             } else {
                 const refused = d?.refused ?? [];

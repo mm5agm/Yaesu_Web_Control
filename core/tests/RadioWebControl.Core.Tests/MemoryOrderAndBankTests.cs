@@ -185,5 +185,51 @@ namespace RadioWebControl.Core.Tests
             var reloaded = new MemoryService(path);
             Assert.Equal(new[] { "second", "first" }, reloaded.GetAll().Select(m => m.Label));
         }
+
+        private static AppMemory Mem(string label, long hz, string mode) =>
+            new AppMemory { Label = label, FrequencyHz = hz, Mode = mode };
+
+        // Import (Add) pressed twice used to give two copies of every channel.
+        [Fact]
+        public async Task ImportAddTwiceAddsNothingTheSecondTime()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory>());
+
+            Assert.Equal(2, await memories.MergeNewAsync(new List<AppMemory>
+                { Mem("A-01", 145_500_000, "FM"), Mem("CH2", 7_074_000, "DATA-U") }));
+            Assert.Equal(0, await memories.MergeNewAsync(new List<AppMemory>
+                { Mem("A-01", 145_500_000, "FM"), Mem("CH2", 7_074_000, "DATA-U") }));
+
+            Assert.Equal(2, memories.GetAll().Count);
+        }
+
+        // Same frequency in another mode is a different memory; mode case doesn't matter.
+        [Fact]
+        public async Task ImportAddMatchesOnFrequencyAndMode()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> { Mem("mine", 14_074_000, "USB") });
+
+            int added = await memories.MergeNewAsync(new List<AppMemory>
+                { Mem("same, lower case", 14_074_000, "usb"), Mem("other mode", 14_074_000, "DATA-U") });
+
+            Assert.Equal(1, added);
+            Assert.Equal(new[] { "mine", "other mode" }, memories.GetAll().Select(m => m.Label));
+        }
+
+        // Two radio channels with the same frequency (one channel copied into two
+        // banks) both come in: only what the list held before the import counts.
+        [Fact]
+        public async Task ImportAddKeepsTheRadiosOwnRepeats()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory>());
+
+            int added = await memories.MergeNewAsync(new List<AppMemory>
+                { Mem("A-04", 144_637_500, "FM"), Mem("C-04", 144_637_500, "FM") });
+
+            Assert.Equal(2, added);
+        }
     }
 }
