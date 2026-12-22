@@ -38,6 +38,7 @@ import { axisOffsetHz, viewOffsetHz } from '/js/sdr/if-out-offset.js';
 import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
 import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
+import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
 import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
@@ -204,6 +205,14 @@ export function startYaesuRadioPanel(root, cfg) {
             { id: 'qmbsto', label: 'QMB STO', title: 'Quick memory bank: store the current frequency and mode' },
             { id: 'qmbrcl', label: 'QMB RCL', title: 'Quick memory bank: recall; each press steps to the next stored one' }]),
             { id: 'mstore', label: 'M.STORE', sub: 'bank', title: "Save the selected receiver into one of YWC's memory banks: press, then click the bank" },
+            // Like turning the radio's M-CH knob (CH;). In VFO mode the selected
+            // receiver tunes to the channel; after V/M the radio itself steps.
+            ...(limitedCat ? [] : [
+                { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
+                { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
+            ]),
+            // SCAN (every scan: the memory list, and the radio's own) and RESUME, shared with IWC.
+            ...scanKeyDefs(!limitedCat && !!cfg.scanResume),
         ],
         // CLR zeroes the offset and leaves RX / TX clarifier as they are, as the
         // radio's CLEAR does.
@@ -609,6 +618,25 @@ export function startYaesuRadioPanel(root, cfg) {
         panel.setKey('mstore', { on: !!text, sub: text || 'bank' }, 'mem');
         if (text) mstoreTimer = setTimeout(() => mstoreSays(''), 4000);
     }
+    const scan = scanKeys(panel);
+
+    // ◂M.CH / M.CH▸: the radio steps its channel (CH;); the key shows where it went.
+    let mchTimer = 0;
+    async function memoryStep(rx, dir) {
+        const id = dir === 'up' ? 'mchup' : 'mchdn';
+        const res = await post(`/api/cat/memstep/${dir}-${dual ? rx : 'a'}`);
+        let text = 'FAILED';
+        if (res?.ok) {
+            const d = await res.json().catch(() => null);
+            const ch = String(d?.channel ?? '');
+            text = /^\d{3}$/.test(ch) && Number(ch) <= 99 ? 'M-' + ch.slice(1) : (ch || 'OK');
+        }
+        clearTimeout(mchTimer);
+        panel.setKey('mchup', { on: id === 'mchup' && !!res?.ok, sub: id === 'mchup' ? text : '' }, 'mem');
+        panel.setKey('mchdn', { on: id === 'mchdn' && !!res?.ok, sub: id === 'mchdn' ? text : '' }, 'mem');
+        mchTimer = setTimeout(() => { panel.setKey(id, { on: false, sub: '' }, 'mem'); }, 4000);
+    }
+
     async function memoryStore(rx) {
         const [names, loaded] = await Promise.all([
             fetch('/api/memorybank').then(x => (x.ok ? x.json() : [])).catch(() => []),
@@ -721,7 +749,9 @@ export function startYaesuRadioPanel(root, cfg) {
             case 'memKey':
                 // The radio's memory keys act on the selected receiver; M.STORE
                 // saves it to YWC's own memories (the Memories page).
+                if (scan.press(id)) return;
                 switch (id) {
+                    case 'mchup': case 'mchdn': return memoryStep(rx, id === 'mchup' ? 'up' : 'down');
                     case 'vm': return post('/api/cat/qmb/vfo');
                     case 'qmbsto': return post('/api/cat/qmb/store');
                     case 'qmbrcl': return post('/api/cat/qmb/recall');

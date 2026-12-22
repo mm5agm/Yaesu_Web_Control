@@ -61,6 +61,11 @@ const TIMING_MARGIN_FRAC = 0.01;
 // the wait assumes the heaviest the radio allows, which is slow but never
 // mashes.
 const WEIGHT_UNKNOWN_DASH = 4.5;
+// Heavy weights get extra slack on top of the margin: at 4.0 the textbook
+// sum still came out a touch short now and then and the end of one piece
+// clipped the next (YWC D#686, 2026-12-22, FTDX3000). 2% of the keying
+// time per unit of dash over 3, so 1:4 adds 2% and 1:4.5 adds 3%.
+const HEAVY_WEIGHT_FRAC_PER_UNIT = 0.02;
 // A pause this long in the paddle's text starts a new line in the log.
 const PADDLE_LINE_GAP_MS = 3000;
 
@@ -580,7 +585,8 @@ export class CwSendPanel {
     // clears, and holds the wait while it stays up.
     async _follow(d) {
         const keying = Math.max(300, this._keyingMs(d));
-        const margin = TIMING_MARGIN_MS + keying * TIMING_MARGIN_FRAC;
+        const margin = TIMING_MARGIN_MS + keying * (TIMING_MARGIN_FRAC
+            + HEAVY_WEIGHT_FRAC_PER_UNIT * Math.max(0, this._dash() - 3));
         if (d.transmitted === false) {
             await new Promise(r => setTimeout(r, keying + margin));
             return;

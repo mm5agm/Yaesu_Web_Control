@@ -102,6 +102,7 @@
             limitedCat: @(Model.LimitedCat ? "true" : "false"),
             vfoSelect: @(Model.CanSelectRxVfo ? "true" : "false"),
             canSplit: @(Yaesu_Web_Control.Services.RadioCapabilities.CanSetSplit(Model.RadioModel) ? "true" : "false"),
+            scanResume: @(Yaesu_Web_Control.Services.YaesuRadioScan.ResumeAddress(Model.RadioModel) != null ? "true" : "false"),
             scopeCat: @(Model.HasScopeCat ? "true" : "false"),
             bandPlan: '@Model.BandPlan',
             vdd: { min: @Model.VddDial.Min, max: @Model.VddDial.Max },

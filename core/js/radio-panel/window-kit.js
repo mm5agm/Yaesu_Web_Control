@@ -265,9 +265,11 @@ export function memoriesWindow(kit, ctx) {
             if (text) radioMsg.textContent = text;
         });
     };
-    scanKey.hidden = scanLevel.hidden = true;
+    const scanResume = h('select', 'rp-wselect');
+    scanResume.setAttribute('aria-label', "The radio's scan resume");
+    scanKey.hidden = scanLevel.hidden = scanResume.hidden = true;
     showScan(false);
-    rb.append(scanKey, scanLevel);
+    rb.append(scanKey, scanLevel, scanResume);
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
@@ -278,7 +280,8 @@ export function memoriesWindow(kit, ctx) {
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
         scanKey.hidden = scanLevel.hidden = !s.canScan;
-        listScan.fillChoices(scanLevel, !!s.canRadioScan);
+        listScan.fillChoices(scanLevel, s);
+        listScan.fillResume(scanResume, s);
         showScan(!!s.scanning);
         if (s.scanning) watch();
         if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";

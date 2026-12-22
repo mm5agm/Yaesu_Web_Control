@@ -94,6 +94,10 @@ namespace Yaesu_Web_Control.Controllers
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
                 canRadioScan = cat && YaesuRadioScan.Supported(model),
+                // The radio's own scans, by id (list-scan.js names them), and
+                // its scan resume choices. Shared with IWC, whose radios differ.
+                radioScans = cat ? YaesuRadioScan.Kinds(model) : Array.Empty<string>(),
+                scanResume = cat && YaesuRadioScan.ResumeAddress(model) != null ? new[] { "pause", "time" } : Array.Empty<string>(),
                 scanning = _scanner.Status.Scanning || _radioScan.Status.Scanning,
             });
         }
@@ -111,6 +115,24 @@ namespace Yaesu_Web_Control.Controllers
             /// <summary>Raw S-meter value to stop at (list scan only); the page
             /// works it out from the operator's S-level and their meter calibration.</summary>
             public int ThresholdRaw { get; set; }
+            /// <summary>Radio scan only: which one (radio-support radioScans); memory if empty.</summary>
+            public string? Kind { get; set; }
+        }
+
+        public class ScanResumeRequest
+        {
+            public string Value { get; set; } = "";
+        }
+
+        // The radio's scan resume: menu MIC SCAN RESUME, PAUSE or TIME.
+        [HttpGet("scan-resume")]
+        public async Task<IActionResult> ScanResume() => Ok(new { value = await _radioScan.ReadResumeAsync() });
+
+        [HttpPost("scan-resume")]
+        public async Task<IActionResult> SetScanResume([FromBody] ScanResumeRequest request)
+        {
+            var why = await _radioScan.SetResumeAsync(request?.Value ?? "");
+            return why == null ? Ok(new { value = request!.Value }) : Conflict(new { error = why });
         }
 
         [HttpGet("scan")]
@@ -157,7 +179,7 @@ namespace Yaesu_Web_Control.Controllers
             if (radio ? _scanner.Status.Scanning : _radioScan.Status.Scanning)
                 return Conflict(new { error = "The other scan is running. Stop it first." });
             _lastWasRadio = radio;
-            var why = radio ? await _radioScan.StartAsync() : _scanner.Start(request.ThresholdRaw);
+            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 
