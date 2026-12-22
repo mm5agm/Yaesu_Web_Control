@@ -1999,6 +1999,7 @@ connection.on("RadioStateUpdate", function (update) {
         const el = document.getElementById('cwBreakInSelect'); if (el) el.value = update.value;
         window.cwSendPanel?.setBreakIn?.(update.value);
     }
+    if (update.property === "CwWeight") window.applyCwWeight(update.value);
     if (update.property === "CwBreakInDelay") {
         const s = document.getElementById('cwDelaySlider'); const l = document.getElementById('cwDelayValue');
         if (s) s.value = update.value; if (l) l.textContent = update.value;
@@ -4136,3 +4137,12 @@ document.addEventListener('DOMContentLoaded', function () {
         _vcTuneInit();
     }
 })()
+
+// CW WEIGHT (tenths, 0 = unknown) into the keyer dialog and the CW Send box.
+window.applyCwWeight = function (v) {
+    const n = parseInt(v, 10);
+    if (!(n >= 25 && n <= 45)) return;
+    const s = document.getElementById('cwWeightSlider'); const l = document.getElementById('cwWeightValue');
+    if (s) s.value = n; if (l) l.textContent = (n / 10).toFixed(1);
+    window.cwSendPanel?.setWeight?.(n);
+};

@@ -2347,6 +2347,18 @@
                    onchange="setCwBreakInDelay(this.value)"
                    aria-label="CW break-in delay" title="Semi break-in delay in ms">
         </div>
+        @if (Yaesu_Web_Control.Services.CwWeightCodes.Supported(Model.RadioModel))
+        {
+            int cwWeightShown = Model.CwWeight == 0 ? Yaesu_Web_Control.Services.CwWeightCodes.Textbook : Model.CwWeight;
+            <div class="d-flex align-items-center gap-2">
+                <label class="mb-0 text-nowrap" style="min-width:100px;" for="cwWeightSlider">Weight: 1:<span id="cwWeightValue">@((cwWeightShown / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))</span></label>
+                <input type="range" id="cwWeightSlider" min="25" max="45" step="1" value="@cwWeightShown"
+                       style="flex:1; height:18px;"
+                       oninput="document.getElementById('cwWeightValue').textContent = (this.value / 10).toFixed(1)"
+                       onchange="setCwWeight(this.value)"
+                       aria-label="CW weight, dot to dash ratio" title="The radio's CW WEIGHT menu: dash length against a dot, 1:2.5 to 1:4.5 (1:3.0 is textbook)">
+            </div>
+        }
         <div class="d-flex align-items-center gap-2">
             <label class="mb-0 text-nowrap" style="min-width:100px;">Pitch: <span id="cwPitchHz">@(300 + Model.CwPitch * 10)</span> Hz</label>
             <input type="range" id="cwPitchSlider" min="0" max="75" step="1" value="@Model.CwPitch"
@@ -5596,6 +5608,15 @@
             }
             catch (e) { console.error('setCwBreakIn error:', e); }
         }
+        // CW WEIGHT (dot:dash ratio, tenths). Shows what the radio took.
+        async function setCwWeight(v) {
+            try {
+                const r = await fetch('/api/cat/cw/weight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weight: parseInt(v) }) });
+                const j = r.ok ? await r.json() : null;
+                if (j && j.weight != null) window.applyCwWeight(j.weight);
+            }
+            catch (e) { console.error('setCwWeight error:', e); }
+        }
         async function setCwBreakInDelay(v) {
             try {
                 // The radio holds only certain steps (30, 50, 100 ... 3000 ms);
@@ -5761,6 +5782,7 @@
         window.cwZeroIn        = cwZeroIn;
         window.setCwBreakIn    = setCwBreakIn;
         window.setCwBreakInDelay = setCwBreakInDelay;
+        window.setCwWeight = setCwWeight;
         window.sendCwMessage   = sendCwMessage;
         window.cwMemButtonsBusy = cwMemButtonsBusy;
         window.saveCwMessages  = saveCwMessages;

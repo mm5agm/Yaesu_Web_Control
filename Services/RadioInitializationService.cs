@@ -591,6 +591,10 @@ namespace Yaesu_Web_Control.Services
                 if (CwBreakInCodes.BkInTypeExAddress(settings.RadioModel) is string bkTypeAddr)
                     await multiplexer.SendCommandAndDispatchAsync($"EX{bkTypeAddr};", "Initialization", stoppingToken);
 
+                // CW WEIGHT, which CW Send times its pieces by - see CwWeightCodes.
+                if (CwWeightCodes.ExAddress(settings.RadioModel) is string weightAddr)
+                    await multiplexer.SendCommandAndDispatchAsync($"EX{weightAddr};", "Initialization", stoppingToken);
+
                 // AMC output level and PROC TYPE: together they say what the
                 // radio's PROC knob is setting - see AmcCodes.
                 if (AmcCodes.ProcTypeExAddress(settings.RadioModel) is string procTypeAddr)

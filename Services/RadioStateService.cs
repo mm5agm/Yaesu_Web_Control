@@ -724,6 +724,10 @@ namespace Yaesu_Web_Control.Services
         public bool CwBreakInFull { get; set; }
         private int _cwBreakInDelay = 200;
         public int CwBreakInDelay { get => _cwBreakInDelay; set => SetField(ref _cwBreakInDelay, value); }
+        // CW WEIGHT in tenths (30 = 1:3.0), 0 until read or on a model YWC
+        // has no address for - see CwWeightCodes.
+        private int _cwWeight;
+        public int CwWeight { get => _cwWeight; set => SetField(ref _cwWeight, value); }
 
         private bool _radioPowerOn = true; // Assume on when app starts
         public bool RadioPowerOn { get => _radioPowerOn; set => SetField(ref _radioPowerOn, value); }
@@ -839,6 +843,7 @@ namespace Yaesu_Web_Control.Services
                 new("CwSpeed", CwSpeed),
                 new("CwBreakIn", CwBreakIn),
                 new("CwBreakInDelay", CwBreakInDelay),
+                new("CwWeight", CwWeight),
                 new("FmShiftDir", FmShiftDir),
                 new("FmOffsetHz", FmOffsetHz),
                 new("CtcssMode", CtcssMode),

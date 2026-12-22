@@ -3310,6 +3310,61 @@ namespace Yaesu_Web_Control.Controllers
         public class CwSpeedRequest { public int Speed { get; set; } = 20; }
         public class CwBreakInRequest { public string Mode { get; set; } = "0"; }
         public class CwBreakInDelayRequest { public int DelayMs { get; set; } = 200; }
+        public class CwWeightRequest { public int Weight { get; set; } = CwWeightCodes.Textbook; }
+
+        // CW WEIGHT, the keyer's dot:dash ratio, in tenths (30 = 1:3.0). CW
+        // Send times each piece by it, and the keyer panels set it. A menu
+        // item, so it is read and written with EX at the address in
+        // CwWeightCodes; a model with none answers supported = false.
+        [HttpGet("cw/weight")]
+        public async Task<IActionResult> GetCwWeight()
+        {
+            var model = _radioStateService.RadioModel;
+            var addr = CwWeightCodes.ExAddress(model);
+            if (addr == null) return Ok(new { supported = false, weight = (int?)null });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return Ok(new { supported = true, weight = NullIfZero(_radioStateService.CwWeight) });
+            try
+            {
+                await EnsureConnectedAsync();
+                if (CwWeightCodes.ParseValue(await ReadExValueAsync(addr)) is int w)
+                    _radioStateService.CwWeight = w;
+                return Ok(new { supported = true, weight = NullIfZero(_radioStateService.CwWeight) });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "CW weight read failed");
+                return Ok(new { supported = true, weight = NullIfZero(_radioStateService.CwWeight) });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        [HttpPost("cw/weight")]
+        public async Task<IActionResult> SetCwWeight([FromBody] CwWeightRequest request)
+        {
+            if (request.Weight < CwWeightCodes.Min || request.Weight > CwWeightCodes.Max)
+                return BadRequest(new { error = "CW weight 25-45 (2.5-4.5)" });
+            var model = _radioStateService.RadioModel;
+            var command = CwWeightCodes.SetCommand(model, request.Weight);
+            if (command == null)
+                return BadRequest(new { error = "YWC can't set CW weight on this radio" });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                await _catClient.SendSetAsync(command, "WebUI", CancellationToken.None);
+                // The radio is the source of truth: report what it now holds.
+                var read = CwWeightCodes.ParseValue(await ReadExValueAsync(CwWeightCodes.ExAddress(model)));
+                _radioStateService.CwWeight = read ?? request.Weight;
+                return Ok(new { weight = _radioStateService.CwWeight, readBack = read != null });
+            }
+            catch (CatRejectedException ex) { return RadioRefused(ex); }
+            catch (Exception ex) { _logger.LogError(ex, "Error setting CW weight"); return StatusCode(500, new { error = "Failed" }); }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        private static int? NullIfZero(int v) => v == 0 ? null : v;
 
         [HttpPost("cw/speed")]
         public async Task<IActionResult> SetCwSpeed([FromBody] CwSpeedRequest request)
@@ -3753,6 +3808,16 @@ namespace Yaesu_Web_Control.Controllers
                 // the radio is busy keying and a KS read competes with it.
                 int? wpm = request.Continuation ? _radioStateService.CwSpeed : await ReadKeyerSpeedAsync();
 
+                // CW WEIGHT too, for the same reason, and because a heavier
+                // weight keys each piece for longer than the textbook: CW
+                // Send times the next piece by it (YWC D#686). Read once a
+                // line, so a change made on the radio's own menu counts from
+                // the next line; continuations use the app's copy.
+                if (!request.Continuation && CwWeightCodes.ExAddress(_radioStateService.RadioModel) is string weightAddr
+                    && CwWeightCodes.ParseValue(await ReadExValueAsync(weightAddr)) is int weightRead)
+                    _radioStateService.CwWeight = weightRead;
+                int? weight = NullIfZero(_radioStateService.CwWeight);
+
                 await _catClient.SendCommandAsync($"KY{KeyerPlaybackParam(request.Slot)};", "WebUI", CancellationToken.None, CwKyWaitMs);
                 _playingSlot = request.Slot;
                 // Logged at Information, with the stop above it: an operator
@@ -3772,6 +3837,9 @@ namespace Yaesu_Web_Control.Controllers
                     breakIn,
                     transmitted,
                     estimatedMs = EstimateCwDurationMs(clean, wpm ?? 18),
+                    // Tenths (35 = 1:3.5), null when not known.
+                    weight,
+                    weightSupported = CwWeightCodes.Supported(_radioStateService.RadioModel),
                     note = transmitted
                         ? null
                         : "Break-in is off, so this played to the monitor only and was not transmitted."

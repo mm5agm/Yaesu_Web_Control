@@ -56,6 +56,7 @@ namespace Yaesu_Web_Control.Services
             "MS13", "FR00", "BY00", "RI30", "RI40", "AO050", "VT00",
             "SS0040000", "SS0130000", "SS0210000", "SS0303000", "SS04+30.0", "SS0590000",
             "SS0610000", "SS0702400", "SS0800000", "SS1120000", "SS1550000",
+            "EX02020530",
         };
 
         // The FTX-1's own answers, as its CAT manual lays them out. The app
@@ -75,6 +76,7 @@ namespace Yaesu_Web_Control.Services
             "MS05", "MC000001", "VM000", "LK0",
             "MR00001014074000+000000C00000", "MT00001FT8 20M     ",
             "EX0101130", "EX0104180", "EX0105140", "EX0105150", "EX0201150",
+            "EX02020330",
         };
 
         private static readonly Dictionary<string, int> Ftx1AddressLength = new()

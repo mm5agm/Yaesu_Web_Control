@@ -53,6 +53,14 @@ const MAX_FOLLOW_MS = 150000;   // a 50-char chunk at 4 wpm is ~2.5 min
 // 25 wpm, half of it this margin.
 const TIMING_MARGIN_MS = 80;
 const TIMING_MARGIN_FRAC = 0.01;
+// The radio's CW WEIGHT (dot:dash ratio) lengthens every dash, so a piece
+// keyed at 1:3.5 runs longer than the textbook 1:3 - at 25 wpm, CQ CQ DE
+// by most of a second. Timed at 1:3 the next piece was written while the
+// last was still keying and the two mashed (YWC D#686, FTDX3000 at 3.5).
+// The server reads the weight at the start of each line; until it is known
+// the wait assumes the heaviest the radio allows, which is slow but never
+// mashes.
+const WEIGHT_UNKNOWN_DASH = 4.5;
 // A pause this long in the paddle's text starts a new line in the log.
 const PADDLE_LINE_GAP_MS = 3000;
 
@@ -99,6 +107,9 @@ export class CwSendPanel {
             clearInputBtn: 'cwSendClearInputBtn',
             speedSlider: 'cwSendSpeedSlider',
             speedValue: 'cwSendSpeedValue',
+            weightRow: 'cwSendWeightRow',
+            weightSlider: 'cwSendWeightSlider',
+            weightValue: 'cwSendWeightValue',
             modeWarn: 'cwSendModeWarn',
             modeWarnText: 'cwSendModeWarnText',
             switchCwBtn: 'cwSendSwitchCwBtn',
@@ -109,6 +120,7 @@ export class CwSendPanel {
         this._savedSlot = null;    // what M5 held before we borrowed it; null = not read
         this._lastWritten = null;  // what we last put in M5
         this._breakIn = null;      // '0' | '1' | '2' | null unknown
+        this._weight = null;       // CW WEIGHT in tenths (35 = 1:3.5), null unknown
         this._txVfo = null;        // 'A' | 'B' | null unknown
         this._modes = { A: null, B: null };
         this._lineNo = 0;
@@ -131,6 +143,9 @@ export class CwSendPanel {
         this._banner = $(this._ids.banner);
         this._speedSlider = $(this._ids.speedSlider);
         this._speedValue = $(this._ids.speedValue);
+        this._weightRow = $(this._ids.weightRow);
+        this._weightSlider = $(this._ids.weightSlider);
+        this._weightValue = $(this._ids.weightValue);
         this._modeWarn = $(this._ids.modeWarn);
         this._modeWarnText = $(this._ids.modeWarnText);
         this._switchCwBtn = $(this._ids.switchCwBtn);
@@ -147,6 +162,12 @@ export class CwSendPanel {
             });
             this._speedSlider.addEventListener('change', () => this._postSpeed(this._speedSlider.value));
         }
+        if (this._weightSlider) {
+            this._weightSlider.addEventListener('input', () => {
+                if (this._weightValue) this._weightValue.textContent = (this._weightSlider.value / 10).toFixed(1);
+            });
+            this._weightSlider.addEventListener('change', () => this._postWeight(this._weightSlider.value));
+        }
         // The keyer dialog's own controls are the source of truth for what
         // the radio said last; copy them so the box is right before the
         // first SignalR update reaches it.
@@ -154,6 +175,7 @@ export class CwSendPanel {
         if (ks) this.setSpeed(ks.value);
         const bi = document.getElementById('cwBreakInSelect');
         if (bi) this.setBreakIn(bi.value);
+        this._loadWeight();
         this._say('Type a line and press Enter to send it. Escape or Stop drops anything not yet started.');
     }
 
@@ -183,6 +205,15 @@ export class CwSendPanel {
         if (!Number.isFinite(n)) return;
         if (this._speedSlider) this._speedSlider.value = n;
         if (this._speedValue) this._speedValue.textContent = n;
+    }
+
+    /** CW WEIGHT in tenths (25-45); 0 or null = not known. */
+    setWeight(v) {
+        const n = parseInt(v, 10);
+        this._weight = n >= 25 && n <= 45 ? n : null;
+        if (this._weight == null) return;
+        if (this._weightSlider) this._weightSlider.value = this._weight;
+        if (this._weightValue) this._weightValue.textContent = (this._weight / 10).toFixed(1);
     }
 
     setBreakIn(v) {
@@ -421,6 +452,7 @@ export class CwSendPanel {
             if (r.ok) {
                 this._lastWritten = d.sent ?? chunk;
                 if (d.breakIn != null) this.setBreakIn(d.breakIn);
+                if (d.weight != null) this.setWeight(d.weight);
                 return d;
             }
             // 409 notCw = the transmit VFO left CW (the server's own check,
@@ -459,7 +491,12 @@ export class CwSendPanel {
     }
 
     _keyingMs(d) {
-        return durationMs(d.sent || '', this._wpmOf(d));
+        return durationMs(d.sent || '', this._wpmOf(d), this._dash());
+    }
+
+    // Dash length in dot units, from the radio's CW WEIGHT.
+    _dash() {
+        return this._weight != null ? this._weight / 10 : WEIGHT_UNKNOWN_DASH;
     }
 
     // ── The character under the key ──────────────────────────────────────
@@ -479,7 +516,7 @@ export class CwSendPanel {
         if (from < 0) return;
         item.pos = from + chunk.length;
         const spans = el.querySelectorAll('.cws-ch');
-        const timeline = charTimeline(chunk, this._wpmOf(d));
+        const timeline = charTimeline(chunk, this._wpmOf(d), this._dash());
         const t0 = Date.now();
         let shown = null;   // the span last scrolled into view
         const tick = () => {
@@ -612,6 +649,30 @@ export class CwSendPanel {
                 body: JSON.stringify({ speed: parseInt(v, 10) }),
             });
         } catch (e) { this._say(`Speed change failed: ${e.message}`, true); }
+    }
+
+    // ── Weight ───────────────────────────────────────────────────────────
+
+    // Shows the WEIGHT row only on a radio YWC can read it from.
+    async _loadWeight() {
+        try {
+            const r = await fetch('/api/cat/cw/weight');
+            const d = await r.json();
+            if (this._weightRow) this._weightRow.hidden = !d.supported;
+            if (d.weight != null) this.setWeight(d.weight);
+        } catch { /* leave it hidden; timing falls back to the heaviest */ }
+    }
+
+    async _postWeight(v) {
+        try {
+            const r = await fetch('/api/cat/cw/weight', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ weight: parseInt(v, 10) }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) this.setWeight(d.weight);
+            else this._say(d.error || `Weight change failed (HTTP ${r.status}).`, true);
+        } catch (e) { this._say(`Weight change failed: ${e.message}`, true); }
     }
 
     // ── Display ──────────────────────────────────────────────────────────

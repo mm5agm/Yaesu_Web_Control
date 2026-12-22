@@ -71,6 +71,7 @@ namespace Yaesu_Web_Control.Pages
         public int CwSpeed { get; set; } = 20;
         public string CwBreakIn { get; set; } = "0";
         public int CwBreakInDelay { get; set; } = 200;
+        public int CwWeight { get; set; }   // tenths, 0 = not known
         public int CwPitch { get; set; } = 30;
         public List<string> CwMessages { get; set; } = new() { "CQ CQ DE {CALL}", "TU 73", "QRZ?", "UR 5NN", "DE {CALL}" };
         public string FmShiftDir { get; set; } = "0";
@@ -229,6 +230,7 @@ namespace Yaesu_Web_Control.Pages
             CwSpeed = _radioStateService.CwSpeed;
             CwBreakIn = _radioStateService.CwBreakIn;
             CwBreakInDelay = _radioStateService.CwBreakInDelay;
+            CwWeight = _radioStateService.CwWeight;
             CwPitch = _radioStateService.CwPitch;
             CwMessages = settings.CwMessages;
             FmShiftDir = _radioStateService.FmShiftDir;

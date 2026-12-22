@@ -287,6 +287,8 @@ public sealed class Ftx1CatTests
     [InlineData("KY9;", "KY04;", "")]
     [InlineData("KYA;", "KY05;", "")]
     [InlineData("EX020115;", "EX020115;", "")]
+    [InlineData("EX020203;", "EX020203;", "")]      // CW WEIGHT read
+    [InlineData("EX02020335;", "EX02020335;", "")]  // CW WEIGHT 3.5
     [InlineData("FA014074000;", "FA014074000;", "")]
     public void Commands(string fromApp, string toRadio, string toApp)
         => Assert.Equal(new Ftx1Exchange(toRadio, toApp), new Ftx1Cat().FromApp(fromApp));

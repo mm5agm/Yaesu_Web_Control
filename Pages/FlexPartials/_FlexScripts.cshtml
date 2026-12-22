@@ -2792,6 +2792,15 @@
             try { await fetch('/api/cat/cw/breakin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: v }) }); }
             catch (e) { console.error('setCwBreakIn error:', e); }
         }
+        // CW WEIGHT (dot:dash ratio, tenths). Shows what the radio took.
+        async function setCwWeight(v) {
+            try {
+                const r = await fetch('/api/cat/cw/weight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weight: parseInt(v) }) });
+                const j = r.ok ? await r.json() : null;
+                if (j && j.weight != null) window.applyCwWeight(j.weight);
+            }
+            catch (e) { console.error('setCwWeight error:', e); }
+        }
         async function setCwBreakInDelay(v) {
             try { await fetch('/api/cat/cw/breakindelay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delayMs: parseInt(v) }) }); }
             catch (e) { console.error('setCwBreakInDelay error:', e); }
@@ -3163,6 +3172,7 @@
         window.cwZeroIn        = cwZeroIn;
         window.setCwBreakIn    = setCwBreakIn;
         window.setCwBreakInDelay = setCwBreakInDelay;
+        window.setCwWeight = setCwWeight;
         window.sendCwMessage   = sendCwMessage;
         window.cwMemButtonsBusy = cwMemButtonsBusy;
         window.saveCwMessages  = saveCwMessages;
