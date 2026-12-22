@@ -62,6 +62,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 - **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page ([Importing from the Radio](#importing-from-the-radio), [Exporting to the Radio](#exporting-to-the-radio)). Buttons your radio can't use are hidden; the FTX-1, for example, has no Export.
 - **Save VFO-A** and **Save VFO-B** (**Save MAIN** and **Save SUB** on a radio with two receivers): save that VFO as a new memory.
 - **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
+- **Scan radio**: starts the radio's own memory scan; press it again (**Stop scan**) to stop. See [Scanning the Radio's Memories](#scanning-the-radios-memories).
 - The **Banks** dropdown.
 
 The messages after an Import or Export appear at the right of the toolbar, and wrap onto a second line when they are long.
@@ -191,6 +192,17 @@ On radios with programmable memory scan (PMS) channels, YWC numbers them 100 to 
 > **Versions before the fix for [issue #678](https://github.com/mm5agm/Yaesu_Web_Control/issues/678):** Export to Radio (Add) checked each channel with the wrong command, so it could see channels in use as empty and overwrite them. Don't use it on those versions if the radio holds memories you want to keep.
 
 The radio has 99 memory channels (plus the PMS channels, which only take memories that name them) and YWC can hold 1,000 memories, so if your list is longer than the radio, both Export buttons write what fits and report how many memories had no room. Memories with a channel number get their channel - with Export to Radio (Add), only if it is empty - and if two claim the same one, the higher one in the list wins and the other is treated as having none. Memories without one fill the rest in list order. To choose which go, give them channel numbers, or put them at the top of the list - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
+
+## Scanning the Radio's Memories
+
+**Scan radio** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) start the radio's own memory scan. The radio steps through the memory channels that hold something. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
+
+- **Memory mode first.** The radio scans whatever it is showing, so YWC only starts the scan when the radio is in Memory mode. On the FTdx101MP and FTdx101D, YWC presses V/M for you if the radio is on the VFO. On the other radios, press **V/M** on the radio first and then press **Scan radio**; YWC says so if you forget. YWC doesn't press V/M by CAT on those radios because their CAT manuals describe that command as "VFO-A to memory channel", and it might store the VFO in a channel.
+- **Close the squelch.** The scan stops on a signal only when the squelch is closed on a quiet channel. With the squelch open it keeps going.
+- **When you stop**, the radio stays in Memory mode on the channel where it stopped, as when you stop it with the radio's own key. Press **V/M** on the radio to go back to the VFO.
+- If you stop the scan on the radio itself, the button still says **Stop scan**. Press it once to put it back.
+- The scan uses the channels on the radio, not your list in YWC. Use [Export to Radio](#exporting-to-the-radio) first if you want your YWC memories scanned.
+- Not on the FTX-1 yet: its scan command is different, and the command YWC would use to change to Memory mode stores the VFO in a channel on that radio. The FT-817, FT-818, FT-857, FT-897 and FT-847 can't use memories over CAT at all.
 
 ## Memory Banks
 

@@ -84,7 +84,79 @@ namespace Yaesu_Web_Control.Controllers
                 canExport = cat && !RadioCapabilities.IsFtx1(model),
                 lastChannel = MemoryChannelPlanner.LastChannelFor(model),
                 dual = RadioCapabilities.IsDualReceiver(model),
+                canScan = CanScan(model),
+                scanning = _scanning,
             });
+        }
+
+        // ── Memory scan ─────────────────────────────────────────────────────
+        // The radio's own memory scan. SC is the same on every model YWC scans
+        // on (SC1; up, SC0; off). The FTX-1's SC also takes a MAIN/SUB digit,
+        // and a bare VM; there stores the VFO in a channel, so not there.
+        // SC scans whatever the radio is showing, so Start reads IF's P7
+        // (fifth from the end: 0 VFO, 1 memory) and scans only in memory mode.
+        // On the FTdx101 VM; is the [V/M] key (found 2026-12-21), so Start
+        // presses it; the other manuals call VM "VFO-A to memory channel",
+        // which may store a channel, so there the user presses V/M.
+        // Scanning only receives. Stop leaves the radio on the channel where
+        // it stopped, in memory mode, as the radio's own key does.
+        private static volatile bool _scanning;
+
+        internal static bool CanScan(string? model) =>
+            !MemoryCatFormat.HasNoMemoryCommands(model) && !RadioCapabilities.IsFtx1(model);
+
+        private static bool VmIsVfoMemoryKey(string? model) => model is "FTdx101MP" or "FTdx101D";
+
+        public class ScanRequest
+        {
+            public string Action { get; set; } = "";   // "start" or "stop"
+        }
+
+        [HttpPost("scan")]
+        public async Task<IActionResult> Scan([FromBody] ScanRequest request, CancellationToken ct)
+        {
+            var model = (await _settingsService.GetSettingsAsync()).RadioModel;
+            if (!CanScan(model))
+                return Conflict(new { error = "YWC can't start this radio's memory scan." });
+            bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
+            if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "action must be 'start' or 'stop'" });
+            try
+            {
+                if (!start)
+                {
+                    await _catClient.SendSetAsync("SC0;", "MemScan", ct);
+                    _scanning = false;
+                    _logger.LogInformation("[Memories] Memory scan stopped (SC0)");
+                    return Ok(new { scanning = false });
+                }
+                var info = (await _catClient.SendReadOrRefusalAsync("IF;", "MemScan", ct, timeoutMs: 500))?.TrimEnd(';');
+                if (info == null || !info.StartsWith("IF") || info.Length < 10)
+                    return StatusCode(503, new { error = "The radio did not answer. Is it connected?" });
+                char p7 = info[^5];
+                if (p7 != '1')
+                {
+                    if (p7 != '0' || !VmIsVfoMemoryKey(model))
+                        return Conflict(new { error = "Put the radio in Memory mode first (press V/M on the radio), then press Scan again." });
+                    await _catClient.SendSetAsync("VM;", "MemScan", ct);
+                    _logger.LogInformation("[Memories] Pressed [V/M] to put the radio in memory mode for the scan");
+                    await Task.Delay(200, ct);
+                }
+                await _catClient.SendSetAsync("SC1;", "MemScan", ct);
+                _scanning = true;
+                _logger.LogInformation("[Memories] Memory scan started (SC1)");
+                return Ok(new { scanning = true });
+            }
+            catch (CatRejectedException)
+            {
+                _logger.LogInformation("[Memories] The radio refused the memory scan {Action}", start ? "start" : "stop");
+                return Conflict(new { error = start ? "The radio would not start the scan." : "The radio would not stop the scan." });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Memories] Memory scan {Action} failed", start ? "start" : "stop");
+                return StatusCode(503, new { error = "The radio did not answer. Is it connected?" });
+            }
         }
 
         [HttpPost]

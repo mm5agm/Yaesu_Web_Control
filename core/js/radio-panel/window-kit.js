@@ -241,6 +241,19 @@ export function memoriesWindow(kit, ctx) {
     });
     const rb = h('div', 'rp-wbtns');
     rb.append(...radioKeys);
+    // The radio's own memory scan: one press starts it, the next stops it.
+    // Hidden until radio-support says this radio can.
+    let scanning = false;
+    const scanKey = key('SCAN', () => scanCall());
+    const showScan = on => {
+        scanning = on;
+        scanKey.textContent = on ? 'STOP SCAN' : 'SCAN';
+        scanKey.title = on ? 'Stop the radio\'s memory scan' : 'Start the radio\'s own memory scan. It only receives.';
+        scanKey.classList.toggle('on', on);
+    };
+    scanKey.hidden = true;
+    showScan(false);
+    rb.append(scanKey);
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
@@ -250,6 +263,8 @@ export function memoriesWindow(kit, ctx) {
             const isImport = b.dataset.act === 'import' || b.dataset.act === 'merge';
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
+        scanKey.hidden = !s.canScan;
+        showScan(!!s.scanning);
         if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
     });
 
@@ -299,6 +314,31 @@ export function memoriesWindow(kit, ctx) {
         msgEl.textContent = msg;
         armTimer = setTimeout(disarm, 4000);
         return false;
+    }
+    async function scanCall() {
+        const start = !scanning;
+        scanKey.disabled = true;
+        radioMsg.textContent = start ? 'Starting the scan…' : 'Stopping the scan…';
+        try {
+            const r = await fetch('/api/memory/scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: start ? 'start' : 'stop' }),
+            });
+            const d = await r.json().catch(() => null);
+            if (r.ok) {
+                showScan(start);
+                radioMsg.textContent = start
+                    ? '✓ The radio is scanning its memory channels. Close the squelch so it stops on signals.'
+                    : '✓ Scan stopped. The radio stays on that channel in Memory mode; press V/M on the radio for the VFO.';
+            } else {
+                radioMsg.textContent = d?.error ? '✗ ' + d.error : (start ? '✗ The scan did not start.' : '✗ The scan did not stop.');
+            }
+        } catch {
+            radioMsg.textContent = '✗ Error';
+        } finally {
+            scanKey.disabled = false;
+        }
     }
     // Import or Export, with the same messages as the Classic panel.
     let busy = false;

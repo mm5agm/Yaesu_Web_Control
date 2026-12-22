@@ -586,7 +586,7 @@ function _savePosition(dialog) {
 // ── Import / Export ──────────────────────────────────────────────────────────
 
 const _TOOLBAR_BTNS = ['memImportReplaceBtn', 'memImportAddBtn', 'memExportReplaceBtn', 'memExportAddBtn',
-    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn'];
+    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn', 'memScanBtn'];
 
 function _toolBtn(id, html, title, onClick) {
     const b = document.createElement('button');
@@ -612,8 +612,43 @@ function _addToolbarKeys() {
             'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('b')),
         _toolBtn('memSaveBankBtn', '<i class="bi bi-save" aria-hidden="true"></i> Save to Bank…',
             'Save the memories you have now as a bank', () => _saveToBank()),
+        _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan radio',
+            'Start the radio\'s own memory scan. It only receives.', () => _toggleScan()),
     ];
+    keys[keys.length - 1].hidden = true;          // until radio-support says this radio can
     for (const k of keys) bar.insertBefore(k, before);
+}
+
+// The radio's own memory scan: one button, Scan radio / Stop scan.
+let _scanning = false;
+function _showScan(on) {
+    _scanning = on;
+    const b = document.getElementById('memScanBtn');
+    if (!b) return;
+    b.lastChild.textContent = on ? ' Stop scan' : ' Scan radio';
+    b.title = on ? 'Stop the radio\'s memory scan' : 'Start the radio\'s own memory scan. It only receives.';
+}
+
+async function _toggleScan() {
+    const start = !_scanning;
+    _setToolbarBusy(true, start ? 'Starting the scan…' : 'Stopping the scan…');
+    try {
+        const r = await fetch('/api/memory/scan', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: start ? 'start' : 'stop' }),
+        });
+        const d = await r.json().catch(() => null);
+        if (r.ok) {
+            _showScan(start);
+            _setToolbarBusy(false, start
+                ? '✓ The radio is scanning its memory channels. Close the squelch so it stops on signals.'
+                : '✓ Scan stopped. The radio stays on that channel in Memory mode; press V/M on the radio for the VFO.');
+        } else {
+            _setToolbarBusy(false, d && d.error ? `✗ ${d.error}` : (start ? '✗ The scan did not start' : '✗ The scan did not stop'));
+        }
+    } catch {
+        _setToolbarBusy(false, '✗ Error');
+    }
 }
 
 // Hide Import / Export where this radio can't do them (the same rule as the
@@ -627,6 +662,8 @@ async function _applyRadioSupport() {
     hide('memImportAddBtn', !s.canImport);
     hide('memExportReplaceBtn', !s.canExport);
     hide('memExportAddBtn', !s.canExport);
+    hide('memScanBtn', !s.canScan);
+    _showScan(!!s.scanning);
     const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');
     if (a) a.lastChild.textContent = s.dual ? ' Save MAIN' : ' Save VFO-A';
     if (b) b.lastChild.textContent = s.dual ? ' Save SUB' : ' Save VFO-B';
