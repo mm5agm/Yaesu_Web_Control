@@ -225,9 +225,35 @@ export function memoriesWindow(kit, ctx) {
     sb.append(key(ctx.dual ? 'SAVE MAIN' : 'SAVE VFO-A', () => saveVfo('A')),
               key(ctx.dual ? 'SAVE SUB' : 'SAVE VFO-B', () => saveVfo('B')));
     const edit = key('EDIT…', () => window.open('/Memories', '_blank', 'noopener'));
-    saveBody.append(sb, saveMsg, edit);
+    // The radio's own channels: the same four actions, with the same names, as
+    // the Memories page and the Classic panel. Each takes two presses.
+    const radioKeys = [
+        ['import', 'IMPORT (REPLACE)', 'Read the radio\'s channels and replace all your memories with them', 'Press again to replace all your memories with the radio\'s channels.', () => radioCall('import-radio', { mode: 'replace' })],
+        ['merge', 'IMPORT (ADD)', 'Read the radio\'s channels and add them to your memories', 'Press again to add the radio\'s channels to your memories.', () => radioCall('import-radio', { mode: 'merge' })],
+        ['export', 'EXPORT TO RADIO', 'Write your memories to the radio, each to its own channel, overwriting what is there', 'Press again to write your memories over the radio\'s channels.', () => radioCall('export-radio')],
+        ['exportAdd', 'EXPORT TO RADIO (ADD)', 'Write your memories only into the radio\'s empty channels', 'Press again to write your memories into the radio\'s empty channels.', () => radioCall('export-radio-add')],
+    ].map(([id, label, title, ask, run]) => {
+        const b = key(label, () => { if (arm(id, b, 'SURE? ' + label, ask, radioMsg)) { disarm(); run(); } });
+        b.title = title;
+        b.dataset.label = label;
+        b.dataset.act = id;
+        return b;
+    });
+    const rb = h('div', 'rp-wbtns');
+    rb.append(...radioKeys);
+    const radioMsg = h('div', 'rp-wnote', '');
+    saveBody.append(sb, saveMsg, rb, radioMsg, edit);
+    // Hide what this radio can't do (no memory CAT commands, or no writes yet).
+    getJson('/api/memory/radio-support').then(s => {
+        if (!s) return;                       // an app without the call: show them all
+        for (const b of radioKeys) {
+            const isImport = b.dataset.act === 'import' || b.dataset.act === 'merge';
+            b.hidden = isImport ? !s.canImport : !s.canExport;
+        }
+        if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
+    });
 
-    let list = [], armed = null, armTimer = null;    // armed: 'load' or 'save', waiting for its second press
+    let list = [], armed = null, armTimer = null, armMsg = null;    // armed: the action waiting for its second press
 
     async function refreshBanks() {
         const names = (await getJson('/api/memorybank')) ?? [];
@@ -262,16 +288,55 @@ export function memoriesWindow(kit, ctx) {
             t.classList.toggle('on', !!m && num(m.frequencyHz) === hz);
         }
     }
-    // Both bank keys take two presses: each replaces a whole list.
-    function arm(which, btn, text, msg) {
+    // The bank and radio keys take two presses: each replaces a whole list.
+    function arm(which, btn, text, msg, msgEl = bankMsg) {
         if (armed === which) return true;
         disarm();
         armed = which;
+        armMsg = msgEl;
         btn.textContent = text;
         btn.classList.add('warn');
-        bankMsg.textContent = msg;
+        msgEl.textContent = msg;
         armTimer = setTimeout(disarm, 4000);
         return false;
+    }
+    // Import or Export, with the same messages as the Classic panel.
+    let busy = false;
+    async function radioCall(path, body) {
+        if (busy) return;
+        busy = true;
+        for (const b of radioKeys) b.disabled = true;
+        const reading = path === 'import-radio';
+        radioMsg.textContent = reading ? 'Reading the radio — this may take up to 30 s…' : 'Writing to the radio…';
+        try {
+            const r = await fetch('/api/memory/' + path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body ?? {}),
+            });
+            const d = await r.json().catch(() => null);
+            if (!r.ok) {
+                radioMsg.textContent = r.status === 409 && d?.error ? '✗ ' + d.error
+                    : reading ? '✗ Import failed — is the radio connected?' : '✗ Export failed — is the radio connected?';
+            } else if (reading) {
+                radioMsg.textContent = d?.warning ? '⚠ ' + d.warning : `✓ Imported ${d?.imported ?? 0} from the radio.`;
+                refreshTiles();
+            } else {
+                const refused = d?.refused ?? [];
+                radioMsg.textContent = (d?.written === 0 && d?.noRoom > 0 && path === 'export-radio-add'
+                        ? 'The radio is full — no empty channels.'
+                        : `✓ Saved ${d?.written ?? 0} to the radio.`)
+                    + (d?.noRoom > 0 && d?.written > 0 ? ` ${d.noRoom} didn't fit: no free channel.` : '')
+                    + (d?.skipped > 0 ? ` ${d.skipped} already on the radio, not written again.` : '')
+                    + (refused.length ? ` The radio refused channel${refused.length === 1 ? '' : 's'} ${refused.join(', ')}.`
+                        + ' If the memory list is open on the radio, close it and export again.' : '');
+            }
+        } catch {
+            radioMsg.textContent = '✗ Error';
+        } finally {
+            busy = false;
+            for (const b of radioKeys) b.disabled = false;
+        }
     }
     async function loadBank() {
         const name = sel.value;
@@ -300,7 +365,10 @@ export function memoriesWindow(kit, ctx) {
         saveBtn.textContent = 'SAVE TO BANK';
         loadBtn.classList.remove('warn');
         saveBtn.classList.remove('warn');
-        bankMsg.textContent = IDLE;
+        for (const b of radioKeys) { b.textContent = b.dataset.label; b.classList.remove('warn'); }
+        if (armMsg === radioMsg) radioMsg.textContent = '';
+        else bankMsg.textContent = IDLE;
+        armMsg = null;
     }
     async function saveVfo(vfo) {
         const res = await ctx.post(`/api/memory/save-vfo/${vfo.toLowerCase()}`, { label: '' });
