@@ -245,14 +245,11 @@ export function memoriesWindow(kit, ctx) {
     // List scan: the app tunes to each memory in this list in turn and stops
     // on the first with a signal at or over the chosen S level (list-scan.js).
     let scanning = false, unwatch = null;
-    const SCAN_TITLE = 'Tune to each memory in this list in turn and stop on the first with a signal at or over the level beside it. It only receives.';
+    const SCAN_TITLE = listScan.SCAN_TITLE;
     const scanKey = key('SCAN', () => scanCall());
     const scanLevel = h('select', 'rp-wselect');
-    scanLevel.title = 'Stop the scan on a memory whose S-meter reaches this level';
-    scanLevel.setAttribute('aria-label', 'Scan stop level');
-    for (const l of listScan.LEVELS) scanLevel.add(new Option('Stop at ' + l.text, String(l.v)));
-    scanLevel.value = String(listScan.getLevel());
-    scanLevel.addEventListener('change', () => listScan.setLevel(scanLevel.value));
+    scanLevel.setAttribute('aria-label', 'Scan stop level or radio scan');
+    listScan.fillChoices(scanLevel, false);
     const showScan = on => {
         scanning = on;
         scanKey.textContent = on ? 'STOP SCAN' : 'SCAN';
@@ -281,6 +278,7 @@ export function memoriesWindow(kit, ctx) {
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
         scanKey.hidden = scanLevel.hidden = !s.canScan;
+        listScan.fillChoices(scanLevel, !!s.canRadioScan);
         showScan(!!s.scanning);
         if (s.scanning) watch();
         if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";

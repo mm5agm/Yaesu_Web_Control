@@ -3,8 +3,15 @@
 // tunes to each memory, listens, and stops on the first one where the
 // S-meter reaches the operator's level. Used by the Memory Panel toolbar and
 // the radio panel's Memories window. Talks only to /api/memory/scan.
+// Where the app says so (radio-support canRadioScan, YWC on models with a
+// menu table) the same choice also offers the radio's own memory scan.
 
 const LEVEL_KEY = 'rwc.listScan.level';
+const SOURCE_KEY = 'rwc.listScan.source';
+const RADIO = 'radio';
+let _canRadio = false;
+
+export const SCAN_TITLE = 'Scan the memories. "Stop at" scans this list and stops on the first memory with a signal at that level or more; "Radio\'s own scan" starts the radio\'s memory scan (on Yaesu, YWC turns menu MIC SCAN on for it and back afterwards). It only receives.';
 
 // S-levels offered: 1-9 are S-units, 20 is S9+20 dB (the
 // calibration scale both apps use: 0-9 S-units, 10-60 dB over S9).
@@ -38,6 +45,28 @@ export function rawForLevel(level) {
     return Math.min(255, Math.round(120 + (level / 60) * 135));
 }
 
+export function radioChosen() {
+    return _canRadio && localStorage.getItem(SOURCE_KEY) === RADIO;
+}
+
+// Fill a scan choice <select>: the stop levels, plus the radio's own scan
+// where the app offers it. Safe to call again when radio-support answers.
+export function fillChoices(sel, canRadio) {
+    _canRadio = !!canRadio;
+    sel.length = 0;
+    for (const l of LEVELS) sel.add(new Option('Stop at ' + l.text, String(l.v)));
+    if (_canRadio) sel.add(new Option("Radio's own scan", RADIO));
+    sel.value = radioChosen() ? RADIO : String(getLevel());
+    sel.title = 'Stop level for the list scan, or the radio\'s own scan';
+    if (!sel.dataset.scanWired) {
+        sel.dataset.scanWired = '1';
+        sel.addEventListener('change', () => {
+            if (sel.value === RADIO) localStorage.setItem(SOURCE_KEY, RADIO);
+            else { localStorage.setItem(SOURCE_KEY, 'list'); setLevel(sel.value); }
+        });
+    }
+}
+
 async function post(body) {
     const r = await fetch('/api/memory/scan', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -48,7 +77,8 @@ async function post(body) {
 }
 
 export function startScan() {
-    return post({ action: 'start', thresholdRaw: rawForLevel(getLevel()) });
+    if (radioChosen()) return post({ action: 'start', source: RADIO });
+    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()) });
 }
 
 export function stopScan() {
@@ -70,6 +100,17 @@ function mhz(hz) {
 export function statusText(st) {
     if (!st) return '';
     const where = st.label ? `${st.label}${st.frequencyHz ? ' (' + mhz(st.frequencyHz) + ')' : ''}` : mhz(st.frequencyHz);
+    if (st.source === RADIO) {
+        if (st.scanning) return `Radio scanning… ${where}`;
+        switch (st.stoppedBy) {
+            case 'radio': return `✓ The radio stopped scanning${where ? ' on ' + where : ''}.`;
+            case 'operator': return `✓ Radio scan stopped${where ? ' on ' + where : ''}.`;
+            case 'transmit': return '✓ Radio scan stopped because the radio transmitted.';
+            case 'disconnected': return '✗ Radio scan stopped: the radio disconnected.';
+            case 'error': return '✗ The radio scan didn\'t run. See the log.';
+            default: return '';
+        }
+    }
     if (st.scanning) return `Scanning… ${where}`;
     switch (st.stoppedBy) {
         case 'signal': return `✓ Stopped on a signal: ${where}. Press Scan to carry on.`;

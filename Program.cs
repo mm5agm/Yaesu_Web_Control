@@ -876,6 +876,15 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<Yaesu_Web_Control.Services.YaesuListScanRadio>())
     { Log = m => log.LogInformation("[Memories] {Message}", m) };
 });
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.YaesuRadioScanLink>();
+builder.Services.AddSingleton(sp =>
+{
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RadioScan");
+    var state = sp.GetRequiredService<Yaesu_Web_Control.Services.RadioStateService>();
+    return new Yaesu_Web_Control.Services.YaesuRadioScan(
+        sp.GetRequiredService<Yaesu_Web_Control.Services.YaesuRadioScanLink>(), () => state.RadioModel)
+    { Log = m => log.LogInformation("[Memories] {Message}", m) };
+});
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
