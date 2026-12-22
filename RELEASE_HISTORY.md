@@ -12,6 +12,28 @@ a different and much older format.
 
 ---
 
+## 2026-12-22 - v2.5.8-pre24 (pre-release)
+
+*All the radio's own scans on every page, ◂M.CH and M.CH▸ on the radio panel, and more room for heavy CW weights. Everything in v2.5.8-pre23 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**The radio's own scans** (FTdx101MP/D, FTDX10, FT-710, FT-991A)
+
+- The scan list now has every scan YWC can start on the radio: **Memory scan**, **VFO scan up**, **VFO scan down**, and **PMS scan (P-1L to P-1U)** on radios with PMS channels. They are on Classic, Experimental and both radio panel layouts, the same as in Icom Web Control.
+- A **Scan resume** list beside it sets what the radio does on a signal: pause while the signal lasts, or go on after 5 seconds. It is the radio's menu item MIC SCAN RESUME, so it changes the front-panel scan too.
+- PMS scan needs both P-1L and P-1U stored. If P-1U is empty the radio scans the ordinary memories instead, so YWC stops it and says so.
+- A VFO scan that the radio was slow to confirm was reported as not started while the radio went on scanning. YWC now waits for the radio's answer, and stops the radio if the start really failed.
+- Tested on a real FTdx101MP, on receive: VFO up and down, memory scan, resume, and the PMS check (only P-1L was stored). Not yet tried: a PMS scan with both edges stored, or the FTDX10, FT-710 and FT-991A.
+
+**Radio panel: ◂M.CH and M.CH▸, SCAN and RESUME**
+
+- **◂M.CH** and **M.CH▸** step the radio to the memory channel below or above. In memory mode they step the channel; on the VFO they put the radio in memory mode on the next channel, as the radio's own channel knob does.
+- **SCAN** drops down a list: your memory list with a stop level, or one of the radio's own scans. Press it again to stop. **RESUME** sets scan resume.
+- Tested on a real FTdx101MP.
+
+**CW Send: more room for heavy weights** ([D#686](https://github.com/mm5agm/Yaesu_Web_Control/discussions/686))
+
+- With a weight over 1:3, CW Send now leaves a little more time between pieces, so the end of one doesn't clip the next. Not yet tried on air.
+
 ## 2026-12-22 - v2.5.8-pre23 (pre-release)
 
 *Scan your memories, Import (Add) skips memories you already have, and the FT-710 scope can be chosen again. Everything in v2.5.8-pre22 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
