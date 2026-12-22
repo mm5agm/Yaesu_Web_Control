@@ -621,7 +621,7 @@ function _addToolbarKeys() {
 
 // List scan: the app scans this memory list itself (list-scan.js), so it
 // works whatever the radio's squelch, scan command or memory mode.
-const _SCAN_TITLE = 'Tune to each memory in this list in turn and stop on the first with a signal at or over the level beside it. It only receives.';
+let _SCAN_TITLE = 'Scan the memories. It only receives.';
 let _scanning = false;
 let _unwatchScan = null;
 const _listScan = () => import('/js/ui/list-scan.js');
@@ -630,13 +630,8 @@ function _scanLevelSelect() {
     const sel = document.createElement('select');
     sel.id = 'memScanLevel';
     sel.className = 'form-select form-select-sm d-inline-block w-auto';
-    sel.title = 'Stop the scan on a memory whose S-meter reaches this level';
-    sel.setAttribute('aria-label', 'Scan stop level');
-    _listScan().then(ls => {
-        for (const l of ls.LEVELS) sel.add(new Option('Stop at ' + l.text, String(l.v)));
-        sel.value = String(ls.getLevel());
-        sel.addEventListener('change', () => ls.setLevel(sel.value));
-    });
+    sel.setAttribute('aria-label', 'Scan stop level or radio scan');
+    _listScan().then(ls => ls.fillChoices(sel, false));
     return sel;
 }
 
@@ -698,6 +693,10 @@ async function _applyRadioSupport() {
     hide('memExportAddBtn', !s.canExport);
     hide('memScanBtn', !s.canScan);
     hide('memScanLevel', !s.canScan);
+    const lvl = document.getElementById('memScanLevel');
+    const ls = await _listScan();
+    _SCAN_TITLE = ls.SCAN_TITLE;
+    if (lvl) ls.fillChoices(lvl, !!s.canRadioScan);
     _showScan(!!s.scanning);
     if (s.scanning) _watchScan();
     const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');
