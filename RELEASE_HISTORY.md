@@ -12,6 +12,34 @@ a different and much older format.
 
 ---
 
+## 2026-12-22 - v2.5.8-pre23 (pre-release)
+
+*Scan your memories, Import (Add) skips memories you already have, and the FT-710 scope can be chosen again. Everything in v2.5.8-pre22 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Memory scan**
+
+- A **Scan** button on the Memories page and the Memory Panel, and **SCAN** in the radio panel's Memories window, scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for about a second, and stops on the first memory with a signal. Press it again to stop. It only receives.
+- The list beside the button sets the stop level, from **S1** to **S9+20**. YWC reads the S-meter, using your S-meter calibration, so the radio's squelch doesn't matter. Press Scan again to carry on from the next memory.
+- The scan stops by itself if the radio transmits, if you tune away, or if the radio disconnects. The message under the buttons says why it stopped.
+- Tested on a real FTdx101MP, on receive: it stepped through four memories, stopped on a signal, and stopped when the VFO was tuned away.
+
+**The radio's own scan** (FTdx101MP/D, FTDX10, FT-710, FT-991A)
+
+- On these radios the stop-level list also has **Radio's own scan**. It starts the radio's scan of its own memory channels (1 to 99). YWC puts the radio in memory mode first if it's on the VFO, and shows the channel and frequency as it scans.
+- On the FTdx101MP the radio refuses to scan at all, from its front panel or from CAT, while menu **MIC SCAN** is set to DISABLE, although the manual says that setting only affects the microphone keys. YWC reads MIC SCAN, turns it on for the scan, and puts it back when the scan ends.
+- The radio decides where to stop, using its squelch and its own scan settings. In SSB and data modes it slows down on a signal rather than stopping.
+- Tested on a real FTdx101MP: started from memory mode and from the VFO, Stop worked, and MIC SCAN was put back. Not yet tried on the FTDX10, FT-710 or FT-991A.
+
+**Memories**
+
+- **Import (Add)** leaves out any channel whose frequency and mode are already in your list, so pressing it twice no longer gives two copies of everything. The message after the import says how many were left out. Not yet tried on a radio.
+
+**FT-710 scope**
+
+- Choosing **FT-710 internal scope** as the SDR and saving gave "SDR settings were not applied: The SDR did not start in time." Since v2.5.7-pre16, and so in v2.5.7 as well, saving SDR settings waits for the SDR to say it has started, and the FT-710 scope never did, so the old settings always came back. It now counts as started once its USB link is open. If the first connection after the radio is switched on takes longer than the wait, YWC keeps your choice instead of undoing it. Thanks to Jean-Michel F1EZG for reporting it. Not yet tried on a real FT-710.
+
+---
+
 ## 2026-12-22 - v2.5.8-pre22 (pre-release)
 
 *CW Send follows the radio's CW WEIGHT, and there is a Weight control wherever there is CW. Everything in v2.5.8-pre21 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
