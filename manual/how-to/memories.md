@@ -204,15 +204,21 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in YWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
-### The radio's own scan
+### The radio's own scans
 
-On the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A the stop-level list also has **Radio's own scan**. Choose it and press **Scan** to have the radio scan its own memory channels (1 to 99), the same as the scan on the radio's front panel.
+On the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A the stop-level list also has the radio's own scans, under **The radio's own scan**. Choose one and press **Scan**. They are the same scans as on the radio's front panel:
 
-- **YWC puts the radio in memory mode** first if it's on the VFO, and starts from channel 1 if it's on a PMS channel.
-- **The message under the buttons** shows the channel and frequency as the radio scans.
+- **Memory scan** scans the radio's memory channels (1 to 99). YWC puts the radio in memory mode first if it's on the VFO, and starts from channel 1 if it's on a PMS channel.
+- **VFO scan up** and **VFO scan down** sweep the VFO up or down the band. YWC puts the radio on the VFO first if it's in memory mode.
+- **PMS scan (P-1L to P-1U)** sweeps between the two frequencies stored in P-1L and P-1U. Both must be stored on the radio: if P-1U is empty the radio scans the ordinary memories instead, so YWC stops it and says so.
+
+The **Scan resume** list beside it sets what the radio does when it finds a signal: **pause while the signal lasts**, or **go on after 5 s**. It is the radio's menu item MIC SCAN RESUME, so it changes the front-panel scan too, and it stays set.
+
+- **The message under the buttons** shows the channel or frequency as the radio scans.
 - **MIC SCAN is handled for you.** The radio refuses to scan at all, from the front panel or from YWC, while the menu item MIC SCAN is set to DISABLE. YWC reads it, turns it on for the scan, and puts it back when the scan ends.
 - **The radio decides where to stop**, using its squelch and its own scan settings. In SSB and data modes it slows down on a signal rather than stopping.
-- Press **Stop scan** to stop. If the radio transmits or disconnects, YWC stops the scan. If the radio stops by itself, the message says so.
+- Press **Stop scan** to stop. If the radio transmits or disconnects, YWC stops the scan. If the radio stops by itself, the message says so. The radio stays where the scan stopped, in memory or VFO mode.
+- Classic, Experimental and the new radio panel all have these scans. On the radio panel they are under the **SCAN** key ([Radio Panel](../reference/radio-panel.md)).
 
 ## Memory Banks
 

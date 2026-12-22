@@ -12,11 +12,13 @@ public class YaesuRadioScanTests
         public bool Memory;
         public string Channel = "001";
         public string Sc = "0";
+        public string Resume = "0";
         public bool IgnoreScanWhenMicScanOff = true;
         public bool Connected = true;
         public bool Tx;
         public readonly List<string> Sent = new();
 
+        public bool PmsFallsToMemories;
         public bool IsConnected => Connected;
         public bool IsTransmitting => Tx;
 
@@ -28,6 +30,7 @@ public class YaesuRadioScanTests
                 "EX030119;" => $"EX030119{MicScan};",
                 "IF;" => $"IF{Channel}007000000+0000002{(Memory ? '1' : '0')}0000;",
                 "SC;" => $"SC{Sc};",
+                "EX030120;" => $"EX030120{Resume};",
                 _ => "?",
             });
         }
@@ -41,7 +44,11 @@ public class YaesuRadioScanTests
                 case "EX0301190;": MicScan = "0"; break;
                 case "VM;": Memory = !Memory; break;
                 case "MC001;": Channel = "001"; break;
-                case "SC1;": if (!(IgnoreScanWhenMicScanOff && MicScan == "0")) Sc = "1"; break;
+                case "MCP1L;": Channel = "P1L"; break;
+                case "EX0301200;": Resume = "0"; break;
+                case "EX0301201;": Resume = "1"; break;
+                case "SC1;": if (!(IgnoreScanWhenMicScanOff && MicScan == "0")) { Sc = "1"; if (PmsFallsToMemories) Channel = "012"; } break;
+                case "SC2;": if (!(IgnoreScanWhenMicScanOff && MicScan == "0")) Sc = "2"; break;
                 case "SC0;": Sc = "0"; break;
             }
             return Task.CompletedTask;
@@ -171,5 +178,71 @@ public class YaesuRadioScanTests
         public bool IsTransmitting => false;
         public Task<string?> ReadAsync(string c, CancellationToken ct) => inner.ReadAsync(c, ct);
         public Task SetAsync(string c, CancellationToken ct) => c == "SC1;" ? Task.CompletedTask : inner.SetAsync(c, ct);
+    }
+
+    [Fact]
+    public void KindsDependOnTheModel()
+    {
+        Assert.Equal(new[] { "memory", "vfo-up", "vfo-down", "pms" }, YaesuRadioScan.Kinds("FTdx101MP"));
+        Assert.Contains("pms", YaesuRadioScan.Kinds("FT-991A"));
+        Assert.Empty(YaesuRadioScan.Kinds("FTX-1"));
+        Assert.Equal("030120", YaesuRadioScan.ResumeAddress("FTdx101MP"));
+    }
+
+    [Fact]
+    public async Task VfoScanDownLeavesMemoryModeAndSendsSc2()
+    {
+        var r = new FakeRadio { Memory = true };
+        var scan = Make(r);
+        Assert.Null(await scan.StartAsync("vfo-down"));
+        Assert.False(r.Memory);
+        Assert.Equal("2", r.Sc);
+        await scan.StopAsync();
+        Assert.Equal("0", r.Sc);
+        Assert.Equal("0", r.MicScan);
+    }
+
+    [Fact]
+    public async Task PmsScanRecallsP1LThenScans()
+    {
+        var r = new FakeRadio { Memory = false };
+        var scan = Make(r);
+        Assert.Null(await scan.StartAsync("pms"));
+        Assert.True(r.Memory);
+        Assert.Contains("MCP1L;", r.Sent);
+        Assert.Equal("1", r.Sc);
+        await scan.StopAsync();
+    }
+
+    [Fact]
+    public async Task PmsScanThatRunsThroughTheMemoriesIsStopped()
+    {
+        // Colin's FTdx101MP with P-1U empty: P-1L recalls, then SC1 scans M-01 to M-99.
+        var r = new FakeRadio { Memory = false, PmsFallsToMemories = true };
+        var scan = Make(r);
+        var why = await scan.StartAsync("pms");
+        Assert.Contains("P-1U", why);
+        Assert.Equal("0", r.Sc);
+        Assert.False(scan.Status.Scanning);
+    }
+
+    [Fact]
+    public async Task UnknownKindIsRefused()
+    {
+        var scan = Make(new FakeRadio());
+        Assert.NotNull(await scan.StartAsync("df-10k"));
+        Assert.False(scan.Status.Scanning);
+    }
+
+    [Fact]
+    public async Task ResumeReadsAndSetsMicScanResume()
+    {
+        var r = new FakeRadio();
+        var scan = Make(r);
+        Assert.Equal("pause", await scan.ReadResumeAsync());
+        Assert.Null(await scan.SetResumeAsync("time"));
+        Assert.Equal("1", r.Resume);
+        Assert.Equal("time", await scan.ReadResumeAsync());
+        Assert.NotNull(await scan.SetResumeAsync("on"));
     }
 }

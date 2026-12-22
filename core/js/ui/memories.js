@@ -615,6 +615,7 @@ function _addToolbarKeys() {
         _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
             _SCAN_TITLE, () => _toggleScan()),
         _scanLevelSelect(),
+        _scanResumeSelect(),
     ];
     for (const k of keys) bar.insertBefore(k, before);
 }
@@ -632,6 +633,15 @@ function _scanLevelSelect() {
     sel.className = 'form-select form-select-sm d-inline-block w-auto';
     sel.setAttribute('aria-label', 'Scan stop level or radio scan');
     _listScan().then(ls => ls.fillChoices(sel, false));
+    return sel;
+}
+
+function _scanResumeSelect() {
+    const sel = document.createElement('select');
+    sel.id = 'memScanResume';
+    sel.className = 'form-select form-select-sm d-inline-block w-auto';
+    sel.setAttribute('aria-label', "The radio's scan resume");
+    sel.hidden = true;
     return sel;
 }
 
@@ -696,7 +706,9 @@ async function _applyRadioSupport() {
     const lvl = document.getElementById('memScanLevel');
     const ls = await _listScan();
     _SCAN_TITLE = ls.SCAN_TITLE;
-    if (lvl) ls.fillChoices(lvl, !!s.canRadioScan);
+    if (lvl) ls.fillChoices(lvl, s);
+    const res = document.getElementById('memScanResume');
+    if (res) ls.fillResume(res, s);
     _showScan(!!s.scanning);
     if (s.scanning) _watchScan();
     const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');

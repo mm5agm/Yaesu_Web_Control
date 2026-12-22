@@ -19,7 +19,7 @@ public enum RadioScanStop { None, Operator, Radio, Transmit, Disconnected, Error
 public sealed record RadioScanStatus(bool Scanning, RadioScanStop StoppedBy, string? Channel, long FrequencyHz);
 
 /// <summary>
-/// The radio's own memory scan (SC1;). Found on Colin's FTdx101MP,
+/// The radio's own scans: memory, VFO up or down, and PMS (SC1; / SC2;). Found on Colin's FTdx101MP,
 /// 2026-12-22: the radio refuses every scan, from the front panel too, while
 /// menu MIC SCAN is DISABLE, although the manual says that item only covers
 /// the mic UP/DWN keys. So Start reads MIC SCAN, turns it on if it is off,
@@ -62,9 +62,50 @@ public sealed class YaesuRadioScan
 
     public static bool Supported(string? radioModel) => MicScanAddress(radioModel) != null;
 
-    /// <summary>Starts the scan. Returns null, or why it can't start.</summary>
-    public async Task<string?> StartAsync(CancellationToken ct = default)
+    /// <summary>MIC SCAN RESUME's EX address (PAUSE or TIME), or null.</summary>
+    public static string? ResumeAddress(string? radioModel) =>
+        RadioMenuCat.TableFor(radioModel)?.FirstOrDefault(i => i.Function == "MIC SCAN RESUME")?.Address;
+
+    /// <summary>The radio scans offered for the model, in the order the pages list them.
+    /// memory: the memory channels (the current memory group); vfo-up / vfo-down:
+    /// the VFO; pms: PMS pair P-1 (P-1L to P-1U), on radios YWC reaches the PMS of.</summary>
+    public static IReadOnlyList<string> Kinds(string? radioModel)
     {
+        if (!Supported(radioModel)) return Array.Empty<string>();
+        var list = new List<string> { "memory", "vfo-up", "vfo-down" };
+        if (MemoryChannelPlanner.LastChannelFor(radioModel) >= MemoryChannelPlanner.FirstPmsChannel) list.Add("pms");
+        return list;
+    }
+
+    /// <summary>Reads MIC SCAN RESUME: "pause", "time", or null.</summary>
+    public async Task<string?> ReadResumeAsync(CancellationToken ct = default)
+    {
+        var address = ResumeAddress(_model());
+        if (address == null || !_link.IsConnected) return null;
+        var v = RadioMenuCat.ParseAnswer(address, await _link.ReadAsync(RadioMenuCat.ReadCommand(address), ct));
+        return v switch { "0" => "pause", "1" => "time", _ => null };
+    }
+
+    /// <summary>Sets MIC SCAN RESUME to "pause" or "time". Returns null, or why not.</summary>
+    public async Task<string?> SetResumeAsync(string value, CancellationToken ct = default)
+    {
+        var address = ResumeAddress(_model());
+        if (address == null) return "This radio has no scan resume setting YWC can reach.";
+        if (!_link.IsConnected) return "The radio isn't connected.";
+        string? v = value switch { "pause" => "0", "time" => "1", _ => null };
+        if (v == null) return "Resume must be pause or time.";
+        await _link.SetAsync(RadioMenuCat.SetCommand(address, v), ct);
+        return null;
+    }
+
+    /// <summary>Starts the scan. Returns null, or why it can't start.</summary>
+    public async Task<string?> StartAsync(CancellationToken ct = default) => await StartAsync("memory", ct);
+
+    /// <summary>Starts a scan of the given kind (see <see cref="Kinds"/>). Returns null, or why it can't start.</summary>
+    public async Task<string?> StartAsync(string kind, CancellationToken ct = default)
+    {
+        kind = string.IsNullOrEmpty(kind) ? "memory" : kind;
+        if (!Kinds(_model()).Contains(kind)) return $"This radio has no {kind} scan in YWC.";
         var address = MicScanAddress(_model());
         if (address == null) return "This radio's own scan isn't supported in YWC yet. Use My list instead.";
         if (!_link.IsConnected) return "The radio isn't connected.";
@@ -87,31 +128,74 @@ public sealed class YaesuRadioScan
                 _micScanWas = read;
             }
 
-            // Memory mode on a regular channel, or SC1 scans the VFO (or a PMS range).
             var ifr = Parse(await _link.ReadAsync("IF;", ct));
             if (ifr == null) return await FailAndRestore("The radio didn't answer IF.");
-            if (!ifr.Value.Memory)
+            bool wantMemory = kind is "memory" or "pms";
+            if (ifr.Value.Memory != wantMemory)
             {
+                // VM toggles between VFO and memory mode.
                 await _link.SetAsync("VM;", ct);
                 await Delay(150, ct);
                 ifr = Parse(await _link.ReadAsync("IF;", ct));
-                if (ifr == null || !ifr.Value.Memory) return await FailAndRestore("The radio didn't go to memory mode.");
+                if (ifr == null || ifr.Value.Memory != wantMemory)
+                    return await FailAndRestore(wantMemory ? "The radio didn't go to memory mode." : "The radio didn't go to VFO mode.");
             }
-            if (!IsRegular(ifr.Value.Channel))
+            if (kind == "memory" && !IsRegular(ifr.Value.Channel))
             {
+                // On a PMS or 5 MHz channel SC1 scans that range, so start on M-01.
                 await _link.SetAsync("MC001;", ct);
                 await Delay(150, ct);
             }
+            if (kind == "pms")
+            {
+                // PMS scans between P-1L and P-1U once a PMS channel is recalled.
+                await _link.SetAsync($"MC{MemoryChannelPlanner.CatChannel(MemoryChannelPlanner.FirstPmsChannel, _model())};", ct);
+                await Delay(150, ct);
+                // An empty P-1L isn't recalled, and SC1 would then scan the ordinary memories.
+                var pms = Parse(await _link.ReadAsync("IF;", ct));
+                if (pms == null || !pms.Value.Memory || IsRegular(pms.Value.Channel))
+                {
+                    Log?.Invoke($"Radio pms scan: P-1L not recalled (IF channel '{pms?.Channel}')");
+                    return await FailAndRestore("The radio didn't recall P-1L. Are P-1L and P-1U stored?");
+                }
+            }
 
-            await _link.SetAsync("SC1;", ct);
-            await Delay(200, ct);
-            var sc = await _link.ReadAsync("SC;", ct);
+            await _link.SetAsync(kind == "vfo-down" ? "SC2;" : "SC1;", ct);
+            // The answer can lag the start, so ask a few times.
+            string? sc = null;
+            for (int i = 0; i < 4; i++)
+            {
+                await Delay(250, ct);
+                sc = await _link.ReadAsync("SC;", ct);
+                if (sc?.TrimEnd(';') is "SC1" or "SC2") break;
+            }
             if (sc?.TrimEnd(';') is not ("SC1" or "SC2"))
-                return await FailAndRestore("The radio didn't start scanning. Is a memory channel stored?");
+            {
+                Log?.Invoke($"Radio {kind} scan: SC; answered '{sc ?? "nothing"}'");
+                try { await _link.SetAsync("SC0;", CancellationToken.None); } catch { }
+                return await FailAndRestore(kind switch
+                {
+                    "pms" => "The radio didn't start the PMS scan. Are P-1L and P-1U stored?",
+                    "memory" => "The radio didn't start scanning. Is a memory channel stored?",
+                    _ => "The radio didn't start scanning.",
+                });
+            }
+            if (kind == "pms")
+            {
+                // With P-1U empty the FTdx101MP scans the ordinary memories instead.
+                await Delay(600, ct);
+                var now = Parse(await _link.ReadAsync("IF;", ct));
+                if (now != null && now.Value.Memory && IsRegular(now.Value.Channel))
+                {
+                    Log?.Invoke($"Radio pms scan: went to {now.Value.Channel}, not a PMS range");
+                    try { await _link.SetAsync("SC0;", CancellationToken.None); } catch { }
+                    return await FailAndRestore("The radio scanned the ordinary memories, not PMS. Store both P-1L and P-1U.");
+                }
+            }
         }
         catch (OperationCanceledException) { return await FailAndRestore("Start was cancelled."); }
 
-        Log?.Invoke($"Radio scan started (MIC SCAN was {(_micScanWas ?? "on")})");
+        Log?.Invoke($"Radio {kind} scan started (MIC SCAN was {(_micScanWas ?? "on")})");
         var cts = new CancellationTokenSource();
         lock (_gate) { _cts = cts; _loop = Task.Run(() => WatchAsync(cts.Token)); }
         return null;
@@ -123,7 +207,13 @@ public sealed class YaesuRadioScan
         CancellationTokenSource? cts;
         Task loop;
         lock (_gate) { cts = _cts; loop = _loop; }
-        if (cts == null) return;
+        if (cts == null)
+        {
+            // Not watching a scan, but the radio may be scanning anyway: stop it.
+            if (_link.IsConnected && Supported(_model()))
+                try { await _link.SetAsync("SC0;", CancellationToken.None); } catch { }
+            return;
+        }
         cts.Cancel();
         try { await loop; } catch { }
     }
@@ -138,7 +228,7 @@ public sealed class YaesuRadioScan
                 if (!_link.IsConnected) { why = RadioScanStop.Disconnected; break; }
                 if (_link.IsTransmitting) { why = RadioScanStop.Transmit; break; }
                 var ifr = Parse(await _link.ReadAsync("IF;", ct));
-                if (ifr != null) _status = _status with { Channel = Label(ifr.Value.Channel), FrequencyHz = ifr.Value.Hz };
+                if (ifr != null) _status = _status with { Channel = ifr.Value.Memory ? Label(ifr.Value.Channel) : null, FrequencyHz = ifr.Value.Hz };
                 var sc = await _link.ReadAsync("SC;", ct);
                 if (sc?.TrimEnd(';') == "SC0") { why = RadioScanStop.Radio; break; }
                 await Delay(PollMs, ct);
@@ -182,7 +272,9 @@ public sealed class YaesuRadioScan
     private static bool IsRegular(string ch) =>
         ch.Length == 3 && ch.All(char.IsAsciiDigit) && int.Parse(ch) is >= 1 and <= 99;
 
-    private static string Label(string ch) => IsRegular(ch) ? "M-" + ch.Substring(1) : ch;
+    private static string Label(string ch) => IsRegular(ch) ? "M-" + ch.Substring(1)
+        : ch.Length == 3 && ch.All(char.IsAsciiDigit) && int.Parse(ch) is >= MemoryChannelPlanner.FirstPmsChannel and <= MemoryChannelPlanner.LastPmsChannel
+            ? MemoryChannelPlanner.ChannelName(int.Parse(ch)) : ch;
 
     /// <summary>IF answer: P1 channel (3), P2 frequency (9), clarifier (5),
     /// RX/TX clarifier, mode, then P7 0 = VFO, 1 = memory.</summary>

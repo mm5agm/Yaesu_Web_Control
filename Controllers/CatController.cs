@@ -2239,6 +2239,55 @@ namespace Yaesu_Web_Control.Controllers
 
         public sealed class MemoryVfoRequest { public string? Channel { get; set; } }
 
+        // The radio panel's ◂M.CH / M.CH▸, like turning the radio's M-CH knob:
+        // CH0; / CH1; step the radio's memory channel (empty ones are skipped
+        // by the radio). In VFO mode the receiver then tunes to the channel
+        // (MA; / MB;), as IWC's keys do, and the radio stays in VFO mode.
+        //   POST memstep/up-a, up-b, down-a, down-b → { channel, memoryMode }
+        [HttpPost("memstep/{op}")]
+        public async Task<IActionResult> MemoryStep(string op)
+        {
+            var a = op.ToLowerInvariant();
+            if (a is not ("up-a" or "up-b" or "down-a" or "down-b"))
+                return BadRequest(new { error = "op must be up-a, up-b, down-a or down-b" });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                var ifr = Services.YaesuRadioScan.Parse(await _catClient.SendCommandAsync("IF;", "WebUI", CancellationToken.None));
+                bool memory = ifr?.Memory == true;
+                if (memory)
+                    await _catClient.SendSetAsync(a.StartsWith("up") ? "CH0;" : "CH1;", "WebUI", CancellationToken.None);
+                else
+                {
+                    // In VFO mode the FTdx101MP ignores CH, so pick the next channel with MC
+                    // and copy it to the receiver (M-01 to M-99, wrapping round).
+                    var now = await ReadMemoryChannelAsync();
+                    int n = int.TryParse(now, out var v) && v is >= 1 and <= 99 ? v : 0;
+                    n = a.StartsWith("up") ? (n >= 99 ? 1 : n + 1) : (n <= 1 ? 99 : n - 1);
+                    await _catClient.SendSetAsync($"MC{n:000};", "WebUI", CancellationToken.None);
+                    ifr = Services.YaesuRadioScan.Parse(await _catClient.SendCommandAsync("IF;", "WebUI", CancellationToken.None));
+                    memory = ifr?.Memory == true;
+                    if (!memory)
+                        await _catClient.SendSetAsync(a.EndsWith("-b") ? "MB;" : "MA;", "WebUI", CancellationToken.None);
+                }
+                var channel = await ReadMemoryChannelAsync();
+                _logger.LogInformation("Memory step {Op} to channel {Channel} ({Mode})", a, channel, memory ? "memory mode" : "VFO tuned");
+                return Ok(new { channel, memoryMode = memory });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error stepping the memory channel {Op}", a);
+                return StatusCode(500, new { error = "Failed to step the memory channel" });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
         [HttpPost("memvfo/{op}")]
         public async Task<IActionResult> MemoryVfo(string op, [FromBody] MemoryVfoRequest? req)
         {
