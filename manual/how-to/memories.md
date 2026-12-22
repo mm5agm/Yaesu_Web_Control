@@ -62,7 +62,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 - **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page ([Importing from the Radio](#importing-from-the-radio), [Exporting to the Radio](#exporting-to-the-radio)). Buttons your radio can't use are hidden; the FTX-1, for example, has no Export.
 - **Save VFO-A** and **Save VFO-B** (**Save MAIN** and **Save SUB** on a radio with two receivers): save that VFO as a new memory.
 - **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
-- **Scan radio**: starts the radio's own memory scan; press it again (**Stop scan**) to stop. See [Scanning the Radio's Memories](#scanning-the-radios-memories).
+- **Scan**: tunes to each memory in your list and stops on the first with a signal; press it again (**Stop scan**) to stop. The list beside it sets the stop level. See [Scanning Your Memories](#scanning-your-memories).
 - The **Banks** dropdown.
 
 The messages after an Import or Export appear at the right of the toolbar, and wrap onto a second line when they are long.
@@ -193,17 +193,16 @@ On radios with programmable memory scan (PMS) channels, YWC numbers them 100 to 
 
 The radio has 99 memory channels (plus the PMS channels, which only take memories that name them) and YWC can hold 1,000 memories, so if your list is longer than the radio, both Export buttons write what fits and report how many memories had no room. Memories with a channel number get their channel - with Export to Radio (Add), only if it is empty - and if two claim the same one, the higher one in the list wins and the other is treated as having none. Memories without one fill the rest in list order. To choose which go, give them channel numbers, or put them at the top of the list - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
 
-## Scanning the Radio's Memories
+## Scanning Your Memories
 
-**Scan radio** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) start the radio's own memory scan. The radio steps through the memory channels that hold something. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
+**Scan** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for about a second, and stops on the first memory with a signal. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
 
-- **Memory mode first.** The radio scans whatever it is showing, so YWC only starts the scan when the radio is in Memory mode. On the FTdx101MP and FTdx101D, YWC presses V/M for you if the radio is on the VFO. On the other radios, press **V/M** on the radio first and then press **Scan radio**; YWC says so if you forget. YWC doesn't press V/M by CAT on those radios because their CAT manuals describe that command as "VFO-A to memory channel", and it might store the VFO in a channel.
-- **A channel from 01 to 99.** V/M takes the radio back to the last memory channel it used, which may be a PMS channel (P1L to P9U, or 100 to 117 on older radios) or a 5 MHz channel. Scanning from one of those would run a PMS scan instead, so YWC won't start there: turn the channel knob to a channel from 01 to 99 first. If YWC pressed V/M and landed on one, it presses V/M again to put the VFO back.
-- **Close the squelch.** Turn the squelch up until the background noise stops. If the squelch is open, the radio may stop on the first channel straight away. If the radio's RF/SQL knob is set to RF gain, the squelch can't close; set it to SQL in the radio's menu.
-- **When you stop**, the radio stays in Memory mode on the channel where it stopped, as when you stop it with the radio's own key. Press **V/M** on the radio to go back to the VFO.
-- If you stop the scan on the radio itself, the button still says **Stop scan**. Press it once to put it back.
-- The scan uses the channels on the radio, not your list in YWC. Use [Export to Radio](#exporting-to-the-radio) first if you want your YWC memories scanned.
-- Not on the FTX-1 yet: its scan command is different, and the command YWC would use to change to Memory mode stores the VFO in a channel on that radio. The FT-817, FT-818, FT-857, FT-897 and FT-847 can't use memories over CAT at all.
+- **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. YWC reads the S-meter, so the radio's squelch doesn't matter. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
+- **One loud reading isn't enough.** The signal has to reach the level on two readings in a row, so a burst of static doesn't stop the scan.
+- **Frequency and mode only.** Each step sets the frequency and the mode on the receiver you're using. It doesn't change the antenna, filter or clarifier. Click the memory where the scan stopped to recall it in full.
+- **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.
+- **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
+- The scan uses your list in YWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
 ## Memory Banks
 

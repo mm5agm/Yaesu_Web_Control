@@ -15,6 +15,7 @@
 // 'group/panel' to fn(shown), which the app calls from its onShow.
 
 import { PopoutHost } from '../popout/popout.js';
+import * as listScan from '../ui/list-scan.js';
 
 export const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 export const on = v => v === true || v === 'true' || v === 1 || (typeof v === 'string' && v !== '' && v !== '0' && v !== 'false');
@@ -241,19 +242,35 @@ export function memoriesWindow(kit, ctx) {
     });
     const rb = h('div', 'rp-wbtns');
     rb.append(...radioKeys);
-    // The radio's own memory scan: one press starts it, the next stops it.
-    // Hidden until radio-support says this radio can.
-    let scanning = false;
+    // List scan: the app tunes to each memory in this list in turn and stops
+    // on the first with a signal at or over the chosen S level (list-scan.js).
+    let scanning = false, unwatch = null;
+    const SCAN_TITLE = 'Tune to each memory in this list in turn and stop on the first with a signal at or over the level beside it. It only receives.';
     const scanKey = key('SCAN', () => scanCall());
+    const scanLevel = h('select', 'rp-wselect');
+    scanLevel.title = 'Stop the scan on a memory whose S-meter reaches this level';
+    scanLevel.setAttribute('aria-label', 'Scan stop level');
+    for (const l of listScan.LEVELS) scanLevel.add(new Option('Stop at ' + l.text, String(l.v)));
+    scanLevel.value = String(listScan.getLevel());
+    scanLevel.addEventListener('change', () => listScan.setLevel(scanLevel.value));
     const showScan = on => {
         scanning = on;
         scanKey.textContent = on ? 'STOP SCAN' : 'SCAN';
-        scanKey.title = on ? 'Stop the radio\'s memory scan' : 'Start the radio\'s own memory scan. It only receives.';
+        scanKey.title = on ? 'Stop the scan' : SCAN_TITLE;
         scanKey.classList.toggle('on', on);
     };
-    scanKey.hidden = true;
+    const watch = () => {
+        if (unwatch) unwatch();
+        unwatch = listScan.watchScan(st => {
+            if (!st) return;
+            showScan(!!st.scanning);
+            const text = listScan.statusText(st);
+            if (text) radioMsg.textContent = text;
+        });
+    };
+    scanKey.hidden = scanLevel.hidden = true;
     showScan(false);
-    rb.append(scanKey);
+    rb.append(scanKey, scanLevel);
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
@@ -263,8 +280,9 @@ export function memoriesWindow(kit, ctx) {
             const isImport = b.dataset.act === 'import' || b.dataset.act === 'merge';
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
-        scanKey.hidden = !s.canScan;
+        scanKey.hidden = scanLevel.hidden = !s.canScan;
         showScan(!!s.scanning);
+        if (s.scanning) watch();
         if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
     });
 
@@ -320,19 +338,13 @@ export function memoriesWindow(kit, ctx) {
         scanKey.disabled = true;
         radioMsg.textContent = start ? 'Starting the scan…' : 'Stopping the scan…';
         try {
-            const r = await fetch('/api/memory/scan', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: start ? 'start' : 'stop' }),
-            });
-            const d = await r.json().catch(() => null);
+            const r = start ? await listScan.startScan() : await listScan.stopScan();
             if (r.ok) {
                 showScan(start);
-                radioMsg.textContent = start
-                    ? '✓ The radio is scanning its memory channels. Close the squelch so it stops on signals.'
-                    : '✓ Scan stopped. The radio stays on that channel in Memory mode; press V/M on the radio for the VFO.';
+                radioMsg.textContent = listScan.statusText(r.data);
+                if (start) watch();
             } else {
-                radioMsg.textContent = d?.error ? '✗ ' + d.error : (start ? '✗ The scan did not start.' : '✗ The scan did not stop.');
+                radioMsg.textContent = r.error ? '✗ ' + r.error : (start ? '✗ The scan did not start.' : '✗ The scan did not stop.');
             }
         } catch {
             radioMsg.textContent = '✗ Error';

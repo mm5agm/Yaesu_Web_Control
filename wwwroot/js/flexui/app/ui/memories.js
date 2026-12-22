@@ -613,39 +613,73 @@ function _addToolbarKeys() {
             'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('b')),
         _toolBtn('memSaveBankBtn', '<i class="bi bi-save" aria-hidden="true"></i> Save to Bank…',
             'Save the memories you have now as a bank', () => _saveToBank()),
-        _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan radio',
-            'Start the radio\'s own memory scan. It only receives.', () => _toggleScan()),
+        _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
+            _SCAN_TITLE, () => _toggleScan()),
+        _scanLevelSelect(),
     ];
-    keys[keys.length - 1].hidden = true;          // until radio-support says this radio can
     for (const k of keys) bar.insertBefore(k, before);
 }
 
-// The radio's own memory scan: one button, Scan radio / Stop scan.
+// List scan: the app scans this memory list itself (list-scan.js), so it
+// works whatever the radio's squelch, scan command or memory mode.
+const _SCAN_TITLE = 'Tune to each memory in this list in turn and stop on the first with a signal at or over the level beside it. It only receives.';
 let _scanning = false;
+let _unwatchScan = null;
+const _listScan = () => import('/js/ui/list-scan.js');
+
+function _scanLevelSelect() {
+    const sel = document.createElement('select');
+    sel.id = 'memScanLevel';
+    sel.className = 'form-select form-select-sm d-inline-block w-auto';
+    sel.title = 'Stop the scan on a memory whose S-meter reaches this level';
+    sel.setAttribute('aria-label', 'Scan stop level');
+    _listScan().then(ls => {
+        for (const l of ls.LEVELS) sel.add(new Option('Stop at ' + l.text, String(l.v)));
+        sel.value = String(ls.getLevel());
+        sel.addEventListener('change', () => ls.setLevel(sel.value));
+    });
+    return sel;
+}
+
 function _showScan(on) {
     _scanning = on;
     const b = document.getElementById('memScanBtn');
     if (!b) return;
-    b.lastChild.textContent = on ? ' Stop scan' : ' Scan radio';
-    b.title = on ? 'Stop the radio\'s memory scan' : 'Start the radio\'s own memory scan. It only receives.';
+    b.lastChild.textContent = on ? ' Stop scan' : ' Scan';
+    b.title = on ? 'Stop the scan' : _SCAN_TITLE;
+}
+
+async function _watchScan() {
+    const ls = await _listScan();
+    if (_unwatchScan) _unwatchScan();
+    _unwatchScan = ls.watchScan(st => {
+        if (!st) return;
+        _showScan(!!st.scanning);
+        const status = document.getElementById('memToolbarStatus');
+        const text = ls.statusText(st);
+        if (status && text) status.textContent = text;
+        if (!st.scanning && st.stoppedBy === 'signal' && st.memoryId != null) _markTile(st.memoryId);
+    });
+}
+
+function _markTile(id) {
+    document.querySelectorAll('#memoriesTiles [data-mem-id]').forEach(t =>
+        t.classList.toggle('mem-scan-stop', String(t.dataset.memId) === String(id)));
 }
 
 async function _toggleScan() {
     const start = !_scanning;
+    if (start) _markTile(null);
+    const ls = await _listScan();
     _setToolbarBusy(true, start ? 'Starting the scan…' : 'Stopping the scan…');
     try {
-        const r = await fetch('/api/memory/scan', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: start ? 'start' : 'stop' }),
-        });
-        const d = await r.json().catch(() => null);
+        const r = start ? await ls.startScan() : await ls.stopScan();
         if (r.ok) {
             _showScan(start);
-            _setToolbarBusy(false, start
-                ? '✓ The radio is scanning its memory channels. Close the squelch so it stops on signals.'
-                : '✓ Scan stopped. The radio stays on that channel in Memory mode; press V/M on the radio for the VFO.');
+            _setToolbarBusy(false, ls.statusText(r.data));
+            if (start) _watchScan();
         } else {
-            _setToolbarBusy(false, d && d.error ? `✗ ${d.error}` : (start ? '✗ The scan did not start' : '✗ The scan did not stop'));
+            _setToolbarBusy(false, r.error ? `✗ ${r.error}` : (start ? '✗ The scan did not start' : '✗ The scan did not stop'));
         }
     } catch {
         _setToolbarBusy(false, '✗ Error');
@@ -664,7 +698,9 @@ async function _applyRadioSupport() {
     hide('memExportReplaceBtn', !s.canExport);
     hide('memExportAddBtn', !s.canExport);
     hide('memScanBtn', !s.canScan);
+    hide('memScanLevel', !s.canScan);
     _showScan(!!s.scanning);
+    if (s.scanning) _watchScan();
     const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');
     if (a) a.lastChild.textContent = s.dual ? ' Save MAIN' : ' Save VFO-A';
     if (b) b.lastChild.textContent = s.dual ? ' Save SUB' : ' Save VFO-B';

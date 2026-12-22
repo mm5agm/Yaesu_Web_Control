@@ -1217,6 +1217,7 @@ dialog[open]:not(:modal) {
 .mem-tile:hover { background: #3a3a58; border-color: #88aaff; }
 
 .mem-tile-active { background: #1a4a1a !important; border-color: #88ff88 !important; }
+.mem-scan-stop { border-color: #ffcc44 !important; box-shadow: 0 0 0 2px #ffcc44; } /* list scan stopped here */
 
 .mem-tile-label {
     font-size: 0.75rem;
