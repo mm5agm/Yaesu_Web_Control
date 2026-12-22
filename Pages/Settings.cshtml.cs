@@ -780,6 +780,14 @@ namespace Yaesu_Web_Control.Pages
             if (IsMissingDeviceError(error))
                 return new SdrApplyOutcome(error, RolledBack: false);
 
+            // The FT-710's USB scope can take more than the start wait to
+            // open the first time after power-on, and the worker keeps
+            // retrying. Keep the choice rather than undo it.
+            if (error == Yaesu_Web_Control.Services.Sdr.SdrManager.StartTimedOut
+                && ((changedA && Yaesu_Web_Control.Services.Sdr.Ft710ScopeFrame.IsScopeKey(saved.SdrDeviceKeyA))
+                 || (changedB && Yaesu_Web_Control.Services.Sdr.Ft710ScopeFrame.IsScopeKey(saved.SdrDeviceKeyB))))
+                return new SdrApplyOutcome(error, RolledBack: false);
+
             previous.Restore(saved);
             await settingsService.SaveSettingsAsync(saved);
             if (changedA) sdrManager.RequestRestart("A");

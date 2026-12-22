@@ -332,6 +332,100 @@ public sealed class SdrApplyAndRollbackTests
         Assert.Equal(8_000_000, env.Settings.Current.SdrSampleRateHzA);
     }
 
+    // The FT-710's own scope sends no device info, only status and frames.
+    // Its "streaming" status must count as started, or every settings save
+    // that picks it waits out the start timeout and is undone (F1EZG, 2026-12-22).
+    private static async Task<(SdrManager Manager, InMemorySettings Settings)> StartFt710ScopeAsync(bool sendStreaming)
+    {
+        var settings = new InMemorySettings(new Yaesu_Web_Control.Models.ApplicationSettings
+        {
+            RadioModel       = "FT-710",
+            SdrDeviceKeyA    = "sdrplay:hw6-TEST",
+            SdrSampleRateHzA = 2_000_000,
+            SdrFftSize       = 1024,
+        });
+        var acc = new AccScopeService(Microsoft.Extensions.Logging.Abstractions.NullLogger<AccScopeService>.Instance);
+        var state = (Yaesu_Web_Control.Services.RadioStateService)
+            System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Yaesu_Web_Control.Services.RadioStateService));
+        var manager = new SdrManager(settings, new NullHubContext(), state, null!,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SdrManager>.Instance,
+            new Yaesu_Web_Control.Services.BrowserPresence(), acc)
+        {
+            StartTimeoutMs = 1500,
+        };
+        var firstConnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.WorkerConnector = async (vfo, key, plan, tune, ct) =>
+        {
+            firstConnected.TrySetResult();
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var client = new TcpClient();
+            var accept = listener.AcceptTcpClientAsync(ct);
+            await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, ct);
+            var server = await accept;
+            listener.Stop();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var writer = new FrameWriter(server.GetStream());
+                    await writer.WriteStatusAsync("connecting", ct);
+                    if (sendStreaming) await writer.WriteStatusAsync("streaming", ct);
+                    await Task.Delay(Timeout.Infinite, ct);
+                }
+                catch { }
+                finally { server.Dispose(); }
+            }, CancellationToken.None);
+            return client.GetStream();
+        };
+        await manager.StartAsync(CancellationToken.None);
+        // A real save comes long after start-up: let the first session settle.
+        await firstConnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(200);
+        return (manager, settings);
+    }
+
+    [Fact]
+    public async Task Ft710_scope_streaming_status_counts_as_started()
+    {
+        var (manager, settings) = await StartFt710ScopeAsync(sendStreaming: true);
+        try
+        {
+            var previous = Yaesu_Web_Control.Pages.SettingsModel.SdrSettingsSnapshot.Capture(settings.Current);
+            var updated = settings.Current;
+            updated.SdrDeviceKeyA = Ft710ScopeFrame.Ft710Key;
+            await settings.SaveSettingsAsync(updated);
+
+            var outcome = await Yaesu_Web_Control.Pages.SettingsModel.ApplySdrRestartOrRollbackAsync(
+                manager, settings, updated, previous, changedA: true, changedB: false);
+
+            Assert.Null(outcome.Error);
+            Assert.Equal(Ft710ScopeFrame.Ft710Key, settings.Current.SdrDeviceKeyA);
+        }
+        finally { await manager.StopAsync(CancellationToken.None); manager.Dispose(); }
+    }
+
+    [Fact]
+    public async Task Ft710_scope_slow_first_open_keeps_the_choice()
+    {
+        var (manager, settings) = await StartFt710ScopeAsync(sendStreaming: false);
+        try
+        {
+            var previous = Yaesu_Web_Control.Pages.SettingsModel.SdrSettingsSnapshot.Capture(settings.Current);
+            var updated = settings.Current;
+            updated.SdrDeviceKeyA = Ft710ScopeFrame.Ft710Key;
+            await settings.SaveSettingsAsync(updated);
+
+            var outcome = await Yaesu_Web_Control.Pages.SettingsModel.ApplySdrRestartOrRollbackAsync(
+                manager, settings, updated, previous, changedA: true, changedB: false);
+
+            Assert.Equal(SdrManager.StartTimedOut, outcome.Error);
+            Assert.False(outcome.RolledBack);
+            Assert.Equal(Ft710ScopeFrame.Ft710Key, settings.Current.SdrDeviceKeyA);
+        }
+        finally { await manager.StopAsync(CancellationToken.None); manager.Dispose(); }
+    }
+
     private sealed class FakeWorkerEnv : IAsyncDisposable
     {
         public required InMemorySettings Settings { get; init; }

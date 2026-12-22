@@ -571,6 +571,9 @@ public sealed class SdrManager : BackgroundService
                 switch (msg)
                 {
                     case SpectrumFrameMsg sf when placement is not null:
+                        // The scope is running, even if its frames are held
+                        // back below: a settings save waiting on it may finish.
+                        starting?.TrySetResult(null);
                         // Placed from the radio's span and mode, or held back
                         // with the reason on screen: a row drawn at a guessed
                         // frequency is worse than none.
@@ -638,6 +641,9 @@ public sealed class SdrManager : BackgroundService
                     case StatusUpdateMsg s:
                         _logger.LogInformation("SDR {Vfo}: worker status — {Status}", vfo, s.Status);
                         if (s.Status == "noft4222") librariesMissing = true;
+                        // The radio scope sends no device info: "streaming"
+                        // (its FT4222 is open) is its sign that it started.
+                        if (radioScope && s.Status == "streaming") starting?.TrySetResult(null);
                         Dispatch(BroadcastStatus(vfo, s.Status, stoppingToken), vfo);
                         break;
 
@@ -1038,6 +1044,9 @@ public sealed class SdrManager : BackgroundService
     internal int ApplyTimeoutMs { get; set; } = 3000;
     internal int StartTimeoutMs { get; set; } = 15000;
 
+    /// <summary>RestartAndWaitAsync's answer when no start was heard in StartTimeoutMs.</summary>
+    public const string StartTimedOut = "The SDR did not start in time.";
+
     private readonly Dictionary<(string Vfo, string Kind), TaskCompletionSource<string?>> _applying = new();
     private readonly Dictionary<(string Vfo, string Kind), string> _refused = new();
     private readonly Dictionary<string, TaskCompletionSource<string?>> _starting = new();
@@ -1115,7 +1124,7 @@ public sealed class SdrManager : BackgroundService
         if (outcome is null) return null;
         return await Task.WhenAny(outcome.Task, Task.Delay(StartTimeoutMs)).ConfigureAwait(false) == outcome.Task
             ? outcome.Task.Result
-            : "The SDR did not start in time.";
+            : StartTimedOut;
     }
 
     /// <summary>Applies gain live when a worker runs, and persists only if the device did not refuse it.</summary>
