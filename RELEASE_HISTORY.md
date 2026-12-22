@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-22 - v2.5.8-pre22 (pre-release)
+
+*CW Send follows the radio's CW WEIGHT, and there is a Weight control wherever there is CW. Everything in v2.5.8-pre21 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**CW weight** ([D#686](https://github.com/mm5agm/Yaesu_Web_Control/discussions/686))
+
+- CW Send sends a line as short pieces, one after the other, and times each piece so the next starts as the last ends. It timed them as if every dash were three dots long. With the radio's CW WEIGHT set heavier, the dashes are longer, so on an FTDX3000 at 1:3.5 the next piece started before the last had finished and the words ran together. CW Send now reads the weight from the radio at the start of each line and times the pieces by it. Until it has read it, it allows for the heaviest setting, 1:4.5.
+- A **Weight** control (1:2.5 to 1:4.5) sits under Speed in CW Send, in the CW Keyer panel on Classic and Flex, and in the Radio Panel's CW keyer (**WEIGHT**). It sets the radio's CW WEIGHT menu, and a change made on the radio shows in YWC.
+- For the FTdx101MP/D, FTdx10, FT-710, FTX-1, FT-991A, FTDX3000, FTDX1200 and FTDX5000. The menu numbers come from each radio's CAT manual and have only been tried against YWC's simulated radio so far, not on a real radio. If the Weight control shows the wrong figure, or the words still run together, please say which radio on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions).
+
+**Also**
+
+- In the Settings window, the tabs stay at the top when you scroll ([#668](https://github.com/mm5agm/Yaesu_Web_Control/pull/668)). This was already in v2.5.8-pre20 but was not listed.
+
+---
+
 ## 2026-12-21 - v2.5.8-pre21 (pre-release)
 
 *Export to Radio (Add) no longer copies memories the radio already has. Everything in v2.5.8-pre20 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

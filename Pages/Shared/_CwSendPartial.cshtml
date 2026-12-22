@@ -60,7 +60,7 @@
     #cwSendStatus { font-size: 0.8rem; color:#9ab; min-height:1.2em; }
     #cwSendStatus.cws-problem { color:#ffd23f; font-weight:600; }
     /* d-flex would override [hidden] */
-    #cwSendModeWarn[hidden] { display:none !important; }
+    #cwSendModeWarn[hidden], #cwSendWeightRow[hidden] { display:none !important; }
     #cwSendModeWarn, #cwSendBanner {
         font-size: 0.9rem; font-weight: 600; color: #ffd23f;
         background: rgba(255, 210, 63, 0.10);
@@ -123,6 +123,14 @@
             <input type="range" id="cwSendSpeedSlider" min="4" max="60" step="1" value="@Model.CwSpeed"
                    style="flex:1; height:18px;"
                    aria-label="CW keyer speed" title="CW keyer speed in WPM - the same control as in the CW keyer panel">
+        </div>
+        @* Shown by the panel once the radio says it has a CW WEIGHT menu. *@
+        <div id="cwSendWeightRow" class="d-flex align-items-center gap-2" hidden>
+            <label class="mb-0 text-nowrap" for="cwSendWeightSlider">Weight 1:<span id="cwSendWeightValue">3.0</span></label>
+            <input type="range" id="cwSendWeightSlider" min="25" max="45" step="1" value="30"
+                   style="flex:1; height:18px;"
+                   aria-label="CW weight, dot to dash ratio"
+                   title="The radio's CW WEIGHT menu: dash length against a dot, 1:2.5 to 1:4.5 (1:3.0 is textbook). CW Send times each piece by it.">
         </div>
         <div id="cwSendStatus" role="status" aria-live="polite"></div>
     </div>

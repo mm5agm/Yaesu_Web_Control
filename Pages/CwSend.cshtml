@@ -106,6 +106,7 @@
         conn.on('RadioStateUpdate', update => {
             if (update.property === 'CwSpeed')   panel.setSpeed(update.value);
             if (update.property === 'CwBreakIn') panel.setBreakIn(update.value);
+            if (update.property === 'CwWeight')  panel.setWeight(update.value);
             if (update.property === 'ModeA')     panel.setMode('A', update.value);
             if (update.property === 'ModeB')     panel.setMode('B', update.value);
             if (update.property === 'TxVfo')     panel.setTxVfo(update.value);

@@ -60,6 +60,7 @@ namespace Yaesu_Web_Control.Services
             "010514", // RTTY MARK FREQUENCY
             "010515", // RTTY SHIFT FREQUENCY
             "020115", // CW BK-IN TYPE
+            "020203", // CW WEIGHT (25-45, unsigned)
         };
 
         private readonly object _lock = new();

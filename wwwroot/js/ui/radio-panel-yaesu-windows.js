@@ -319,6 +319,13 @@ export function startYaesuWindows(windows, ctx) {
         };
         const speed = row('SPEED', () => setSpeed(-1), () => setSpeed(1));
         const pitch = row('PITCH', () => setPitch(-1), () => setPitch(1));
+        // CW WEIGHT, the dot:dash ratio (1:2.5 - 1:4.5). Hidden until the
+        // radio reports one: not every model has it on CAT.
+        const weight = row('WEIGHT', () => setWeight(-1), () => setWeight(1));
+        const weightParts = [weight.parentElement, weight.parentElement.nextElementSibling];
+        const showWeight = on => weightParts.forEach(e => { if (e) e.style.display = on ? '' : 'none'; });
+        weight.textContent = '1:--';
+        showWeight(false);
         // Break-in decides whether CW keys the transmitter; changing it sends
         // nothing. Clicking steps OFF -> SEMI -> FULL, as Classic's select.
         const bkLabel = h('span', 'rp-wlabel', 'BREAK-IN');
@@ -333,6 +340,7 @@ export function startYaesuWindows(windows, ctx) {
         // The mouse wheel over SPEED or PITCH steps it, as the - / + keys do.
         wheelSteps(speed.parentElement, d => setSpeed(d));
         wheelSteps(pitch.parentElement, d => setPitch(d));
+        wheelSteps(weight.parentElement, d => setWeight(d));
         let bkBusy = false;
         async function cycleBreakIn() {
             if (bkBusy) return;
@@ -356,6 +364,14 @@ export function startYaesuWindows(windows, ctx) {
             state.CwSpeed = wpm;
             ctx.post('/api/cat/cw/speed', { speed: wpm });
         }
+        function setWeight(d) {
+            const cur = num(state.CwWeight);
+            if (!cur) return;
+            const w = Math.max(25, Math.min(45, cur + d));
+            if (w === cur) return;
+            state.CwWeight = w;
+            ctx.post('/api/cat/cw/weight', { weight: w });
+        }
         function setPitch(d) {
             const code = Math.max(0, Math.min(75, num(state.CwPitch) + d));
             if (state.CwPitch == null || code === num(state.CwPitch)) return;
@@ -365,6 +381,11 @@ export function startYaesuWindows(windows, ctx) {
         return {
             CwSpeed: v => { speed.textContent = num(v) + ' wpm'; },
             CwPitch: v => { pitch.textContent = (300 + num(v) * 10) + ' Hz'; },
+            CwWeight: v => {
+                const n = num(v);
+                showWeight(n >= 25 && n <= 45);
+                weight.textContent = n ? '1:' + (n / 10).toFixed(1) : '1:--';
+            },
             CwBreakIn: v => { bk.textContent = { 0: 'OFF', 1: 'SEMI', 2: 'FULL' }[String(v)] ?? String(v); },
         };
     })();

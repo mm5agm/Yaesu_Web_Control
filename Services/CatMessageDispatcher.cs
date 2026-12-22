@@ -768,9 +768,13 @@
                             _stateService.CwBreakInDelay = sdMs;
                         break;
                     case "EX":
-                        // Only CW BK-IN TYPE and PROC TYPE are tracked here,
-                        // and only at the address confirmed for this model.
-                        if (CwBreakInCodes.BkInTypeExAddress(_stateService.RadioModel) is string bkAddr
+                        // Only CW BK-IN TYPE, CW WEIGHT and PROC TYPE are tracked
+                        // here, and only at the address listed for this model.
+                        if (CwWeightCodes.Parse(_stateService.RadioModel, message) is int weight)
+                        {
+                            _stateService.CwWeight = weight;
+                        }
+                        else if (CwBreakInCodes.BkInTypeExAddress(_stateService.RadioModel) is string bkAddr
                             && message.StartsWith("EX" + bkAddr, StringComparison.Ordinal)
                             && message.Length > 2 + bkAddr.Length)
                         {
