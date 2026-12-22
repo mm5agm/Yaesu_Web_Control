@@ -150,5 +150,37 @@ namespace RadioWebControl.Core.Services
             }
             finally { _lock.Release(); }
         }
+
+        /// <summary>
+        /// Import (Add): add only the memories the list doesn't already have,
+        /// matched on frequency and mode (mode ignoring case). Without this,
+        /// pressing Import (Add) twice gave two copies of every channel.
+        /// Only the list as it was before the call counts: two radio channels
+        /// that hold the same frequency (the same channel in two banks, say)
+        /// both come in, as they do with Import (Replace).
+        /// Returns how many were added; the rest were skipped.
+        /// </summary>
+        public async Task<int> MergeNewAsync(List<AppMemory> imported)
+        {
+            await _lock.WaitAsync();
+            try
+            {
+                var have = new HashSet<(long, string)>(_memories.Select(Key));
+                int added = 0;
+                foreach (var m in imported)
+                {
+                    if (have.Contains(Key(m))) continue;
+                    m.Id = _nextId++;
+                    m.SortOrder = _memories.Count + 1;
+                    _memories.Add(m);
+                    added++;
+                }
+                if (added > 0) SaveToDisk();
+                return added;
+            }
+            finally { _lock.Release(); }
+
+            static (long, string) Key(AppMemory m) => (m.FrequencyHz, (m.Mode ?? "").Trim().ToUpperInvariant());
+        }
     }
 }
