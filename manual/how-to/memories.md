@@ -204,6 +204,16 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in YWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
+### The radio's own scan
+
+On the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A the stop-level list also has **Radio's own scan**. Choose it and press **Scan** to have the radio scan its own memory channels (1 to 99), the same as the scan on the radio's front panel.
+
+- **YWC puts the radio in memory mode** first if it's on the VFO, and starts from channel 1 if it's on a PMS channel.
+- **The message under the buttons** shows the channel and frequency as the radio scans.
+- **MIC SCAN is handled for you.** The radio refuses to scan at all, from the front panel or from YWC, while the menu item MIC SCAN is set to DISABLE. YWC reads it, turns it on for the scan, and puts it back when the scan ends.
+- **The radio decides where to stop**, using its squelch and its own scan settings. In SSB and data modes it slows down on a signal rather than stopping.
+- Press **Stop scan** to stop. If the radio transmits or disconnects, YWC stops the scan. If the radio stops by itself, the message says so.
+
 ## Memory Banks
 
 Memory banks let you save the current memory list under a name and reload it later. This is useful if you use different sets of memories for different operating scenarios — for example a "Daily" bank for regular operating and a "Contest" bank with contest-specific frequencies.

@@ -46,6 +46,9 @@ namespace Yaesu_Web_Control.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly MemoryBankService _bankService;
         private readonly MemoryListScanner _scanner;
+        private readonly YaesuRadioScan _radioScan;
+        // Which scan the status reports when neither is running: the last one started.
+        private static volatile bool _lastWasRadio;
 
         public MemoryController(
             MemoryService memoryService,
@@ -55,9 +58,11 @@ namespace Yaesu_Web_Control.Controllers
             ILogger<MemoryController> logger,
             IWebHostEnvironment env,
             MemoryBankService bankService,
-            MemoryListScanner scanner)
+            MemoryListScanner scanner,
+            YaesuRadioScan radioScan)
         {
             _scanner = scanner;
+            _radioScan = radioScan;
             _memoryService = memoryService;
             _catClient = catClient;
             _settingsService = settingsService;
@@ -88,21 +93,23 @@ namespace Yaesu_Web_Control.Controllers
                 lastChannel = MemoryChannelPlanner.LastChannelFor(model),
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
-                scanning = _scanner.Status.Scanning,
+                canRadioScan = cat && YaesuRadioScan.Supported(model),
+                scanning = _scanner.Status.Scanning || _radioScan.Status.Scanning,
             });
         }
 
-        // ── List scan ───────────────────────────────────────────────────────
-        // Scans YWC's own memory list (MemoryListScanner, in the core): tunes
-        // to each memory in turn and stops on a signal. It replaced a button
-        // for the radio's own memory scan (SC1;), which the FTdx101MP took
-        // without error and never ran, whatever the squelch, RF/SQL knob or
-        // VFO/memory mode (tested on Colin's radio, 2026-12-22).
+        // ── Memory scan ─────────────────────────────────────────────────────
+        // Two scans. "list" (MemoryListScanner, in the core) tunes YWC's own
+        // memory list and stops on an S-meter level. "radio" (YaesuRadioScan)
+        // starts the radio's own scan, SC1;, which needs menu MIC SCAN on:
+        // it turns that on for the scan and puts it back afterwards.
         public class ScanRequest
         {
             public string Action { get; set; } = "";   // "start" or "stop"
-            /// <summary>Raw S-meter value to stop at; the page works it out
-            /// from the operator's S-level and their meter calibration.</summary>
+            /// <summary>"list" (default) or "radio".</summary>
+            public string? Source { get; set; }
+            /// <summary>Raw S-meter value to stop at (list scan only); the page
+            /// works it out from the operator's S-level and their meter calibration.</summary>
             public int ThresholdRaw { get; set; }
         }
 
@@ -111,9 +118,21 @@ namespace Yaesu_Web_Control.Controllers
 
         private object ScanStatusBody()
         {
+            var rs = _radioScan.Status;
+            if (rs.Scanning || (_lastWasRadio && !_scanner.Status.Scanning))
+                return new
+                {
+                    source = "radio",
+                    scanning = rs.Scanning,
+                    stoppedBy = rs.StoppedBy.ToString().ToLowerInvariant(),
+                    memoryId = (int?)null,
+                    label = rs.Channel,
+                    frequencyHz = rs.FrequencyHz,
+                };
             var st = _scanner.Status;
             return new
             {
+                source = "list",
                 scanning = st.Scanning,
                 stoppedBy = st.StoppedBy.ToString().ToLowerInvariant(),
                 memoryId = st.MemoryId,
@@ -123,7 +142,7 @@ namespace Yaesu_Web_Control.Controllers
         }
 
         [HttpPost("scan")]
-        public IActionResult Scan([FromBody] ScanRequest request)
+        public async Task<IActionResult> Scan([FromBody] ScanRequest request)
         {
             bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
             if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
@@ -131,9 +150,14 @@ namespace Yaesu_Web_Control.Controllers
             if (!start)
             {
                 _scanner.Stop();
+                await _radioScan.StopAsync();
                 return Ok(ScanStatusBody());
             }
-            var why = _scanner.Start(request!.ThresholdRaw);
+            bool radio = string.Equals(request!.Source, "radio", StringComparison.OrdinalIgnoreCase);
+            if (radio ? _scanner.Status.Scanning : _radioScan.Status.Scanning)
+                return Conflict(new { error = "The other scan is running. Stop it first." });
+            _lastWasRadio = radio;
+            var why = radio ? await _radioScan.StartAsync() : _scanner.Start(request.ThresholdRaw);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 
