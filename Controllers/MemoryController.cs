@@ -45,6 +45,7 @@ namespace Yaesu_Web_Control.Controllers
         private readonly ILogger<MemoryController> _logger;
         private readonly IWebHostEnvironment _env;
         private readonly MemoryBankService _bankService;
+        private readonly MemoryListScanner _scanner;
 
         public MemoryController(
             MemoryService memoryService,
@@ -53,8 +54,10 @@ namespace Yaesu_Web_Control.Controllers
             RadioStateService radioStateService,
             ILogger<MemoryController> logger,
             IWebHostEnvironment env,
-            MemoryBankService bankService)
+            MemoryBankService bankService,
+            MemoryListScanner scanner)
         {
+            _scanner = scanner;
             _memoryService = memoryService;
             _catClient = catClient;
             _settingsService = settingsService;
@@ -84,8 +87,59 @@ namespace Yaesu_Web_Control.Controllers
                 canExport = cat && !RadioCapabilities.IsFtx1(model),
                 lastChannel = MemoryChannelPlanner.LastChannelFor(model),
                 dual = RadioCapabilities.IsDualReceiver(model),
+                canScan = true,
+                scanning = _scanner.Status.Scanning,
             });
         }
+
+        // ── List scan ───────────────────────────────────────────────────────
+        // Scans YWC's own memory list (MemoryListScanner, in the core): tunes
+        // to each memory in turn and stops on a signal. It replaced a button
+        // for the radio's own memory scan (SC1;), which the FTdx101MP took
+        // without error and never ran, whatever the squelch, RF/SQL knob or
+        // VFO/memory mode (tested on Colin's radio, 2026-12-22).
+        public class ScanRequest
+        {
+            public string Action { get; set; } = "";   // "start" or "stop"
+            /// <summary>Raw S-meter value to stop at; the page works it out
+            /// from the operator's S-level and their meter calibration.</summary>
+            public int ThresholdRaw { get; set; }
+        }
+
+        [HttpGet("scan")]
+        public IActionResult ScanStatus() => Ok(ScanStatusBody());
+
+        private object ScanStatusBody()
+        {
+            var st = _scanner.Status;
+            return new
+            {
+                scanning = st.Scanning,
+                stoppedBy = st.StoppedBy.ToString().ToLowerInvariant(),
+                memoryId = st.MemoryId,
+                label = st.Label,
+                frequencyHz = st.FrequencyHz,
+            };
+        }
+
+        [HttpPost("scan")]
+        public IActionResult Scan([FromBody] ScanRequest request)
+        {
+            bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
+            if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "action must be 'start' or 'stop'" });
+            if (!start)
+            {
+                _scanner.Stop();
+                return Ok(ScanStatusBody());
+            }
+            var why = _scanner.Start(request!.ThresholdRaw);
+            return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
+        }
+
+        /// <summary>The MD code for a memory's mode, as the recall sends it.</summary>
+        internal static char? ModeCode(string? mode) =>
+            mode != null && ModeToCode.TryGetValue(mode, out char c) ? c : null;
 
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] AppMemory memory)

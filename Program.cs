@@ -867,6 +867,15 @@ builder.Services.AddSingleton(new RadioWebControl.Core.Services.MemoryService(
 builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBankService(
     sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
     Path.Combine(memoriesFolder, "memory-banks.json")));
+builder.Services.AddSingleton<Yaesu_Web_Control.Services.YaesuListScanRadio>();
+builder.Services.AddSingleton(sp =>
+{
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("ListScan");
+    return new RadioWebControl.Core.Services.MemoryListScanner(
+        sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
+        sp.GetRequiredService<Yaesu_Web_Control.Services.YaesuListScanRadio>())
+    { Log = m => log.LogInformation("[Memories] {Message}", m) };
+});
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
