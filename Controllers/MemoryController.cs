@@ -112,6 +112,18 @@ namespace Yaesu_Web_Control.Controllers
             public string Action { get; set; } = "";   // "start" or "stop"
         }
 
+        private const string NotOrdinaryChannelMessage =
+            "The radio is on a PMS, 5 MHz or other special channel. Turn the radio's channel knob to a memory channel from 01 to 99, then press Scan again.";
+
+        /// <summary>
+        /// True when the IF reply's channel field (P1) is an ordinary memory
+        /// channel, 001-099. PMS channels are P1L-P9U on the FT-710, FTDX10 and
+        /// FTDX101 and 100-117 on the older radios; 5xx and EMG are special too.
+        /// Scanning from one of those runs a PMS scan, not a memory scan.
+        /// </summary>
+        internal static bool IsOrdinaryMemoryChannel(string info) =>
+            info.Length >= 5 && int.TryParse(info.AsSpan(2, 3), System.Globalization.NumberStyles.None, null, out int ch) && ch is >= 1 and <= 99;
+
         [HttpPost("scan")]
         public async Task<IActionResult> Scan([FromBody] ScanRequest request, CancellationToken ct)
         {
@@ -137,10 +149,27 @@ namespace Yaesu_Web_Control.Controllers
                 if (p7 != '1')
                 {
                     if (p7 != '0' || !VmIsVfoMemoryKey(model))
+                    {
+                        _logger.LogInformation("[Memories] Memory scan not started: the radio is not in VFO or Memory mode ({Info})", info);
                         return Conflict(new { error = "Put the radio in Memory mode first (press V/M on the radio), then press Scan again." });
+                    }
                     await _catClient.SendSetAsync("VM;", "MemScan", ct);
                     _logger.LogInformation("[Memories] Pressed [V/M] to put the radio in memory mode for the scan");
                     await Task.Delay(200, ct);
+                    info = (await _catClient.SendReadOrRefusalAsync("IF;", "MemScan", ct, timeoutMs: 500))?.TrimEnd(';');
+                    if (info == null || !info.StartsWith("IF") || info.Length < 10 || info[^5] != '1' || !IsOrdinaryMemoryChannel(info))
+                    {
+                        // [V/M] recalls the last channel used, which may be a PMS
+                        // or 5 MHz channel: press it again to put the VFO back.
+                        await _catClient.SendSetAsync("VM;", "MemScan", ct);
+                        _logger.LogInformation("[Memories] Memory scan not started: [V/M] went to a channel that isn't 01-99 ({Info}); pressed [V/M] again", info);
+                        return Conflict(new { error = NotOrdinaryChannelMessage });
+                    }
+                }
+                else if (!IsOrdinaryMemoryChannel(info))
+                {
+                    _logger.LogInformation("[Memories] Memory scan not started: the radio is on a channel that isn't 01-99 ({Info})", info);
+                    return Conflict(new { error = NotOrdinaryChannelMessage });
                 }
                 await _catClient.SendSetAsync("SC1;", "MemScan", ct);
                 _scanning = true;
