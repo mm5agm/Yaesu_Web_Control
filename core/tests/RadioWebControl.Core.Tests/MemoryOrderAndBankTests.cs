@@ -100,6 +100,35 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(3, memories.GetAll().Count);
         }
 
+        // Scan banks: a bank's entries are read and trimmed without loading it.
+        [Fact]
+        public async Task GetBankGivesCopiesAndRemoveTakesOneOut()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> { FullMemory("one", 7_000_000), FullMemory("two", 14_000_000) });
+            var banks = NewBankService(memories);
+            await banks.SaveBankAsync("Scan");
+            await banks.SaveBankAsync("Other");                  // the list is now "Other"
+
+            var entries = banks.GetBank("Scan")!;
+            Assert.Equal(new[] { "one", "two" }, entries.Select(m => m.Label));
+            entries[0].Label = "changed";
+            Assert.Equal("one", banks.GetBank("Scan")![0].Label);   // copies
+            Assert.Null(banks.GetBank("Nope"));
+
+            Assert.True(await banks.RemoveFromBankAsync("Scan", entries[0].Id));
+            Assert.Equal(new[] { "two" }, banks.GetBank("Scan")!.Select(m => m.Label));
+            Assert.Equal(2, memories.GetAll().Count);            // not loaded: list untouched
+            Assert.False(await banks.RemoveFromBankAsync("Scan", 999));
+            Assert.False(await banks.RemoveFromBankAsync("Nope", 1));
+
+            // When it is the loaded bank, the working copy goes too.
+            Assert.True(await banks.LoadBankAsync("Other"));
+            var two = banks.GetBank("Other")!.Single(m => m.Label == "two");
+            Assert.True(await banks.RemoveFromBankAsync("Other", two.Id));
+            Assert.Equal(new[] { "one" }, memories.GetAll().Select(m => m.Label));
+        }
+
         [Fact]
         public async Task BankIsASnapshotNotALiveReference()
         {

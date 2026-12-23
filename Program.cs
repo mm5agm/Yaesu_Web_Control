@@ -873,7 +873,8 @@ builder.Services.AddSingleton(sp =>
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("ListScan");
     return new RadioWebControl.Core.Services.MemoryListScanner(
         sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
-        sp.GetRequiredService<Yaesu_Web_Control.Services.YaesuListScanRadio>())
+        sp.GetRequiredService<Yaesu_Web_Control.Services.YaesuListScanRadio>(),
+        sp.GetRequiredService<RadioWebControl.Core.Services.MemoryBankService>())
     { Log = m => log.LogInformation("[Memories] {Message}", m) };
 });
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.YaesuRadioScanLink>();

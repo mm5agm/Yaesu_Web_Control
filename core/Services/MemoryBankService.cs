@@ -63,6 +63,56 @@ namespace RadioWebControl.Core.Services
         public IReadOnlyList<string> GetBankNames() =>
             _banks.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
 
+        /// <summary>
+        /// Copies of one bank's entries in list order, without loading it, or
+        /// null when there is no such bank. The list scan reads a bank this way
+        /// (Bruce VK2RT's scan banks), and the Memories page shows its entries.
+        /// </summary>
+        public IReadOnlyList<AppMemory>? GetBank(string name)
+        {
+            _lock.Wait();
+            try
+            {
+                return _banks.TryGetValue(name, out var bank)
+                    ? bank.OrderBy(m => m.SortOrder).ThenBy(m => m.Id).Select(m => m.Clone()).ToList()
+                    : null;
+            }
+            finally { _lock.Release(); }
+        }
+
+        /// <summary>
+        /// Takes one entry out of a bank, by its id in the bank, without loading
+        /// it. When that bank is the one in the working list, the matching
+        /// working memory (same frequency, mode and label) goes too, so a later
+        /// save of the working list over the bank doesn't put it back. Returns
+        /// false, changing nothing, when there is no such bank or entry.
+        /// </summary>
+        public async Task<bool> RemoveFromBankAsync(string name, int id)
+        {
+            AppMemory removed;
+            bool alsoWorking;
+            await _lock.WaitAsync();
+            try
+            {
+                if (!_banks.TryGetValue(name, out var bank)) return false;
+                var entry = bank.FirstOrDefault(m => m.Id == id);
+                if (entry == null) return false;
+                bank.Remove(entry);
+                SaveToDisk();
+                removed = entry;
+                alsoWorking = LoadedBank == name;
+            }
+            finally { _lock.Release(); }
+
+            if (alsoWorking)
+            {
+                var match = _memoryService.GetAll().FirstOrDefault(m =>
+                    m.FrequencyHz == removed.FrequencyHz && m.Mode == removed.Mode && m.Label == removed.Label);
+                if (match != null) await _memoryService.DeleteAsync(match.Id);
+            }
+            return true;
+        }
+
         public async Task SaveBankAsync(string name)
         {
             // Copies, not the live objects: a bank is a snapshot, and must
