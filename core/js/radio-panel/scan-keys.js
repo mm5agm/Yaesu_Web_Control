@@ -97,12 +97,27 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         const kinds = listScan.radioKinds(s);
         const chosen = listScan.radioChosen();
         const level = listScan.getLevel();
+        let banks = [];
+        try { const r = await fetch('/api/memorybank'); if (r.ok) banks = await r.json(); } catch { /* list only */ }
+        if (!Array.isArray(banks)) banks = [];
+        const bank = listScan.bankChoice(banks, listScan.getBank());
         const items = [{ group: 'SCAN MY MEMORY LIST, STOP AT' }];
         for (const l of listScan.LEVELS) items.push({
-            label: (!chosen && l.v === level ? '✓ ' : '') + l.text, on: !chosen && l.v === level,
+            label: (!chosen && !bank && l.v === level ? '✓ ' : '') + l.text, on: !chosen && !bank && l.v === level,
             title: `Scan your memory list and stop on the first memory with a signal at ${l.text} or more`,
-            run: () => { listScan.choose(String(l.v)); start('scan'); },
+            run: () => { listScan.setBank(''); listScan.choose(String(l.v)); start('scan'); },
         });
+        // Scan banks (Bruce VK2RT): a saved bank, scanned without loading it,
+        // at the stop level last chosen.
+        const levelText = listScan.LEVELS.find(l => l.v === level)?.text ?? '';
+        if (banks.length) {
+            items.push({ group: `SCAN A BANK, STOP AT ${levelText}` });
+            for (const n of banks) items.push({
+                label: (!chosen && bank === n ? '✓ ' : '') + n, on: !chosen && bank === n,
+                title: `Scan the bank ${n} without loading it, and stop on the first memory with a signal at ${levelText} or more`,
+                run: () => { listScan.setBank(n); listScan.choose(String(level)); start('scan'); },
+            });
+        }
         if (kinds.length) {
             items.push({ group: "THE RADIO'S OWN SCAN" });
             for (const k of kinds) items.push({

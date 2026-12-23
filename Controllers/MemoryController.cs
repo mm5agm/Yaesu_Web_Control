@@ -115,6 +115,9 @@ namespace Yaesu_Web_Control.Controllers
             /// <summary>Raw S-meter value to stop at (list scan only); the page
             /// works it out from the operator's S-level and their meter calibration.</summary>
             public int ThresholdRaw { get; set; }
+            /// <summary>List scan only: a saved bank to scan, without loading
+            /// it, instead of the memory list (Bruce VK2RT's scan banks).</summary>
+            public string? Bank { get; set; }
             /// <summary>Radio scan only: which one (radio-support radioScans); memory if empty.</summary>
             public string? Kind { get; set; }
         }
@@ -160,6 +163,7 @@ namespace Yaesu_Web_Control.Controllers
                 memoryId = st.MemoryId,
                 label = st.Label,
                 frequencyHz = st.FrequencyHz,
+                bank = st.Bank,
             };
         }
 
@@ -179,7 +183,7 @@ namespace Yaesu_Web_Control.Controllers
             if (radio ? _scanner.Status.Scanning : _radioScan.Status.Scanning)
                 return Conflict(new { error = "The other scan is running. Stop it first." });
             _lastWasRadio = radio;
-            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw);
+            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 

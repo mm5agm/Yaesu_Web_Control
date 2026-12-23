@@ -149,6 +149,67 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(ListScanStop.Operator, s.Status.StoppedBy);
         }
 
+        // Bruce VK2RT's scan banks: a saved bank is scanned without being
+        // loaded, so the working list stays as it is.
+        private async Task<MemoryBankService> BankOf(MemoryService list, string name, params long[] freqs)
+        {
+            var banks = new MemoryBankService(list, Path.Combine(_dir, "memory-banks.json"));
+            var entries = freqs.Select((f, i) => new AppMemory
+                { Id = i + 1, SortOrder = i + 1, Label = "B" + f, FrequencyHz = f, Mode = "USB" }).ToList();
+            await banks.CreateBankWithEntriesAsync(name, entries, overwriteIfExists: true);
+            return banks;
+        }
+
+        private static MemoryListScanner Scanner(MemoryService m, FakeRadio r, MemoryBankService b) =>
+            new(m, r, b) { Delay = async (_, ct) => { ct.ThrowIfCancellationRequested(); await Task.Yield(); } };
+
+        [Fact]
+        public async Task ScansABankWithoutLoadingIt()
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            var b = await BankOf(m, "Scan 6m", 50_100_000, 50_200_000, 50_300_000);
+            var r = new FakeRadio { SMeterAt = f => f == 50_200_000 ? 120 : 0 };
+            var s = Scanner(m, r, b);
+            Assert.Null(s.Start(100, "Scan 6m"));
+            await Finished(s);
+            Assert.Equal(ListScanStop.Signal, s.Status.StoppedBy);
+            Assert.Equal("Scan 6m", s.Status.Bank);
+            Assert.Equal("B50200000", s.Status.Label);
+            Assert.Equal(new long[] { 50_100_000, 50_200_000 }, r.Tuned);
+            Assert.Equal(new long[] { 7_000_000, 14_000_000 }, m.GetAll().Select(x => x.FrequencyHz));
+            Assert.Null(b.LoadedBank);
+        }
+
+        [Fact]
+        public async Task ResumeIsKeptPerSource()
+        {
+            var m = await Memories(7_000_000, 14_000_000, 21_000_000);
+            var b = await BankOf(m, "HF", 3_500_000, 7_100_000, 10_100_000);
+            // Bank ids 1-3 and list ids 1-3 overlap: stop on bank id 2, then
+            // scan the list, which must start at its top, not after its id 2.
+            var r = new FakeRadio { SMeterAt = f => f is 7_100_000 or 21_000_000 ? 120 : 0 };
+            var s = Scanner(m, r, b);
+            Assert.Null(s.Start(100, "HF"));
+            await Finished(s);
+            Assert.Equal(7_100_000, s.Status.FrequencyHz);
+            r.Tuned.Clear();
+            Assert.Null(s.Start(100));
+            await Finished(s);
+            Assert.Null(s.Status.Bank);
+            Assert.Equal(new long[] { 7_000_000, 14_000_000, 21_000_000 }, r.Tuned);
+        }
+
+        [Fact]
+        public async Task WontStartOnAMissingOrShortBank()
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            var b = await BankOf(m, "One", 7_100_000);
+            var r = new FakeRadio();
+            Assert.Contains("no bank", Scanner(m, r, b).Start(100, "Nope"));
+            Assert.Contains("One", Scanner(m, r, b).Start(100, "One"));
+            Assert.NotNull(Scanner(m, r).Start(100, "One"));   // no banks given
+        }
+
         [Fact]
         public async Task WontStartWithoutTwoMemoriesOrARadio()
         {

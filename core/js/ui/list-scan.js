@@ -6,10 +6,13 @@
 // Where the app says so (radio-support radioScans) the same choice also
 // offers the radio's own scans: memory, select memory, VFO, programmed,
 // ΔF, PMS, whichever the radio has; and scanResume fills a resume choice.
+// The list scan can scan a saved bank instead of the list, without loading
+// it (Bruce VK2RT's scan banks): fillSources fills that choice.
 
 const LEVEL_KEY = 'rwc.listScan.level';
 const SOURCE_KEY = 'rwc.listScan.source';
 const KIND_KEY = 'rwc.listScan.radioKind';
+const BANK_KEY = 'rwc.listScan.bank';
 const RADIO = 'radio';
 let _radioKinds = [];
 
@@ -86,6 +89,35 @@ export function rawForLevel(level) {
     }
     if (level <= 9) return Math.max(1, Math.round(level / 9 * 120));
     return Math.min(255, Math.round(120 + (level / 60) * 135));
+}
+
+// The saved bank the list scan scans, or '' for the memory list.
+export function getBank() { return localStorage.getItem(BANK_KEY) || ''; }
+export function setBank(name) { localStorage.setItem(BANK_KEY, name || ''); }
+
+// The bank to offer as chosen: the one kept, while it is still saved.
+export function bankChoice(names, kept) {
+    return kept && Array.isArray(names) && names.includes(kept) ? kept : '';
+}
+
+// Fill the "what to scan" <select>: the memory list, then each saved bank.
+// Hidden while there are no banks. Safe to call again after a bank is saved.
+export async function fillSources(sel) {
+    let names = [];
+    try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* list only */ }
+    if (!Array.isArray(names)) names = [];
+    sel.textContent = '';
+    sel.appendChild(new Option('Scan my memory list', ''));
+    for (const n of names) sel.appendChild(new Option('Scan bank: ' + n, n));
+    const chosen = bankChoice(names, getBank());
+    setBank(chosen);
+    sel.value = chosen;
+    sel.hidden = !names.length;
+    sel.title = 'What the list scan scans: the memory list, or a saved bank (it is not loaded)';
+    if (!sel.dataset.sourceWired) {
+        sel.dataset.sourceWired = '1';
+        sel.addEventListener('change', () => setBank(sel.value));
+    }
 }
 
 // The radio scan chosen, or null for the list scan.
@@ -183,7 +215,8 @@ async function post(body) {
 export function startScan() {
     const kind = radioChosen();
     if (kind) return post({ action: 'start', source: RADIO, kind });
-    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()) });
+    const bank = getBank();
+    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()), ...(bank ? { bank } : {}) });
 }
 
 // Start one of the radio's own scans directly (the radio panel's keys).
@@ -221,7 +254,7 @@ export function statusText(st) {
             default: return '';
         }
     }
-    if (st.scanning) return `Scanning… ${where}`;
+    if (st.scanning) return st.bank ? `Scanning bank ${st.bank}… ${where}` : `Scanning… ${where}`;
     switch (st.stoppedBy) {
         case 'signal': return `✓ Stopped on a signal: ${where}. Press Scan to carry on.`;
         case 'operator': return where ? `✓ Scan stopped on ${where}.` : '✓ Scan stopped.';

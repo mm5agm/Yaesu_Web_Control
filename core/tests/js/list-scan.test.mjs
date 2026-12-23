@@ -48,3 +48,39 @@ test('a radio scan choice is remembered, and dropped where the radio lacks it', 
     ls.fillChoices(sel, false);
     assert.equal(sel.children.length, 1);                   // stop levels only
 });
+
+test('scan banks: the chosen bank is kept, sent with the start, and dropped once deleted', async () => {
+    assert.equal(ls.bankChoice(['HF', '6m'], '6m'), '6m');
+    assert.equal(ls.bankChoice(['HF'], '6m'), '');
+    assert.equal(ls.bankChoice(null, '6m'), '');
+
+    const sent = [];
+    let names = ['HF', '6m'];
+    globalThis.fetch = async (url, init) => {
+        if (url === '/api/memorybank') return { ok: true, json: async () => names };
+        sent.push(JSON.parse(init.body));
+        return { ok: true, json: async () => ({}) };
+    };
+    const sel = new El();
+    ls.setBank('6m');
+    await ls.fillSources(sel);
+    assert.equal(sel.children.length, 3);                    // the list and two banks
+    assert.equal(sel.value, '6m');
+    assert.equal(sel.hidden, false);
+    ls.choose('5');                                          // the list scan, not a radio scan
+    await ls.startScan();
+    assert.equal(sent.at(-1).bank, '6m');
+
+    names = ['HF'];                                          // 6m was deleted
+    await ls.fillSources(sel);
+    assert.equal(sel.value, '');
+    await ls.startScan();
+    assert.equal(sent.at(-1).bank, undefined);
+
+    names = [];
+    await ls.fillSources(sel);
+    assert.equal(sel.hidden, true);
+    assert.equal(ls.statusText({ source: 'list', scanning: true, bank: 'HF', label: 'X', frequencyHz: 7100000 }),
+        'Scanning bank HF… X (7.1 MHz)');
+    delete globalThis.fetch;
+});
