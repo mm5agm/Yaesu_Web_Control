@@ -61,7 +61,8 @@ doesn't change its copy in a bank.
 
 - New setting `CatButtons`: a list of up to 24 `{ Name, Commands }`, saved in
   appsettings.user.json like the other settings.
-- New Settings card "CAT buttons": 24 rows, each a name box and a commands
+- New Settings card "CAT buttons" (Radio tab, its own Save, `PUT api/cat-buttons`,
+  not part of the Settings form): 24 rows, each a name box and a commands
   textarea in the RTTY setup's format (`;`-separated, lines may start `20m:`).
   - Empty rows are not shown as buttons.
   - On save, each row is checked with `RttySetupCat.For`. Any refused command
@@ -93,8 +94,9 @@ doesn't change its copy in a bank.
 ### Where the buttons appear
 
 - **Radio page (both layouts):** a "CAT buttons" window in the Windows list
-  (core `window-kit.js`). It shows the first 12, with "More…" opening a
-  pop-out of all 24. The JS is a new core module `core/js/radio-panel/cat-buttons.js`.
+  (declared in `radio-panel-yaesu-windows.js`). It shows the first 12, and
+  "MORE…" shows all of them in the same window; a later button with a line for
+  the current band shows anyway. The JS is a new core module `core/js/radio-panel/cat-buttons.js`.
   It only knows the two endpoints, so IWC can reuse it.
 - **RTTY Contest:** a CAT button next to MEM that opens the same list as a
   pop-up.

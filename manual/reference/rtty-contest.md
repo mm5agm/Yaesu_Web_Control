@@ -45,6 +45,7 @@ Under the strip is a row of band keys for MAIN, and on the FTdx101MP and FTdx101
 - **TRACE** is how thick the spectrum's line is: 0.5, 0.8 (the start), 1.2 or 2.
 - **BANDS** chooses the band keys and whether SUB shows (above).
 - **MEM** lists your memories, to tune to one (above).
+- **CAT**, next to MEM, drops down your own CAT buttons ([Make your own CAT buttons](../how-to/cat-buttons.md)). *New in v2.5.8.*
 - **POP OUT** opens the spectrum, the waterfall, or both, in a window of their own.
 - **AUDIO**, on the same bar, opens the Audio Waterfall ([Radio Scope](radio-scope.md)) in a window of its own: the radio's receive audio with a guess at each signal's mode. Click a signal there to tune it onto the orange line. The key lights while the window is open; click it again, or **CLOSE** in the window, to close it. Layouts remember it like the other windows. *New in v2.5.6-pre6.*
 

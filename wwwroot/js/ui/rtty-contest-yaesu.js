@@ -123,6 +123,7 @@ export function startYaesuRttyContest(root, cfg) {
             recall: m => post(`/api/memory/${m.id}/recall?vfo=${view.receiver}`),
             editHref: '/Memories',
         },
+        catButtons: { editHref: '/Settings#catButtonsCard' },
         tuner: cfg.tuner,
         decode: cfg.decode,
         storagePrefix: 'ywc.rttyContest.',

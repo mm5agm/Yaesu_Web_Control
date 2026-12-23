@@ -11,6 +11,7 @@ Each guide does one job, step by step. They assume YWC is installed and talking 
 ## Operating
 
 - [Use radio memories](memories.md)
+- [Make your own CAT buttons](cat-buttons.md)
 - [Back up and restore the radio](back-up-radio.md)
 - [Calibrate the meters](calibrate-meters.md)
 - [Turn a rotator](rotator.md)

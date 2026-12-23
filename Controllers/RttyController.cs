@@ -189,18 +189,7 @@ namespace Yaesu_Web_Control.Controllers
                 // The frequency too: an FA line put the radio on 14.090 while the
                 // screen kept the band key's 14.080, as the FTdx101 doesn't report
                 // a change made over CAT (Bruce VK2RT, #250).
-                var receivers = _state.IsSingleReceiver ? new[] { "A" } : new[] { "A", "B" };
-                var reads = new List<string> { "PC;", "FA;", "FB;" };
-                foreach (var r in receivers)
-                {
-                    string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, r);
-                    reads.AddRange([$"MD{RadioCapabilities.ModeP1(r)};", $"SH{p1};", $"IS{p1};"]);
-                }
-                foreach (var q in reads)
-                {
-                    try { await cat.SendCommandAndDispatchAsync(q, "RttySetup", HttpContext.RequestAborted); }
-                    catch (Exception ex) { _logger.LogDebug(ex, "RTTY setup: reading {Command} back failed", q); }
-                }
+                await CatReadBack.ReadAsync(cat, _state, _logger, "RttySetup", HttpContext.RequestAborted);
                 return Ok(new { sent = commands.Count });
             }
             catch (Exception ex)
