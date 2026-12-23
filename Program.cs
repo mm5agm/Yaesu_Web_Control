@@ -1176,11 +1176,19 @@ try
 
         var s = await settings.GetSettingsAsync();
 
-        // The FT-710's own scope shows whatever span the radio is set to.
-        // Saving an SDR span would do nothing but respawn the worker, and
-        // reopening the radio's USB bridge is the slow, fragile part.
+        // The FT-710's own scope shows whatever span the radio is set to, so
+        // set the radio's span over CAT (SS05). Nothing is saved or restarted:
+        // respawning the worker would reopen the radio's USB bridge, the slow,
+        // fragile part. The placement poll reads SS05 back within a second.
+        // (F1EZG, groups.io 2026-12-23: the span list used to do nothing here.)
         if (Yaesu_Web_Control.Services.Sdr.Ft710ScopeFrame.IsScopeKey(target == "A" ? s.SdrDeviceKeyA : s.SdrDeviceKeyB))
-            return Results.Conflict("This panel shows the radio's own scope. Change the span on the radio.");
+        {
+            if (Yaesu_Web_Control.Services.Sdr.AccScope.SpanDigit(hz) is not char ftDigit)
+                return Results.Conflict("The radio's scope spans are 1 kHz to 1 MHz; 15 kHz, 30 kHz, 40 kHz and 2 MHz to 8 MHz are for an SDR.");
+            return await sdr.TrySetFt710ScopeSpanAsync(ftDigit)
+                ? Results.Ok()
+                : Results.Problem("Couldn't set the radio's scope span: the radio isn't connected or is busy.", statusCode: 503);
+        }
 
         // The ACC scope shows the radio's own span too, but on the FTdx101
         // each receiver's scope span can be set over CAT, as the Scope panel

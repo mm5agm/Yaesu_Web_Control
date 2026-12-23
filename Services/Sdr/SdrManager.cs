@@ -852,20 +852,32 @@ public sealed class SdrManager : BackgroundService
         Volatile.Write(ref _accRefineLevel[vfo == "B" ? 1 : 0], level);
     }
 
-    public async Task<bool> TrySetAccSpanAsync(string deviceKey, char spanDigit, CancellationToken ct = default)
+    public Task<bool> TrySetAccSpanAsync(string deviceKey, char spanDigit, CancellationToken ct = default) =>
+        TrySetRadioScopeSpanAsync(ScopeCommands.BandDigit(AccScope.IsSub(deviceKey)), spanDigit,
+            AccScope.IsSub(deviceKey) ? "ACC scope Sub" : "ACC scope Main", ct);
+
+    /// <summary>
+    /// Sets the FT-710's own scope span over CAT (SS05, P1 fixed at 0) for a
+    /// panel showing the FT-710 scope. Nothing is restarted: the placement
+    /// poll reads SS05 back within a second and the frames are placed at the
+    /// new span. Returns false when the radio isn't connected or is busy.
+    /// </summary>
+    public Task<bool> TrySetFt710ScopeSpanAsync(char spanDigit, CancellationToken ct = default) =>
+        TrySetRadioScopeSpanAsync('0', spanDigit, "FT-710 scope", ct);
+
+    private async Task<bool> TrySetRadioScopeSpanAsync(char band, char spanDigit, string what, CancellationToken ct)
     {
         if (!_cat.IsConnected) return false;
         if (!await ScopeCatGate.Instance.WaitAsync(2_000, ct).ConfigureAwait(false)) return false;
         try
         {
-            var band = ScopeCommands.BandDigit(AccScope.IsSub(deviceKey));
-            await _cat.SendWithoutReplyAsync(ScopeCommands.Set(band, ScopeCommands.Span, spanDigit), "AccScope", ct).ConfigureAwait(false);
-            _logger.LogInformation("ACC scope: {Receiver} span set to code {Span}", AccScope.IsSub(deviceKey) ? "Sub" : "Main", spanDigit);
+            await _cat.SendWithoutReplyAsync(ScopeCommands.Set(band, ScopeCommands.Span, spanDigit), "SdrScope", ct).ConfigureAwait(false);
+            _logger.LogInformation("{What}: span set to code {Span}", what, spanDigit);
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "ACC scope: could not set the radio's span — {Message}", ex.Message);
+            _logger.LogWarning(ex, "{What}: could not set the radio's span — {Message}", what, ex.Message);
             return false;
         }
         finally { ScopeCatGate.Instance.Release(); }

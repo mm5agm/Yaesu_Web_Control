@@ -345,7 +345,7 @@ The FT-710 has no IF output, but it can send its own spectrum scope to the compu
 
 **What's different from an SDR:**
 
-- **The span is the radio's.** Change it on the radio. The span buttons are hidden for this panel, and the width follows the radio within about a second.
+- **The span is the radio's.** Change it on the radio, or with the panel's span buttons or list, which set the radio's own scope span over CAT. Either way the panel follows the radio within about a second. The radio's spans run from 1 kHz to 1 MHz; the SDR-only spans (15, 30 and 40 kHz, and 2 MHz and up) do nothing on this panel. The panel's header shows a span about 7% wider than the radio's (213.9 kHz at 200 kHz), because that is how much the radio's picture really covers.
 - **The panel follows VFO A.**
 - **The first connection can be slow.** Opening the radio's USB scope for the first time after power-on can take a while. If it hasn't opened after 20 seconds, YWC tries again.
 

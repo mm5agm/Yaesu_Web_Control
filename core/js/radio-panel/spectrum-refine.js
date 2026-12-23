@@ -37,6 +37,8 @@
 //   Classic and Experimental                   bindRefineSlider(), on their own slider markup
 //   Radio, its pop-out spectrum, RTTY Contest  addRefineTo(), a list beside SPAN
 
+import { FT710_ROW_OVER_SPAN } from './panel-math.js';
+
 const API = '/api/sdr/refine';
 
 export const REFINE_TITLE =
@@ -128,7 +130,7 @@ export function addRefineTo(strip, vfo, className, before = null, title = REFINE
 }
 
 // The radio's own scope spans. The SDR has more (15, 30 and 40 kHz and
-// 2 MHz), which the server refuses for an ACC panel.
+// 2 MHz), which the server refuses for an ACC or FT-710 scope panel.
 export const RADIO_SCOPE_SPANS_HZ = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3, 100e3, 200e3, 500e3, 1e6];
 
 /**
@@ -141,7 +143,10 @@ export const RADIO_SCOPE_SPANS_HZ = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3, 100e3, 200
 export function limitSpansToSource(sel, vfo) {
     if (!sel) return;
     fetchRefine(vfo).then(info => {
-        if (!String(info?.source ?? '').startsWith('ACC')) return;
+        const src = String(info?.source ?? '');
+        const ft710 = src === 'FT-710 scope';
+        if (!src.startsWith('ACC') && !ft710) return;
+        if (ft710) sel.dataset.rowOverSpan = String(FT710_ROW_OVER_SPAN);
         for (const o of [...sel.options]) {
             const hz = Number(o.value);
             if (hz > 0 && !o.disabled && !RADIO_SCOPE_SPANS_HZ.includes(hz)) o.remove();

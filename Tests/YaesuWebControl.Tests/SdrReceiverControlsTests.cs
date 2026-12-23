@@ -546,6 +546,70 @@ public sealed class SdrApplyAndRollbackTests
         }
     }
 
+    // F1EZG, groups.io 2026-12-23: on the FT-710 scope the span list did
+    // nothing. The span now goes to the radio over CAT as SS05, P1 fixed 0.
+    [Theory]
+    [InlineData('0', "SS0500000;")]
+    [InlineData('7', "SS0570000;")]
+    [InlineData('9', "SS0590000;")]
+    public async Task Ft710ScopeSpan_SendsSs05ToTheRadio(char digit, string expected)
+    {
+        var cat = SpanCat.Create(out var fake);
+        using var manager = NewManagerWithCat(cat);
+
+        Assert.True(await manager.TrySetFt710ScopeSpanAsync(digit));
+        Assert.Equal(new[] { expected }, fake.Sent);
+    }
+
+    [Fact]
+    public async Task Ft710ScopeSpan_RadioNotConnected_SendsNothing()
+    {
+        var cat = SpanCat.Create(out var fake);
+        fake.Connected = false;
+        using var manager = NewManagerWithCat(cat);
+
+        Assert.False(await manager.TrySetFt710ScopeSpanAsync('5'));
+        Assert.Empty(fake.Sent);
+    }
+
+    private static SdrManager NewManagerWithCat(Yaesu_Web_Control.Services.ICatClient cat)
+    {
+        var settings = new InMemorySettings(new Yaesu_Web_Control.Models.ApplicationSettings { RadioModel = "FT-710" });
+        var acc = new AccScopeService(Microsoft.Extensions.Logging.Abstractions.NullLogger<AccScopeService>.Instance);
+        var state = (Yaesu_Web_Control.Services.RadioStateService)
+            System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Yaesu_Web_Control.Services.RadioStateService));
+        return new SdrManager(settings, new NullHubContext(), state, cat,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SdrManager>.Instance,
+            new Yaesu_Web_Control.Services.BrowserPresence(), acc);
+    }
+
+    /// <summary>A CAT client that records what is sent without a reply.</summary>
+    public class SpanCat : System.Reflection.DispatchProxy
+    {
+        private readonly List<string> _sent = new();
+        public bool Connected { get; set; } = true;
+        public List<string> Sent { get { lock (_sent) return _sent.ToList(); } }
+
+        public static Yaesu_Web_Control.Services.ICatClient Create(out SpanCat fake)
+        {
+            var proxy = Create<Yaesu_Web_Control.Services.ICatClient, SpanCat>();
+            fake = (SpanCat)(object)proxy;
+            return proxy;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            switch (method!.Name)
+            {
+                case "get_IsConnected": return Connected;
+                case nameof(Yaesu_Web_Control.Services.ICatClient.SendWithoutReplyAsync):
+                    lock (_sent) _sent.Add((string)args![0]!);
+                    return Task.CompletedTask;
+            }
+            throw new NotSupportedException(method.Name);
+        }
+    }
+
     private sealed class InMemorySettings : Yaesu_Web_Control.Services.ISettingsService
     {
         public Yaesu_Web_Control.Models.ApplicationSettings Current { get; private set; }
