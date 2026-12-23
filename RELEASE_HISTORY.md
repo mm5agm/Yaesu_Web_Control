@@ -12,6 +12,30 @@ a different and much older format.
 
 ---
 
+## 2026-12-23 - v2.5.8-pre25 (pre-release)
+
+*Scan banks, CAT buttons, and the FT-710 scope span. Everything in v2.5.8-pre24 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Scan banks** (asked for by Bruce VK2RT)
+
+- Any saved memory bank can now be scanned without loading it, so your working memory list stays as it is. Choose it in **Scan bank:** beside Scan on the Memory Panel and the Memories window, or under **SCAN A BANK** on the radio panel's SCAN key.
+- **Add to bank...** on each memory copies it into a bank (right-click in the Memories window does the same). **Show a bank's entries...** lists a bank, with a button to remove an entry.
+- Each bank remembers where its scan got to.
+- Tested on the simulated radio only. Not yet tried in a browser or on a real radio.
+
+**CAT buttons** (asked for by Bruce VK2RT)
+
+- Up to 24 named buttons, each sending your own CAT commands, like Flrig's. Set them up in **Settings > Radio > CAT Buttons**, which has its own Save button.
+- Commands are written as in the RTTY setup: a line under **20m:** is sent only on 20 m. A button with a line for the band you're on is lit.
+- Anything that could transmit or write a memory is refused, both when you save and when you press a button. Buttons do nothing while you're transmitting.
+- On the radio page, a **CAT BUTTONS** window shows the first 12, and **MORE...** shows the rest. On the RTTY Contest page, a **CAT** key beside MEM opens the same list.
+- Tested on the simulated radio only. Not yet tried in a browser or on a real radio.
+
+**FT-710: the span list sets the radio's scope span** (reported by F1EZG)
+
+- With the FT-710's own scope on the panel, choosing a span did nothing. It now sets the radio's span, and the list shows the span the radio is using.
+- Tested with unit tests only. Not yet tried on a real FT-710.
+
 ## 2026-12-22 - v2.5.8-pre24 (pre-release)
 
 *All the radio's own scans on every page, ◂M.CH and M.CH▸ on the radio panel, and more room for heavy CW weights. Everything in v2.5.8-pre23 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
