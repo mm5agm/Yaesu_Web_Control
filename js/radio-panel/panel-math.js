@@ -237,6 +237,24 @@ export function spanText(spanHz) {
     return s + ' Hz';
 }
 
+// The FT-710 scope's row covers 1.0695 times the span the radio reports
+// (YWC Ft710ScopePlacement.RowWidthOverSpan, measured by ut9fj), so its
+// frames say 213.9 kHz at the radio's 200 kHz. A span list on a panel that
+// limitSpansToSource (spectrum-refine.js) marks as the FT-710 scope divides
+// by this, so it shows the radio's own span (F1EZG, 2026-12-23).
+export const FT710_ROW_OVER_SPAN = 1.0695;
+
+/**
+ * The span a span list should show for a frame's span: the frame's own, or
+ * on a list marked with data-row-over-span, the radio's.
+ * @param {{dataset?: {rowOverSpan?: string}}|null} sel
+ * @param {number} frameHz
+ */
+export function listSpanHz(sel, frameHz) {
+    const over = Number(sel?.dataset?.rowOverSpan) || 1;
+    return (Number(frameHz) || 0) / over;
+}
+
 // Filter width as text: 2400 -> "2.4 kHz", 250 -> "250 Hz".
 export function widthText(hz) {
     const w = Number(hz);

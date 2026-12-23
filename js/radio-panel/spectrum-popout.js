@@ -13,6 +13,7 @@
 
 import { injectRadioPanelStyle } from './radio-panel-style.js';
 import { applyTheme, DEFAULT_THEME } from './radio-panel-themes.js';
+import { listSpanHz } from './panel-math.js';
 import { SpectrumPane } from './spectrum-pane.js';
 import { spectrumSettingsPanel, tidySpectrumSettings } from './spectrum-settings.js';
 
@@ -192,7 +193,7 @@ export function mountSpectrumPopout(root, opts) {
             const sel = spanSel[id];
             if (!sel) return;
             // A frame's span is whole bins: 20 kHz arrives as 19989 Hz.
-            const n = Number(hz) || 0;
+            const n = listSpanHz(sel, hz);
             const o = [...sel.options].find(x => Math.abs(Number(x.value) - n) <= Number(x.value) * 0.02);
             if (o && sel.value !== o.value && document.activeElement !== sel) sel.value = o.value;
         },

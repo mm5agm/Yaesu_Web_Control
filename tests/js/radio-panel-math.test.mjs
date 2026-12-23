@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
     formatFrequency, sMeterFraction, sMeterText, passbandPercent, passbandHz, dialPercent, passbandCentrePercent,
     axisLabels, spectrumHzAt, spanText, widthText, knobAngle, binsToColumns, percentile,
-    meterGeometry, waterfallColour, pbtShiftHz,
+    meterGeometry, waterfallColour, pbtShiftHz, listSpanHz, FT710_ROW_OVER_SPAN,
 } from '../../js/radio-panel/panel-math.js';
 
 test('frequency splits into MHz.kHz and .Hz', () => {
@@ -310,4 +310,18 @@ test('holdView keeps the screen still until what is wanted nears an edge', async
     assert.equal(h.centreHz, 14_091_250);
     // No dial or span yet: whatever is wanted.
     assert.equal(holdView(null, 0, 0, 0).viewHz, 0);
+});
+
+// A span list lights the span the radio is at. The FT-710 scope's frames are
+// 1.0695 times wider than the radio's span (F1EZG, 2026-12-23: the list sat on
+// 10 kHz while the radio was at 200 kHz, frames saying 213.9 kHz).
+test('listSpanHz: FT-710 scope lists show the radio span, others the frame span', () => {
+    const ft710 = { dataset: { rowOverSpan: String(FT710_ROW_OVER_SPAN) } };
+    for (const hz of [1e3, 10e3, 200e3, 1e6]) {
+        const m = listSpanHz(ft710, hz * FT710_ROW_OVER_SPAN);
+        assert.ok(Math.abs(m - hz) <= hz * 0.02, `${hz}: ${m}`);
+    }
+    assert.equal(listSpanHz({ dataset: {} }, 19_989), 19_989);
+    assert.equal(listSpanHz(null, 50_000), 50_000);
+    assert.equal(listSpanHz(ft710, undefined), 0);
 });

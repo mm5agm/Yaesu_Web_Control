@@ -61,7 +61,7 @@ function _memPrompt(message, defaultValue = '', maxLength = 12) {
 const _MODES = ['LSB','USB','CW-U','CW-L','AM','AM-N','FM','FM-N','RTTY-L','RTTY-U','DATA-L','DATA-U','DATA-FM','DATA-FM-N','PSK'];
 
 // Select dialog — like _memPrompt but with a <select>.
-function _memSelect(message, currentValue) {
+function _memSelect(message, currentValue, choices = _MODES) {
     return new Promise(resolve => {
         const dlg = document.createElement('dialog');
         dlg.style.cssText = [
@@ -69,8 +69,8 @@ function _memSelect(message, currentValue) {
             'color:#e0e0e0', 'padding:20px 24px', 'max-width:320px', 'width:90vw',
             'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
         ].join(';');
-        const opts = _MODES.map(m =>
-            `<option value="${m}"${m === currentValue ? ' selected' : ''}>${m}</option>`
+        const opts = choices.map(m =>
+            `<option value="${_esc(m)}"${m === currentValue ? ' selected' : ''}>${_esc(m)}</option>`
         ).join('');
         dlg.innerHTML =
             `<p style="margin:0 0 12px;font-size:0.88rem">${_esc(message)}</p>` +
@@ -226,6 +226,9 @@ const STARTER_BANK_VALUE = '__rwc_starter__';
 // Selecting this from the dropdown triggers the themed-create flow rather
 // than a bank load.
 const CREATE_THEMED_VALUE = '__rwc_create_themed__';
+// Sentinel for "show a bank's entries", where one can be taken out without
+// loading the bank (scan banks, Bruce VK2RT).
+const BANK_ENTRIES_VALUE = '__rwc_bank_entries__';
 
 async function _loadBanks() {
     const sel = document.getElementById('memBankSelect');
@@ -248,6 +251,12 @@ async function _loadBanks() {
         themedOpt.value       = CREATE_THEMED_VALUE;
         themedOpt.textContent = '🪄 Create themed banks…';
         sel.appendChild(themedOpt);
+        if (_banks.length) {
+            const entriesOpt = document.createElement('option');
+            entriesOpt.value       = BANK_ENTRIES_VALUE;
+            entriesOpt.textContent = '🗂 Show a bank\'s entries…';
+            sel.appendChild(entriesOpt);
+        }
         for (const name of _banks) {
             const opt = document.createElement('option');
             opt.value = name;
@@ -257,7 +266,51 @@ async function _loadBanks() {
         // Always visible now — the starter bank guarantees at least one
         // selectable entry beyond the placeholder.
         sel.style.display = '';
+        // The scan's bank choice follows the banks saved and deleted.
+        const src = document.getElementById('memScanSource');
+        if (src && !src.dataset.noScan) (await _listScan()).fillSources(src);
     } catch { /* ignore — banks are optional */ }
+}
+
+// A bank's entries, read without loading it, each with ✕ to take it out.
+async function _showBankEntries(bank) {
+    const url = `/api/memorybank/${encodeURIComponent(bank)}`;
+    const dlg = document.createElement('dialog');
+    dlg.style.cssText = [
+        'border-radius:10px', 'border:2px solid #555', 'background:#1e1e2e',
+        'color:#e0e0e0', 'padding:16px 20px', 'max-width:420px', 'width:92vw',
+        'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
+    ].join(';');
+    const btn = 'padding:2px 10px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#ccc;cursor:pointer;font-size:0.85rem';
+    const render = async () => {
+        let entries = null;
+        try { const r = await fetch(url + '/entries'); if (r.ok) entries = await r.json(); } catch { /* shown below */ }
+        const rows = entries === null ? '<p>That bank could not be read.</p>'
+            : !entries.length ? '<p>The bank is empty.</p>'
+            : entries.map(m => {
+                const f = m.frequencyHz ? (m.frequencyHz / 1e6).toFixed(6).replace(/0{1,3}$/, '') : '';
+                return `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #333">` +
+                    `<span style="flex:1">${_esc(m.label || '')}</span>` +
+                    `<span style="font-family:monospace">${f}</span><span style="width:48px">${_esc(m.mode || '')}</span>` +
+                    `<button data-del="${m.id}" title="Take this out of the bank" style="${btn};color:#f88">✕</button></div>`;
+            }).join('');
+        dlg.innerHTML =
+            `<p style="margin:0 0 10px;font-size:0.92rem"><b>${_esc(bank)}</b>: the bank is not loaded.</p>` +
+            `<div style="max-height:55vh;overflow:auto;font-size:0.85rem">${rows}</div>` +
+            `<div style="display:flex;justify-content:flex-end;margin-top:12px"><button data-r="close" style="${btn}">Close</button></div>`;
+        dlg.querySelector('[data-r="close"]').addEventListener('click', () => { dlg.close(); dlg.remove(); });
+        dlg.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+            try {
+                const r = await fetch(`${url}/entries/${b.dataset.del}`, { method: 'DELETE' });
+                if (r.ok) await _loadAndRender();   // the working list too, when it is this bank
+            } catch { /* the list is read again below */ }
+            await render();
+        }));
+    };
+    document.body.appendChild(dlg);
+    dlg.addEventListener('cancel', () => dlg.remove());
+    await render();
+    dlg.showModal();
 }
 
 async function _switchBank(name) {
@@ -269,6 +322,13 @@ async function _switchBank(name) {
         const sel = document.getElementById('memBankSelect');
         if (sel) sel.value = '';
         await _loadBanks();
+        return;
+    }
+    if (name === BANK_ENTRIES_VALUE) {
+        const sel = document.getElementById('memBankSelect');
+        if (sel) sel.value = '';
+        const bank = await _memSelect('Show the entries of which bank?', _banks[0], _banks);
+        if (bank !== null) await _showBankEntries(bank);
         return;
     }
     const statusEl = document.getElementById('memToolbarStatus');
@@ -369,6 +429,7 @@ function _ensureContextMenu() {
         { id: 'memCtxSep',    label: null,              color: null },
         { id: 'memCtxRename', label: '✎ Rename',       color: '#e0e0e0' },
         { id: 'memCtxMode',   label: '⇄ Change Mode',  color: '#e0e0e0' },
+        { id: 'memCtxToBank', label: '⊕ Add to bank…', color: '#e0e0e0' },
         { id: 'memCtxDelete', label: '✕ Delete',       color: '#f88' },
     ];
     menu.innerHTML = items.map(it =>
@@ -423,6 +484,30 @@ function _ensureContextMenu() {
             });
             await _loadAndRender();
         } catch (e) { console.error('Change mode failed:', e); }
+    });
+
+    // Copy this memory into a saved bank without loading it: how a scan
+    // bank is filled (Bruce VK2RT). The bank gets a copy, so later edits
+    // here don't reach it.
+    document.getElementById('memCtxToBank').addEventListener('click', async () => {
+        const id = _ctxTargetId;
+        _hideContextMenu();
+        if (id === null) return;
+        const statusEl = document.getElementById('memToolbarStatus');
+        const say = t => { if (statusEl) statusEl.textContent = t; };
+        let names = [];
+        try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* none */ }
+        if (!names.length) { say('✗ There are no saved banks yet. Save one from the Banks list first.'); return; }
+        const bank = await _memSelect('Add a copy of this memory to which bank?', names[0], names);
+        if (bank === null) return;
+        try {
+            const r = await fetch(`/api/memorybank/${encodeURIComponent(bank)}/add/${id}`, { method: 'POST' });
+            const d = await r.json().catch(() => null);
+            if (!r.ok) { say(`✗ ${d?.error ?? 'Not added'}`); return; }
+            if (d?.inWorkingList) await _loadAndRender();
+            say(`✓ Added to ${bank}`);
+            setTimeout(() => say(''), 3000);
+        } catch { say('✗ Not added'); }
     });
 
     document.getElementById('memCtxDelete').addEventListener('click', async () => {
@@ -614,7 +699,9 @@ function _addToolbarKeys() {
             'Save the memories you have now as a bank', () => _saveToBank()),
         _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
             _SCAN_TITLE, () => _toggleScan()),
+        _scanSourceSelect(),
         _scanLevelSelect(),
+        _scanResumeSelect(),
     ];
     for (const k of keys) bar.insertBefore(k, before);
 }
@@ -632,6 +719,26 @@ function _scanLevelSelect() {
     sel.className = 'form-select form-select-sm d-inline-block w-auto';
     sel.setAttribute('aria-label', 'Scan stop level or radio scan');
     _listScan().then(ls => ls.fillChoices(sel, false));
+    return sel;
+}
+
+// The memory list, or a saved bank to scan without loading it.
+function _scanSourceSelect() {
+    const sel = document.createElement('select');
+    sel.id = 'memScanSource';
+    sel.className = 'form-select form-select-sm d-inline-block w-auto';
+    sel.setAttribute('aria-label', 'What to scan: the memory list or a saved bank');
+    sel.hidden = true;
+    _listScan().then(ls => ls.fillSources(sel));
+    return sel;
+}
+
+function _scanResumeSelect() {
+    const sel = document.createElement('select');
+    sel.id = 'memScanResume';
+    sel.className = 'form-select form-select-sm d-inline-block w-auto';
+    sel.setAttribute('aria-label', "The radio's scan resume");
+    sel.hidden = true;
     return sel;
 }
 
@@ -693,10 +800,17 @@ async function _applyRadioSupport() {
     hide('memExportAddBtn', !s.canExport);
     hide('memScanBtn', !s.canScan);
     hide('memScanLevel', !s.canScan);
+    const src = document.getElementById('memScanSource');
+    if (src) {
+        if (s.canScan) { delete src.dataset.noScan; _listScan().then(ls => ls.fillSources(src)); }
+        else { src.dataset.noScan = '1'; src.hidden = true; }
+    }
     const lvl = document.getElementById('memScanLevel');
     const ls = await _listScan();
     _SCAN_TITLE = ls.SCAN_TITLE;
-    if (lvl) ls.fillChoices(lvl, !!s.canRadioScan);
+    if (lvl) ls.fillChoices(lvl, s);
+    const res = document.getElementById('memScanResume');
+    if (res) ls.fillResume(res, s);
     _showScan(!!s.scanning);
     if (s.scanning) _watchScan();
     const a = document.getElementById('memSaveVfoABtn'), b = document.getElementById('memSaveVfoBBtn');

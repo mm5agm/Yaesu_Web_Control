@@ -69,7 +69,8 @@ test('the starter bank option carries the app short name', async () => {
     assert.equal(opts[0].value, '__rwc_starter__');
     assert.equal(opts[0].textContent, '📥 IWC Starter Bank (built-in)');
     assert.equal(opts[1].value, '__rwc_create_themed__');
-    assert.equal(opts[2].textContent, 'Contest');
+    assert.equal(opts[2].value, '__rwc_bank_entries__');     // only once there are banks
+    assert.equal(opts[3].textContent, 'Contest');
 });
 
 test('with no short name the starter bank text has no double space', async () => {

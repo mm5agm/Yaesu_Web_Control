@@ -3,15 +3,61 @@
 // tunes to each memory, listens, and stops on the first one where the
 // S-meter reaches the operator's level. Used by the Memory Panel toolbar and
 // the radio panel's Memories window. Talks only to /api/memory/scan.
-// Where the app says so (radio-support canRadioScan, YWC on models with a
-// menu table) the same choice also offers the radio's own memory scan.
+// Where the app says so (radio-support radioScans) the same choice also
+// offers the radio's own scans: memory, select memory, VFO, programmed,
+// ΔF, PMS, whichever the radio has; and scanResume fills a resume choice.
+// The list scan can scan a saved bank instead of the list, without loading
+// it (Bruce VK2RT's scan banks): fillSources fills that choice.
 
 const LEVEL_KEY = 'rwc.listScan.level';
 const SOURCE_KEY = 'rwc.listScan.source';
+const KIND_KEY = 'rwc.listScan.radioKind';
+const BANK_KEY = 'rwc.listScan.bank';
 const RADIO = 'radio';
-let _canRadio = false;
+let _radioKinds = [];
 
-export const SCAN_TITLE = 'Scan the memories. "Stop at" scans this list and stops on the first memory with a signal at that level or more; "Radio\'s own scan" starts the radio\'s memory scan (on Yaesu, YWC turns menu MIC SCAN on for it and back afterwards). It only receives.';
+export const SCAN_TITLE = 'Scan. "Stop at" scans this memory list and stops on the first memory with a signal at that level or more. The radio\'s own scans (memory, select memory, VFO, programmed, ΔF, PMS) are started on the radio itself; on Yaesu, YWC turns menu MIC SCAN on for them and back afterwards. It only receives.';
+
+// The radio's own scans, by the id the app's radio-support sends in
+// radioScans. Each app offers only those its radio has.
+export const RADIO_SCANS = {
+    'memory': 'Memory scan',
+    'select': 'Select memory scan (SEL channels)',
+    'mode-select': 'Mode select scan',
+    'vfo-up': 'VFO scan up',
+    'vfo-down': 'VFO scan down',
+    'pms': 'PMS scan (P-1L to P-1U)',
+    'programmed': 'Programmed scan (edges P1 to P2)',
+    'fine-programmed': 'Fine programmed scan',
+    'df-5k': 'ΔF scan ±5 kHz',
+    'df-10k': 'ΔF scan ±10 kHz',
+    'df-20k': 'ΔF scan ±20 kHz',
+    'df-50k': 'ΔF scan ±50 kHz',
+    'df-100k': 'ΔF scan ±100 kHz',
+    'df-500k': 'ΔF scan ±500 kHz',
+    'df-1m': 'ΔF scan ±1 MHz',
+    'fine-df': 'Fine ΔF scan (the radio\'s span)',
+};
+
+// Scan resume choices, by the id radio-support sends in scanResume.
+export const RESUME_CHOICES = {
+    'off': 'Resume off (stop on a signal)',
+    'on': 'Resume on (pause, then go on)',
+    'pause': 'Resume: pause while the signal lasts',
+    'time': 'Resume: go on after 5 s',
+};
+
+// radio-support's radio scans: its radioScans list, or, from an app that
+// only says canRadioScan, the memory scan. Takes the object or a boolean.
+export function radioKinds(support) {
+    if (support && typeof support === 'object') {
+        if (Array.isArray(support.radioScans)) return support.radioScans.filter(k => RADIO_SCANS[k]);
+        return support.canRadioScan ? ['memory'] : [];
+    }
+    return support ? ['memory'] : [];
+}
+
+export function radioLabel(kind) { return RADIO_SCANS[kind] || kind; }
 
 // S-levels offered: 1-9 are S-units, 20 is S9+20 dB (the
 // calibration scale both apps use: 0-9 S-units, 10-60 dB over S9).
@@ -45,26 +91,116 @@ export function rawForLevel(level) {
     return Math.min(255, Math.round(120 + (level / 60) * 135));
 }
 
-export function radioChosen() {
-    return _canRadio && localStorage.getItem(SOURCE_KEY) === RADIO;
+// The saved bank the list scan scans, or '' for the memory list.
+export function getBank() { return localStorage.getItem(BANK_KEY) || ''; }
+export function setBank(name) { localStorage.setItem(BANK_KEY, name || ''); }
+
+// The bank to offer as chosen: the one kept, while it is still saved.
+export function bankChoice(names, kept) {
+    return kept && Array.isArray(names) && names.includes(kept) ? kept : '';
 }
 
-// Fill a scan choice <select>: the stop levels, plus the radio's own scan
-// where the app offers it. Safe to call again when radio-support answers.
-export function fillChoices(sel, canRadio) {
-    _canRadio = !!canRadio;
-    sel.length = 0;
-    for (const l of LEVELS) sel.add(new Option('Stop at ' + l.text, String(l.v)));
-    if (_canRadio) sel.add(new Option("Radio's own scan", RADIO));
-    sel.value = radioChosen() ? RADIO : String(getLevel());
-    sel.title = 'Stop level for the list scan, or the radio\'s own scan';
+// Fill the "what to scan" <select>: the memory list, then each saved bank.
+// Hidden while there are no banks. Safe to call again after a bank is saved.
+export async function fillSources(sel) {
+    let names = [];
+    try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* list only */ }
+    if (!Array.isArray(names)) names = [];
+    sel.textContent = '';
+    sel.appendChild(new Option('Scan my memory list', ''));
+    for (const n of names) sel.appendChild(new Option('Scan bank: ' + n, n));
+    const chosen = bankChoice(names, getBank());
+    setBank(chosen);
+    sel.value = chosen;
+    sel.hidden = !names.length;
+    sel.title = 'What the list scan scans: the memory list, or a saved bank (it is not loaded)';
+    if (!sel.dataset.sourceWired) {
+        sel.dataset.sourceWired = '1';
+        sel.addEventListener('change', () => setBank(sel.value));
+    }
+}
+
+// The radio scan chosen, or null for the list scan.
+export function radioChosen() {
+    if (!_radioKinds.length || localStorage.getItem(SOURCE_KEY) !== RADIO) return null;
+    const k = localStorage.getItem(KIND_KEY) || 'memory';
+    return _radioKinds.includes(k) ? k : _radioKinds[0];
+}
+
+// Fill a scan choice <select>: the stop levels, plus the radio's own scans
+// where the app offers them. support is radio-support's answer (or, from
+// older callers, canRadioScan). Safe to call again when radio-support answers.
+export function fillChoices(sel, support) {
+    _radioKinds = radioKinds(support);
+    sel.textContent = '';               // options and their groups
+    const list = document.createElement('optgroup');
+    list.label = 'Scan my list, stop at';
+    for (const l of LEVELS) list.appendChild(new Option('Stop at ' + l.text, String(l.v)));
+    sel.appendChild(list);
+    if (_radioKinds.length) {
+        const radio = document.createElement('optgroup');
+        radio.label = "The radio's own scan";
+        for (const k of _radioKinds) radio.appendChild(new Option("Radio: " + radioLabel(k), RADIO + ':' + k));
+        sel.appendChild(radio);
+    }
+    const chosen = radioChosen();
+    sel.value = chosen ? RADIO + ':' + chosen : String(getLevel());
+    sel.title = 'Stop level for the list scan, or one of the radio\'s own scans';
     if (!sel.dataset.scanWired) {
         sel.dataset.scanWired = '1';
-        sel.addEventListener('change', () => {
-            if (sel.value === RADIO) localStorage.setItem(SOURCE_KEY, RADIO);
-            else { localStorage.setItem(SOURCE_KEY, 'list'); setLevel(sel.value); }
+        sel.addEventListener('change', () => choose(sel.value));
+    }
+}
+
+// Remember a choice: 'radio:<kind>' or a stop level.
+export function choose(value) {
+    const v = String(value);
+    if (v.startsWith(RADIO + ':')) {
+        localStorage.setItem(SOURCE_KEY, RADIO);
+        localStorage.setItem(KIND_KEY, v.slice(RADIO.length + 1));
+    } else { localStorage.setItem(SOURCE_KEY, 'list'); setLevel(v); }
+}
+
+// Fill a scan resume <select> from radio-support's scanResume, and read the
+// radio's setting. Hides it where the radio has none.
+export async function fillResume(sel, support) {
+    const ids = (support && Array.isArray(support.scanResume) ? support.scanResume : []).filter(k => RESUME_CHOICES[k]);
+    sel.hidden = !ids.length;
+    if (!ids.length) return;
+    sel.length = 0;
+    const unknown = new Option('Scan resume…', '');
+    unknown.disabled = true;
+    sel.add(unknown);
+    for (const k of ids) sel.add(new Option(RESUME_CHOICES[k], k));
+    sel.title = 'What the radio\'s own scan does when it finds a signal';
+    const v = await readResume();
+    sel.value = v && ids.includes(v) ? v : '';
+    if (!sel.dataset.resumeWired) {
+        sel.dataset.resumeWired = '1';
+        sel.addEventListener('change', async () => {
+            if (!sel.value) return;
+            const r = await setResume(sel.value);
+            if (!r.ok) sel.value = (await readResume()) || '';
         });
     }
+}
+
+export async function readResume() {
+    try {
+        const r = await fetch('/api/memory/scan-resume');
+        return r.ok ? (await r.json()).value : null;
+    } catch { return null; }
+}
+
+export async function setResume(value) {
+    try {
+        const r = await fetch('/api/memory/scan-resume', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ value }),
+        });
+        const d = await r.json().catch(() => null);
+        return { ok: r.ok, error: (!r.ok && d && d.error) ? d.error : null };
+    } catch { return { ok: false, error: null }; }
 }
 
 async function post(body) {
@@ -77,8 +213,15 @@ async function post(body) {
 }
 
 export function startScan() {
-    if (radioChosen()) return post({ action: 'start', source: RADIO });
-    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()) });
+    const kind = radioChosen();
+    if (kind) return post({ action: 'start', source: RADIO, kind });
+    const bank = getBank();
+    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()), ...(bank ? { bank } : {}) });
+}
+
+// Start one of the radio's own scans directly (the radio panel's keys).
+export function startRadioScan(kind) {
+    return post({ action: 'start', source: RADIO, kind });
 }
 
 export function stopScan() {
@@ -111,7 +254,7 @@ export function statusText(st) {
             default: return '';
         }
     }
-    if (st.scanning) return `Scanning… ${where}`;
+    if (st.scanning) return st.bank ? `Scanning bank ${st.bank}… ${where}` : `Scanning… ${where}`;
     switch (st.stoppedBy) {
         case 'signal': return `✓ Stopped on a signal: ${where}. Press Scan to carry on.`;
         case 'operator': return where ? `✓ Scan stopped on ${where}.` : '✓ Scan stopped.';

@@ -250,6 +250,10 @@ export function memoriesWindow(kit, ctx) {
     const scanLevel = h('select', 'rp-wselect');
     scanLevel.setAttribute('aria-label', 'Scan stop level or radio scan');
     listScan.fillChoices(scanLevel, false);
+    // The memory list, or a saved bank scanned without loading it (Bruce VK2RT).
+    const scanSource = h('select', 'rp-wselect');
+    scanSource.setAttribute('aria-label', 'What to scan: the memory list or a saved bank');
+    scanSource.hidden = true;
     const showScan = on => {
         scanning = on;
         scanKey.textContent = on ? 'STOP SCAN' : 'SCAN';
@@ -265,9 +269,11 @@ export function memoriesWindow(kit, ctx) {
             if (text) radioMsg.textContent = text;
         });
     };
-    scanKey.hidden = scanLevel.hidden = true;
+    const scanResume = h('select', 'rp-wselect');
+    scanResume.setAttribute('aria-label', "The radio's scan resume");
+    scanKey.hidden = scanLevel.hidden = scanResume.hidden = true;
     showScan(false);
-    rb.append(scanKey, scanLevel);
+    rb.append(scanKey, scanSource, scanLevel, scanResume);
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
@@ -278,7 +284,9 @@ export function memoriesWindow(kit, ctx) {
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
         scanKey.hidden = scanLevel.hidden = !s.canScan;
-        listScan.fillChoices(scanLevel, !!s.canRadioScan);
+        if (s.canScan) listScan.fillSources(scanSource);
+        listScan.fillChoices(scanLevel, s);
+        listScan.fillResume(scanResume, s);
         showScan(!!s.scanning);
         if (s.scanning) watch();
         if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
@@ -293,6 +301,7 @@ export function memoriesWindow(kit, ctx) {
         sel.append(new Option('Choose a bank…', ''), new Option((ctx.appShort ?? '') + ' starter bank', STARTER));
         for (const n of names) sel.append(new Option(String(n), String(n)));
         if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+        if (!scanKey.hidden) listScan.fillSources(scanSource);
     }
     async function refreshTiles() {
         const got = await getJson('/api/memory');
@@ -305,8 +314,17 @@ export function memoriesWindow(kit, ctx) {
             t.type = 'button';
             t.dataset.memId = m.id;
             t.append(h('span', 't', m.label || ('Mem ' + m.id)), h('span', 'f', mhzText(m.frequencyHz)), h('span', 'm', m.mode ?? ''));
-            t.title = 'Tune the selected receiver here';
+            t.title = 'Tune the selected receiver here. Right-click: add a copy to the bank chosen above';
             t.addEventListener('click', () => ctx.post(`/api/memory/${m.id}/recall`));
+            // Fill a bank (a scan bank, say) without loading it (Bruce VK2RT).
+            t.addEventListener('contextmenu', async e => {
+                e.preventDefault();
+                const name = sel.value;
+                if (!name || name === STARTER) { bankMsg.textContent = 'Choose a saved bank above, then right-click a memory to add a copy to it.'; return; }
+                const res = await ctx.post(`/api/memorybank/${encodeURIComponent(name)}/add/${m.id}`);
+                bankMsg.textContent = res?.ok ? `Added ${m.label || mhzText(m.frequencyHz)} to ${name}.` : `That memory was not added to ${name}.`;
+                if (res?.ok) refreshTiles();
+            });
             tiles.append(t);
         }
         mark();
