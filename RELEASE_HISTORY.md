@@ -12,6 +12,16 @@ a different and much older format.
 
 ---
 
+## 2026-12-23 - v2.5.8-pre26 (pre-release)
+
+*CW Paddle: key by DTR or RTS. Everything in v2.5.8-pre25 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**CW Paddle: choose DTR or RTS for the key line** (asked for by an FTDX101MP user)
+
+- The CW Paddle page has a new **Signal** choice beside the key port: DTR or RTS. Set it to match the radio's PC KEYING setting. If DTR doesn't key your radio, try RTS.
+- The CAT port is still refused as a key port, whichever signal you choose. The key port still starts on the dry run each time; only the signal choice is remembered.
+- Tested with unit tests and on the simulated radio in dry run only. Not yet tried on a real radio.
+
 ## 2026-12-23 - v2.5.8-pre25 (pre-release)
 
 *Scan banks, CAT buttons, and the FT-710 scope span. Everything in v2.5.8-pre24 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
