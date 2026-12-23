@@ -15,7 +15,7 @@
 // pointer naming the frequency a click would send.
 
 import { SpectrumView } from './spectrum-view.js';
-import { axisLabels, dialPercent, formatFrequency, holdView, layoutSpotLabels, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt, spotLabelRows } from './panel-math.js';
+import { axisLabels, dialPercent, formatFrequency, holdView, layoutSpotLabels, listSpanHz, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt, spotLabelRows } from './panel-math.js';
 import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 function h(tag, cls, text) {
@@ -306,7 +306,8 @@ export class SpectrumPane {
         sel.dataset.hz = String(n);
         sel.querySelector('.rp-span-other')?.remove();
         if (!n) { sel.selectedIndex = -1; return; }
-        const o = [...sel.options].find(x => Math.abs(Number(x.value) - n) <= Number(x.value) * 0.02);
+        const m = listSpanHz(sel, n);
+        const o = [...sel.options].find(x => Math.abs(Number(x.value) - m) <= Number(x.value) * 0.02);
         if (o) { sel.value = o.value; return; }
         const other = new Option('SPAN ' + spanText(n), String(n));
         other.className = 'rp-span-other';
