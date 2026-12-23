@@ -78,11 +78,11 @@ namespace Yaesu_Web_Control.Hubs
         public object CwKeyLineStatus() => _cwKeying.LineStatus();
 
         /// <summary>
-        /// Chooses the paddle key line: a COM port keyed by DTR (the radio's
-        /// Standard port), or null for the dry run. Returns null when done,
-        /// or why not.
+        /// Chooses the paddle key line: a COM port keyed by DTR or RTS (the
+        /// radio's Standard port), or null for the dry run. Returns null when
+        /// done, or why not.
         /// </summary>
-        public string? CwSetKeyLine(string? port) => _cwKeying.SetKeyPort(port);
+        public string? CwSetKeyLine(string? port, string? signal) => _cwKeying.SetKeyPort(port, signal);
 
         /// <summary>
         /// What the paddle page's keyer sent, read back as text there, passed

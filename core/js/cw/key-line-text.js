@@ -34,3 +34,9 @@ export function keyPortStatusText(st, keyPort, noPortText) {
         : '';
     return ((keyPort ? '' : noPortText) + untested).trim();
 }
+
+// The key line's signal as the page shows it and sends it: "RTS", or "DTR"
+// for anything else (DTR was the only choice before RTS was added).
+export function keySignalName(signal) {
+    return String(signal ?? '').trim().toUpperCase() === 'RTS' ? 'RTS' : 'DTR';
+}

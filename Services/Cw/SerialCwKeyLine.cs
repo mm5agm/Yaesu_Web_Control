@@ -6,21 +6,37 @@ using RadioWebControl.Core.Services.Cw;
 
 namespace Yaesu_Web_Control.Services.Cw
 {
+    /// <summary>Which line of the key port keys the radio.</summary>
+    public enum CwKeySignal { Dtr, Rts }
+
+    public static class CwKeySignals
+    {
+        /// <summary>"RTS" (any case) is RTS; anything else, or nothing, is DTR as it always was.</summary>
+        public static CwKeySignal Parse(string? text) =>
+            string.Equals(text?.Trim(), "RTS", StringComparison.OrdinalIgnoreCase) ? CwKeySignal.Rts : CwKeySignal.Dtr;
+
+        public static string Name(CwKeySignal s) => s == CwKeySignal.Rts ? "RTS" : "DTR";
+    }
+
     /// <summary>
-    /// Keys the radio by DTR on its Standard COM port: the radio's PC KEYING
-    /// menu set to DTR treats that line as a straight key. Never the CAT port
-    /// (the Enhanced port), which YWC holds open with DTR raised; the service
+    /// Keys the radio by DTR or RTS on its Standard COM port: the radio's PC
+    /// KEYING menu set to DTR or RTS treats that line as a straight key. Some
+    /// set-ups key only on RTS (a user's FTDX101MP keyed on RTS and never on
+    /// DTR, 2026-12-23), so the operator chooses. Never the CAT port (the
+    /// Enhanced port), which YWC holds open with DTR raised; the service
     /// refuses it by name.
     ///
     /// The port opens with DTR and RTS low, and is set low again straight
-    /// after opening in case the driver raised it. Closing sets DTR low first.
+    /// after opening in case the driver raised it. Only the chosen line is
+    /// ever raised. Closing sets both low first.
     /// </summary>
     public sealed class SerialCwKeyLine : ICwKeyLine, IDisposable
     {
         private readonly SerialPort _port;
 
-        public SerialCwKeyLine(string portName)
+        public SerialCwKeyLine(string portName, CwKeySignal signal = CwKeySignal.Dtr)
         {
+            Signal = signal;
             _port = new SerialPort(portName)
             {
                 Handshake = Handshake.None,
@@ -34,12 +50,20 @@ namespace Yaesu_Web_Control.Services.Cw
 
         public string PortName => _port.PortName;
 
+        /// <summary>The line that keys: DTR or RTS.</summary>
+        public CwKeySignal Signal { get; }
+
         /// <summary>Throws if the port has gone (cable pulled); the service lets go and drops back to the dry run.</summary>
-        public void SetKey(bool down) => _port.DtrEnable = down;
+        public void SetKey(bool down)
+        {
+            if (Signal == CwKeySignal.Rts) _port.RtsEnable = down;
+            else _port.DtrEnable = down;
+        }
 
         public void Dispose()
         {
             try { _port.DtrEnable = false; } catch { /* the port may already be gone */ }
+            try { _port.RtsEnable = false; } catch { /* the port may already be gone */ }
             _port.Dispose();
         }
 
