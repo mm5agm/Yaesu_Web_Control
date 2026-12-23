@@ -30,7 +30,8 @@
 // opts.bands): the app decides where a band key lands. BANDS picks which keys
 // each row shows, and can hide the second receiver (its tab and the band row
 // of the same id), kept in this browser. MEM beside it (opts.memories) lists
-// the app's memories, a click on one tuning there. The wheel over a
+// the app's memories, a click on one tuning there. CAT beside that
+// (opts.catButtons) opens the operator's CAT buttons. The wheel over a
 // digit of the frequency moves the dial by what that digit is worth
 // (opts.onNudge), as on the radio panel; a click on it types one. Arrows at
 // the edges of the spectrum (or of the waterfall, on top) move the dial one
@@ -57,6 +58,7 @@ import { injectRadioPanelStyle } from '../radio-panel/radio-panel-style.js';
 import { applyTheme, DEFAULT_THEME, themeIds, resolveTheme } from '../radio-panel/radio-panel-themes.js';
 import { SpectrumPane } from '../radio-panel/spectrum-pane.js';
 import { formatFrequency } from '../radio-panel/panel-math.js';
+import { catButtons } from '../radio-panel/cat-buttons.js';
 import { freqDigits, wheelDigits } from '../radio-panel/freq-digits.js';
 import { turnable } from '../radio-panel/turnable.js';
 import { PopoutHost, popoutPlace, setPopoutPlace } from '../popout/popout.js';
@@ -312,6 +314,8 @@ body>#rttyTunerDialog{width:100% !important;height:100vh;border:0 !important;bor
 .rc-mem-tile .f{font:600 15px ${MONO}}
 .rc-mem-tile .m{font:500 12px ${SANS};opacity:.75}
 .rc-mem-note{font:500 14px ${SANS};opacity:.8}
+.rc-cat-body{display:flex;flex-direction:column;gap:8px}
+.rc-cat-body .rp-spop-key:disabled{opacity:.45;cursor:default}
 .rc-brow[hidden],.rc-bands[hidden],.rc-brow .rp-spop-key[hidden],.rp-spop-tabs[hidden],.rp-spop-tab[hidden]{display:none}
 `;
 
@@ -381,6 +385,9 @@ body>#rttyTunerDialog{width:100% !important;height:100vh;border:0 !important;bor
  *          recall:(m:object) => void, editHref?:string}} [opts.memories]  the main page: a MEM
  *        key beside BANDS opens the memories, a click on one recalls it and EDIT opens
  *        editHref in a new tab (Bruce VK2RT, #250 2026-11-01). Without it there is no MEM
+ * @param {{editHref?:string}} [opts.catButtons]  the main page: a CAT key beside MEM opens
+ *        the operator's CAT buttons (core cat-buttons.js; Bruce VK2RT, 2026-12-22). Without it
+ *        there is no CAT key
  */
 export function mountContestView(root, opts) {
     injectRadioPanelStyle(document, opts.fontBase);
@@ -607,6 +614,8 @@ export function mountContestView(root, opts) {
     }
     if (isMain && opts.memories)
         scope.append(key('MEM', 'Your memories: click one to tune the receiver there', () => openMemories(), 'rc-mem-key'));
+    if (isMain && opts.catButtons)
+        scope.append(key('CAT', 'Your CAT buttons: each sends the CAT commands you gave it in Settings', () => openCatButtons(), 'rc-cat-key'));
 
     // The pop-out keys: each opens its part in a window, or docks it again.
     const popGrp = h('span', 'rc-pop');
@@ -1616,6 +1625,25 @@ export function mountContestView(root, opts) {
         }
         markMemories();
     }
+    // The operator's CAT buttons (core cat-buttons.js), a pop-up like MEM's.
+    let catDlg = null, catList = null;
+    function openCatButtons() {
+        if (!catDlg) {
+            catDlg = h('dialog', 'rc-manage rc-mem rc-cat');
+            const head = h('div', 'rc-manage-head');
+            const keys = h('div', 'rc-mem-head-keys');
+            keys.append(key('×', 'Close', () => { catDlg.close(); catList.shown(false); }, 'rc-pm'));
+            head.append(h('span', null, 'CAT BUTTONS'), keys);
+            const body = h('div', 'rc-manage-body rc-cat-body');
+            catDlg.append(head, body);
+            catList = catButtons(body, { keyClass: 'rp-spop-key', noteClass: 'rc-mem-note', editHref: opts.catButtons.editHref });
+            catDlg.addEventListener('keydown', e => { if (e.key === 'Escape') { catDlg.close(); catList.shown(false); } });
+            root.append(catDlg);
+        }
+        if (catDlg.open) { catDlg.close(); catList.shown(false); return; }
+        catDlg.show();
+        catList.shown(true);
+    }
     function openMemories() {
         if (!memDlg) {
             memDlg = h('dialog', 'rc-manage rc-mem');
@@ -1666,6 +1694,7 @@ export function mountContestView(root, opts) {
             if (!shown[id]) return;
             shown[id].hz = Number(hz) || 0;
             if (id === receiver) { drawStrip(); markMemories(); }
+            if (id === receiver && catDlg?.open) catList.frequency(shown[id].hz);
             sr?.frequency(id, shown[id].hz);
         },
         setMode(id, mode) {

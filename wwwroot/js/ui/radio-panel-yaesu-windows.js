@@ -46,6 +46,7 @@ import { SMeterHistoryPanel } from '/js/guages/smeter-history-panel.js';
 import { TxTimeout, stepTimeout, timeoutText } from '/js/radio-panel/tx-timeout.js';
 import { PopoutHost, screenShare } from '/js/popout/popout.js';
 import { wheelSteps, launchWithPopouts, memoriesWindow } from '/js/radio-panel/window-kit.js';
+import { catButtons } from '/js/radio-panel/cat-buttons.js';
 
 const LATER = 'Comes in a later build.';
 
@@ -69,6 +70,10 @@ export const YAESU_WINDOWS = [
         { id: 'memBank', title: 'BANK', w: 200 },
         { id: 'memTiles', title: 'CHANNELS' },
         { id: 'memRadio', title: 'RADIO', w: 190 },
+    ] },
+    // The operator's CAT buttons (core cat-buttons.js), set up in Settings.
+    { id: 'catb', key: 'CAT BUTTONS', title: 'CAT BUTTONS', tip: 'Open or close your CAT buttons: each sends the CAT commands you gave it in Settings. Nothing that transmits or writes a memory is allowed', pos: [420, 160, 760, 300], panels: [
+        { id: 'catKeys', title: 'BUTTONS' },
     ] },
     { id: 'dx', key: 'DX', title: 'DX CLUSTER', tip: 'Open or close the DX cluster spots', pos: [700, 150, 860, 480], panels: [
         { id: 'dxSpots', title: 'SPOTS',
@@ -573,6 +578,18 @@ export function startYaesuWindows(windows, ctx) {
     // ---- memories --------------------------------------------------------
     // The shared memories window (core window-kit.js), the same as IWC's.
     const memories = memoriesWindow({ windows, shows }, { post: ctx.post, selected: ctx.selected, freq: ctx.freq, dual: ctx.dual, appShort: 'YWC' });
+
+    // ---- CAT buttons -----------------------------------------------------
+    // Read when the window shows, and again when the band changes, as a
+    // button with a line for the band the radio is on is lit.
+    const catKeys = (() => {
+        const body = slot('catb', 'catKeys');
+        if (!body) return null;
+        const list = catButtons(body, { keyClass: 'rp-wkey', noteClass: 'rp-wnote', editHref: '/Settings#catButtonsCard' });
+        list.shown(false);
+        shows['catb/catKeys'] = shown => list.shown(shown);
+        return list;
+    })();
 
     // ---- DX watch list ---------------------------------------------------
     (() => {
@@ -1095,6 +1112,7 @@ export function startYaesuWindows(windows, ctx) {
                 if (fn) try { fn(msg.value); } catch (e) { console.warn('radio panel window:', prop, e); }
             }
             if (prop === 'FrequencyA' || prop === 'FrequencyB' || prop === 'ActiveVfo') { memories.mark(); entry.draw(); }
+            if (prop === 'FrequencyA') catKeys?.frequency(msg.value);
             if (prop === 'ActiveVfo') rxFollow();
         },
         entry: vfo => entry.open(vfo),

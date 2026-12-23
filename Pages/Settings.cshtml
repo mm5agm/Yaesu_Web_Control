@@ -3839,6 +3839,32 @@
     </details>
 
     <!-- Radio menu save — the radio's own EX menu, not YWC's settings -->
+    @* The operator's CAT buttons (Bruce VK2RT, 2026-12-22). Not part of the
+       form: the boxes have no name, and SAVE CAT BUTTONS puts them to
+       /api/cat-buttons, which checks every command (cat-buttons-settings.js). *@
+    <details class="settings-section" data-tab="radio" id="catButtonsCard">
+        <summary><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>&nbsp;CAT Buttons</summary>
+        <div class="section-body">
+            <p class="text-muted small mb-3">
+                Up to 24 buttons of your own, each with a name and the CAT commands it sends,
+                as Flrig has. They are in the CAT BUTTONS window on the Radio page and under
+                the CAT key beside MEM on RTTY Contest. Write the commands as for the RTTY
+                setup: each ends with a semicolon, and a line that starts with a band and a
+                colon, such as <code>20m:</code>, is sent only on that band, after the lines
+                with no band. A button with a line for the band the radio is on is lit.
+                Commands that could transmit or write over the radio's memories (TX, MX, VX,
+                KY, KM, PB, LM, AC, AM, BM, MW, MT, QI and PS) are not allowed: a button with
+                one is not saved.
+            </p>
+            <div id="catButtonsRows" class="d-grid gap-2"></div>
+            <div class="mt-3">
+                <button type="button" class="btn btn-outline-primary" id="catButtonsSave">Save CAT buttons</button>
+                <span id="catButtonsStatus" class="ms-2 small" role="status"></span>
+            </div>
+            <div class="form-text">This card has its own Save. The Save Settings button at the foot of the page does not save it.</div>
+        </div>
+    </details>
+
     <details class="settings-section" data-tab="radio">
         <summary><i class="bi bi-list-columns" aria-hidden="true"></i>&nbsp;Radio Menu</summary>
         <div class="section-body">
@@ -4874,6 +4900,7 @@ Matching files in your user-data folder will be overwritten. Each replaced file 
     <script src="~/js/ui/settings-search-keywords.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-search.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-tabs.js" asp-append-version="true"></script>
+    <script src="~/js/settings/cat-buttons-settings.js" asp-append-version="true"></script>
     <script>
         // Serial port dropdown — same /api/ports source as Diagnostics
         (function () {

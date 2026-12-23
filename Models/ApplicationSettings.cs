@@ -551,6 +551,12 @@
         // Whether a band key on RTTY Contest sends the setup for that band too.
         public bool RttySetupOnBand { get; set; } = false;
 
+        // The operator's CAT buttons: up to 24, each a name and CAT commands in
+        // the RTTY setup's format (a line starting "20m:" is for that band only).
+        // A button only sends its commands; anything that could transmit or write
+        // a memory is refused (RttySetupCat). Bruce VK2RT, who used Flrig's.
+        public List<CatButton> CatButtons { get; set; } = new();
+
         // Whether a confident Auto answer also moves the VFO so the measured mark
         // lands on the tuner's mark.
         //
@@ -810,5 +816,12 @@
         // Antenna selection ("1" / "2" / "3"). Empty for legacy profiles
         // saved before this field existed — guard restore with IsNullOrEmpty.
         public string Antenna { get; set; } = "";
+    }
+
+    /// <summary>One of the operator's CAT buttons (Settings, CAT buttons).</summary>
+    public sealed class CatButton
+    {
+        public string Name { get; set; } = "";
+        public string Commands { get; set; } = "";
     }
 }
