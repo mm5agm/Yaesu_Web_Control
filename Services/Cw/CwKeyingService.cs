@@ -40,9 +40,9 @@ namespace Yaesu_Web_Control.Services.Cw
     /// never waits on the network.
     ///
     /// The key line starts as the dry run (<see cref="DryRunCwKeyLine"/>) at
-    /// every start-up. The operator can switch it to DTR on the radio's
+    /// every start-up. The operator can switch it to DTR or RTS on the radio's
     /// Standard COM port (<see cref="SerialCwKeyLine"/>) from the test page;
-    /// that choice is not saved. The CAT port is refused. If the port fails
+    /// the port is not saved (the page remembers DTR or RTS). The CAT port is refused. If the port fails
     /// while keying, the key is let go and the line goes back to the dry run.
     ///
     /// Every platform (Fabio, D#274 2026-11-02): it keys once a key port is
@@ -97,7 +97,7 @@ namespace Yaesu_Web_Control.Services.Cw
         public static string Platform =>
             OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : RuntimeInformation.OSDescription;
 
-        private string Mode => _serial is null ? "dry run" : $"DTR on {_serial.PortName}";
+        private string Mode => _serial is null ? "dry run" : $"{CwKeySignals.Name(_serial.Signal)} on {_serial.PortName}";
 
         /// <summary>The player's line: whichever is chosen. Called under _lock.</summary>
         private sealed class SwitchLine(CwKeyingService s) : ICwKeyLine
@@ -156,6 +156,7 @@ namespace Yaesu_Web_Control.Services.Cw
                     platform = Platform,
                     bufferMs = _player.BufferMs,
                     keyPort = _serial?.PortName,
+                    keySignal = _serial is null ? null : CwKeySignals.Name(_serial.Signal),
                     // As the port list names it: on Linux the CAT port may be
                     // set as a /dev/serial/by-id link to the same ttyUSB node.
                     catPort = cat is null ? null : SerialCwKeyLine.RealPath(cat),
@@ -171,15 +172,17 @@ namespace Yaesu_Web_Control.Services.Cw
         }
 
         /// <summary>
-        /// Chooses the key line: a COM port to key by DTR, or null for the dry
-        /// run. Lets go of the key first. Returns null when done, or why not.
+        /// Chooses the key line: a COM port to key by DTR or RTS ("DTR" when
+        /// not given), or null for the dry run. Lets go of the key first.
+        /// Returns null when done, or why not.
         /// </summary>
-        public string? SetKeyPort(string? port)
+        public string? SetKeyPort(string? port, string? signal = null)
         {
             port = string.IsNullOrWhiteSpace(port) ? null : port.Trim();
+            var sig = CwKeySignals.Parse(signal);
             lock (_lock)
             {
-                if (string.Equals(port, _serial?.PortName, StringComparison.OrdinalIgnoreCase)) return null;
+                if (string.Equals(port, _serial?.PortName, StringComparison.OrdinalIgnoreCase) && (port is null || sig == _serial!.Signal)) return null;
                 if (_player.KeyDown) _player.Abort("the key line changed", NowMs);
                 CloseSerial();
                 if (port is null)
@@ -193,7 +196,7 @@ namespace Yaesu_Web_Control.Services.Cw
                     return $"{port} is not on this PC.";
                 try
                 {
-                    _serial = new SerialCwKeyLine(port);
+                    _serial = new SerialCwKeyLine(port, sig);
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -203,7 +206,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 {
                     return $"{port} could not be opened: {ex.Message}";
                 }
-                _logger.LogWarning("CW keying: keying the radio by DTR on {Port}.", port);
+                _logger.LogWarning("CW keying: keying the radio by {Signal} on {Port}.", CwKeySignals.Name(sig), port);
                 if (!Tested)
                     _logger.LogWarning("CW keying has not been tested on {Platform} yet: check the timing summary on the CW Paddle page.", Platform);
                 return null;

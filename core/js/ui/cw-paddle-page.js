@@ -15,7 +15,7 @@ import { Sidetone } from '../cw/sidetone.js';
 import { MidiPaddle } from '../cw/paddle-midi.js';
 import { KeyLink } from '../cw/key-link.js';
 import { mountFirmwareBox } from '../cw/paddle-firmware-box.js';
-import { keyPortOptions, keyPortStatusText } from '../cw/key-line-text.js';
+import { keyPortOptions, keyPortStatusText, keySignalName } from '../cw/key-line-text.js';
 
 // A module script has no document.currentScript, so find the tag by its src.
 const page = document.querySelector('script[src*="cw-paddle-page.js"]')?.dataset ?? {};
@@ -25,7 +25,8 @@ const NO_PORT_TEXT = page.noPortText || 'Choose the port that keys the radio.';
 
 const STORE = `${(page.appShort || 'rwc').toLowerCase()}.cwPaddle`;
 const DEFAULTS = { device: '', ditNote: 20, dahNote: 21, channel: 0, swap: false,
-                   wpm: 20, mode: 'B', stuckS: 5, tone: true, pitch: 600, volume: 30, link: false };
+                   wpm: 20, mode: 'B', stuckS: 5, tone: true, pitch: 600, volume: 30, link: false,
+                   signal: 'DTR' };
 let settings = { ...DEFAULTS };
 try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch { /* keep defaults */ }
 const save = () => localStorage.setItem(STORE, JSON.stringify(settings));
@@ -91,21 +92,23 @@ function linkStatus() {
     const s = $('cwpLinkStatus');
     if (!settings.link) s.textContent = 'Not sending.';
     else if (hub.state === signalR.HubConnectionState.Connected)
-        s.textContent = keyPort ? `Sending to ${APP}: it keys the radio by DTR on ${keyPort}.` : `Sending to ${APP} (dry run: it logs, keys nothing).`;
+        s.textContent = keyPort ? `Sending to ${APP}: it keys the radio by ${keySignal} on ${keyPort}.` : `Sending to ${APP} (dry run: it logs, keys nothing).`;
     else s.textContent = `Hub ${hub.state.toLowerCase()}: waiting to send.`;
 }
 
-// The key line: the dry run, or DTR on a COM port of the shack PC. It is
-// the app's choice, not this page's: it starts as the dry run whenever the app
-// starts, and this page only shows it and asks to change it.
+// The key line: the dry run, or DTR or RTS on a COM port of the shack PC.
+// The port is the app's choice, not this page's: it starts as the dry run
+// whenever the app starts, and this page only shows it and asks to change it.
+// DTR or RTS is remembered here (settings.signal) and sent with the port.
 let keyPort = null;
+let keySignal = 'DTR';
 // Undefined at first, so the first answer from the app is always logged.
-let loggedKeyPort;
+let loggedKeyLine;
 function showKeyLine() {
     const banner = $('cwpBanner');
     banner.classList.toggle('live', !!keyPort);
     banner.textContent = keyPort
-        ? `Keying the radio: DTR on ${keyPort}. The radio transmits, even with BREAK-IN off.`
+        ? `Keying the radio: ${keySignal} on ${keyPort}. The radio transmits, even with BREAK-IN off.`
         : `Dry run: nothing is sent to the radio. With Send to the shack PC ticked, ${APP} plays the keying into its log only; it opens no COM port and keys nothing.`;
     linkStatus();
 }
@@ -114,12 +117,14 @@ async function loadKeyLine() {
     let st;
     try { st = await hub.invoke('CwKeyLineStatus'); } catch (e) { status.textContent = `Could not ask ${APP}: ${e.message}`; return; }
     keyPort = st.keyPort ?? null;
+    keySignal = keySignalName(st.keySignal ?? settings.signal);
     bufferMs = st.bufferMs ?? null;
     // Logged when the page first learns it and whenever it changes, so the
     // log never says dry run while the app is keying the radio.
-    if (keyPort !== loggedKeyPort) {
-        log(keyPort ? `key line: DTR on ${keyPort}. The radio transmits.` : 'key line: dry run. Nothing is sent to the radio; the shack PC only logs.');
-        loggedKeyPort = keyPort;
+    const line = keyPort ? `${keySignal} on ${keyPort}` : null;
+    if (line !== loggedKeyLine) {
+        log(line ? `key line: ${line}. The radio transmits.` : 'key line: dry run. Nothing is sent to the radio; the shack PC only logs.');
+        loggedKeyLine = line;
     }
     // YWC disables the CAT port; IWC labels the CI-V port but allows it. The
     // rules, and the untested-platform note, are in key-line-text.js.
@@ -129,18 +134,28 @@ async function loadKeyLine() {
         return opt;
     }));
     sel.value = keyPort ?? '';
+    const sig = $('cwpKeySignal');
+    if (sig) sig.value = keyPort ? keySignal : keySignalName(settings.signal);
     status.textContent = keyPortStatusText(st, keyPort, NO_PORT_TEXT);
     showKeyLine();
 }
-$('cwpKeyPort').addEventListener('change', async () => {
+async function setKeyLine() {
     const sel = $('cwpKeyPort'), status = $('cwpKeyPortStatus');
     const port = sel.value || null;
-    status.textContent = port ? `Opening ${port}...` : '';
+    const signal = keySignalName(settings.signal);
+    status.textContent = port ? `Opening ${port} (${signal})...` : '';
     let err;
-    try { err = await hub.invoke('CwSetKeyLine', port); } catch (e) { err = e.message; }
+    try { err = await hub.invoke('CwSetKeyLine', port, signal); } catch (e) { err = e.message; }
     if (err) log(`key line: ${err}`);
     await loadKeyLine();
     if (err) status.textContent = err;
+}
+$('cwpKeyPort').addEventListener('change', setKeyLine);
+// DTR or RTS: remembered here. With a port chosen, the app reopens it on the new line.
+$('cwpKeySignal')?.addEventListener('change', () => {
+    settings.signal = keySignalName($('cwpKeySignal').value);
+    save();
+    if ($('cwpKeyPort').value) setKeyLine();
 });
 
 function hubUp() { linkStatus(); loadKeyLine(); }

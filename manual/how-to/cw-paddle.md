@@ -1,6 +1,6 @@
 # Key CW with a paddle
 
-Send CW with your own paddle. The paddle goes into a small USB adapter that shows up as a MIDI device, and the adapter plugs into the computer the browser runs on. That can be the shack PC, or a laptop somewhere else in the house. The keyer and the sidetone run in the browser, so what you hear never waits on the network. YWC on the shack PC gets the keying and plays it on DTR of the radio's second USB COM port, which keys the radio.
+Send CW with your own paddle. The paddle goes into a small USB adapter that shows up as a MIDI device, and the adapter plugs into the computer the browser runs on. That can be the shack PC, or a laptop somewhere else in the house. The keyer and the sidetone run in the browser, so what you hear never waits on the network. YWC on the shack PC gets the keying and plays it on DTR or RTS (your choice) of the radio's second USB COM port, which keys the radio.
 
 **It is for operating away from the radio.** If you sit at the radio, plug the paddle into the radio's KEY jack and use its own keyer: that has no delay and needs nothing from YWC. CW Paddle is for when the radio is somewhere else, such as a remote station, the shack at the bottom of the garden, or a laptop in another room, and you still want to send with a paddle.
 
@@ -65,12 +65,13 @@ What you send appears in the page's **What the keyer sent** box, and in the **CW
 
 To go on the air:
 
-1. **On the radio:** set **PC KEYING** to **DTR** from the radio's own MENU. On the FTdx101 this can't be set by CAT.
+1. **On the radio:** set **PC KEYING** to **DTR** (or **RTS**) from the radio's own MENU. On the FTdx101 this can't be set by CAT.
 2. Put the radio in **CW**.
 3. Tick **Send to the shack PC**.
-4. In **Key line**, choose the radio's **Standard** COM port, not the CAT port. The radio's USB gives two COM ports. The one YWC doesn't use for CAT is the Standard port. On Linux the ports are named where udev allows (Enhanced is the CAT port), and on the Mac only the `/dev/cu.*` ports are listed.
+4. In **Signal**, choose the same line as PC KEYING: **DTR** or **RTS**. The page remembers it.
+5. In **Key line**, choose the radio's **Standard** COM port, not the CAT port. The radio's USB gives two COM ports. The one YWC doesn't use for CAT is the Standard port. On Linux the ports are named where udev allows (Enhanced is the CAT port), and on the Mac only the `/dev/cu.*` ports are listed.
 
-> ⚠️ **Choosing a COM port in Key line transmits, even with BREAK-IN off.** On the FTdx101MP the radio goes to transmit on DTR whatever BREAK-IN is set to. Connect a dummy load, or be ready to be on the air. Choose **Dry run: log only** to stop keying.
+> ⚠️ **Choosing a COM port in Key line transmits, even with BREAK-IN off.** On the FTdx101MP the radio goes to transmit on the key line whatever BREAK-IN is set to. Connect a dummy load, or be ready to be on the air. Choose **Dry run: log only** to stop keying.
 
 **The delay.** YWC holds the keying for 150 ms before playing it, so that network hiccups don't chop up your Morse. The radio therefore follows your sidetone by about 150 ms plus the network time. That doesn't matter for sending, but with full break-in you hear the band later by the same amount. The log under the page shows how much of the 150 ms the network used. *Some keying played late* means the network needed more than 150 ms.
 
@@ -85,5 +86,5 @@ To go on the air:
 | The board list is empty when installing | Hold **BOOT** while you plug the board in, let go, and press **Install / Update** again. If it is still empty, try another USB cable: some cables carry power only. |
 | *The board did not answer* | Unplug the board, plug it back in, and press **Install / Update** again. If that fails, use BOOT as above. |
 | The adapter stops answering after sitting idle | Unplug it and plug it back in. If it keeps happening, turn off USB selective suspend in the Windows power plan. |
-| Keying arrives but the radio doesn't transmit | Set **PC KEYING = DTR** on the radio's own menu, check that the radio is in CW, and check that Key line is the **Standard** port, not the CAT port. |
+| Keying arrives but the radio doesn't transmit | Check that **PC KEYING** on the radio's own menu matches **Signal**, that the radio is in CW, and that Key line is the **Standard** port, not the CAT port. If DTR doesn't key it, set both to **RTS**: one FTDX101MP keyed only on RTS. |
 | Morse on the air is choppy | The log says when the network went over the 150 ms buffer. Use a wired connection or a closer Wi-Fi access point. |

@@ -46,6 +46,26 @@ public sealed class CwKeyingServiceTests
     }
 
     [Fact]
+    public void Refuses_the_CAT_port_on_RTS_too()
+    {
+        using var service = CreateService();
+        var error = service.SetKeyPort(CatPort, "RTS");
+        Assert.NotNull(error);
+        Assert.Contains("CAT port", error);
+        Assert.Null(Prop(service.LineStatus(), "keySignal"));
+    }
+
+    [Theory]
+    [InlineData("RTS", CwKeySignal.Rts)]
+    [InlineData(" rts ", CwKeySignal.Rts)]
+    [InlineData("DTR", CwKeySignal.Dtr)]
+    [InlineData(null, CwKeySignal.Dtr)]
+    [InlineData("", CwKeySignal.Dtr)]
+    [InlineData("CTS", CwKeySignal.Dtr)]
+    public void Signal_is_RTS_only_when_asked_for(string? text, CwKeySignal expected) =>
+        Assert.Equal(expected, CwKeySignals.Parse(text));
+
+    [Fact]
     public void Choosing_the_dry_run_always_works()
     {
         using var service = CreateService();
