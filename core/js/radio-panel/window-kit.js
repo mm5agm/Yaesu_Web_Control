@@ -16,6 +16,8 @@
 
 import { PopoutHost } from '../popout/popout.js';
 import * as listScan from '../ui/list-scan.js';
+import { pickBank } from '../ui/bank-picker.js';
+import { memConfirm, memMenu, memPrompt, pickMode } from '../ui/memory-dialogs.js';
 
 export const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 export const on = v => v === true || v === 'true' || v === 1 || (typeof v === 'string' && v !== '' && v !== '0' && v !== 'false');
@@ -213,12 +215,36 @@ export function memoriesWindow(kit, ctx) {
     const IDLE = 'LOAD replaces the memories you have now with the bank. SAVE TO BANK writes them over the bank.';
     const bankMsg = h('div', 'rp-wnote', IDLE);
     const bb = h('div', 'rp-wbtns');
-    bb.append(loadBtn, saveBtn);
+    // Tick channels into a bank: nothing is loaded and the memories stay put.
+    const newBtn = key('NEW BANK…', () => tickBank(null));
+    newBtn.title = 'Make a bank by ticking the memories to put in it. Your memories stay as they are';
+    const editBtn = key('EDIT BANK…', () => {
+        if (!sel.value || sel.value === STARTER) { bankMsg.textContent = 'Choose a saved bank first.'; return; }
+        tickBank(sel.value);
+    });
+    editBtn.title = 'Tick or untick what is in the chosen bank, without loading it';
+    bb.append(loadBtn, saveBtn, newBtn, editBtn);
     bankBody.append(sel, bb, bankMsg);
 
     const tilesBody = slot('mem', 'memTiles');
     const tiles = h('div', 'rp-wtiles');
-    tilesBody.append(tiles);
+    // CHANGE, then a channel: the right-click menu for a finger.
+    const TILE_TITLE = 'Tune the selected receiver here. Right-click to rename it, change its mode, add it to a bank or delete it';
+    let changing = false;
+    const changeBtn = key('CHANGE…', () => setChanging(!changing));
+    changeBtn.title = 'Press this, then a channel, to rename it, change its mode, add it to a bank or delete it';
+    changeBtn.setAttribute('aria-pressed', 'false');
+    const tileMsg = h('div', 'rp-wnote', '');
+    tileMsg.setAttribute('role', 'status');
+    const tb = h('div', 'rp-wbtns');
+    tb.append(changeBtn);
+    tilesBody.append(tb, tileMsg, tiles);
+    function setChanging(on) {
+        changing = on;
+        changeBtn.classList.toggle('on', on);
+        changeBtn.setAttribute('aria-pressed', String(on));
+        tileMsg.textContent = on ? 'Press the channel to change. Press CHANGE… again to stop.' : '';
+    }
 
     const saveBody = slot('mem', 'memRadio');
     const saveMsg = h('div', 'rp-wnote', '');
@@ -314,20 +340,75 @@ export function memoriesWindow(kit, ctx) {
             t.type = 'button';
             t.dataset.memId = m.id;
             t.append(h('span', 't', m.label || ('Mem ' + m.id)), h('span', 'f', mhzText(m.frequencyHz)), h('span', 'm', m.mode ?? ''));
-            t.title = 'Tune the selected receiver here. Right-click: add a copy to the bank chosen above';
-            t.addEventListener('click', () => ctx.post(`/api/memory/${m.id}/recall`));
-            // Fill a bank (a scan bank, say) without loading it (Bruce VK2RT).
-            t.addEventListener('contextmenu', async e => {
-                e.preventDefault();
-                const name = sel.value;
-                if (!name || name === STARTER) { bankMsg.textContent = 'Choose a saved bank above, then right-click a memory to add a copy to it.'; return; }
-                const res = await ctx.post(`/api/memorybank/${encodeURIComponent(name)}/add/${m.id}`);
-                bankMsg.textContent = res?.ok ? `Added ${m.label || mhzText(m.frequencyHz)} to ${name}.` : `That memory was not added to ${name}.`;
-                if (res?.ok) refreshTiles();
-            });
+            t.title = TILE_TITLE;
+            t.addEventListener('click', () => changing ? changeTile(m) : ctx.post(`/api/memory/${m.id}/recall`));
+            t.addEventListener('contextmenu', e => { e.preventDefault(); changeTile(m); });
             tiles.append(t);
         }
         mark();
+    }
+    // One channel's menu: the Memory Panel's right-click menu, as buttons.
+    async function changeTile(m) {
+        const name = m.label || mhzText(m.frequencyHz);
+        const act = await memMenu(`${name}, ${mhzText(m.frequencyHz)} MHz`, [
+            { value: 'recall', label: 'Tune here' },
+            { value: 'rename', label: 'Rename…' },
+            { value: 'mode', label: 'Change mode…' },
+            { value: 'bank', label: 'Add to a bank…' },
+            { value: 'delete', label: 'Delete…', danger: true },
+        ]);
+        if (!act) return;
+        setChanging(false);
+        if (act === 'recall') { ctx.post(`/api/memory/${m.id}/recall`); return; }
+        if (act === 'bank') { await addToBank(m, name); return; }
+        let ok = false, done = '';
+        if (act === 'delete') {
+            if (!await memConfirm(`Delete "${name}" from your memories?`)) return;
+            ok = await send('DELETE', m.id);
+            done = `Deleted ${name}.`;
+        } else {
+            const change = {};
+            if (act === 'rename') {
+                const label = await memPrompt('Rename memory (max 12 characters):', m.label || '');
+                if (label === null) return;
+                change.label = label.trim();
+                done = `Renamed to ${change.label || 'no name'}.`;
+            } else {
+                const mode = await pickMode(m.mode);
+                if (mode === null) return;
+                change.mode = mode;
+                done = `${name} is now ${mode}.`;
+            }
+            ok = await send('PUT', m.id, { ...m, ...change });
+        }
+        tileMsg.textContent = ok ? done : 'That change was not saved.';
+        refreshTiles();
+    }
+    async function send(method, id, body) {
+        try {
+            const r = await fetch(`/api/memory/${id}`, body
+                ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method });
+            return r.ok;
+        } catch { return false; }
+    }
+    // A copy of one channel into a bank, without loading the bank.
+    async function addToBank(m, name) {
+        const names = (await getJson('/api/memorybank')) ?? [];
+        if (!names.length) { tileMsg.textContent = 'There are no saved banks yet. Press NEW BANK… to make one.'; return; }
+        const bank = await memMenu(`Add ${name} to which bank?`, names.map(n => ({ value: String(n), label: String(n) })));
+        if (!bank) return;
+        const res = await ctx.post(`/api/memorybank/${encodeURIComponent(bank)}/add/${m.id}`);
+        tileMsg.textContent = res?.ok ? `Added ${name} to ${bank}.` : `${name} was not added to ${bank}.`;
+        if (res?.ok) refreshTiles();
+    }
+    // bank: the bank to edit, or null for a new one.
+    async function tickBank(bank) {
+        disarm();
+        const saved = await pickBank({ bank });
+        if (!saved) return;
+        await refreshBanks();
+        sel.value = saved.name;
+        bankMsg.textContent = `Saved ${saved.name}: ${saved.count} ${saved.count === 1 ? 'memory' : 'memories'}.`;
     }
     // The tile the selected receiver is sitting on.
     function mark() {
@@ -421,7 +502,7 @@ export function memoriesWindow(kit, ctx) {
     async function saveBank() {
         const name = sel.value;
         if (!name) { bankMsg.textContent = 'Choose a bank first.'; return; }
-        if (name === STARTER) { bankMsg.textContent = "The starter bank is built in and can't be saved over. Use EDIT… to save as a new bank."; return; }
+        if (name === STARTER) { bankMsg.textContent = "The starter bank is built in and can't be saved over. Press NEW BANK… to make your own."; return; }
         if (!arm('save', saveBtn, 'SURE? SAVE', `Press again to write your memories over ${name}.`)) return;
         disarm();
         const res = await ctx.post('/api/memorybank/save', { name });

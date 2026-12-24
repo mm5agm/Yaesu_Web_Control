@@ -96,8 +96,8 @@ export function getBank() { return localStorage.getItem(BANK_KEY) || ''; }
 export function setBank(name) { localStorage.setItem(BANK_KEY, name || ''); }
 
 // Shown where the banks would be while none is saved.
-export const NO_BANKS = 'Scan bank: none saved yet - save one first';
-export const NO_BANKS_TITLE = 'To scan a bank, save one first: Save As… on the Memories page. It is then listed here';
+export const NO_BANKS = 'Scan bank: none saved yet - make one with New bank…';
+export const NO_BANKS_TITLE = 'To scan a bank, make one first: New bank… in the memories window, and tick the channels. It is then listed here';
 
 // The bank to offer as chosen: the one kept, while it is still saved.
 export function bankChoice(names, kept) {

@@ -183,6 +183,51 @@ namespace RadioWebControl.Core.Services
             finally { _lock.Release(); }
         }
 
+        /// <summary>What <see cref="PickAsync"/> did.</summary>
+        public enum PickResult { Saved, AlreadyExists, NoSuchBank, NoSuchMemory }
+
+        /// <summary>
+        /// Makes or changes a bank from a tick-list, without loading it and
+        /// without touching the working list. Create: the bank is copies of
+        /// the memories in <paramref name="add"/>. Otherwise the entries in
+        /// <paramref name="remove"/> (ids in the bank) go and the memories in
+        /// <paramref name="add"/> are put on the end; an entry in neither list
+        /// stays, so one added elsewhere meanwhile isn't lost. Anything but
+        /// Saved changes nothing.
+        /// <para>The changed bank no longer matches the working list, so it
+        /// stops being <see cref="LoadedBank"/>. Otherwise taking an entry out
+        /// later would delete the user's own memory as well.</para>
+        /// </summary>
+        public async Task<PickResult> PickAsync(string name, IReadOnlyCollection<int> add,
+            IReadOnlyCollection<int> remove, bool create, bool overwrite)
+        {
+            var wanted = add.ToHashSet();
+            var added = _memoryService.GetAll().Where(m => wanted.Contains(m.Id))
+                .OrderBy(m => m.SortOrder).ThenBy(m => m.Id).Select(m => m.Clone()).ToList();
+            await _lock.WaitAsync();
+            try
+            {
+                var exists = _banks.TryGetValue(name, out var bank);
+                if (create && exists && !overwrite) return PickResult.AlreadyExists;
+                if (!create && !exists) return PickResult.NoSuchBank;
+                if (added.Count != wanted.Count) return PickResult.NoSuchMemory;
+
+                var entries = create
+                    ? new List<AppMemory>()
+                    : bank!.Where(m => !remove.Contains(m.Id)).OrderBy(m => m.SortOrder).ThenBy(m => m.Id).ToList();
+                // Kept entries keep their ids: another window may be showing them.
+                var nextId = !create && bank!.Count > 0 ? bank.Max(m => m.Id) + 1 : 1;
+                foreach (var m in added) { m.Id = nextId++; entries.Add(m); }
+                for (var i = 0; i < entries.Count; i++) entries[i].SortOrder = i + 1;
+
+                _banks[name] = entries;
+                SaveToDisk();
+                if (LoadedBank == name) LoadedBank = null;
+                return PickResult.Saved;
+            }
+            finally { _lock.Release(); }
+        }
+
         public async Task<bool> LoadBankAsync(string name)
         {
             await _lock.WaitAsync();

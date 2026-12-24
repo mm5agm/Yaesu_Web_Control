@@ -120,7 +120,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
             });
         }
         // Say why no bank is listed, so the bank scan doesn't look missing.
-        if (noBanks) items.push({ group: 'SCAN A BANK: NONE SAVED YET, SAVE ONE FIRST' });
+        if (noBanks) items.push({ group: 'SCAN A BANK: NONE YET. MAKE ONE WITH NEW BANK… IN MEMORIES' });
         if (kinds.length) {
             items.push({ group: "THE RADIO'S OWN SCAN" });
             for (const k of kinds) items.push({

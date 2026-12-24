@@ -62,6 +62,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 - **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page ([Importing from the Radio](#importing-from-the-radio), [Exporting to the Radio](#exporting-to-the-radio)). Buttons your radio can't use are hidden; the FTX-1, for example, has no Export.
 - **Save VFO-A** and **Save VFO-B** (**Save MAIN** and **Save SUB** on a radio with two receivers): save that VFO as a new memory.
 - **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
+- **New bank…** and **Edit bank…**: make or change a bank by ticking the channels to have in it. See [Making a bank by ticking channels](#making-a-bank-by-ticking-channels).
 - **Scan**: tunes to each memory in your list and stops on the first with a signal; press it again (**Stop scan**) to stop. The list beside it sets the stop level. See [Scanning Your Memories](#scanning-your-memories).
 - The **Banks** dropdown.
 
@@ -208,7 +209,7 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 
 The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m".
 
-1. Make the bank: save a bank under a new name (**Save As…** on the Memories page), then take out what you don't want to scan, or start from a bank and add memories to it. See [Adding one memory to a bank](#adding-one-memory-to-a-bank).
+1. Make the bank: press **New bank…**, tick the channels to scan, and save it. See [Making a bank by ticking channels](#making-a-bank-by-ticking-channels).
 2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group as well.
 3. Press **Scan**. The message says **Scanning bank** and the bank's name.
 
@@ -251,12 +252,27 @@ The bank is saved immediately. Your current working memories are unchanged.
 2. Click **Load**.
 3. Confirm the prompt — the current memory list is replaced with the bank contents and the page reloads.
 
+### Making a bank by ticking channels
+
+This is the easy way to make a bank for scanning. It works in the **Memory Panel** (Classic and Experimental) and in the **MEMORIES** window of the radio panel.
+
+1. Press **New bank…**.
+2. Type a name for the bank.
+3. Tick the channels to have in it. You can press anywhere on a line. **Tick all** and **Untick all** are there for long lists.
+4. Press **Save**. If a bank already has that name, you are asked before it is replaced.
+
+The bank is then in the list beside **Scan**.
+
+To change a bank later, press **Edit bank…**. Its channels are at the top of the list, already ticked, with the rest of your memories below. Untick what you don't want, tick what you do, and press **Save**. On the radio panel, choose the bank under **BANK** first.
+
+Neither one loads the bank or changes your memories.
+
 ### Adding one memory to a bank
 
 You can copy a single memory into a bank without loading the bank:
 
 - In the **Memory Panel**, right-click a memory, choose **Add to bank…**, and pick the bank.
-- In the **MEMORIES** window of the radio panel, choose the bank under **BANK**, then right-click a memory under **CHANNELS**.
+- In the **MEMORIES** window of the radio panel, right-click a memory under **CHANNELS** (or press **CHANGE…**, then the memory), choose **Add to a bank…**, and pick the bank.
 - **M.STORE** on the radio panel puts the receiver you're using into a bank in the same way.
 
 The copy goes on the end of the bank. If it is the bank you have loaded, it is added to your memories as well.

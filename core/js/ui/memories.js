@@ -2,6 +2,9 @@
 // The page passes its names: initMemoriesPanel({ appShort: 'YWC', appName: 'Yaesu Web Control' }).
 // Floating memories panel — open/close, drag, tile rendering, recall on click.
 
+import { esc as _esc, guardDialogKeys, memConfirm as _memConfirm, memPrompt as _memPrompt, memSelect as _memSelect, pickMode } from './memory-dialogs.js';
+import { pickBank } from './bank-picker.js';
+
 const MEM_PANEL_KEY = 'memoriesPanel';
 
 // The app's names, from initMemoriesPanel().
@@ -23,98 +26,6 @@ async function _failText(resp, fallback) {
         if (d && d.error) return `✗ ${d.error}`;
     }
     return fallback;
-}
-
-// Prompt dialog (same dark style as _memConfirm but with a text input).
-function _memPrompt(message, defaultValue = '', maxLength = 12) {
-    return new Promise(resolve => {
-        const dlg = document.createElement('dialog');
-        dlg.style.cssText = [
-            'border-radius:10px', 'border:2px solid #555', 'background:#1e1e2e',
-            'color:#e0e0e0', 'padding:20px 24px', 'max-width:420px', 'width:90vw',
-            'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
-        ].join(';');
-        dlg.innerHTML =
-            `<p style="margin:0 0 12px;font-size:0.88rem">${_esc(message)}</p>` +
-            `<input type="text" maxlength="${maxLength}" value="${_esc(defaultValue)}" ` +
-            `style="width:100%;padding:6px 10px;border-radius:5px;border:1px solid #666;` +
-            `background:#2d2d44;color:#e0e0e0;font-size:0.88rem;margin-bottom:14px;box-sizing:border-box;">` +
-            `<div style="display:flex;justify-content:flex-end;gap:8px">` +
-            `<button data-r="cancel" style="padding:4px 14px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#ccc;cursor:pointer;font-size:0.85rem">Cancel</button>` +
-            `<button data-r="ok" style="padding:4px 14px;border-radius:5px;border:1px solid #4a9;background:#2a5a3a;color:#cfe;cursor:pointer;font-size:0.85rem">OK</button>` +
-            `</div>`;
-        document.body.appendChild(dlg);
-        dlg.showModal();
-        const input = dlg.querySelector('input');
-        input.focus();
-        input.select();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
-        dlg.querySelector('[data-r="ok"]').addEventListener('click', () => finish(input.value));
-        dlg.querySelector('[data-r="cancel"]').addEventListener('click', () => finish(null));
-        dlg.addEventListener('cancel', () => finish(null));
-        input.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
-        });
-    });
-}
-
-const _MODES = ['LSB','USB','CW-U','CW-L','AM','AM-N','FM','FM-N','RTTY-L','RTTY-U','DATA-L','DATA-U','DATA-FM','DATA-FM-N','PSK'];
-
-// Select dialog — like _memPrompt but with a <select>.
-function _memSelect(message, currentValue, choices = _MODES) {
-    return new Promise(resolve => {
-        const dlg = document.createElement('dialog');
-        dlg.style.cssText = [
-            'border-radius:10px', 'border:2px solid #555', 'background:#1e1e2e',
-            'color:#e0e0e0', 'padding:20px 24px', 'max-width:320px', 'width:90vw',
-            'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
-        ].join(';');
-        const opts = choices.map(m =>
-            `<option value="${_esc(m)}"${m === currentValue ? ' selected' : ''}>${_esc(m)}</option>`
-        ).join('');
-        dlg.innerHTML =
-            `<p style="margin:0 0 12px;font-size:0.88rem">${_esc(message)}</p>` +
-            `<select style="width:100%;padding:6px 10px;border-radius:5px;border:1px solid #666;` +
-            `background:#2d2d44;color:#e0e0e0;font-size:0.88rem;margin-bottom:14px;box-sizing:border-box;">${opts}</select>` +
-            `<div style="display:flex;justify-content:flex-end;gap:8px">` +
-            `<button data-r="cancel" style="padding:4px 14px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#ccc;cursor:pointer;font-size:0.85rem">Cancel</button>` +
-            `<button data-r="ok" style="padding:4px 14px;border-radius:5px;border:1px solid #4a9;background:#2a5a3a;color:#cfe;cursor:pointer;font-size:0.85rem">OK</button>` +
-            `</div>`;
-        document.body.appendChild(dlg);
-        dlg.showModal();
-        const sel = dlg.querySelector('select');
-        sel.focus();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
-        dlg.querySelector('[data-r="ok"]').addEventListener('click', () => finish(sel.value));
-        dlg.querySelector('[data-r="cancel"]').addEventListener('click', () => finish(null));
-        dlg.addEventListener('cancel', () => finish(null));
-    });
-}
-
-// Replaces native confirm() to avoid the "localhost:8080 says" browser header.
-function _memConfirm(message) {
-    return new Promise(resolve => {
-        const dlg = document.createElement('dialog');
-        dlg.style.cssText = [
-            'border-radius:10px', 'border:2px solid #555', 'background:#1e1e2e',
-            'color:#e0e0e0', 'padding:20px 24px', 'max-width:420px', 'width:90vw',
-            'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
-        ].join(';');
-        dlg.innerHTML =
-            `<p style="margin:0 0 18px;white-space:pre-wrap;font-size:0.88rem;line-height:1.5">${
-                _esc(message)
-            }</p>` +
-            `<div style="display:flex;justify-content:flex-end;gap:8px">` +
-            `<button data-r="0" style="padding:4px 14px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#ccc;cursor:pointer;font-size:0.85rem">Cancel</button>` +
-            `<button data-r="1" style="padding:4px 14px;border-radius:5px;border:1px solid #4a9;background:#2a5a3a;color:#cfe;cursor:pointer;font-size:0.85rem">OK</button>` +
-            `</div>`;
-        document.body.appendChild(dlg);
-        dlg.showModal();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
-        dlg.querySelectorAll('button').forEach(b =>
-            b.addEventListener('click', () => finish(b.dataset.r === '1')));
-        dlg.addEventListener('cancel', () => finish(false));
-    });
 }
 
 let _memories = [];
@@ -282,6 +193,8 @@ async function _showBankEntries(bank) {
         'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
     ].join(';');
     const btn = 'padding:2px 10px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#ccc;cursor:pointer;font-size:0.85rem';
+    const release = guardDialogKeys({ onEscape: () => close() });
+    function close() { release(); dlg.close(); dlg.remove(); }
     const render = async () => {
         let entries = null;
         try { const r = await fetch(url + '/entries'); if (r.ok) entries = await r.json(); } catch { /* shown below */ }
@@ -298,7 +211,7 @@ async function _showBankEntries(bank) {
             `<p style="margin:0 0 10px;font-size:0.92rem"><b>${_esc(bank)}</b>: the bank is not loaded.</p>` +
             `<div style="max-height:55vh;overflow:auto;font-size:0.85rem">${rows}</div>` +
             `<div style="display:flex;justify-content:flex-end;margin-top:12px"><button data-r="close" style="${btn}">Close</button></div>`;
-        dlg.querySelector('[data-r="close"]').addEventListener('click', () => { dlg.close(); dlg.remove(); });
+        dlg.querySelector('[data-r="close"]').addEventListener('click', close);
         dlg.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
             try {
                 const r = await fetch(`${url}/entries/${b.dataset.del}`, { method: 'DELETE' });
@@ -308,7 +221,7 @@ async function _showBankEntries(bank) {
         }));
     };
     document.body.appendChild(dlg);
-    dlg.addEventListener('cancel', () => dlg.remove());
+    dlg.addEventListener('cancel', close);
     await render();
     dlg.showModal();
 }
@@ -474,7 +387,7 @@ function _ensureContextMenu() {
         if (id === null) return;
         const mem = _memories.find(m => m.id === id);
         if (!mem) return;
-        const newMode = await _memSelect('Change mode:', mem.mode);
+        const newMode = await pickMode(mem.mode);
         if (newMode === null) return;
         try {
             await fetch(`/api/memory/${id}`, {
@@ -497,7 +410,7 @@ function _ensureContextMenu() {
         const say = t => { if (statusEl) statusEl.textContent = t; };
         let names = [];
         try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* none */ }
-        if (!names.length) { say('✗ There are no saved banks yet. Save one from the Banks list first.'); return; }
+        if (!names.length) { say('✗ There are no saved banks yet. Press New bank… to make one.'); return; }
         const bank = await _memSelect('Add a copy of this memory to which bank?', names[0], names);
         if (bank === null) return;
         try {
@@ -603,14 +516,6 @@ async function _recallMemory(id) {
     }
 }
 
-function _esc(str) {
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
 // ── Drag ─────────────────────────────────────────────────────────────────────
 
 function _makeDraggable(dialog, handle) {
@@ -671,7 +576,7 @@ function _savePosition(dialog) {
 // ── Import / Export ──────────────────────────────────────────────────────────
 
 const _TOOLBAR_BTNS = ['memImportReplaceBtn', 'memImportAddBtn', 'memExportReplaceBtn', 'memExportAddBtn',
-    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn', 'memScanBtn'];
+    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn', 'memNewBankBtn', 'memEditBankBtn', 'memScanBtn'];
 
 function _toolBtn(id, html, title, onClick) {
     const b = document.createElement('button');
@@ -697,6 +602,10 @@ function _addToolbarKeys() {
             'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('b')),
         _toolBtn('memSaveBankBtn', '<i class="bi bi-save" aria-hidden="true"></i> Save to Bank…',
             'Save the memories you have now as a bank', () => _saveToBank()),
+        _toolBtn('memNewBankBtn', '<i class="bi bi-check2-square" aria-hidden="true"></i> New bank…',
+            'Make a bank by ticking the memories to put in it. Your memories stay as they are', () => _newBank()),
+        _toolBtn('memEditBankBtn', '<i class="bi bi-ui-checks" aria-hidden="true"></i> Edit bank…',
+            'Tick or untick what is in a bank, without loading it', () => _editBank()),
         _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
             _SCAN_TITLE, () => _toggleScan()),
         _scanSourceSelect(),
@@ -831,6 +740,27 @@ async function _saveVfo(vfo) {
     }
 }
 
+// A bank made or changed by ticking channels (bank-picker.js). Neither loads
+// the bank nor changes the memory list.
+async function _newBank() { await _bankPicked(await pickBank()); }
+
+async function _editBank() {
+    let names = [];
+    try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* none */ }
+    if (!names.length) {
+        _setToolbarBusy(false, '✗ There are no saved banks yet. Press New bank… to make one.');
+        return;
+    }
+    const bank = names.length === 1 ? names[0] : await _memSelect('Edit which bank?', names[0], names);
+    if (bank !== null) await _bankPicked(await pickBank({ bank }));
+}
+
+async function _bankPicked(saved) {
+    if (!saved) return;
+    await _loadBanks();
+    _setToolbarBusy(false, `✓ Saved bank "${saved.name}": ${saved.count} ${saved.count === 1 ? 'memory' : 'memories'}`);
+}
+
 async function _saveToBank() {
     const name = (await _memPrompt('Save the memories you have now as a bank. Bank name:', '', 40))?.trim();
     if (!name) return;
@@ -902,7 +832,7 @@ window.exportMemories = async function (mode) {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.` + _refusedText(data));
+                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}` + _refusedText(data));
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }

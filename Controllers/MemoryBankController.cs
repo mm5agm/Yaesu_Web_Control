@@ -37,6 +37,40 @@ namespace Yaesu_Web_Control.Controllers
             return Ok(new { name });
         }
 
+        public class PickRequest
+        {
+            public string Name { get; set; } = "";
+            public bool Create { get; set; }
+            public bool Overwrite { get; set; }
+            public List<int>? Add { get; set; }      // ids in the memory list
+            public List<int>? Remove { get; set; }   // ids in the bank
+        }
+
+        // Make or change a bank from a tick-list. The memory list is only read.
+        [HttpPost("pick")]
+        public async Task<IActionResult> Pick([FromBody] PickRequest request)
+        {
+            var name = request.Name?.Trim() ?? "";
+            if (name.Length == 0) return BadRequest(new { error = "Type a name for the bank." });
+            if (request.Create)
+            {
+                // The other calls carry the name in the address, where these don't survive.
+                if (name.Contains('/') || name.Contains('\\'))
+                    return BadRequest(new { error = "A bank name can't have a slash in it." });
+                name = _bankService.GetBankNames()
+                    .FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) ?? name;
+            }
+            var result = await _bankService.PickAsync(name, request.Add ?? new(), request.Remove ?? new(),
+                request.Create, request.Overwrite);
+            return result switch
+            {
+                MemoryBankService.PickResult.Saved => Ok(new { name, count = _bankService.GetBank(name)?.Count ?? 0 }),
+                MemoryBankService.PickResult.AlreadyExists => Conflict(new { exists = true, error = $"There is already a bank called {name}." }),
+                MemoryBankService.PickResult.NoSuchBank => NotFound(new { error = $"There is no bank called {name}." }),
+                _ => Conflict(new { error = "One of those memories is no longer in your list. Cancel, then open this again." }),
+            };
+        }
+
         [HttpPost("{name}/load")]
         public async Task<IActionResult> LoadBank(string name)
         {
