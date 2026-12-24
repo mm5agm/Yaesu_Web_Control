@@ -890,7 +890,8 @@ export function mountRadioPanel(root, opts = {}) {
         const head = h('div', 'rp-mem-head');
         memOn = h('span', 'rp-mem-on', '');
         head.append(h('span', 'rp-legend', 'Memory'), memOn);
-        const grid = h('div', 'rp-mem-keys');
+        // More than nine keys go four across, so they stay at three rows.
+        const grid = h('div', 'rp-mem-keys' + (opts.memKeys.length > 9 ? ' rp-mem-wide' : ''));
         for (const k of opts.memKeys) {
             const b = button('rp-skey', 'memKey', k.id, k.inert);
             if (k.title) b.title = k.title;

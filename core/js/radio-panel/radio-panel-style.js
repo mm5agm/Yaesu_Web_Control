@@ -88,7 +88,7 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .rp-menu-item.on{color:${v('title')}}
 .rp-menu-item:hover,.rp-menu-item:focus-visible{background:${v('bar-on')};color:${v('title')};outline:none}
 
-.rp-body{height:800px;display:grid;grid-template-columns:292px minmax(0,1fr) 350px;gap:22px}
+.rp-body{min-height:800px;display:grid;grid-template-columns:292px minmax(0,1fr) 350px;gap:22px}
 .rp-left{display:flex;flex-direction:column;gap:12px}
 .rp-meter-well{border-radius:10px;background:${v('meter-well')};padding:7px;box-shadow:inset 0 2px 6px rgba(0,0,0,.8);border:1px solid ${v('well-border')}}
 .rp-meter{display:block;border-radius:6px;background:${v('meter-face')}}
@@ -294,6 +294,7 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .rp-mem-head .rp-legend{font-size:14px}
 .rp-mem-on{font:400 13px ${MONO};color:${v('sub-label')}}
 .rp-mem-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rp-mem-keys.rp-mem-wide{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rp-mem-keys .rp-skey[disabled]{cursor:default;opacity:.55}
 .rp-clar-row{display:flex;gap:6px;align-items:center}
 .rp-clar-key{height:30px;padding:0 9px}
