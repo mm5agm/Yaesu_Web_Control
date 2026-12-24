@@ -33,7 +33,7 @@ a different and much older format.
 
 - The Memory Panel on the Experimental page had missed the **Scan bank** choice, **Add to bank...** and **Show a bank's entries...** added in v2.5.8-pre25. It now has everything the Classic one has.
 
-Checked in a browser on the simulated radio, with simulated touch. Not yet tried on a real radio.
+Checked in a browser on the simulated radio, with simulated touch. On an FTdx101MP, a bank made by ticking three of six channels was scanned on receive, and the radio went to those three only. The menu in the MEMORIES window hasn't been tried on a real radio or a real touch screen.
 
 ## 2026-12-24 - v2.5.8-pre28 (pre-release)
 
