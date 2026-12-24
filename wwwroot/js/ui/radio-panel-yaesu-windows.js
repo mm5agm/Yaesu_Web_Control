@@ -72,7 +72,7 @@ export const YAESU_WINDOWS = [
         { id: 'memRadio', title: 'RADIO', w: 190 },
     ] },
     // The operator's CAT buttons (core cat-buttons.js), set up in Settings.
-    { id: 'catb', key: 'CAT BUTTONS', title: 'CAT BUTTONS', tip: 'Open or close your CAT buttons: each sends the CAT commands you gave it in Settings. Nothing that transmits or writes a memory is allowed', pos: [420, 160, 760, 300], panels: [
+    { id: 'catb', key: 'CAT BUTTONS', title: 'CAT BUTTONS', tip: 'Open or close your CAT buttons: each sends the CAT commands you gave it in Settings. Nothing that transmits or writes a memory is allowed', pos: [420, 160, 760, 300], popout: { width: 780, height: 320 }, panels: [
         { id: 'catKeys', title: 'BUTTONS' },
     ] },
     { id: 'dx', key: 'DX', title: 'DX CLUSTER', tip: 'Open or close the DX cluster spots', pos: [700, 150, 860, 480], panels: [

@@ -1,5 +1,6 @@
 // cat-buttons-settings.js - the CAT Buttons card on Settings: 24 rows, each a
-// name and the CAT commands that button sends (Bruce VK2RT, 2026-12-22). The
+// name, the CAT commands that button sends, and the second commands it sends
+// on Shift+click, right-click or a long press (Bruce VK2RT, 2026-12-22). The
 // boxes are not part of the Settings form: SAVE CAT BUTTONS puts them to
 // /api/cat-buttons, which refuses the lot, naming each problem, if any button
 // has a command that could transmit or write a memory.
@@ -26,29 +27,36 @@
         // Enter here would submit the Settings form around the card.
         name.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
         nameCol.append(name);
-        const cmdCol = document.createElement('div');
-        cmdCol.className = 'col-12 col-md-9';
-        const cmds = document.createElement('textarea');
-        cmds.className = 'form-control form-control-sm font-monospace';
-        cmds.rows = 1;
-        cmds.spellcheck = false;
-        cmds.autocomplete = 'off';
-        cmds.placeholder = i === 1 ? 'NR01;RF02;\n20m: FA014090000;' : '';
-        cmds.setAttribute('aria-label', 'CAT button ' + i + ' commands');
-        cmdCol.append(cmds);
-        r.append(nameCol, cmdCol);
+        const box = (cols, label, placeholder) => {
+            const col = document.createElement('div');
+            col.className = cols;
+            const t = document.createElement('textarea');
+            t.className = 'form-control form-control-sm font-monospace';
+            t.rows = 1;
+            t.spellcheck = false;
+            t.autocomplete = 'off';
+            t.placeholder = placeholder;
+            t.setAttribute('aria-label', 'CAT button ' + i + ' ' + label);
+            col.append(t);
+            return [col, t];
+        };
+        const [cmdCol, cmds] = box('col-12 col-md-5', 'commands', i === 1 ? 'NR01;RF02;\n20m: FA014090000;' : '');
+        const [secondCol, second] = box('col-12 col-md-4', 'second commands', i === 1 ? 'Second (optional): NR00;' : '');
+        r.append(nameCol, cmdCol, secondCol);
         rowsEl.append(r);
-        rows.push({ name, cmds });
+        rows.push({ name, cmds, second });
     }
     const grow = t => { t.rows = Math.min(6, Math.max(1, t.value.split('\n').length)); };
-    for (const r of rows) r.cmds.addEventListener('input', () => grow(r.cmds));
+    for (const r of rows) for (const t of [r.cmds, r.second]) t.addEventListener('input', () => grow(t));
 
     function show(buttons) {
         rows.forEach((r, i) => {
             const b = buttons[i];
             r.name.value = b ? b.name : '';
             r.cmds.value = b ? b.commands : '';
+            r.second.value = b ? b.second || '' : '';
             grow(r.cmds);
+            grow(r.second);
         });
     }
 
@@ -63,7 +71,7 @@
         .catch(() => say('Could not read the CAT buttons.', true));
 
     saveBtn.addEventListener('click', async () => {
-        const body = rows.map(r => ({ name: r.name.value, commands: r.cmds.value }));
+        const body = rows.map(r => ({ name: r.name.value, commands: r.cmds.value, second: r.second.value }));
         saveBtn.disabled = true;
         say('Saving…', false);
         try {
@@ -74,6 +82,8 @@
             if (r.ok) {
                 show(got.buttons || []);
                 say('CAT buttons saved.', false);
+                // Any open CAT BUTTONS window reads them again (core cat-buttons.js CHANNEL).
+                try { const c = new BroadcastChannel('rwc-cat-buttons'); c.postMessage('saved'); c.close(); } catch { /* not supported */ }
             } else {
                 say((got.errors && got.errors.length ? got.errors.join(' ') : got.error) || 'Not saved.', true);
             }

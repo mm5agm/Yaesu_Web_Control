@@ -209,7 +209,7 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m".
 
 1. Make the bank: save a bank under a new name (**Save As…** on the Memories page), then take out what you don't want to scan, or start from a bank and add memories to it. See [Adding one memory to a bank](#adding-one-memory-to-a-bank).
-2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. The list only appears once you have a saved bank. On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group as well.
+2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group as well.
 3. Press **Scan**. The message says **Scanning bank** and the bank's name.
 
 Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
