@@ -832,7 +832,7 @@ window.exportMemories = async function (mode) {
             const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
-                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.` + _refusedText(data));
+                _setToolbarBusy(false, `✓ Saved ${data.written} to the radio.${data.noRoom > 0 ? ` ${data.noRoom} didn't fit: no free channel.` : ''}` + _refusedText(data));
             } else {
                 _setToolbarBusy(false, await _failText(resp, '✗ Save failed — is the radio connected?'));
             }
