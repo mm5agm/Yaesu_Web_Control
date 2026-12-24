@@ -129,6 +129,76 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(new[] { "one" }, memories.GetAll().Select(m => m.Label));
         }
 
+        // The tick-list (IWC #318). It must never touch the user's memories.
+        [Fact]
+        public async Task PickMakesABankAndLeavesTheMemoriesAlone()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> {
+                FullMemory("A", 7_000_000), FullMemory("B", 7_100_000), FullMemory("C", 7_200_000) });
+            var ids = memories.GetAll().ToDictionary(m => m.Label, m => m.Id);
+            var banks = NewBankService(memories);
+
+            Assert.Equal(MemoryBankService.PickResult.Saved,
+                await banks.PickAsync("Scan", new[] { ids["C"], ids["A"] }, Array.Empty<int>(), create: true, overwrite: false));
+            Assert.Equal(new[] { "A", "C" }, banks.GetBank("Scan")!.Select(m => m.Label));   // the list's order
+            Assert.Equal("the whole setup", banks.GetBank("Scan")![0].Notes);
+            Assert.Null(banks.LoadedBank);
+
+            // The name is taken: nothing changes until the user says so.
+            Assert.Equal(MemoryBankService.PickResult.AlreadyExists,
+                await banks.PickAsync("Scan", new[] { ids["B"] }, Array.Empty<int>(), create: true, overwrite: false));
+            Assert.Equal(2, banks.GetBank("Scan")!.Count);
+            Assert.Equal(MemoryBankService.PickResult.Saved,
+                await banks.PickAsync("Scan", new[] { ids["B"] }, Array.Empty<int>(), create: true, overwrite: true));
+            Assert.Equal("B", Assert.Single(banks.GetBank("Scan")!).Label);
+
+            Assert.Equal(new[] { "A", "B", "C" }, memories.GetAll().OrderBy(m => m.SortOrder).ThenBy(m => m.Id).Select(m => m.Label));
+            Assert.Equal("B", Assert.Single(NewBankService(memories).GetBank("Scan")!).Label);   // on disk
+        }
+
+        [Fact]
+        public async Task PickEditsTheLoadedBankWithoutDeletingMemories()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> { FullMemory("A", 7_000_000), FullMemory("B", 7_100_000) });
+            var banks = NewBankService(memories);
+            await banks.SaveBankAsync("Scan");                       // now the loaded bank
+            var inBank = banks.GetBank("Scan")!.ToDictionary(m => m.Label, m => m.Id);
+
+            Assert.Equal(MemoryBankService.PickResult.Saved,
+                await banks.PickAsync("Scan", Array.Empty<int>(), new[] { inBank["A"] }, create: false, overwrite: false));
+            Assert.Equal("B", Assert.Single(banks.GetBank("Scan")!).Label);
+            Assert.Equal(2, memories.GetAll().Count);
+
+            // It no longer matches the list, so taking B out later must not delete the memory B either.
+            Assert.Null(banks.LoadedBank);
+            Assert.True(await banks.RemoveFromBankAsync("Scan", inBank["B"]));
+            Assert.Equal(2, memories.GetAll().Count);
+        }
+
+        [Fact]
+        public async Task PickKeepsEntriesItWasNotToldAboutAndRefusesMissingOnes()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> { FullMemory("A", 7_000_000), FullMemory("B", 7_100_000) });
+            var ids = memories.GetAll().ToDictionary(m => m.Label, m => m.Id);
+            var banks = NewBankService(memories);
+            await banks.PickAsync("Scan", new[] { ids["A"] }, Array.Empty<int>(), create: true, overwrite: false);
+            await banks.AddToBankAsync("Scan", FullMemory("Added elsewhere", 7_050_000));
+
+            Assert.Equal(MemoryBankService.PickResult.NoSuchMemory,
+                await banks.PickAsync("Scan", new[] { ids["B"], 9999 }, Array.Empty<int>(), create: false, overwrite: false));
+            Assert.Equal(MemoryBankService.PickResult.NoSuchBank,
+                await banks.PickAsync("Nope", new[] { ids["B"] }, Array.Empty<int>(), create: false, overwrite: false));
+            Assert.Equal(2, banks.GetBank("Scan")!.Count);
+
+            await banks.PickAsync("Scan", new[] { ids["B"] }, Array.Empty<int>(), create: false, overwrite: false);
+            var after = banks.GetBank("Scan")!;
+            Assert.Equal(new[] { "A", "Added elsewhere", "B" }, after.Select(m => m.Label));
+            Assert.Equal(3, after.Select(m => m.Id).Distinct().Count());
+        }
+
         [Fact]
         public async Task BankIsASnapshotNotALiveReference()
         {

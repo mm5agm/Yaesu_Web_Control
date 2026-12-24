@@ -104,6 +104,13 @@ two repositories.
 - `ui/memories.js` — the Classic page's floating Memories panel. The page
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
+- `ui/bank-picker.js` — `pickBank({ bank })`: the tick-list that makes or
+  changes a memory bank (`POST /api/memorybank/pick`), for the Memory Panel in
+  both UIs and the radio panel's MEMORIES window. Tested in
+  `tests/js/bank-picker.test.mjs`.
+- `ui/memory-dialogs.js` — the prompt, choice, yes/no and menu dialogs those
+  windows share. `guardDialogKeys` keeps key presses from the page's shortcuts
+  while one is open, because either app can have Space set as the transmit key.
 - `ui/a11y-labels.js` — applies the accessible labels in `/i18n/labels.json`
   to every `data-a11y-key` element. Keys split at the first dot only
   (`vfo.a.frequency` is section `vfo`, key `a.frequency`), the same rule as
