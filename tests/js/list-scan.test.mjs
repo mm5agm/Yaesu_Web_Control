@@ -77,9 +77,22 @@ test('scan banks: the chosen bank is kept, sent with the start, and dropped once
     await ls.startScan();
     assert.equal(sent.at(-1).bank, undefined);
 
-    names = [];
+    names = [];                                              // none saved: it says so
+    await ls.fillSources(sel);
+    assert.equal(sel.hidden, false);
+    assert.equal(sel.children.length, 2);
+    assert.equal(sel.children[1].text, ls.NO_BANKS);
+    assert.equal(sel.children[1].disabled, true);
+    assert.equal(sel.value, '');
+    sel.dataset.noScan = '1';                                // a radio with no scan
     await ls.fillSources(sel);
     assert.equal(sel.hidden, true);
+    delete sel.dataset.noScan;
+    ls.setBank('HF');
+    names = null;                                            // the banks could not be read
+    await ls.fillSources(sel);
+    assert.equal(sel.hidden, true);
+    assert.equal(ls.getBank(), 'HF');
     assert.equal(ls.statusText({ source: 'list', scanning: true, bank: 'HF', label: 'X', frequencyHz: 7100000 }),
         'Scanning bank HF… X (7.1 MHz)');
     delete globalThis.fetch;

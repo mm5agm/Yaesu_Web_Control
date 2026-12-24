@@ -5,10 +5,16 @@
 // Edit it here, in the core, never in a wwwroot copy.
 //
 // It knows only two endpoints:
-//   GET  /api/cat-buttons          -> { band, buttons: [{ n, name, forBand, sendable }] }
-//   POST /api/cat-buttons/{n}/send -> { sent } or { error }
+//   GET  /api/cat-buttons          -> { band, buttons: [{ n, name, forBand, sendable, hasSecond }] }
+//   POST /api/cat-buttons/{n}/send -> { sent } or { error }; ?second=true sends
+//                                     the button's second commands instead
+// A button's second commands go with Shift+click, a right-click, or a long
+// press on a touch screen, as Flrig's Shift+click does.
 // The server refuses anything that could transmit or write a memory, both
 // when the buttons are saved (Settings) and when one is pressed.
+
+/** The BroadcastChannel Settings posts to when the buttons are saved. */
+export const CHANNEL = 'rwc-cat-buttons';
 
 /** How many buttons show before MORE…; the rest show with it. */
 export const FIRST = 12;
@@ -19,6 +25,51 @@ export const FIRST = 12;
  */
 export function visibleButtons(buttons, all) {
     return (buttons ?? []).filter((b, i) => all || i < FIRST || b.forBand);
+}
+
+/** How long a finger is held on a button for its second commands. */
+export const HOLD_MS = 600;
+/** A finger that moves further than this (px) is scrolling, not holding. */
+const HOLD_SLOP = 10;
+
+/**
+ * Wire one button: `first()` on a click, `second()` on Shift+click,
+ * right-click, or a finger or pen held for HOLD_MS. One press only ever calls
+ * one of them, once: a touch screen can also send a contextmenu event for the
+ * hold, and a click when the finger lifts.
+ */
+export function wirePresses(k, first, second) {
+    let timer = 0, touch = false, done = false, x = 0, y = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    const hold = () => {
+        cancel();
+        if (done) return;
+        done = true;
+        second();
+    };
+    k.addEventListener('pointerdown', e => {
+        cancel();
+        done = false;
+        touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+        x = e.clientX; y = e.clientY;
+        if (touch && e.isPrimary !== false && !e.button) timer = setTimeout(hold, HOLD_MS);
+    });
+    k.addEventListener('pointermove', e => {
+        if (timer && Math.hypot(e.clientX - x, e.clientY - y) > HOLD_SLOP) cancel();
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) k.addEventListener(t, cancel);
+    // The keyboard: Enter or Space is a click, with Shift the second; the
+    // menu key is a contextmenu.
+    k.addEventListener('keydown', () => { cancel(); touch = false; done = false; });
+    k.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        if (touch) hold(); else second();
+    });
+    k.addEventListener('click', e => {
+        cancel();
+        if (touch && done) { done = false; return; }
+        if (e.shiftKey) second(); else first();
+    });
 }
 
 function el(tag, cls, text) {
@@ -54,6 +105,10 @@ export function catButtons(container, o = {}) {
         return b;
     }
 
+    // A button with second commands stays live where its first has nothing for
+    // this band: the server says so if it is pressed.
+    const pressable = b => b.sendable || !!b.hasSecond;
+
     function draw() {
         keys.replaceChildren();
         tools.replaceChildren();
@@ -61,11 +116,27 @@ export function catButtons(container, o = {}) {
             msg.textContent = 'No CAT buttons yet.' + (o.editHref ? ' EDIT… sets them up.' : ' Set them up in Settings, CAT buttons.');
         }
         for (const b of visibleButtons(list, all)) {
-            const k = key(b.name, '', () => press(b, k), b.forBand ? 'on' : '');
+            const k = el('button', keyClass + (b.forBand ? ' on' : ''), b.name);
+            k.type = 'button';
             k.title = b.sendable
                 ? `Send ${b.name}'s CAT commands` + (b.forBand ? `, with its ${band} line` : '')
                 : `${b.name} has nothing to send` + (band ? ` on ${band}` : '');
-            k.disabled = !b.sendable;
+            if (b.hasSecond) {
+                k.append(el('span', 'rwc-cat-second', ' ⇧'));
+                k.setAttribute('aria-label', `${b.name}, has second commands`);
+                k.title += '. Shift+click, right-click or a long press sends its second commands';
+                k.style.touchAction = 'manipulation';
+                k.style.userSelect = k.style.webkitUserSelect = 'none';
+                k.style.webkitTouchCallout = 'none';
+                wirePresses(k, () => press(b, k, false), () => press(b, k, true));
+            } else {
+                k.addEventListener('click', e => {
+                    if (!e.shiftKey) { press(b, k, false); return; }
+                    msg.dataset.sent = '1';
+                    msg.textContent = `${b.name} has no second commands. Nothing was sent.`;
+                });
+            }
+            k.disabled = !pressable(b);
             keys.append(k);
         }
         if (list.length > FIRST)
@@ -91,21 +162,28 @@ export function catButtons(container, o = {}) {
         draw();
     }
 
-    async function press(b, k) {
+    async function press(b, k, second) {
+        if (k.disabled) return;         // still sending the last press
         k.disabled = true;
+        const name = second ? `${b.name} (second)` : b.name;
         msg.dataset.sent = '1';
-        msg.textContent = `Sending ${b.name}…`;
+        msg.textContent = `Sending ${name}…`;
         let body = {}, ok = false;
         try {
-            const r = await fetch(`/api/cat-buttons/${b.n}/send`, { method: 'POST' });
+            const r = await fetch(`/api/cat-buttons/${b.n}/send${second ? '?second=true' : ''}`, { method: 'POST' });
             ok = r.ok;
             body = await r.json().catch(() => ({}));
         } catch { body = { error: 'YWC did not answer.' }; }
-        msg.textContent = ok ? `${b.name} sent (${body.sent} command${body.sent === 1 ? '' : 's'}).` : (body.error || `${b.name} was not sent.`);
-        k.disabled = !b.sendable;
+        msg.textContent = ok ? `${name} sent (${body.sent} command${body.sent === 1 ? '' : 's'}).` : (body.error || `${name} was not sent.`);
+        k.disabled = !pressable(b);
     }
 
     document.addEventListener('visibilitychange', () => { if (!document.hidden && isShown) refresh(); });
+    // Saved in Settings: a window on another screen is never hidden, so it
+    // would not notice otherwise.
+    if (typeof BroadcastChannel !== 'undefined') {
+        try { new BroadcastChannel(CHANNEL).onmessage = () => { if (isShown) refresh(); }; } catch { /* no channel */ }
+    }
 
     return {
         refresh,

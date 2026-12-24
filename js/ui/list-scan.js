@@ -95,25 +95,37 @@ export function rawForLevel(level) {
 export function getBank() { return localStorage.getItem(BANK_KEY) || ''; }
 export function setBank(name) { localStorage.setItem(BANK_KEY, name || ''); }
 
+// Shown where the banks would be while none is saved.
+export const NO_BANKS = 'Scan bank: none saved yet - make one with New bank…';
+export const NO_BANKS_TITLE = 'To scan a bank, make one first: New bank… in the memories window, and tick the channels. It is then listed here';
+
 // The bank to offer as chosen: the one kept, while it is still saved.
 export function bankChoice(names, kept) {
     return kept && Array.isArray(names) && names.includes(kept) ? kept : '';
 }
 
 // Fill the "what to scan" <select>: the memory list, then each saved bank.
-// Hidden while there are no banks. Safe to call again after a bank is saved.
+// With no bank saved it says so in the choice, so the bank scan doesn't look
+// missing (Bruce VK2RT). Hidden if the banks can't be read, or where the radio
+// has no scan (data-no-scan). Safe to call again after a bank is saved.
 export async function fillSources(sel) {
-    let names = [];
+    let names = null;
     try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* list only */ }
-    if (!Array.isArray(names)) names = [];
+    const read = Array.isArray(names);
+    if (!read) names = [];
     sel.textContent = '';
     sel.appendChild(new Option('Scan my memory list', ''));
     for (const n of names) sel.appendChild(new Option('Scan bank: ' + n, n));
+    if (read && !names.length) {
+        const none = new Option(NO_BANKS, 'none');
+        none.disabled = true;
+        sel.appendChild(none);
+    }
     const chosen = bankChoice(names, getBank());
-    setBank(chosen);
+    if (read) setBank(chosen);          // a failed read doesn't forget the choice
     sel.value = chosen;
-    sel.hidden = !names.length;
-    sel.title = 'What the list scan scans: the memory list, or a saved bank (it is not loaded)';
+    sel.hidden = !read || !!sel.dataset.noScan;
+    sel.title = names.length ? 'What the list scan scans: the memory list, or a saved bank (it is not loaded)' : NO_BANKS_TITLE;
     if (!sel.dataset.sourceWired) {
         sel.dataset.sourceWired = '1';
         sel.addEventListener('change', () => setBank(sel.value));

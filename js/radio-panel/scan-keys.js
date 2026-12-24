@@ -97,8 +97,9 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         const kinds = listScan.radioKinds(s);
         const chosen = listScan.radioChosen();
         const level = listScan.getLevel();
-        let banks = [];
+        let banks = null;
         try { const r = await fetch('/api/memorybank'); if (r.ok) banks = await r.json(); } catch { /* list only */ }
+        const noBanks = Array.isArray(banks) && !banks.length;
         if (!Array.isArray(banks)) banks = [];
         const bank = listScan.bankChoice(banks, listScan.getBank());
         const items = [{ group: 'SCAN MY MEMORY LIST, STOP AT' }];
@@ -118,6 +119,8 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
                 run: () => { listScan.setBank(n); listScan.choose(String(level)); start('scan'); },
             });
         }
+        // Say why no bank is listed, so the bank scan doesn't look missing.
+        if (noBanks) items.push({ group: 'SCAN A BANK: NONE YET. MAKE ONE WITH NEW BANK… IN MEMORIES' });
         if (kinds.length) {
             items.push({ group: "THE RADIO'S OWN SCAN" });
             for (const k of kinds) items.push({
