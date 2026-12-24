@@ -12,6 +12,25 @@ a different and much older format.
 
 ---
 
+## 2026-12-24 - v2.5.8-pre29 (pre-release)
+
+*Make a scan bank by ticking channels. Everything in v2.5.8-pre28 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Make a scan bank by ticking channels** (prompted by an Icom Web Control user's question)
+
+- **New bank...** shows your memories as a list. Tick the channels to scan, give the bank a name, and save. **Edit bank...** changes one the same way. Neither one loads the bank or changes your memories.
+- It's in the Memory Panel (Classic and Experimental) and in the MEMORIES window on the radio panel, and it works by touch.
+
+**Radio panel: change memories in the MEMORIES window**
+
+- Right-click a memory, or press **CHANGE...** and then the memory, to rename it, change its mode, add it to a bank or delete it.
+
+**Fix: Space in a memory dialog can no longer transmit**
+
+- If you had set Space (or another key) as the transmit key in Settings, pressing it on a button in the Memory Panel's Rename and Delete dialogs could key the radio. Keys pressed in these dialogs now stay in the dialog.
+
+Checked in a browser on the simulated radio, with simulated touch. Not yet tried on a real radio.
+
 ## 2026-12-24 - v2.5.8-pre28 (pre-release)
 
 *CAT buttons: second commands and a window of their own. Everything in v2.5.8-pre27 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

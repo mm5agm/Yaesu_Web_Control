@@ -3,6 +3,9 @@
 // Source: feature/experimental-ui @ a0467e5. See integration/experimental-ui.
 // Floating memories panel — open/close, drag, tile rendering, recall on click.
 
+import { guardDialogKeys } from '/js/ui/memory-dialogs.js';
+import { pickBank } from '/js/ui/bank-picker.js';
+
 const MEM_PANEL_KEY = 'memoriesPanel';
 
 // Prompt dialog (same dark style as _memConfirm but with a text input).
@@ -44,12 +47,13 @@ function _memPrompt(message, defaultValue = '', maxLength = 12) {
         const input = dlg.querySelector('input');
         input.focus();
         input.select();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
+        function finish(v) { release(); dlg.close(); dlg.remove(); resolve(v); }
         dlg.querySelector('[data-r="ok"]').addEventListener('click', () => finish(input.value));
         dlg.querySelector('[data-r="cancel"]').addEventListener('click', () => finish(null));
         dlg.addEventListener('cancel', () => finish(null));
-        input.addEventListener('keydown', e => {
-            if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
+        const release = guardDialogKeys({
+            onEscape: () => finish(null),
+            onEnter: () => { if (document.activeElement !== input) return false; finish(input.value); return true; },
         });
     });
 }
@@ -64,7 +68,7 @@ const _modesForRadio = () => window._radioModel === 'FT-991A'
     : window._radioModel === 'FTX-1' ? [..._MODES, 'C4FM-DN', 'C4FM-VW'] : _MODES;
 
 // Select dialog — like _memPrompt but with a <select>.
-function _memSelect(message, currentValue) {
+function _memSelect(message, currentValue, choices = _modesForRadio()) {
     return new Promise(resolve => {
         const dlg = document.createElement('dialog');
         dlg.style.cssText = [
@@ -72,8 +76,8 @@ function _memSelect(message, currentValue) {
             'color:#e6e6e6', 'padding:20px 24px', 'max-width:320px', 'width:90vw',
             'z-index:10001', 'box-shadow:0 10px 40px rgba(0,0,0,0.7)'
         ].join(';');
-        const opts = _modesForRadio().map(m =>
-            `<option value="${m}"${m === currentValue ? ' selected' : ''}>${m}</option>`
+        const opts = choices.map(m =>
+            `<option value="${_esc(m)}"${m === currentValue ? ' selected' : ''}>${_esc(m)}</option>`
         ).join('');
         dlg.innerHTML =
             `<p style="margin:0 0 12px;font-size:0.88rem">${_esc(message)}</p>` +
@@ -87,10 +91,11 @@ function _memSelect(message, currentValue) {
         dlg.showModal();
         const sel = dlg.querySelector('select');
         sel.focus();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
+        function finish(v) { release(); dlg.close(); dlg.remove(); resolve(v); }
         dlg.querySelector('[data-r="ok"]').addEventListener('click', () => finish(sel.value));
         dlg.querySelector('[data-r="cancel"]').addEventListener('click', () => finish(null));
         dlg.addEventListener('cancel', () => finish(null));
+        const release = guardDialogKeys({ onEscape: () => finish(null) });
     });
 }
 
@@ -113,10 +118,11 @@ function _memConfirm(message) {
             `</div>`;
         document.body.appendChild(dlg);
         dlg.showModal();
-        function finish(v) { dlg.close(); dlg.remove(); resolve(v); }
+        function finish(v) { release(); dlg.close(); dlg.remove(); resolve(v); }
         dlg.querySelectorAll('button').forEach(b =>
             b.addEventListener('click', () => finish(b.dataset.r === '1')));
         dlg.addEventListener('cancel', () => finish(false));
+        const release = guardDialogKeys({ onEscape: () => finish(false) });
     });
 }
 
@@ -587,7 +593,7 @@ function _savePosition(dialog) {
 // ── Import / Export ──────────────────────────────────────────────────────────
 
 const _TOOLBAR_BTNS = ['memImportReplaceBtn', 'memImportAddBtn', 'memExportReplaceBtn', 'memExportAddBtn',
-    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn', 'memScanBtn'];
+    'memSaveVfoABtn', 'memSaveVfoBBtn', 'memSaveBankBtn', 'memNewBankBtn', 'memEditBankBtn', 'memScanBtn'];
 
 function _toolBtn(id, html, title, onClick) {
     const b = document.createElement('button');
@@ -613,6 +619,10 @@ function _addToolbarKeys() {
             'Save the VFO\'s frequency and mode as a new memory', () => _saveVfo('b')),
         _toolBtn('memSaveBankBtn', '<i class="bi bi-save" aria-hidden="true"></i> Save to Bank…',
             'Save the memories you have now as a bank', () => _saveToBank()),
+        _toolBtn('memNewBankBtn', '<i class="bi bi-check2-square" aria-hidden="true"></i> New bank…',
+            'Make a bank by ticking the memories to put in it. Your memories stay as they are', () => _newBank()),
+        _toolBtn('memEditBankBtn', '<i class="bi bi-ui-checks" aria-hidden="true"></i> Edit bank…',
+            'Tick or untick what is in a bank, without loading it', () => _editBank()),
         _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
             _SCAN_TITLE, () => _toggleScan()),
         _scanLevelSelect(),
@@ -728,6 +738,27 @@ async function _saveVfo(vfo) {
     } catch {
         _setToolbarBusy(false, '✗ Error');
     }
+}
+
+// A bank made or changed by ticking channels (bank-picker.js). Neither loads
+// the bank nor changes the memory list.
+async function _newBank() { await _bankPicked(await pickBank()); }
+
+async function _editBank() {
+    let names = [];
+    try { const r = await fetch('/api/memorybank'); if (r.ok) names = await r.json(); } catch { /* none */ }
+    if (!names.length) {
+        _setToolbarBusy(false, '✗ There are no saved banks yet. Press New bank… to make one.');
+        return;
+    }
+    const bank = names.length === 1 ? names[0] : await _memSelect('Edit which bank?', names[0], names);
+    if (bank !== null) await _bankPicked(await pickBank({ bank }));
+}
+
+async function _bankPicked(saved) {
+    if (!saved) return;
+    await _loadBanks();
+    _setToolbarBusy(false, `✓ Saved bank "${saved.name}": ${saved.count} ${saved.count === 1 ? 'memory' : 'memories'}`);
 }
 
 async function _saveToBank() {
