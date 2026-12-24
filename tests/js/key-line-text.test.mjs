@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyPortOptions, keyPortStatusText } from '../../js/cw/key-line-text.js';
+import { keyPortOptions, keyPortStatusText, keySignalName } from '../../js/cw/key-line-text.js';
 
 const ports = [
     { name: 'COM3', description: 'COM3 (Silicon Labs Enhanced)' },
@@ -46,4 +46,13 @@ test('status: untested note only when the server says tested is false', () => {
         'Choose a port. Not tested on macOS yet: watch the timing in each SUMMARY line.');
     // IWC's server sends no tested field: no note, never "undefined".
     assert.equal(keyPortStatusText({}, 'COM4', 'x'), '');
+});
+
+test('signal: RTS in any case is RTS, anything else is DTR', () => {
+    assert.equal(keySignalName('RTS'), 'RTS');
+    assert.equal(keySignalName(' rts '), 'RTS');
+    assert.equal(keySignalName('DTR'), 'DTR');
+    assert.equal(keySignalName(undefined), 'DTR');
+    assert.equal(keySignalName(null), 'DTR');
+    assert.equal(keySignalName('CTS'), 'DTR');
 });
