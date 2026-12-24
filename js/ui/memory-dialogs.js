@@ -171,7 +171,12 @@ export function memMenu(title, items) {
  * The mode to change a memory to, or null. A mode this list doesn't have
  * (C4FM, say) is offered too, so OK never changes it by accident.
  */
+// C4FM is offered only on the radios that have it, so a memory can't be given
+// a mode the radio would take for something else (it shares PSK's CAT code).
 export function pickMode(current) {
+    const model = globalThis.window?._radioModel;
+    const modes = model === 'FT-991A' ? [...MODES, 'C4FM']
+        : model === 'FTX-1' ? [...MODES, 'C4FM-DN', 'C4FM-VW'] : MODES;
     return memSelect('Change mode:', current,
-        !current || MODES.includes(current) ? MODES : [current, ...MODES]);
+        !current || modes.includes(current) ? modes : [current, ...modes]);
 }
