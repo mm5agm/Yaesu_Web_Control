@@ -29,6 +29,10 @@ a different and much older format.
 
 - If you had set Space (or another key) as the transmit key in Settings, pressing it on a button in the Memory Panel's Rename and Delete dialogs could key the radio. Keys pressed in these dialogs now stay in the dialog.
 
+**Experimental page: scan a bank from its Memory Panel**
+
+- The Memory Panel on the Experimental page had missed the **Scan bank** choice, **Add to bank...** and **Show a bank's entries...** added in v2.5.8-pre25. It now has everything the Classic one has.
+
 Checked in a browser on the simulated radio, with simulated touch. Not yet tried on a real radio.
 
 ## 2026-12-24 - v2.5.8-pre28 (pre-release)
