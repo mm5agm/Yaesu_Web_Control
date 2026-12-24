@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+## 2026-12-24 - v2.5.8-pre27 (pre-release)
+
+*Radio page layout fix. Everything in v2.5.8-pre26 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Radio page: the bottom rows no longer run under the knob strip** (reported by Bruce VK2RT)
+
+- Since the scan keys were added, the band, mode and right-hand keys at the bottom of the page could run under the MAIN / SHARED / SUB knobs. The memory keys now sit four to a row, and the page grows to fit if it needs more room.
+- Checked in a browser on the simulated radio, for five models at 1920 x 1080 and 1366 x 768. Not yet tried on a real radio.
+
 ## 2026-12-23 - v2.5.8-pre26 (pre-release)
 
 *CW Paddle: key by DTR or RTS. Everything in v2.5.8-pre25 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
