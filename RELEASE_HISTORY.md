@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-24 - v2.5.8-pre28 (pre-release)
+
+*CAT buttons: second commands and a window of their own. Everything in v2.5.8-pre27 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**CAT buttons** (asked for by Bruce VK2RT)
+
+- Each button can have **second commands**, sent by Shift+click, a right-click, or a long press on a touch screen. Set them in the last box of each row in **Settings > CAT Buttons**. A button that has them shows ⇧.
+- Second commands follow the same rules as the first: anything that transmits, writes a memory or switches the radio off is refused.
+- The CAT BUTTONS window on the Radio page can now be moved to a window of its own, for a second screen, with its **⇱ WINDOW** key. It picks up changes as soon as you save them in Settings.
+
+**Scan banks: YWC says when you have no bank to scan** (asked for by Bruce VK2RT)
+
+- Before you had saved a memory bank, the **Scan bank** choice was simply missing. It now shows, and says that no bank is saved yet and to save one first.
+
+Checked in a browser on the simulated radio, with simulated touch for the long press. Not yet tried on a real radio or a real touch screen.
+
 ## 2026-12-24 - v2.5.8-pre27 (pre-release)
 
 *Radio page layout fix. Everything in v2.5.8-pre26 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
