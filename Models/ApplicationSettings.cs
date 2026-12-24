@@ -552,7 +552,8 @@
         public bool RttySetupOnBand { get; set; } = false;
 
         // The operator's CAT buttons: up to 24, each a name and CAT commands in
-        // the RTTY setup's format (a line starting "20m:" is for that band only).
+        // the RTTY setup's format (a line starting "20m:" is for that band only),
+        // and, if wanted, second commands for Shift+click.
         // A button only sends its commands; anything that could transmit or write
         // a memory is refused (RttySetupCat). Bruce VK2RT, who used Flrig's.
         public List<CatButton> CatButtons { get; set; } = new();
@@ -823,5 +824,7 @@
     {
         public string Name { get; set; } = "";
         public string Commands { get; set; } = "";
+        /// <summary>Sent instead on Shift+click, right-click or a long press; empty for none.</summary>
+        public string Second { get; set; } = "";
     }
 }

@@ -118,6 +118,42 @@ public sealed class CatButtonsTests
     }
 
     [Fact]
+    public async Task TheSecondCommandsGoOnlyWhenAskedFor()
+    {
+        var (c, _, cat, settings) = New(14_080_000);
+        settings.CatButtons = [new() { Name = "NR", Commands = "NR01;", Second = "NR00;\n40m: RF01;\n20m: RF02;" }, new() { Name = "One", Commands = "NR01;" }];
+
+        Assert.IsType<OkObjectResult>(await c.Send(1, cat.Client));
+        Assert.Equal(new[] { "NR01;" }, cat.Set);
+        cat.Set.Clear();
+        Assert.IsType<OkObjectResult>(await c.Send(1, cat.Client, second: true));
+        Assert.Equal(new[] { "NR00;", "RF02;" }, cat.Set);
+        cat.Set.Clear();
+        Assert.IsType<BadRequestObjectResult>(await c.Send(2, cat.Client, second: true));
+        Assert.Empty(cat.Set);
+    }
+
+    [Theory]
+    [InlineData("TX1;")]
+    [InlineData("NR01;AC002;")]
+    [InlineData("20m: KY TEST;")]
+    public async Task TheSecondCommandsAreCheckedAtSaveAndAtPress(string second)
+    {
+        var (c, state, cat, settings) = New(14_080_000);
+        Assert.IsType<BadRequestObjectResult>(await c.Save([new() { Name = "B", Commands = "NR01;", Second = second }]));
+        Assert.Empty(settings.CatButtons);
+        Assert.Contains("second commands", Assert.Single(CatButtonsController.Problems([new CatButton { Name = "B", Commands = "NR01;", Second = second }])));
+
+        settings.CatButtons = [new() { Name = "B", Commands = "NR01;", Second = second }];
+        Assert.IsType<BadRequestObjectResult>(await c.Send(1, cat.Client, second: true));
+
+        settings.CatButtons = [new() { Name = "B", Commands = "NR01;", Second = "NR00;" }];
+        state.IsTransmitting = true;
+        Assert.IsType<ConflictObjectResult>(await c.Send(1, cat.Client, second: true));
+        Assert.Empty(cat.Set);
+    }
+
+    [Fact]
     public void ABandLineIsSeen()
     {
         Assert.True(CatButtonsController.HasBandLine("NR01;\n20m: FA014090000;", "20m"));

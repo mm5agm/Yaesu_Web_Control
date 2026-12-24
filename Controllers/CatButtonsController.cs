@@ -9,7 +9,8 @@ namespace Yaesu_Web_Control.Controllers
     /// <summary>
     /// The operator's CAT buttons (Bruce VK2RT, 2026-12-22, who had them in
     /// Flrig): up to 24, each a name and CAT commands in the RTTY setup's
-    /// format. A button only sends its commands. Anything that could transmit
+    /// format, and optional second commands (Flrig's Shift+click), checked in
+    /// the same way. A button only sends its commands. Anything that could transmit
     /// or write a memory is refused when the buttons are saved, and again when
     /// one is pressed (<see cref="RttySetupCat.Refused"/>).
     /// </summary>
@@ -55,6 +56,8 @@ namespace Yaesu_Web_Control.Controllers
                     n = i + 1,
                     name = b.Name,
                     commands = b.Commands,
+                    second = b.Second,
+                    hasSecond = !string.IsNullOrWhiteSpace(b.Second),
                     forBand = band is not null && HasBandLine(b.Commands, band),
                     sendable = RttySetupCat.For(b.Commands, band).Commands.Count > 0,
                 }),
@@ -79,13 +82,17 @@ namespace Yaesu_Web_Control.Controllers
                 string who = b.Name.Length > 0 ? $"Button {i + 1} ({b.Name})" : $"Button {i + 1}";
                 if (b.Name.Length == 0) errors.Add($"{who} needs a name.");
                 else if (b.Name.Length > MaxName) errors.Add($"{who}: the name can be at most {MaxName} characters.");
-                if (b.Commands.Length > MaxCommands) { errors.Add($"{who}: at most {MaxCommands} characters of commands."); continue; }
+                if (b.Commands.Length > MaxCommands || b.Second.Length > MaxCommands) { errors.Add($"{who}: at most {MaxCommands} characters of commands."); continue; }
                 var (commands, problems) = RttySetupCat.For(b.Commands, null);
                 if (problems.Count > 0) errors.Add($"{who}: {string.Join(". ", problems)}.");
                 else if (b.Commands.Trim().Length == 0) errors.Add($"{who} has no commands.");
+                var second = RttySetupCat.For(b.Second, null).Problems;
+                if (second.Count > 0) errors.Add($"{who}, second commands: {string.Join(". ", second)}.");
             }
             return errors;
         }
+
+        private static string Tidy(string? commands) => (commands ?? "").Replace("\r\n", "\n").Trim();
 
         /// <summary>
         /// Save the buttons, in order. Rows with neither a name nor commands are
@@ -96,8 +103,8 @@ namespace Yaesu_Web_Control.Controllers
         public async Task<IActionResult> Save([FromBody] List<CatButton>? body)
         {
             var buttons = (body ?? new())
-                .Select(b => new CatButton { Name = (b?.Name ?? "").Trim(), Commands = (b?.Commands ?? "").Replace("\r\n", "\n").Trim() })
-                .Where(b => b.Name.Length > 0 || b.Commands.Length > 0)
+                .Select(b => new CatButton { Name = (b?.Name ?? "").Trim(), Commands = Tidy(b?.Commands), Second = Tidy(b?.Second) })
+                .Where(b => b.Name.Length > 0 || b.Commands.Length > 0 || b.Second.Length > 0)
                 .ToList();
             var errors = Problems(buttons);
             if (errors.Count > 0) return BadRequest(new { error = "The CAT buttons were not saved.", errors });
@@ -114,20 +121,25 @@ namespace Yaesu_Web_Control.Controllers
         /// then those for the band VFO A is on, sent without waiting for answers,
         /// then what they may have changed read back for the screen. Refused
         /// whole if a command is refused, while transmitting, or with CAT down.
+        /// With <paramref name="second"/>, its second commands instead, under
+        /// the same rules.
         /// </summary>
         [HttpPost("{n:int}/send")]
-        public async Task<IActionResult> Send(int n, [FromServices] ICatClient cat)
+        public async Task<IActionResult> Send(int n, [FromServices] ICatClient cat, [FromQuery] bool second = false)
         {
             var settings = await _settings.GetSettingsAsync();
             var list = settings.CatButtons ?? new();
             if (n < 1 || n > list.Count) return NotFound(new { error = $"There is no CAT button {n}." });
             var button = list[n - 1];
+            string name = second ? $"{button.Name} (second)" : button.Name;
+            if (second && string.IsNullOrWhiteSpace(button.Second))
+                return BadRequest(new { error = $"{button.Name} has no second commands." });
             string? band = Band();
-            var (commands, problems) = RttySetupCat.For(button.Commands, band);
+            var (commands, problems) = RttySetupCat.For(second ? button.Second : button.Commands, band);
             if (problems.Count > 0)
-                return BadRequest(new { error = $"{button.Name} was not sent. " + string.Join(". ", problems) + "." });
+                return BadRequest(new { error = $"{name} was not sent. " + string.Join(". ", problems) + "." });
             if (commands.Count == 0)
-                return BadRequest(new { error = $"{button.Name} has nothing to send" + (band is null ? "" : $" on {band}") + "." });
+                return BadRequest(new { error = $"{name} has nothing to send" + (band is null ? "" : $" on {band}") + "." });
             if (!cat.IsConnected) return StatusCode(503, new { error = "The radio is not connected." });
             if (_state.IsTransmitting) return Conflict(new { error = "Not while transmitting." });
 
@@ -136,7 +148,7 @@ namespace Yaesu_Web_Control.Controllers
                 foreach (var c in commands)
                     await cat.SendWithoutReplyAsync(c + ";", "CatButton", HttpContext.RequestAborted);
                 _logger.LogInformation("CAT button {N} ({Name}) sent for {Band}: {Count} commands",
-                    n, button.Name, band ?? "no band", commands.Count);
+                    n, name, band ?? "no band", commands.Count);
                 await CatReadBack.ReadAsync(cat, _state, _logger, "CatButton", HttpContext.RequestAborted);
                 return Ok(new { sent = commands.Count, band });
             }

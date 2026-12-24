@@ -12,6 +12,12 @@ A button only sends its own commands. It cannot make the radio transmit or write
 
 Empty rows are left out, and the buttons close up when you save. A button needs a name and at least one command.
 
+### Second commands
+
+The last box on a row is optional. It holds a second set of commands, which the button sends instead of the first when you press it another way: **Shift+click**, a **right-click**, or a **long press** (a little over half a second) on a touch screen. One button can then switch something on and off, such as `NR01;` in the first box and `NR00;` in the second. A button that has second commands shows **⇧** after its name.
+
+Second commands follow the same rules as the first: they can have lines for one band, and the same commands are not allowed. *New in v2.5.8.*
+
 ### Commands for one band
 
 A line that starts with a band and a colon is sent only on that band, after the lines with no band:
@@ -30,7 +36,7 @@ These could transmit or write over the radio's memories, so a button that has on
 
 ## Pressing them
 
-- **Radio page:** press **CAT BUTTONS** under Windows. The window shows the first 12 buttons; **MORE…** shows all of them and **FEWER** goes back. A later button for the band you are on shows without MORE. **EDIT…** opens the CAT Buttons card in Settings in a new tab.
+- **Radio page:** press **CAT BUTTONS** under Windows. The window shows the first 12 buttons; **MORE…** shows all of them and **FEWER** goes back. A later button for the band you are on shows without MORE. **EDIT…** opens the CAT Buttons card in Settings in a new tab. **⇱ WINDOW** in the title bar opens the buttons in a browser window of their own, which can go on another screen; **REATTACH** puts them back on the Radio page.
 - **RTTY Contest:** press **CAT**, next to MEM. The same buttons drop down; **×**, Escape or CAT again closes the list.
 
 The line under the buttons says how many commands were sent, or why nothing was. Nothing is sent while the radio is transmitting, or while YWC is not connected to the radio. After a button, YWC reads back the power, both frequencies, and each receiver's mode, width and shift, so the screen shows what the commands changed.

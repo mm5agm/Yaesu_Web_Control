@@ -12,7 +12,10 @@ What Bruce agreed:
 - **How many:** up to 24 buttons, like Flrig. On the Radio page, a row of about
   12 under Windows, with a pop-out for the rest. On RTTY Contest, a button next
   to MEM that opens the list.
-- Flrig's shift-click second command is not promised.
+- Flrig's shift-click second command was not promised at first. Added
+  2026-12-24: `Second` on each button, sent by Shift+click, right-click or a
+  long press (`POST .../send?second=true`), with the same checks as the first
+  at save and at press. The CAT BUTTONS window also got ⇱ WINDOW.
 
 ## 1. Scan banks
 
