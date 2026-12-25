@@ -16,6 +16,10 @@ const SHORT = {
     'df-5k': 'ΔF 5k', 'df-10k': 'ΔF 10k', 'df-20k': 'ΔF 20k', 'df-50k': 'ΔF 50k',
     'df-100k': 'ΔF 100k', 'df-500k': 'ΔF 500k', 'df-1m': 'ΔF 1M',
 };
+// Why a scan stopped, when the operator didn't stop it.
+export const STOP_SHORT = {
+    signal: 'SIGNAL', tuned: 'TUNED', transmit: 'TX', disconnected: 'NO RADIO', error: 'FAILED', radio: 'ENDED',
+};
 const RESUME_SHORT = { off: 'OFF', on: 'ON', pause: 'PAUSE', time: '5 S' };
 
 // The key definitions for a panel's memKeys. hasResume: the radio has a scan
@@ -50,7 +54,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         running = '';
         if (unwatch) { unwatch(); unwatch = null; }
         if (!id) return;
-        show(id, false, st?.stoppedBy === 'signal' ? 'SIGNAL' : '');
+        show(id, false, STOP_SHORT[st?.stoppedBy] ?? '');
         if (id !== 'scan') show('scan', false, '');
         onStop?.();
     };
