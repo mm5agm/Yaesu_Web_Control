@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Yaesu_Web_Control.Models;
 using Yaesu_Web_Control.Services;
@@ -37,6 +38,18 @@ public sealed class AcLogClientTests
         public string GetSettingsFilePath() => "";
         public void InvalidateCache() { }
         public void Dispose() { }
+    }
+
+    private sealed class ListLogger : ILogger<AcLogClient>
+    {
+        private readonly List<string> _lines = new();
+        public bool Has(string text) { lock (_lines) return _lines.Any(l => l.Contains(text)); }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> format)
+        {
+            lock (_lines) _lines.Add(format(state, ex));
+        }
     }
 
     // ---- messages ----
@@ -193,7 +206,8 @@ public sealed class AcLogClientTests
         var radio = new FakeRadio();
         var presence = new CatClientPresence();
         var settings = new ApplicationSettings { AcLogEnabled = true, AcLogHost = "127.0.0.1", AcLogPort = port };
-        using var client = new AcLogClient(radio, new FakeSettings(settings), NullLogger<AcLogClient>.Instance, presence);
+        var log = new ListLogger();
+        using var client = new AcLogClient(radio, new FakeSettings(settings), log, presence);
         await client.StartAsync(default);
         try
         {
@@ -229,11 +243,18 @@ public sealed class AcLogClientTests
 
             // N3FJP has its own rig interface: rig polls only.
             await s.WriteAsync(Encoding.ASCII.GetBytes("<CMD><RIGRESPONSE><RIG>Icom</RIG></CMD>\r\n"));
-            await Task.Delay(300);
+            // Messages are taken in order, so once the next one is logged this
+            // one has been dealt with, however slow the machine.
+            await s.WriteAsync(Encoding.ASCII.GetBytes("<CMD><TESTMARK></CMD>\r\n"));
+            await WaitFor(() => log.Has("TESTMARK"), TimeSpan.FromSeconds(10));
+            Assert.True(log.Has("TESTMARK"));
+            // Only what comes after this counts: on a slow machine the clicked
+            // 40 m spot may rightly have been sent to N3FJP before it.
+            int from = seen.Length;
             radio.FrequencyA = 7_030_000;
             var after = await ReadUntil(s, "<FREQ>7.030000</FREQ>", seen, TimeSpan.FromSeconds(5));
             await Task.Delay(400);
-            after = seen.ToString();
+            after = seen.ToString()[from..];
             Assert.DoesNotContain("<BAND>40</BAND>", after);
             Assert.DoesNotContain("<VALUE>7.030000</VALUE>", after);
 
