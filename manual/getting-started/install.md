@@ -42,7 +42,7 @@ These are one-time steps — once the app is installed you won't see them again.
 
 ## macOS (DMG)
 
-The macOS and Linux/Docker builds, and the release pipeline that produces them, are all Fabio Valente's (CR7CDC) work — I only tested the Docker image on a Raspberry Pi 3B.
+The macOS and Linux/Docker builds, and the release pipeline that produces them, are all Fabio Valente's (CS7CDC) work — I only tested the Docker image on a Raspberry Pi 3B.
 
 macOS ships as an **unsigned** app (menu-bar status item; no SDR spectrum or Windows Voice Control). There is no Apple Developer ID / notarization — this is an open-source project and that licence costs money every year. Gatekeeper will warn the first time you open a download from the internet, the same way Windows warns about the unsigned installer.
 
@@ -77,7 +77,7 @@ Then open `http://localhost:8080` (or the port shown in the console / menu-bar t
 
 ## Linux Docker (including Raspberry Pi)
 
-Like the macOS build, the Dockerfile, the multi-arch image and its build pipeline are Fabio Valente's (CR7CDC) work. The Raspberry Pi 3B is what I tested it on.
+Like the macOS build, the Dockerfile, the multi-arch image and its build pipeline are Fabio Valente's (CS7CDC) work. The Raspberry Pi 3B is what I tested it on.
 
 For an always-on host on an x64 PC or arm64 Pi, use the published multi-arch image (`linux/amd64` and `linux/arm64`) from the GitHub Container Registry, or build locally from the repo `Dockerfile` / `docker-compose.yml`.
 
