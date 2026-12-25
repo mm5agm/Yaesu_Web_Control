@@ -12,6 +12,13 @@ a different and much older format.
 
 ---
 
+## v2.5.8-pre30 (not released yet)
+
+- **Under the SCAN key on the radio display, what to scan and when to stop are now ticked together.** Tick your memory list or a bank, tick a level, then press **START** at the top of the list. Before, choosing a level dropped the bank and started a scan of your memory list. (Reported by a user.)
+- **A scan of your memory list or a bank can go on by itself after a signal**: after 5 seconds, or when the signal has gone. Choose it under the **RESUME** key, or in the list beside **Scan**. While it stays on a signal, the SCAN key stays lit and says **SIGNAL**. It still stops on a signal unless you change it. Before, RESUME only set the radio's own scan.
+
+**Tested** with YWC's simulated radio only. **Not tested yet** on a real radio.
+
 ## 2026-12-24 - v2.5.8-pre29 (pre-release)
 
 *Make a scan bank by ticking channels. Everything in v2.5.8-pre28 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

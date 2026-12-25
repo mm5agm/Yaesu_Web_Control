@@ -1486,7 +1486,9 @@ export function mountRadioPanel(root, opts = {}) {
         // radio the one group is 'A').
         // Opens a list under key `id` (vfo as setKey's: 'mem' for a Memory
         // key). Items are { group } headings or { label, title, on, run };
-        // a click runs one and closes the list. A second press closes it.
+        // a click runs one and closes the list. An item with `keep` is a tick:
+        // its run returns the items to show next, and the list stays open.
+        // A second press closes it.
         openKeyList(id, items, vfo) {
             const k = keyEls[vfo ? vfo + ':' + id : id];
             const tag = (vfo ?? '') + ':' + id;
@@ -1497,7 +1499,16 @@ export function mountRadioPanel(root, opts = {}) {
                 const b = h('button', 'rp-menu-item' + (it.on ? ' on' : ''), it.label);
                 b.type = 'button';
                 if (it.title) b.title = it.title;
-                b.addEventListener('click', () => { closeKeyList(); it.run?.(); });
+                if (it.keep) b.setAttribute('aria-pressed', String(!!it.on));
+                b.addEventListener('click', () => {
+                    const at = keyList.scrollTop, nth = [...keyList.children].indexOf(b);
+                    closeKeyList();
+                    const next = it.run?.();
+                    if (!it.keep || !Array.isArray(next)) return;
+                    this.openKeyList(id, next, vfo);
+                    keyList.scrollTop = at;
+                    keyList.children[nth]?.focus({ preventScroll: true });
+                });
                 keyList.append(b);
             }
             keyList.dataset.for = tag;

@@ -97,3 +97,28 @@ test('scan banks: the chosen bank is kept, sent with the start, and dropped once
         'Scanning bank HF… X (7.1 MHz)');
     delete globalThis.fetch;
 });
+
+test('stop when the squelch opens: only offered, kept and sent where the app can read it', async () => {
+    let sent;
+    globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return { ok: true, json: async () => ({}) }; };
+    ls.setBank('');
+    const sel = new El();
+    ls.fillChoices(sel, { squelchStop: true });
+    assert.equal(sel.children[0].children.at(-1).text, 'Stop when the squelch opens');
+    ls.choose(sel.children[0].children.at(-1).value);
+    assert.equal(ls.stopChoice().short, 'SQL');
+    await ls.startScan();
+    assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true });
+
+    ls.fillChoices(sel, {});                                // an app that can't
+    assert.equal(sel.children[0].children.length, ls.LEVELS.length);
+    assert.equal(sel.value, '5');
+    await ls.startScan();
+    assert.equal(sent.squelch, undefined);
+    assert.ok(sent.thresholdRaw > 0);
+
+    ls.fillChoices(sel, { squelchStop: true });             // the first fill, before radio-support answers, doesn't lose it
+    assert.equal(sel.value, ls.SQUELCH);
+    ls.choose('7');
+    assert.equal(ls.getLevel(), 7);
+});
