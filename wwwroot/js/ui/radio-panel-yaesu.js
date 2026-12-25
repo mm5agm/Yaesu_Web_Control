@@ -212,7 +212,7 @@ export function startYaesuRadioPanel(root, cfg) {
                 { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
             ]),
             // SCAN (every scan: the memory list, and the radio's own) and RESUME, shared with IWC.
-            ...scanKeyDefs(!limitedCat && !!cfg.scanResume),
+            ...scanKeyDefs(),
         ],
         // CLR zeroes the offset and leaves RX / TX clarifier as they are, as the
         // radio's CLEAR does.

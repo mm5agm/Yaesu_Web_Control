@@ -201,6 +201,7 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 - **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. YWC reads the S-meter, so the radio's squelch doesn't matter. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
 - **One loud reading isn't enough.** The signal has to reach the level on two readings in a row, so a burst of static doesn't stop the scan.
 - **Frequency and mode only.** Each step sets the frequency and the mode on the receiver you're using. It doesn't change the antenna, filter or clarifier. Click the memory where the scan stopped to recall it in full.
+- **What happens on a signal.** The next list chooses it, for your list and for a bank *(new in v2.5.8-pre30)*. **Stop on a signal** ends the scan there, as before. **Go on after 5 s** stays five seconds, then moves on. **Go on when the signal has gone** stays until there has been no signal for about 3 seconds, so gaps in speech don't move it on. You can change it while a scan is running. On the radio panel it is under the **RESUME** key too. It is separate from the radio's own **Scan resume** below.
 - **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in YWC, not the memory channels on the radio, and you need at least two memories with a frequency.
@@ -210,7 +211,7 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m".
 
 1. Make the bank: press **New bank…**, tick the channels to scan, and save it. See [Making a bank by ticking channels](#making-a-bank-by-ticking-channels).
-2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group as well.
+2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the banks are in the **SCAN** key's list, under **SCAN WHAT**.
 3. Press **Scan**. The message says **Scanning bank** and the bank's name.
 
 Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
