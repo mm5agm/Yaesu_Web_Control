@@ -1,6 +1,6 @@
 # Set up Remote Audio
 
-Remote Audio is Fabio Valente's (CR7CDC) work (#92, #112); I tested it on my FTdx101MP and on a Raspberry Pi 3B.
+Remote Audio is Fabio Valente's (CS7CDC) work (#92, #112); I tested it on my FTdx101MP and on a Raspberry Pi 3B.
 
 Remote Audio streams **radio RX → browser speakers** and **browser microphone → radio TX** over a dedicated WebSocket on the YWC host. PTT remains the normal Index **TX** button (or optional TX toggle key). It is intended for **LAN or VPN** use (for example WireGuard) as a simpler alternative to running Mumble or SonoBus alongside YWC.
 

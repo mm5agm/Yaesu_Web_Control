@@ -273,7 +273,7 @@ A panel on the main page can be dragged around and resized, but it can't leave t
 
 ## Experimental UI
 
-**Experimental UI** in the top bar opens a second way of working the radio, at `http://localhost:8080/flexui`. It was written by Fabio Valente (CR7CDC). The Classic page described in the rest of [Classic page (main control panel)](#) is unchanged; you can go back to it with **Classic Home** in the Experimental UI's top bar, and both can be open in different tabs at once.
+**Experimental UI** in the top bar opens a second way of working the radio, at `http://localhost:8080/flexui`. It was written by Fabio Valente (CS7CDC). The Classic page described in the rest of [Classic page (main control panel)](#) is unchanged; you can go back to it with **Classic Home** in the Experimental UI's top bar, and both can be open in different tabs at once.
 
 The Experimental UI is a dark workspace made of panels: **VFO A**, **VFO B**, **VFO Actions**, **Buttons**, **Levels**, **Linear Meters**, **Clarifier**, **Spectrum A**, **Spectrum B**, **Radio Display**, **Radio Scope** and **Remote Audio**. They control the radio exactly as the Classic page does; what is different is how they are laid out.
 

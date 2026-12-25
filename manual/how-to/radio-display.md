@@ -2,7 +2,7 @@
 
 Radio Display captures the radio's **external video output** (or any USB UVC webcam) on the YWC host and streams it to the browser as **MJPEG**. It complements CAT control when you need to see menus, meters, or status that are not exposed over CAT. No OBS or separate streaming app is required.
 
-**This feature is Fabio Valente's (CR7CDC) work, not mine.** He designed it, wrote it and carried it through three pull requests (#97, #117 and #120). All I did was test it on my FTdx101MP and make a couple of suggestions along the way. If it is useful to you, he is the one to thank.
+**This feature is Fabio Valente's (CS7CDC) work, not mine.** He designed it, wrote it and carried it through three pull requests (#97, #117 and #120). All I did was test it on my FTdx101MP and make a couple of suggestions along the way. If it is useful to you, he is the one to thank.
 
 **Two videos** made by other radio amateurs, both on the [M8KHC YouTube channel](https://www.youtube.com/@M8KHC), that explain the problem with the Yaesu DVI to monitor connection and how to overcome it:
 
