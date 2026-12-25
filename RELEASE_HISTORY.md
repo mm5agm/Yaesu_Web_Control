@@ -12,12 +12,22 @@ a different and much older format.
 
 ---
 
-## v2.5.8-pre30 (not released yet)
+## 2026-12-25 - v2.5.8-pre30 (pre-release)
 
-- **Under the SCAN key on the radio display, what to scan and when to stop are now ticked together.** Tick your memory list or a bank, tick a level, then press **START** at the top of the list. Before, choosing a level dropped the bank and started a scan of your memory list. (Reported by a user.)
-- **A scan of your memory list or a bank can go on by itself after a signal**: after 5 seconds, or when the signal has gone. Choose it under the **RESUME** key, or in the list beside **Scan**. While it stays on a signal, the SCAN key stays lit and says **SIGNAL**. It still stops on a signal unless you change it. Before, RESUME only set the radio's own scan.
+*Scanning a bank: the bank and the stop level stay ticked together, and a scan can go on after a signal. Everything in v2.5.8-pre29 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
 
-**Tested** with YWC's simulated radio only. **Not tested yet** on a real radio.
+**Radio panel: the SCAN key** (reported by Bruce VK2RT)
+
+- What to scan and when to stop are now ticked together. Tick your memory list or a bank, tick a level, then press **START** at the top of the list. Before, choosing a level dropped the bank and started a scan of your memory list.
+- When a scan stops by itself, the key now says why: SIGNAL, TUNED (the radio was tuned away), TX, NO RADIO, FAILED or ENDED. Before, it only ever said SIGNAL.
+- The key also lights for a scan started somewhere else in YWC, such as the MEMORIES window or another browser.
+
+**A scan of your list or a bank can go on after a signal** (asked for by Bruce VK2RT)
+
+- Choose **Stop on a signal**, **Go on after 5 s** or **Go on when the signal has gone**, under the **RESUME** key or in the list beside **Scan**. You can change it while a scan is running. It still stops on a signal unless you change it. Before, RESUME only set the radio's own scan.
+- While the scan stays on a signal, the SCAN key stays lit and says **SIGNAL**.
+
+Checked in a browser on the simulated radio. Not yet tried on a real radio. Changes from v2.5.8-pre1 to pre29 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
 
 ## 2026-12-24 - v2.5.8-pre29 (pre-release)
 
