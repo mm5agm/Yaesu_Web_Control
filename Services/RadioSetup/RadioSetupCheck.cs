@@ -268,9 +268,10 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             if (now.State == "unread") return new(now, "The radio didn't answer, so the filter was left as it was.");
             try
             {
-                if (now.Now?.StartsWith(want + " ", StringComparison.Ordinal) != true)
-                    await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, CodeFor(want), mode), ClientId, ct);
+                // The roofing filter first: changing it puts the width back to 3000 Hz,
+                // and changing the width leaves it alone (measured on the FTdx101MP, 2026-12-26).
                 await OpenRoofAsync(int.Parse(want.Split(' ')[0]), ct);
+                await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, CodeFor(want), mode), ClientId, ct);
             }
             catch (CatRejectedException)
             {

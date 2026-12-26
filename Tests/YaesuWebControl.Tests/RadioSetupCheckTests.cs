@@ -131,11 +131,11 @@ public class RadioSetupCheckTests
     }
 
     [Theory]
-    [InlineData("FTdx101MP", '9', "4000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "RF01;", '6')]   // found on the real radio
-    [InlineData("FTdx101MP", '9', "3000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "SH0018;RF02;", '7')]
-    [InlineData("FTdx101MP", '7', "4000 Hz", "ok", "4000 Hz behind a 3 kHz roofing filter", "RF01;", '6')]
+    [InlineData("FTdx101MP", '9', "4000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "RF01;SH0021;", '6')]   // found on the real radio
+    [InlineData("FTdx101MP", '9', "3000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "RF02;SH0018;", '7')]
+    [InlineData("FTdx101MP", '7', "4000 Hz", "ok", "4000 Hz behind a 3 kHz roofing filter", "RF01;SH0021;", '6')]
     [InlineData("FTdx101MP", '6', "3000 Hz", "ok", "4000 Hz", "SH0018;", '6')]                                  // never narrowed
-    [InlineData("FTdx10", '9', "4000 Hz", "fix", "4000 Hz behind a 500 Hz roofing filter", "RF01;", '6')]
+    [InlineData("FTdx10", '9', "4000 Hz", "fix", "4000 Hz behind a 500 Hz roofing filter", "RF01;SH0021;", '6')]
     public async Task ARoofingFilterNarrowerThanTheWidthIsSaidAndOpened(string model, char roof, string choice, string state, string now, string sent, char after)
     {
         var (cat, _, check) = New(model);
@@ -320,7 +320,8 @@ public class RadioSetupCheckTests
                     if (RefuseSets) return Task.FromException(new CatRejectedException(set));
                     Sets.Add(set);
                     if (IgnoreSets) return Task.CompletedTask;
-                    if (set.StartsWith("RF")) Roof = " 6789A"[set[3] - '0'];
+                    // The real FTdx101MP goes back to 3000 Hz when its roofing filter is changed.
+                    if (set.StartsWith("RF")) { Roof = " 6789A"[set[3] - '0']; Width = "18"; }
                     else Width = set.TrimEnd(';')[^2..];
                     return Task.CompletedTask;
                 case nameof(ICatClient.SendCommandAndDispatchAsync):
