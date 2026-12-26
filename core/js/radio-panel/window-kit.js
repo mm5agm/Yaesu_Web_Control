@@ -298,11 +298,14 @@ export function memoriesWindow(kit, ctx) {
     const listResume = h('select', 'rp-wselect');
     listResume.setAttribute('aria-label', 'On a signal, the scan of my list or a bank');
     listResume.hidden = true;
+    const listListen = h('select', 'rp-wselect');
+    listListen.setAttribute('aria-label', 'How long the scan of my list or a bank listens on each memory');
+    listListen.hidden = true;
     const scanResume = h('select', 'rp-wselect');
     scanResume.setAttribute('aria-label', "The radio's scan resume");
     scanKey.hidden = scanLevel.hidden = scanResume.hidden = true;
     showScan(false);
-    rb.append(scanKey, scanSource, scanLevel, listResume, scanResume);
+    rb.append(scanKey, scanSource, scanLevel, listListen, listResume, scanResume);
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
@@ -315,6 +318,7 @@ export function memoriesWindow(kit, ctx) {
         scanKey.hidden = scanLevel.hidden = !s.canScan;
         if (s.canScan) listScan.fillSources(scanSource);
         listScan.fillChoices(scanLevel, s);
+        listScan.fillListen(listListen, s);
         listScan.fillListResume(listResume, s);
         listScan.fillResume(scanResume, s);
         showScan(!!s.scanning);

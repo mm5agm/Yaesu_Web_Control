@@ -16,6 +16,7 @@ const SOURCE_KEY = 'rwc.listScan.source';
 const KIND_KEY = 'rwc.listScan.radioKind';
 const BANK_KEY = 'rwc.listScan.bank';
 const LIST_RESUME_KEY = 'rwc.listScan.resume';
+const LISTEN_KEY = 'rwc.listScan.listen';
 const RADIO = 'radio';
 let _radioKinds = [];
 let _squelchStop = false;
@@ -150,6 +151,34 @@ export function fillListResume(sel, support) {
     if (!sel.dataset.resumeWired) {
         sel.dataset.resumeWired = '1';
         sel.addEventListener('change', () => setListResume(sel.value));
+    }
+}
+
+// How long the list scan listens on each memory, in seconds: longer for a
+// radio whose squelch opens late (Toine, IWC D#318). Sent with each start.
+export const LISTEN = [1, 2, 3, 5];
+export function getListen() {
+    const v = Number(localStorage.getItem(LISTEN_KEY));
+    return LISTEN.includes(v) ? v : LISTEN[0];
+}
+// Keeps the choice, and tells a list scan that is running now.
+export async function setListen(v) {
+    v = Number(v);
+    if (!LISTEN.includes(v)) return;
+    localStorage.setItem(LISTEN_KEY, String(v));
+    try { await post({ action: 'listen', listen: v }); } catch { /* sent again with the next start */ }
+}
+export const LISTEN_TITLE = "How long the scan of your list or a bank listens on each memory. Choose longer if it passes signals because the radio's squelch opens late";
+// Fill a <select> with those choices. Hidden where the app can't do it.
+export function fillListen(sel, support) {
+    sel.hidden = !support?.listListen;
+    sel.textContent = '';
+    for (const v of LISTEN) sel.appendChild(new Option(`Listen ${v} s on each`, String(v)));
+    sel.value = String(getListen());
+    sel.title = LISTEN_TITLE;
+    if (!sel.dataset.listenWired) {
+        sel.dataset.listenWired = '1';
+        sel.addEventListener('change', () => setListen(sel.value));
     }
 }
 
@@ -294,7 +323,8 @@ export function startScan() {
     if (kind) return post({ action: 'start', source: RADIO, kind });
     const bank = getBank();
     return post({ action: 'start', source: 'list', ...(getLevel() === SQUELCH ? { squelch: true } : { thresholdRaw: rawForLevel(getLevel()) }), ...(bank ? { bank } : {}),
-        ...(getListResume() === 'off' ? {} : { resume: getListResume() }) });
+        ...(getListResume() === 'off' ? {} : { resume: getListResume() }),
+        ...(getListen() === LISTEN[0] ? {} : { listen: getListen() }) });
 }
 
 // Start one of the radio's own scans directly (the radio panel's keys).

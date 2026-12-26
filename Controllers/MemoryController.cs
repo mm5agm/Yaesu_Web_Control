@@ -93,6 +93,7 @@ namespace Yaesu_Web_Control.Controllers
                 lastChannel = MemoryChannelPlanner.LastChannelFor(model),
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
+                listListen = true,   // the list scan's listening time can be set
                 listResume = true,   // the list scan can go on by itself after a signal
                 canRadioScan = cat && YaesuRadioScan.Supported(model),
                 // The radio's own scans, by id (list-scan.js names them), and
@@ -110,11 +111,14 @@ namespace Yaesu_Web_Control.Controllers
         // it turns that on for the scan and puts it back afterwards.
         public class ScanRequest
         {
-            public string Action { get; set; } = "";   // "start", "stop" or "resume"
+            public string Action { get; set; } = "";   // "start", "stop", "resume" or "listen"
             /// <summary>List scan only: what to do on a signal: "off" (stop),
             /// "time" (go on after 5 s) or "pause" (go on when it has gone).
             /// Action "resume" changes it while scanning.</summary>
             public string? Resume { get; set; }
+            /// <summary>List scan only: seconds to listen on each memory, 1 to
+            /// 10; 1 if left out. Action "listen" changes it while scanning.</summary>
+            public int? Listen { get; set; }
             /// <summary>"list" (default) or "radio".</summary>
             public string? Source { get; set; }
             /// <summary>Raw S-meter value to stop at (list scan only); the page
@@ -171,6 +175,7 @@ namespace Yaesu_Web_Control.Controllers
                 bank = st.Bank,
                 waiting = st.Waiting,
                 resume = _scanner.Resume.ToString().ToLowerInvariant(),
+                listen = _scanner.ListenSeconds,
             };
         }
 
@@ -180,9 +185,12 @@ namespace Yaesu_Web_Control.Controllers
             if (string.Equals(request?.Action, "resume", StringComparison.OrdinalIgnoreCase))
                 return _scanner.SetResume(request!.Resume) ? Ok(ScanStatusBody())
                     : BadRequest(new { error = "resume must be 'off', 'time' or 'pause'" });
+            if (string.Equals(request?.Action, "listen", StringComparison.OrdinalIgnoreCase))
+                return _scanner.SetListen(request!.Listen ?? 0) ? Ok(ScanStatusBody())
+                    : BadRequest(new { error = $"listen must be 1 to {MemoryListScanner.ListenSecondsMax} seconds" });
             bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
             if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new { error = "action must be 'start', 'stop' or 'resume'" });
+                return BadRequest(new { error = "action must be 'start', 'stop', 'resume' or 'listen'" });
             if (!start)
             {
                 _scanner.Stop();
@@ -193,7 +201,11 @@ namespace Yaesu_Web_Control.Controllers
             if (radio ? _scanner.Status.Scanning : _radioScan.Status.Scanning)
                 return Conflict(new { error = "The other scan is running. Stop it first." });
             _lastWasRadio = radio;
-            if (!radio && !_scanner.Status.Scanning) _scanner.SetResume(request.Resume ?? "off");
+            if (!radio && !_scanner.Status.Scanning)
+            {
+                _scanner.SetResume(request.Resume ?? "off");
+                _scanner.SetListen(request.Listen ?? MemoryListScanner.ListenSecondsDefault);
+            }
             var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }

@@ -85,7 +85,7 @@ test('SCAN: what to scan and when to stop are kept together, and START sends bot
     let sent;
     globalThis.fetch = async (url, opts) => {
         if (opts?.method === 'POST') sent = JSON.parse(opts.body);
-        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true }) };
+        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true, listListen: true }) };
         if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m', '6m'] };
         return idle(url, opts);
     };
@@ -96,9 +96,12 @@ test('SCAN: what to scan and when to stop are kept together, and START sends bot
     const pick = (items, label) => { const i = items.find(x => x.label?.endsWith(label)); assert.ok(i.keep, label); return i.run(); };
     let items = pick(await list('scan'), '6m');
     items = pick(items, 'S7');
-    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ S7']);
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ S7', '✓ 1 s']);
     items = pick(items, 'SQUELCH OPENS');
-    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS']);
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS', '✓ 1 s']);
+    items = pick(items, '3 s');
+    assert.deepEqual(sent, { action: 'listen', listen: 3 });
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS', '✓ 3 s']);
     assert.equal(items[0].label, '▶ START: 6m, STOP WHEN SQUELCH OPENS');
 
     (await list('resume')).find(i => i.label === 'Go on after 5 s').run();
@@ -108,7 +111,7 @@ test('SCAN: what to scan and when to stop are kept together, and START sends bot
     items[0].run();
     await lit;
     await new Promise(res => setTimeout(res, 20));
-    assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true, bank: '6m', resume: 'time' });
+    assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true, bank: '6m', resume: 'time', listen: 3 });
     assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
     answer.waiting = true;                                  // staying on a signal: still lit
     await new Promise(res => setTimeout(res, 900));
@@ -120,4 +123,5 @@ test('SCAN: what to scan and when to stop are kept together, and START sends bot
     answer.scanning = false;
     listScan.setBank(''); listScan.choose('5');
     localStorage.setItem('rwc.listScan.resume', 'off');
+    localStorage.setItem('rwc.listScan.listen', '1');
 });

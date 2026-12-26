@@ -61,7 +61,8 @@ namespace RadioWebControl.Core.Services
     public sealed class MemoryListScanner
     {
         public const int SettleMs = 350;   // after tuning, before the S-meter means anything
-        public const int ListenMs = 900;   // listening on each memory
+        public const int ListenSecondsDefault = 1;   // listening on each memory
+        public const int ListenSecondsMax = 10;
         public const int SampleMs = 100;
         public const int HitsToStop = 2;   // readings in a row at or over the level
         public const long TuneToleranceHz = 10;
@@ -113,6 +114,22 @@ namespace RadioWebControl.Core.Services
             }
         }
 
+        /// <summary>How long it listens on each memory, in seconds. Longer
+        /// for a radio whose squelch or S-meter is slow to follow a change of
+        /// frequency (Toine, IWC D#318). A change while scanning takes effect
+        /// on the next memory.</summary>
+        public int ListenSeconds => _listenSeconds;
+        private volatile int _listenSeconds = ListenSecondsDefault;
+
+        /// <summary>Sets ListenSeconds, 1 to ListenSecondsMax. Anything else
+        /// changes nothing and returns false.</summary>
+        public bool SetListen(int seconds)
+        {
+            if (seconds < 1 || seconds > ListenSecondsMax) return false;
+            _listenSeconds = seconds;
+            return true;
+        }
+
         /// <summary>The loop, for tests to await.</summary>
         public Task Loop => _loop;
 
@@ -150,7 +167,7 @@ namespace RadioWebControl.Core.Services
                 var ct = _cts.Token;
                 _loop = Task.Run(() => RunAsync(thresholdRaw, onSquelch, ct));
             }
-            Log?.Invoke($"List scan started{(bank != null ? $" on bank {bank}" : "")}, {(onSquelch ? "stop when the squelch opens" : $"stop level {thresholdRaw}")}");
+            Log?.Invoke($"List scan started{(bank != null ? $" on bank {bank}" : "")}, {(onSquelch ? "stop when the squelch opens" : $"stop level {thresholdRaw}")}, listening {ListenSeconds} s on each memory");
             return null;
         }
 
@@ -228,7 +245,8 @@ namespace RadioWebControl.Core.Services
 
                     int hits = 0;
                     bool answered = false;
-                    for (int t = 0; t < ListenMs; t += SampleMs)
+                    int listenMs = ListenSeconds * 1000;
+                    for (int t = 0; t < listenMs; t += SampleMs)
                     {
                         if (Interrupted(m) is ListScanStop why) { Finish(why, m); return; }
                         var signal = await HearAsync(thresholdRaw, onSquelch, ct);
