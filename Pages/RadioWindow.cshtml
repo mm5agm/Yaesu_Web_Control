@@ -42,6 +42,7 @@
             dual: @(Model.IsDual ? "true" : "false"),
             maxPowerW: @Model.MaxPower,
             maxHz: @Model.MaxHz,
+            squelchMax: @Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel),
         });
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>

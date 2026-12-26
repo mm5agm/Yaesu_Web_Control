@@ -379,6 +379,17 @@ public static class RadioCapabilities
     };
 
     /// <summary>
+    /// The highest level the SQ (squelch) command takes. The CAT manuals of
+    /// the FTdx101, FTdx10, FT-710 and FT-991A give P2 as 000-100; those of
+    /// the FTDX3000, FTDX1200, FTDX5000 and FTX-1 give 000-255.
+    /// </summary>
+    public static int SquelchMax(string? radioModel) => radioModel switch
+    {
+        "FTdx101MP" or "FTdx101D" or "FTdx10" or "FT-710" or "FT-991A" => 100,
+        _ => 255
+    };
+
+    /// <summary>
     /// True when the radio has a MAIN VC Tune preselector that can be
     /// controlled via the VT CAT command. Currently limited to the FTdx101
     /// family; all other supported models lack this hardware.

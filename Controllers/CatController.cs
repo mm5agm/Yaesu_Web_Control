@@ -3080,8 +3080,9 @@ namespace Yaesu_Web_Control.Controllers
         [HttpPost("squelch/{receiver}")]
         public async Task<IActionResult> SetSquelch(string receiver, [FromBody] SquelchRequest request)
         {
-            if (request.Value < 0 || request.Value > 255)
-                return BadRequest(new { error = "Squelch must be 0–255" });
+            int squelchMax = RadioCapabilities.SquelchMax(_radioStateService.RadioModel);
+            if (request.Value < 0 || request.Value > squelchMax)
+                return BadRequest(new { error = $"Squelch must be 0–{squelchMax}" });
             if (!await _requestSemaphore.WaitAsync(2000))
                 return StatusCode(503, new { error = "Radio busy" });
             try

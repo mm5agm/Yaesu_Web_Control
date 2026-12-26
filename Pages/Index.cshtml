@@ -1537,9 +1537,9 @@
                                        onchange="setRfGain('A', this.value)">
                                 <span id="rfGainValueA" class="vfo-control-label" style="min-width: 36px; text-align: right;">@Model.RadioState.RfGainA</span>
                             </div>
-                            <div class="vfo-control-item" id="squelchRowA" style="grid-column: 1 / -1; display:none;">
+                            <div class="vfo-control-item" id="squelchRowA" style="grid-column: 1 / -1;">
                                 <label class="vfo-control-label">Squelch</label>
-                                <input type="range" id="squelchSliderA" aria-label="VFO A squelch" title="VFO A squelch level (0=open, 255=max)" min="0" max="255" step="1" value="@Model.RadioState.SquelchA"
+                                <input type="range" id="squelchSliderA" aria-label="VFO A squelch" title="VFO A squelch level (0=open, @(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))=max)" min="0" max="@(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))" step="1" value="@Model.RadioState.SquelchA"
                                        style="flex: 1; height: 16px;"
                                        oninput="document.getElementById('squelchValueA').textContent = this.value"
                                        onchange="setSquelch('A', this.value)">
@@ -1958,9 +1958,9 @@
                                        onchange="setRfGain('B', this.value)">
                                 <span id="rfGainValueB" class="vfo-control-label" style="min-width: 36px; text-align: right;">@Model.RadioState.RfGainB</span>
                             </div>
-                            <div class="vfo-control-item" id="squelchRowB" style="grid-column: 1 / -1; display:none;">
+                            <div class="vfo-control-item" id="squelchRowB" style="grid-column: 1 / -1;">
                                 <label class="vfo-control-label">Squelch</label>
-                                <input type="range" id="squelchSliderB" aria-label="VFO B squelch" title="VFO B squelch level (0=open, 255=max)" min="0" max="255" step="1" value="@Model.RadioState.SquelchB"
+                                <input type="range" id="squelchSliderB" aria-label="VFO B squelch" title="VFO B squelch level (0=open, @(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))=max)" min="0" max="@(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))" step="1" value="@Model.RadioState.SquelchB"
                                        style="flex: 1; height: 16px;"
                                        oninput="document.getElementById('squelchValueB').textContent = this.value"
                                        onchange="setSquelch('B', this.value)">
@@ -4555,11 +4555,6 @@
         }
 
         // --- SQUELCH ---
-        function _updateSquelchVisibility(vfo, mode) {
-            const isFm = mode === 'FM' || mode === 'FM-N' || mode === 'DATA-FM' || mode === 'DATA-FM-N';
-            const row = document.getElementById(`squelchRow${vfo}`);
-            if (row) row.style.display = isFm ? '' : 'none';
-        }
         async function setSquelch(receiver, value) {
             try {
                 await fetch(`/api/cat/squelch/${receiver.toLowerCase()}`, {
@@ -5763,10 +5758,6 @@
         window.setNrLevel      = setNrLevel;
         window.setRfGain                  = setRfGain;
         window.setSquelch                 = setSquelch;
-        window._updateSquelchVisibility   = _updateSquelchVisibility;
-        // Apply squelch visibility for initial mode on page load
-        _updateSquelchVisibility('A', '@Model.RadioState.ModeA');
-        _updateSquelchVisibility('B', '@Model.RadioState.ModeB');
         window.toggleCatConnection = toggleCatConnection;
         window.toggleVox       = toggleVox;
         window.setVoxGain      = setVoxGain;

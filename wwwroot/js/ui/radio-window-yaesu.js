@@ -98,6 +98,7 @@ export function startYaesuRadioWindow(root, cfg) {
         dual: !!cfg.dual,
         maxPowerW: num(cfg.maxPowerW) || 100,
         maxHz: num(cfg.maxHz) || 75_000_000,
+        squelchMax: num(cfg.squelchMax) || 255,
         post,
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,

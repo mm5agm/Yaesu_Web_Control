@@ -1393,7 +1393,6 @@ connection.on("RadioStateUpdate", function (update) {
         updateMicGainLabel(update.value);
         if (window.filterScopePanelA) window.filterScopePanelA.setState({ mode: update.value });
         updateContourSliderBounds('A');
-        if (typeof window._updateSquelchVisibility === 'function') window._updateSquelchVisibility('A', update.value);
         if (window.IfWidth && window._radioModel) {
             window.IfWidth.rebuildIfWidthSelect(
                 document.getElementById('ifWidthSelectA'), window._radioModel, update.value);
@@ -1409,7 +1408,6 @@ connection.on("RadioStateUpdate", function (update) {
         updateModeSelect('B', update.value);
         if (window.filterScopePanelB) window.filterScopePanelB.setState({ mode: update.value });
         updateContourSliderBounds('B');
-        if (typeof window._updateSquelchVisibility === 'function') window._updateSquelchVisibility('B', update.value);
         if (window.IfWidth && window._radioModel) {
             window.IfWidth.rebuildIfWidthSelect(
                 document.getElementById('ifWidthSelectB'), window._radioModel, update.value);
