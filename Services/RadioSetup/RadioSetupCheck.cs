@@ -232,7 +232,7 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         {
             if (Mode is "DATA-U" or "DATA-L") return await ReadFilterInAsync(Mode, ct);
             return new(DataFilter, FilterTitle, FilterWhy, null, Widths[0], "manual",
-                $"The radio is in {(string.IsNullOrEmpty(Mode) ? "another mode" : Mode)}, so YWC can't see the {DataMode} filter yet. Set it for me changes the radio to {DataMode} for a moment, sets the filter, and changes back. Nothing is transmitted.", Choices: Widths);
+                $"The radio is in {(string.IsNullOrEmpty(Mode) ? "another mode" : Mode)}, so YWC can't see the {DataMode} filter yet. Set it for me changes the radio to {DataMode}, the mode WSJT-X uses, and sets the filter. The radio stays in {DataMode}. Nothing is transmitted.", Choices: Widths);
         }
 
         private const string FilterTitle = "Filter width in the data mode";
@@ -333,10 +333,10 @@ namespace Yaesu_Web_Control.Services.RadioSetup
 
         /// <summary>
         /// The radio keeps a width for each mode, and answers only for the mode
-        /// it is in (measured on the FTdx101MP, 2026-12-26). So: DATA-U,
-        /// set the filter, and back to the operator's mode whatever happened in
-        /// between. Once the mode is changed the page
-        /// closing doesn't stop it, or the radio would be left in DATA-U.
+        /// it is in (measured on the FTdx101MP, 2026-12-26). So: change
+        /// to DATA-U, set the filter, and stay there, where the operator sees it
+        /// and can pick another width. When the filter wasn't set, the operator's
+        /// mode comes back. Once the mode is changed the page closing doesn't stop it.
         /// </summary>
         private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, string want, CancellationToken ct)
         {
@@ -347,7 +347,7 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             char wasCode = answer![3];
 
             RadioSetupItem item = before;
-            string? error;
+            string? error = "The filter was not set.";
             bool back = false;
             try
             {
@@ -362,19 +362,20 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             }
             finally
             {
-                for (int i = 0; i < Attempts && !back; i++) back = await ChangeModeAsync(p1, wasCode);
+                for (int i = 0; error is not null && i < Attempts && !back; i++) back = await ChangeModeAsync(p1, wasCode);
                 // So the pages show the radio's mode and that mode's width.
                 await _cat.SendCommandAndDispatchAsync($"MD{p1};", ClientId, CancellationToken.None);
                 await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, CancellationToken.None);
                 if (HasRoof) await _cat.SendCommandAndDispatchAsync($"RF{P1};", ClientId, CancellationToken.None);
             }
 
-            if (!back)
-                error = $"{error} The radio didn't go back to {was}: choose {was} again.".TrimStart();
+            if (error is null)
+                return new(item with { Note = $"The radio is in {DataMode} now. It was in {was}. {item.Note}".TrimEnd() }, null);
+            if (!back) error += $" The radio didn't go back to {was}: choose {was} again.";
             // Read in DATA-U, so it says so: the radio is in another mode now.
             if (item.Now is not null)
                 item = item with { Now = $"{item.Now} in {DataMode}", Note = back ? $"The radio is back in {was}." : null };
-            return new(item.State == "ok" ? item : item with { State = "manual", Want = before.Want }, error);
+            return new(item with { State = "manual", Want = before.Want }, error);
         }
 
         /// <summary>
