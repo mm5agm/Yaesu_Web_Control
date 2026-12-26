@@ -166,6 +166,8 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .rp-wbar .txt{font:600 14px ${MONO};color:${v('lcd-fg')};text-align:right;white-space:nowrap}
 .rp-wcanvas{flex:1;min-height:0;width:100%;display:block;background:${v('screen')};border-radius:4px}
 .rp-wselect{font:500 14px ${SANS};background:${v('chipbtn-bg')};color:${v('chipbtn-fg')};border:1px solid ${v('key-border')};border-radius:4px;padding:3px 6px;max-width:100%}
+.rp-wchoice{display:flex;flex-direction:column;gap:3px}
+.rp-wchoice[hidden]{display:none}
 .rp-wlist{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
 .rp-wtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;overflow:auto;min-height:0;align-content:start}
 .rp-wtile{appearance:none;text-align:left;border:1px solid ${v('soft-border')};background:${v('soft-bg')};color:${v('soft-fg')};border-radius:5px;padding:5px 8px;cursor:pointer;display:flex;flex-direction:column;gap:1px;min-width:0}

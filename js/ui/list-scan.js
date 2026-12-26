@@ -222,12 +222,32 @@ export function radioChosen() {
     return _radioKinds.includes(k) ? k : _radioKinds[0];
 }
 
+// What this radio offers, from radio-support's answer (or, from older
+// callers, canRadioScan): the stop choices and radioChosen go by it.
+export function useSupport(support) {
+    _radioKinds = radioKinds(support);
+    _squelchStop = !!support?.squelchStop;
+}
+
+// Fill a <select> with only the ways the scan of the list or a bank can stop
+// (the Memories window's MEM SCAN panel).
+export function fillStops(sel, support) {
+    useSupport(support);
+    sel.textContent = '';
+    for (const c of stopChoices()) sel.appendChild(new Option(c.option, String(c.v)));
+    sel.value = String(getLevel());
+    sel.title = 'When the scan of your list or a bank stops';
+    if (!sel.dataset.stopWired) {
+        sel.dataset.stopWired = '1';
+        sel.addEventListener('change', () => setLevel(sel.value));
+    }
+}
+
 // Fill a scan choice <select>: the stop levels, plus the radio's own scans
 // where the app offers them. support is radio-support's answer (or, from
 // older callers, canRadioScan). Safe to call again when radio-support answers.
 export function fillChoices(sel, support) {
-    _radioKinds = radioKinds(support);
-    _squelchStop = !!support?.squelchStop;
+    useSupport(support);
     sel.textContent = '';               // options and their groups
     const list = document.createElement('optgroup');
     list.label = 'Scan my list, and stop';
@@ -320,7 +340,11 @@ async function post(body) {
 
 export function startScan() {
     const kind = radioChosen();
-    if (kind) return post({ action: 'start', source: RADIO, kind });
+    return kind ? startRadioScan(kind) : startListScan();
+}
+
+// Scan the memory list or the chosen bank, whatever radio scan was picked last.
+export function startListScan() {
     const bank = getBank();
     return post({ action: 'start', source: 'list', ...(getLevel() === SQUELCH ? { squelch: true } : { thresholdRaw: rawForLevel(getLevel()) }), ...(bank ? { bank } : {}),
         ...(getListResume() === 'off' ? {} : { resume: getListResume() }),
