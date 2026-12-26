@@ -109,7 +109,10 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             try
             {
                 if (id == DataFilter)
+                {
                     await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, WidthCode()!.Value, Mode), ClientId, ct);
+                    await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, ct);   // so the pages show it
+                }
                 else
                     await SetMenuAsync(id == DataSource ? _source! : _port!, before.Want!, ct);
             }
@@ -202,6 +205,23 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             return enough.Count > 0 ? enough[0].Code : widths[^1].Code;
         }
 
+        /// <summary>
+        /// The width code from the radio's own answer, SH0018; or SH017; on the
+        /// models with no fixed 0. Not from RadioStateService: on a radio with
+        /// one receiver that gets it 0.3 s later, so it would be the old width.
+        /// </summary>
+        private async Task<string?> ReadWidthCodeAsync(CancellationToken ct)
+        {
+            for (int i = 0; i < Attempts; i++)
+            {
+                var answer = (await _cat.SendCommandAsync($"SH{P1};", ClientId, ct, TimeoutMs))?.Trim().TrimEnd(';') ?? "";
+                if (answer.Length >= 5 && answer.StartsWith("SH" + P1, StringComparison.Ordinal)
+                    && int.TryParse(answer[^2..], out var code))
+                    return code.ToString();
+            }
+            return null;
+        }
+
         private async Task<RadioSetupItem> ReadFilterAsync(CancellationToken ct)
         {
             const string title = "Filter width in the data mode";
@@ -211,8 +231,7 @@ namespace Yaesu_Web_Control.Services.RadioSetup
                 return new(DataFilter, title, why, null, null, "manual",
                     $"The radio is in {(string.IsNullOrEmpty(Mode) ? "another mode" : Mode)}. Choose the data mode you use for FT8 (DATA-U), then check again.");
 
-            await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, ct);
-            var code = IsB ? _state.IfWidthB : _state.IfWidthA;
+            var code = await ReadWidthCodeAsync(ct);
             var want = $"{YaesuIfWidth.HzFor(_model, "DATA-U", WidthCode()!.Value)} Hz";
             if (YaesuIfWidth.HzForCode(_model, Mode, code) is int hz)
                 return new(DataFilter, title, why, $"{hz} Hz", want, hz >= EnoughWidthHz ? "ok" : "fix", Caution: caution);

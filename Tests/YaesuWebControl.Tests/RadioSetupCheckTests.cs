@@ -12,12 +12,12 @@ public class RadioSetupCheckTests
 {
     private static (FakeCat Cat, RadioStateService State, RadioSetupCheck Check) New(string model = "FTdx101MP", int activeVfo = 0)
     {
-        var (state, dispatcher) = ModeVfoRoutingTests.NewDispatcher(RadioCapabilities.IsSingleReceiver(model), activeVfo);
+        var (state, _) = ModeVfoRoutingTests.NewDispatcher(RadioCapabilities.IsSingleReceiver(model), activeVfo);
         state.RadioModel = model;
         state.ModeA = state.ModeB = "DATA-U";
         var client = DispatchProxy.Create<ICatClient, FakeCat>();
         var cat = (FakeCat)(object)client;
-        cat.Dispatcher = dispatcher;
+        cat.ShortSh = model is "FT-991A" or "FTDX3000";
         return (cat, state, new RadioSetupCheck(client, state, model));
     }
 
@@ -118,15 +118,16 @@ public class RadioSetupCheckTests
     [InlineData("FTdx101MP", 1, "SH1018;", "3000 Hz")]      // SUB in use
     [InlineData("FTdx10", 1, "SH0018;", "3000 Hz")]         // one receiver: always P1 = 0
     [InlineData("FT-991A", 0, "NA00;SH017;", "3000 Hz")]
-    [InlineData("FTDX3000", 0, null, "2400 Hz")]            // as wide as it goes
-    public async Task ANarrowFilterIsOpened(string model, int activeVfo, string? sent, string now)
+    [InlineData("FTDX3000", 0, "NA00;SH016;", "2400 Hz")]   // as wide as it goes
+    public async Task ANarrowFilterIsOpened(string model, int activeVfo, string sent, string now)
     {
         var (cat, _, check) = New(model, activeVfo);
         cat.Width = "08";
         var r = await check.SetAsync("data-filter");
         Assert.Null(r.Error);
         Assert.Equal(now, r.Item!.Now);
-        if (sent is not null) Assert.Equal(new[] { sent }, cat.Sets);
+        Assert.Equal(new[] { sent }, cat.Sets);
+        Assert.Single(cat.Dispatched);                       // the pages are told the new width
     }
 
     [Fact]
@@ -151,7 +152,8 @@ public class RadioSetupCheckTests
     /// <summary>A radio with a menu and a filter. Any other call fails the test.</summary>
     public class FakeCat : DispatchProxy
     {
-        public CatMessageDispatcher Dispatcher { get; set; } = null!;
+        public bool ShortSh { get; set; }
+        public List<string> Dispatched { get; } = new();
         public Dictionary<string, string> Menu { get; } = new();
         public string Width { get; set; } = "18";
         public bool IgnoreSets { get; set; }
@@ -164,6 +166,8 @@ public class RadioSetupCheckTests
             {
                 case nameof(ICatClient.SendCommandAsync):
                     var command = ((string)args![0]!).TrimEnd(';');
+                    // As the radio answers: SH0018;, or SH018; with no fixed 0.
+                    if (command.StartsWith("SH")) return Task.FromResult($"{command}{(ShortSh ? "" : "0")}{Width};");
                     if (!command.StartsWith("EX")) break;
                     var body = command[2..];
                     if (Menu.TryGetValue(body, out var v)) return Task.FromResult($"EX{body}{v};");
@@ -178,7 +182,7 @@ public class RadioSetupCheckTests
                     if (!IgnoreSets) Width = set.TrimEnd(';')[^2..];
                     return Task.CompletedTask;
                 case nameof(ICatClient.SendCommandAndDispatchAsync):
-                    Dispatcher.DispatchMessage($"{((string)args![0]!).TrimEnd(';')}0{Width};");
+                    Dispatched.Add((string)args![0]!);
                     return Task.CompletedTask;
             }
             throw new InvalidOperationException($"The check must not call {method.Name} {args?[0]}.");
