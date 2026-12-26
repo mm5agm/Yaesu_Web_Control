@@ -636,7 +636,8 @@
                         }
                         break;
                     case "SQ":
-                        // SQ{V}{NNN}; — Squelch 000-255 per VFO (V=0=Main, V=1=Sub)
+                        // SQ{V}{NNN}; — Squelch per VFO (V=0=Main, V=1=Sub), 000-100 or
+                        // 000-255 by model (RadioCapabilities.SquelchMax)
                         if (message.Length >= 6 && int.TryParse(message.Substring(3, 3), out int sqVal))
                         {
                             var clamped = Math.Clamp(sqVal, 0, 255);

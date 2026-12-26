@@ -300,7 +300,8 @@ export function startYaesuRadioPanel(root, cfg) {
     panel.setSelected('A');
 
     win = startYaesuWindows(panel.windows, {
-        model, dual, maxPowerW, maxHz: num(cfg.maxHz) || 75_000_000, post,
+        model, dual, maxPowerW, maxHz: num(cfg.maxHz) || 75_000_000,
+        squelchMax: num(cfg.squelchMax) || 255, post,
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
         showScreen: () => panel.setScreenView('tft'),

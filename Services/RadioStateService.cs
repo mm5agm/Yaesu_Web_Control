@@ -677,7 +677,7 @@ namespace Yaesu_Web_Control.Services
         private int _rfGainB = 255;
         public int RfGainB { get => _rfGainB; set => SetField(ref _rfGainB, value); }
 
-        // Squelch per VFO: 0–255 (SQ command)
+        // Squelch per VFO (SQ command): 0 to RadioCapabilities.SquelchMax
         private int _squelchA = 0;
         public int SquelchA { get => _squelchA; set => SetField(ref _squelchA, value); }
         private int _squelchB = 0;

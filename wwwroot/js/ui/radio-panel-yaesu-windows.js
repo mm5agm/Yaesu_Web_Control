@@ -201,7 +201,7 @@ function mhzText(hz) {
  * Fill the window panels. Each panel's body is handed out once and kept for
  * the page's life.
  * @param {object} windows  the panel's windows API (panel-windows.js)
- * @param {object} ctx      { model, dual, maxPowerW, maxHz, post(url, body), selected() -> 'A'|'B', freq(vfo), showScreen(),
+ * @param {object} ctx      { model, dual, maxPowerW, maxHz, squelchMax, post(url, body), selected() -> 'A'|'B', freq(vfo), showScreen(),
  *                            onTxTimeout(state) - optional, the TX timeout's state on every change,
  *                            onAtuTune({ armed, tuning }) - optional, the ATU TUNE key's state on every change,
  *                            popouts - false in a window group's own page (/RadioWindow), which opens none }
@@ -687,7 +687,7 @@ export function startYaesuWindows(windows, ctx) {
 
     // ---- RX setup: squelch, NB and DNR levels, for the selected receiver ---
     // Classic's Squelch slider and NB / DNR level selects. Squelch is offered
-    // in every mode, as the radio's SQL is; Classic shows it only in FM.
+    // in every mode, as the radio's SQL is. Its top is 100 or 255, by model.
     const levels = (() => {
         const body = slot('rx', 'rxLevels');
         const v = () => ctx.selected();
@@ -706,8 +706,8 @@ export function startYaesuWindows(windows, ctx) {
         };
         const nrName = ['FTdx10', 'FT-710'].includes(ctx.model) ? 'DNR No.' : 'DNR LEVEL';
         const sqlOut = row('SQUELCH');
-        btns([['−10', () => step('Squelch', -10, 0, 255, 'squelch', 'value')], ['−1', () => step('Squelch', -1, 0, 255, 'squelch', 'value')],
-            ['+1', () => step('Squelch', 1, 0, 255, 'squelch', 'value')], ['+10', () => step('Squelch', 10, 0, 255, 'squelch', 'value')]]);
+        btns([['−10', () => step('Squelch', -10, 0, ctx.squelchMax, 'squelch', 'value')], ['−1', () => step('Squelch', -1, 0, ctx.squelchMax, 'squelch', 'value')],
+            ['+1', () => step('Squelch', 1, 0, ctx.squelchMax, 'squelch', 'value')], ['+10', () => step('Squelch', 10, 0, ctx.squelchMax, 'squelch', 'value')]]);
         const nbOut = row('NB LEVEL');
         btns([['−1', () => step('NbLevel', -1, 1, 20, 'nblevel', 'level')], ['+1', () => step('NbLevel', 1, 1, 20, 'nblevel', 'level')]]);
         const nrOut = row(nrName);

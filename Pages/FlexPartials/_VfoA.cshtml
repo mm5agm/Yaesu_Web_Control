@@ -107,9 +107,9 @@
                                            oninput="document.getElementById('afGainValueA').textContent = this.value">
                                     <span id="afGainValueA" class="vfo-control-label" style="text-align: right;">@Model.AfGainA</span>
                                 </div>
-                                <div class="vfo-control-item" id="squelchRowA" style="display:none;">
+                                <div class="vfo-control-item" id="squelchRowA">
                                     <label class="vfo-control-label">Squelch</label>
-                                    <input type="range" id="squelchSliderA" aria-label="VFO A squelch" title="VFO A squelch level (0=open, 255=max)" min="0" max="255" step="1" value="@Model.RadioState.SquelchA"
+                                    <input type="range" id="squelchSliderA" aria-label="VFO A squelch" title="VFO A squelch level (0=open, @(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))=max)" min="0" max="@(Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel))" step="1" value="@Model.RadioState.SquelchA"
                                            oninput="document.getElementById('squelchValueA').textContent = this.value"
                                            onchange="setSquelch('A', this.value)">
                                     <span id="squelchValueA" class="vfo-control-label" style="text-align: right;">@Model.RadioState.SquelchA</span>

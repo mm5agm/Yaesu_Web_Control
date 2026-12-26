@@ -1756,11 +1756,6 @@
         }
 
         // --- SQUELCH ---
-        function _updateSquelchVisibility(vfo, mode) {
-            const isFm = mode === 'FM' || mode === 'FM-N' || mode === 'DATA-FM' || mode === 'DATA-FM-N';
-            const row = document.getElementById(`squelchRow${vfo}`);
-            if (row) row.style.display = isFm ? '' : 'none';
-        }
         async function setSquelch(receiver, value) {
             try {
                 await fetch(`/api/cat/squelch/${receiver.toLowerCase()}`, {
@@ -3148,10 +3143,6 @@
         }
         window.setRfGain                  = setRfGain;
         window.setSquelch                 = setSquelch;
-        window._updateSquelchVisibility   = _updateSquelchVisibility;
-        // Apply squelch visibility for initial mode on page load
-        _updateSquelchVisibility('A', '@Model.RadioState.ModeA');
-        _updateSquelchVisibility('B', '@Model.RadioState.ModeB');
         if (typeof window.updateCwOnlyControls === 'function') {
             window.updateCwOnlyControls('A', '@Model.RadioState.ModeA');
             window.updateCwOnlyControls('B', '@Model.RadioState.ModeB');
