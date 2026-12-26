@@ -7,7 +7,8 @@ namespace Yaesu_Web_Control.Controllers
     /// <summary>
     /// The Radio setup check, on the Settings page and at the end of the setup
     /// wizard. GET only reads the radio. POST sets one named item to the value
-    /// <see cref="RadioSetupCheck"/> holds for it; the caller can't choose one.
+    /// <see cref="RadioSetupCheck"/> holds for it; the
+    /// caller can only pick another from the item's own Choices.
     /// </summary>
     [ApiController]
     [Route("api/radio-setup")]
@@ -49,15 +50,16 @@ namespace Yaesu_Web_Control.Controllers
         }
 
         [HttpPost("{id}")]
-        public async Task<IActionResult> Set(string id, CancellationToken ct)
+        public async Task<IActionResult> Set(string id, CancellationToken ct, [FromQuery] string? choice = null)
         {
             if (!_cat.IsConnected) return StatusCode(503, new { error = NotConnected });
             var check = new RadioSetupCheck(_cat, _state, _settings.GetCachedSettings().RadioModel);
             if (!check.Ids.Contains(id)) return NotFound(new { error = "That isn't a setting YWC sets on this radio." });
+            if (choice is not null && !check.ChoicesFor(id).Contains(choice)) return BadRequest(new { error = "That isn't one of the choices for this setting." });
             if (!await Gate.WaitAsync(0, ct)) return Conflict(new { error = Busy });
             try
             {
-                var r = await check.SetAsync(id, ct);
+                var r = await check.SetAsync(id, ct, choice);
                 _logger.LogInformation("Radio setup check: {Item} now {Now}{Problem}", id, r.Item?.Now, r.Error is null ? "" : $" ({r.Error})");
                 return r.Error is null ? Ok(new { item = r.Item }) : StatusCode(502, new { error = r.Error, item = r.Item });
             }

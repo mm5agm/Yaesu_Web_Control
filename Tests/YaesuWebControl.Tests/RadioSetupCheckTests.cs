@@ -114,9 +114,9 @@ public class RadioSetupCheckTests
     }
 
     [Theory]
-    [InlineData("FTdx101MP", 0, "SH0018;", "3000 Hz")]
-    [InlineData("FTdx101MP", 1, "SH1018;", "3000 Hz")]      // SUB in use
-    [InlineData("FTdx10", 1, "SH0018;", "3000 Hz")]         // one receiver: always P1 = 0
+    [InlineData("FTdx101MP", 0, "SH0021;", "4000 Hz")]
+    [InlineData("FTdx101MP", 1, "SH1021;", "4000 Hz")]      // SUB in use
+    [InlineData("FTdx10", 1, "SH0021;", "4000 Hz")]         // one receiver: always P1 = 0
     [InlineData("FT-991A", 0, "NA00;SH017;", "3000 Hz")]
     [InlineData("FTDX3000", 0, "NA00;SH016;", "2400 Hz")]   // as wide as it goes
     public async Task ANarrowFilterIsOpened(string model, int activeVfo, string sent, string now)
@@ -147,9 +147,9 @@ public class RadioSetupCheckTests
     }
 
     [Theory]
-    [InlineData("FTdx101MP", 0, "MD0C;SH0018;MD02;")]
-    [InlineData("FTdx101MP", 1, "MD1C;SH1018;MD12;")]        // SUB in use
-    [InlineData("FTdx10", 1, "MD1C;SH0018;MD12;")]           // MD has a VFO B, SH doesn't
+    [InlineData("FTdx101MP", 0, "MD0C;SH0021;MD02;")]
+    [InlineData("FTdx101MP", 1, "MD1C;SH1021;MD12;")]        // SUB in use
+    [InlineData("FTdx10", 1, "MD1C;SH0021;MD12;")]           // MD has a VFO B, SH doesn't
     [InlineData("FT-991A", 1, "MD0C;NA00;SH017;MD02;")]      // no MD1: MD0 is the VFO in use
     public async Task FromAnotherModeItOpensTheDataFilterAndComesBack(string model, int activeVfo, string sent)
     {
@@ -160,26 +160,27 @@ public class RadioSetupCheckTests
         cat.Widths['C'] = "08";
 
         var before = (await check.ReadAllAsync()).Single(i => i.Id == "data-filter");
-        Assert.Equal(("manual", "3000 Hz"), (before.State, before.Want));
+        var widest = model == "FT-991A" ? "3000 Hz" : "4000 Hz";
+        Assert.Equal(("manual", widest), (before.State, before.Want));
         Assert.Contains("USB", before.Note);
         Assert.Empty(cat.Sets);                                    // checking never changes the mode
 
         var r = await check.SetAsync("data-filter");
         Assert.Null(r.Error);
-        Assert.Equal(("ok", "3000 Hz in DATA-U"), (r.Item!.State, r.Item.Now));
+        Assert.Equal(("ok", $"{widest} in DATA-U"), (r.Item!.State, r.Item.Now));
         Assert.Equal(sent, string.Concat(cat.Sets));
         Assert.Equal("05", cat.Widths['2']);                       // USB's own filter is left alone
         Assert.Equal(2, cat.Dispatched.Count);                     // the pages get the mode and width again
     }
 
     [Fact]
-    public async Task FromAnotherModeAFilterThatIsWideEnoughIsLeftAlone()
+    public async Task FromAnotherModeAFilterThatHasTheWidthIsLeftAlone()
     {
         var (cat, state, check) = New();
         state.ModeA = "CW-U";
         cat.UseMode('3');
         cat.Widths['C'] = "17";
-        var r = await check.SetAsync("data-filter");
+        var r = await check.SetAsync("data-filter", choice: "2400 Hz");
         Assert.Null(r.Error);
         Assert.Equal("2400 Hz in DATA-U", r.Item!.Now);
         Assert.Equal(new[] { "MD0C;", "MD03;" }, cat.Sets);
@@ -195,8 +196,37 @@ public class RadioSetupCheckTests
         cat.RefuseSets = true;                                     // the filter; the mode is taken
         var r = await check.SetAsync("data-filter");
         Assert.Equal("The radio refused it.", r.Error);
-        Assert.Equal(("manual", "3000 Hz"), (r.Item!.State, r.Item.Want));
+        Assert.Equal(("manual", "4000 Hz"), (r.Item!.State, r.Item.Want));
         Assert.Equal('2', cat.ModeNow);
+    }
+
+    [Theory]
+    [InlineData("FTdx101MP", "4000 Hz,3500 Hz,3200 Hz,3000 Hz,2400 Hz")]
+    [InlineData("FT-991A", "3000 Hz,2400 Hz")]
+    [InlineData("FTDX3000", "2400 Hz")]
+    public async Task TheWidthsOfferedAreTheRadiosOwn(string model, string widths)
+    {
+        var (cat, _, check) = New(model);
+        cat.Width = "16";
+        Assert.Equal(widths, string.Join(",", check.ChoicesFor("data-filter")));
+        Assert.Equal(widths, string.Join(",", (await check.ReadAllAsync()).Single(i => i.Id == "data-filter").Choices!));
+        Assert.Empty(check.ChoicesFor("data-source"));
+    }
+
+    [Fact]
+    public async Task AWidthThatIsOkCanStillBeChanged()
+    {
+        var (cat, _, check) = New();
+        cat.Width = "18";
+        Assert.Equal("3200 Hz", (await check.SetAsync("data-filter", choice: "3200 Hz")).Item!.Now);
+        Assert.Equal("4000 Hz", (await check.SetAsync("data-filter", choice: "4000 Hz")).Item!.Now);
+        Assert.Equal(new[] { "SH0019;", "SH0021;" }, cat.Sets);
+
+        cat.IgnoreSets = true;
+        Assert.Equal("The radio still has 4000 Hz.", (await check.SetAsync("data-filter", choice: "3000 Hz")).Error);
+        cat.Sets.Clear();
+        Assert.NotNull((await check.SetAsync("data-filter", choice: "600 Hz")).Error);    // not on the list
+        Assert.Empty(cat.Sets);
     }
 
     [Fact]
@@ -205,7 +235,7 @@ public class RadioSetupCheckTests
         var (cat, state, check) = New();
         state.ModeA = "USB";
         cat.UseMode('2');
-        cat.Widths['C'] = "18";
+        cat.Widths['C'] = "21";
         cat.StuckInData = true;
         var r = await check.SetAsync("data-filter");
         Assert.Equal("The radio didn't go back to USB: choose USB again.", r.Error);

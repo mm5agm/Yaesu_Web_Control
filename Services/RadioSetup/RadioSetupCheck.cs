@@ -7,10 +7,11 @@ namespace Yaesu_Web_Control.Services.RadioSetup
     /// One line of the Radio setup check, as the page shows it.
     /// State: ok, fix (wrong for WSJT-X), optional (YWC can't tell, or only some
     /// people need it), manual (can't be read just now; Note says why) or unread
-    /// (no answer). Want is what "Set it for me" would set.
+    /// (no answer). Want is what "Set it for me" would set. Choices, where there is more than
+    /// one right value, is what the operator may pick instead.
     /// </summary>
     public sealed record RadioSetupItem(string Id, string Title, string Why, string? Now, string? Want,
-        string State, string? Note = null, string? Caution = null);
+        string State, string? Note = null, string? Caution = null, IReadOnlyList<string>? Choices = null);
 
     /// <summary>What happened to one "Set it for me": the item read again, and the error if it wasn't set.</summary>
     public sealed record RadioSetupResult(RadioSetupItem? Item, string? Error);
@@ -20,8 +21,8 @@ namespace Yaesu_Web_Control.Services.RadioSetup
     /// sets one when asked, so nobody has to hunt for them in the radio's menus.
     /// Checking only reads. The same check as Icom Web Control's.
     ///
-    /// The items are fixed here and the page only sends an item's name, never a
-    /// value. None of them keys the radio, and nothing is set while it is
+    /// The items are fixed here and the page only sends an item's name, and for
+    /// the filter one of the widths listed here. None of them keys the radio, and nothing is set while it is
     /// transmitting. The keying menus (PC KEYING, RPTT SELECT, DATA PTT SELECT)
     /// are left out on purpose: a wrong one can make the radio transmit when a
     /// program opens the port. So are the SSB, AM and FM sound sources: the
@@ -36,7 +37,6 @@ namespace Yaesu_Web_Control.Services.RadioSetup
 
         /// <summary>FT8 fills about 200 to 3000 Hz of sound. A 2400 Hz filter is usable; narrower than that and WSJT-X misses many stations.</summary>
         public const int EnoughWidthHz = 2400;
-        public const int WantWidthHz = 3000;
 
         private const string ClientId = "RadioSetup";
         private const int Attempts = 3;
@@ -71,10 +71,13 @@ namespace Yaesu_Web_Control.Services.RadioSetup
                 var ids = new List<string>();
                 if (_source is not null) ids.Add(DataSource);
                 if (_port is not null) ids.Add(DataPort);
-                if (WidthCode() is not null) ids.Add(DataFilter);
+                if (Widths.Count > 0) ids.Add(DataFilter);
                 return ids;
             }
         }
+
+        /// <summary>The values the operator may pick for this item. Empty for one with a single right value.</summary>
+        public IReadOnlyList<string> ChoicesFor(string id) => id == DataFilter ? Widths : Array.Empty<string>();
 
         /// <summary>What was left out, and why. Null when nothing was.</summary>
         public string? LeftOut => _source is null
@@ -96,26 +99,25 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         };
 
         /// <summary>Sets one item to what the check wants, and reads it back.</summary>
-        public async Task<RadioSetupResult> SetAsync(string id, CancellationToken ct = default)
+        public async Task<RadioSetupResult> SetAsync(string id, CancellationToken ct = default, string? choice = null)
         {
             if (!Ids.Contains(id)) return new(null, "That isn't a setting YWC sets on this radio.");
+            if (choice is not null && !ChoicesFor(id).Contains(choice)) return new(null, "That isn't one of the choices for this setting.");
             if (_state.IsTransmitting) return new(null, "The radio is transmitting. Try again when it has stopped.");
 
             var before = await ReadAsync(id, ct);
+            if (id == DataFilter)
+            {
+                var hz = choice ?? before.Want!;
+                return before.State == "manual" ? await SetFilterFromAnotherModeAsync(before, hz, ct) : await SetFilterInUseAsync(before, hz, ct);
+            }
             if (before.State == "ok") return new(before, null);
-            if (id == DataFilter && before.State == "manual") return await SetFilterFromAnotherModeAsync(before, ct);
             if (before.State is not ("fix" or "optional"))
                 return new(before, before.Note ?? "The radio didn't answer, so nothing was sent.");
 
             try
             {
-                if (id == DataFilter)
-                {
-                    await SendWidthAsync(Mode, ct);
-                    await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, ct);   // so the pages show it
-                }
-                else
-                    await SetMenuAsync(id == DataSource ? _source! : _port!, before.Want!, ct);
+                await SetMenuAsync(id == DataSource ? _source! : _port!, before.Want!, ct);
             }
             catch (CatRejectedException)
             {
@@ -195,19 +197,19 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         private string? Mode => IsB ? _state.ModeB : _state.ModeA;
 
         /// <summary>
-        /// The narrowest width in the data modes that is 3000 Hz or more, or the
-        /// radio's widest if it has none (2400 Hz on the FTDX3000 family). Null
+        /// The radio's widths in the data modes that are wide enough for WSJT-X,
+        /// widest first, as the page shows them. The first is what is offered:
+        /// WSJT-X takes in up to about 5000 Hz, so wider only shows it more. Empty
         /// for a radio whose widths YWC doesn't know.
         /// </summary>
-        private int? WidthCode()
-        {
-            var widths = Enumerable.Range(1, 30)
-                .Select(c => (Code: c, Hz: YaesuIfWidth.HzFor(_model, "DATA-U", c)))
-                .Where(w => w.Hz is not null).OrderBy(w => w.Hz).ToList();
-            if (widths.Count == 0) return null;
-            var enough = widths.Where(w => w.Hz >= WantWidthHz).ToList();
-            return enough.Count > 0 ? enough[0].Code : widths[^1].Code;
-        }
+        private IReadOnlyList<string> Widths => _widths ??= WidthCodes().Select(w => $"{w.Hz} Hz").ToList();
+        private IReadOnlyList<string>? _widths;
+
+        private IEnumerable<(int Code, int Hz)> WidthCodes() => Enumerable.Range(1, 30)
+            .Select(c => (Code: c, Hz: YaesuIfWidth.HzFor(_model, DataMode, c) ?? 0))
+            .Where(w => w.Hz >= EnoughWidthHz).OrderByDescending(w => w.Hz);
+
+        private int CodeFor(string width) => WidthCodes().First(w => $"{w.Hz} Hz" == width).Code;
 
         /// <summary>
         /// The width code from the radio's own answer, SH0018; or SH017; on the
@@ -229,9 +231,8 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         private async Task<RadioSetupItem> ReadFilterAsync(CancellationToken ct)
         {
             if (Mode is "DATA-U" or "DATA-L") return await ReadFilterInAsync(Mode, ct);
-            var want = $"{YaesuIfWidth.HzFor(_model, DataMode, WidthCode()!.Value)} Hz";
-            return new(DataFilter, FilterTitle, FilterWhy, null, want, "manual",
-                $"The radio is in {(string.IsNullOrEmpty(Mode) ? "another mode" : Mode)}, so YWC can't see the {DataMode} filter yet. Set it for me changes the radio to {DataMode} for a moment, opens the filter if it is too narrow, and changes back. Nothing is transmitted.");
+            return new(DataFilter, FilterTitle, FilterWhy, null, Widths[0], "manual",
+                $"The radio is in {(string.IsNullOrEmpty(Mode) ? "another mode" : Mode)}, so YWC can't see the {DataMode} filter yet. Set it for me changes the radio to {DataMode} for a moment, sets the filter, and changes back. Nothing is transmitted.", Choices: Widths);
         }
 
         private const string FilterTitle = "Filter width in the data mode";
@@ -242,18 +243,36 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         {
             const string caution = "This changes the filter of the receiver you are using now, in this mode only.";
             var code = await ReadWidthCodeAsync(ct);
-            var want = $"{YaesuIfWidth.HzFor(_model, "DATA-U", WidthCode()!.Value)} Hz";
+            var want = Widths[0];
             if (YaesuIfWidth.HzForCode(_model, mode, code) is int hz)
-                return new(DataFilter, FilterTitle, FilterWhy, $"{hz} Hz", want, hz >= EnoughWidthHz ? "ok" : "fix", Caution: caution);
+                return new(DataFilter, FilterTitle, FilterWhy, $"{hz} Hz", want, hz >= EnoughWidthHz ? "ok" : "fix", Caution: caution, Choices: Widths);
             // Code 0 is the radio's own default for the mode; it doesn't say how wide that is.
             return int.TryParse(code, out var c) && c == 0
                 ? new(DataFilter, FilterTitle, FilterWhy, "the radio's default width", want, "optional",
-                    "The radio doesn't say how wide its default is, so YWC can't tell if it is wide enough.", caution)
+                    "The radio doesn't say how wide its default is, so YWC can't tell if it is wide enough.", caution, Widths)
                 : new(DataFilter, FilterTitle, FilterWhy, null, want, "unread", Caution: caution);
         }
 
-        private Task SendWidthAsync(string? mode, CancellationToken ct) =>
-            _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, WidthCode()!.Value, mode), ClientId, ct);
+        /// <summary>Sets the filter to this width, with the radio in a data mode now, and reads it back.</summary>
+        private async Task<RadioSetupResult> SetFilterHereAsync(RadioSetupItem now, string want, CancellationToken ct, string mode)
+        {
+            if (now.Now == want) return new(now, null);
+            if (now.State == "unread") return new(now, "The radio didn't answer, so the filter was left as it was.");
+            try { await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, CodeFor(want), mode), ClientId, ct); }
+            catch (CatRejectedException)
+            {
+                return new(await ReadFilterInAsync(mode, ct), "The radio refused it.");
+            }
+            var after = await ReadFilterInAsync(mode, ct);
+            return new(after, after.Now == want ? null : Problem(after) ?? $"The radio still has {after.Now}.");
+        }
+
+        private async Task<RadioSetupResult> SetFilterInUseAsync(RadioSetupItem before, string want, CancellationToken ct)
+        {
+            var r = await SetFilterHereAsync(before, want, ct, Mode!);
+            await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, ct);   // so the pages show it
+            return r;
+        }
 
         // ── The filter, when the radio is in another mode ────────────────────
 
@@ -265,12 +284,12 @@ namespace Yaesu_Web_Control.Services.RadioSetup
 
         /// <summary>
         /// The radio keeps a width for each mode, and answers only for the mode
-        /// it is in (measured on the FTdx101MP, 2026-12-26). So: DATA-U, look,
-        /// open the filter if it is narrow, and back to the operator's mode
-        /// whatever happened in between. Once the mode is changed the page
+        /// it is in (measured on the FTdx101MP, 2026-12-26). So: DATA-U,
+        /// set the filter, and back to the operator's mode whatever happened in
+        /// between. Once the mode is changed the page
         /// closing doesn't stop it, or the radio would be left in DATA-U.
         /// </summary>
-        private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, CancellationToken ct)
+        private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, string want, CancellationToken ct)
         {
             string p1 = ModeP1;   // one receiver throughout, even if the operator changes VFO
             var answer = await _cat.SendCommandAsync($"MD{p1};", ClientId, ct, TimeoutMs);
@@ -287,19 +306,10 @@ namespace Yaesu_Web_Control.Services.RadioSetup
                     error = $"The radio didn't change to {DataMode}.";
                 else
                 {
-                    item = await ReadFilterInAsync(DataMode, CancellationToken.None);
-                    if (item.State is "fix" or "optional")
-                    {
-                        await SendWidthAsync(DataMode, CancellationToken.None);
-                        item = await ReadFilterInAsync(DataMode, CancellationToken.None);
-                        error = Problem(item);
-                    }
-                    else error = item.State == "ok" ? null : "The radio didn't answer, so the filter was left as it was.";
+                    (var got, error) = await SetFilterHereAsync(
+                        await ReadFilterInAsync(DataMode, CancellationToken.None), want, CancellationToken.None, DataMode);
+                    item = got!;
                 }
-            }
-            catch (CatRejectedException)
-            {
-                error = "The radio refused it.";
             }
             finally
             {
