@@ -10,8 +10,11 @@
 //
 // The host app does the reading and writing, and decides what may be set:
 //   GET  <api>            { supported, model, message, items: [item] }
-//   POST <api>/<id>       { item }  or  { error, item? } with an error status
-//   item = { id, title, why, now, want, state, note, caution }
+//   POST <api>/<id>[?choice=<one of choices>]
+//                         { item }  or  { error, item? } with an error status
+//   item = { id, title, why, now, want, state, note, caution, choices }
+// choices, when there is more than one right value, is the app's list of them:
+// the operator picks one, and can change it when the state is ok too.
 // state is one of:
 //   ok        as it should be
 //   fix       wrong for WSJT-X: offer to set it
@@ -19,7 +22,8 @@
 //   manual    can't be read just now: note says why. With a want it is still
 //             offered, and the app does what is needed to set it
 //   unread    the radio didn't answer
-// The page never sends a value, only the item's id.
+// The page never makes up a value: it sends the item's id, and at most one of
+// the choices the app listed.
 
 const CSS = `
 .rsc-list { list-style: none; margin: 8px 0; padding: 0; }
@@ -31,6 +35,8 @@ const CSS = `
 .rsc-item p { margin: 4px 0 0; }
 .rsc-why { font-size: .9em; opacity: .85; }
 .rsc-item button { margin-top: 8px; }
+.rsc-pick { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
+.rsc-pick select { margin-top: 8px; width: auto; }
 .rsc-msg { min-height: 1.4em; margin: 4px 0; }
 `;
 
@@ -49,7 +55,17 @@ export function stateText(state) {
 
 /** True when the item gets a "Set it for me" button. */
 export function canSet(item) {
-    return !!item && ['fix', 'optional', 'manual'].includes(item.state) && !!item.want;
+    if (!item) return false;
+    if (item.state === 'ok') return choicesOf(item).length > 1;
+    return ['fix', 'optional', 'manual'].includes(item.state) && !!item.want;
+}
+
+const choicesOf = item => Array.isArray(item?.choices) ? item.choices : [];
+
+/** Which choice the list starts on: what a right setting has now, else what the app wants. */
+export function firstChoice(item) {
+    const has = item.state === 'ok' && choicesOf(item).find(c => `${item.now} `.startsWith(`${c} `));
+    return has || item.want;
 }
 
 /** One line for the whole list. */
@@ -100,7 +116,7 @@ export function mountRadioSetupCheck(host, { api = '/api/radio-setup', auto = fa
 
     const setBusy = on => {
         busy = on;
-        host.querySelectorAll('button').forEach(b => { b.disabled = on; });
+        host.querySelectorAll('button, select').forEach(b => { b.disabled = on; });
     };
 
     function row(item) {
@@ -113,10 +129,22 @@ export function mountRadioSetupCheck(host, { api = '/api/radio-setup', auto = fa
             item.note ? el('p', { text: item.note }) : null);
         if (canSet(item)) {
             if (item.caution) li.append(el('p', { text: item.caution }));
-            const b = el('button', { type: 'button', class: setClass, 'data-set': item.id,
-                'aria-label': `Set it for me: ${item.title} to ${item.want}`, text: `Set it for me: ${item.want}` });
-            b.addEventListener('click', () => set(item));
-            li.append(b);
+            const b = el('button', { type: 'button', class: setClass, 'data-set': item.id });
+            const choices = choicesOf(item);
+            let want = firstChoice(item);
+            const label = () => {
+                b.textContent = `Set it for me: ${want}`;
+                b.setAttribute('aria-label', `Set it for me: ${item.title} to ${want}`);
+            };
+            label();
+            if (choices.length > 1) {
+                const pick = el('select', { 'data-choice': item.id, 'aria-label': item.title });
+                pick.append(...choices.map(c => el('option', { value: c, text: c })));
+                pick.value = want;
+                pick.addEventListener('change', () => { want = pick.value; label(); });
+                li.append(el('div', { class: 'rsc-pick' }, pick, b));
+            } else li.append(b);
+            b.addEventListener('click', () => set(item, choices.length > 1 ? want : null));
         }
         return li;
     }
@@ -142,16 +170,16 @@ export function mountRadioSetupCheck(host, { api = '/api/radio-setup', auto = fa
         }
     }
 
-    async function set(item) {
+    async function set(item, choice) {
         if (busy) return;
         setBusy(true);
         msg.textContent = `Setting ${item.title}…`;
         let now = item, text;
         try {
-            now = (await call(`${api}/${encodeURIComponent(item.id)}`, 'POST')).item || item;
-            // One that couldn't be read before may have been right already.
+            now = (await call(`${api}/${encodeURIComponent(item.id)}${choice ? `?choice=${encodeURIComponent(choice)}` : ''}`, 'POST')).item || item;
+            // One that couldn't be read before may have been right already, and one with choices says which it has.
             text = now.state !== 'ok' ? `${now.title}: check it again.`
-                : item.state === 'manual' ? `${now.title} is right: the radio has ${now.now}.`
+                : item.state === 'manual' || choice ? `${now.title} is right: the radio has ${now.now}.`
                 : `${now.title} is set, and the radio confirmed it.`;
         } catch (e) {
             now = e.item || item;
