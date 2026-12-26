@@ -1945,10 +1945,10 @@ test('Test this pack: the Trace says what happened to each phrase', async () => 
 });
 
 // Toine, IWC D#318: the scan settings have a panel of their own in the
-// Memories window, and the MEM SCAN key on the main display uses them.
-test('/radio: the MEM SCAN key uses the Memories window settings, RADIO SCAN lists the radio scans', async () => {
+// Memories window, and the M▸SCAN key on the main display uses them.
+test('/radio: the M▸SCAN key uses the Memories window settings, RADIO SCAN lists the radio scans', async () => {
     const page = await open('/radio', { settleMs: 1500 });
-    const box = `[...document.querySelectorAll('.rp-wpanel')].find(b => b.querySelector('.rp-wpanel-title')?.textContent === 'MEM SCAN')`;
+    const box = `[...document.querySelectorAll('.rp-wpanel')].find(b => b.querySelector('.rp-wpanel-title')?.textContent === 'M▸SCAN')`;
     const press = label => page.eval(`[...document.querySelectorAll('.rp-mem-keys .rp-skey')].find(k => k.querySelector('.rp-skey-label').textContent === '${label}').click()`);
     const scans = async () => (await page.writes()).filter(w => w.path === '/api/memory/scan')
         .map(w => typeof w.body === 'string' ? JSON.parse(w.body) : w.body);
@@ -1965,11 +1965,11 @@ test('/radio: the MEM SCAN key uses the Memories window settings, RADIO SCAN lis
         }
         await written(1, 'the resume choice');
         await page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = { source: 'list', scanning: true, stoppedBy: 'none', bank: 'Bank B' }`);
-        await press('MEM SCAN');
+        await press('M▸SCAN');
         await written(2, 'the scan start');
         await page.waitFor(`${box}.textContent.includes('STOP SCAN')`, { what: 'STOP SCAN in the window' });
         await page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = { source: 'list', scanning: false, stoppedBy: 'operator' }`);
-        await press('MEM SCAN');
+        await press('M▸SCAN');
         await written(3, 'the scan stop');
         const w = await scans();
         expect(w[1].source === 'list' && w[1].bank === 'Bank B' && w[1].resume === 'time' && w[1].thresholdRaw > 0, `start ${JSON.stringify(w[1])}`);

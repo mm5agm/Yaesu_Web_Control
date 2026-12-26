@@ -211,7 +211,7 @@ export function startYaesuRadioPanel(root, cfg) {
                 { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
                 { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
             ]),
-            // MEM SCAN (YWC's memories or a bank) and RADIO SCAN (the radio's own scans), shared with IWC.
+            // M▸SCAN (YWC's memories or a bank) and RADIO SCAN (the radio's own scans), shared with IWC.
             ...scanKeyDefs({ radioScan: !!cfg.hasRadioScan }),
         ],
         // CLR zeroes the offset and leaves RX / TX clarifier as they are, as the
