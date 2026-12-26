@@ -112,8 +112,29 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(MemoryListScanner.ListenSecondsDefault, s.ListenSeconds);
             Assert.True(s.SetListen(5));
             Assert.False(s.SetListen(0));
+            Assert.False(s.SetListen(0.4));
+            Assert.False(s.SetListen(double.NaN));
             Assert.False(s.SetListen(MemoryListScanner.ListenSecondsMax + 1));
             Assert.Equal(5, s.ListenSeconds);
+            Assert.True(s.SetListen(0.5));
+            Assert.Equal(0.5, s.ListenSeconds);
+        }
+
+        [Theory]
+        [InlineData(0.5, 5)]
+        [InlineData(1, 10)]
+        public async Task ListensForTheTimeChosen(double seconds, int samples)
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            var perMemory = new List<int>();
+            int now = 0;
+            var r = new FakeRadio { HasSquelchStatus = true, SquelchAt = _ => { now++; return false; } };
+            r.AfterTune = x => { if (x.Tuned.Count > 1) perMemory.Add(now); now = 0; if (x.Tuned.Count == 3) x.IsTransmitting = true; };
+            var s = Scanner(m, r);
+            Assert.True(s.SetListen(seconds));
+            Assert.Null(s.Start(0, onSquelch: true));
+            await Finished(s);
+            Assert.Equal(new[] { samples, samples }, perMemory);
         }
 
         [Theory]

@@ -1,4 +1,4 @@
-// The MEM SCAN key says why a scan stopped, unless the operator stopped it
+// The M▸SCAN key says why a scan stopped, unless the operator stopped it
 // (Toine, IWC D#318: a bank scan stopped and the key said nothing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ for (const [why, text] of [['signal', 'SIGNAL'], ['tuned', 'TUNED'], ['transmit'
     test(`stopped by ${why}: "${text}"`, async () => assert.equal(await subAfter(why), text));
 }
 
-// A scan started from the Memories window lights MEM SCAN too, and its reason
+// A scan started from the Memories window lights M▸SCAN too, and its reason
 // shows there (Toine, IWC D#318).
 const listScan = await import('../../js/ui/list-scan.js');
 function idlePanel() {
@@ -42,7 +42,7 @@ function idlePanel() {
     return { answer, seen, panel };
 }
 
-test('a scan started by the Memories window lights MEM SCAN and shows why it stopped', async () => {
+test('a scan started by the Memories window lights M▸SCAN and shows why it stopped', async () => {
     const { answer, seen, panel } = idlePanel();
     let starts = 0;
     const done = new Promise(res => scanKeys(panel, { onStart: () => starts++, onStop: res }));
@@ -78,11 +78,11 @@ test("a scan the keys start themselves is counted once, on its own key", async (
 });
 
 test('RADIO SCAN is only on a radio with scans of its own', () => {
-    assert.deepEqual(scanKeyDefs({ radioScan: true }).map(k => k.label), ['MEM SCAN', 'RADIO SCAN']);
-    assert.deepEqual(scanKeyDefs({ radioScan: false }).map(k => k.label), ['MEM SCAN']);
+    assert.deepEqual(scanKeyDefs({ radioScan: true }).map(k => k.label), ['M▸SCAN', 'RADIO SCAN']);
+    assert.deepEqual(scanKeyDefs({ radioScan: false }).map(k => k.label), ['M▸SCAN']);
 });
 
-test("a radio's own scan started elsewhere lights RADIO SCAN, not MEM SCAN", async () => {
+test("a radio's own scan started elsewhere lights RADIO SCAN, not M▸SCAN", async () => {
     const { answer, panel } = idlePanel();
     const idle = globalThis.fetch, lit = [];
     globalThis.fetch = async (url, opts) => {
@@ -96,9 +96,9 @@ test("a radio's own scan started elsewhere lights RADIO SCAN, not MEM SCAN", asy
     answer.scanning = false;
 });
 
-// Toine, IWC D#318: MEM SCAN starts at once with the settings chosen in the
+// Toine, IWC D#318: M▸SCAN starts at once with the settings chosen in the
 // Memories window, even when the Memory Panel last used a radio scan.
-test('MEM SCAN sends the settings chosen in the Memories window', async () => {
+test('M▸SCAN sends the settings chosen in the Memories window', async () => {
     const { answer, seen, panel } = idlePanel();
     const idle = globalThis.fetch;
     let sent, refuse = null;
@@ -135,6 +135,28 @@ test('MEM SCAN sends the settings chosen in the Memories window', async () => {
     listScan.setBank(''); listScan.choose('5');
     localStorage.setItem('rwc.listScan.resume', 'off');
     localStorage.setItem('rwc.listScan.listen', '1');
+});
+
+// Half a second is offered, but anyone who has never chosen keeps 1 second.
+test('the listening time starts at 1 s and half a second can be chosen', async () => {
+    const idle = globalThis.fetch;
+    const sent = [];
+    globalThis.fetch = async (url, opts) => { sent.push(JSON.parse(opts.body)); return { ok: true, json: async () => ({}) }; };
+    try {
+        for (const kept of ['', '4', 'x']) {
+            localStorage.setItem('rwc.listScan.listen', kept);
+            assert.equal(listScan.getListen(), 1);
+        }
+        await listScan.startListScan();
+        assert.equal('listen' in sent.at(-1), false);
+        await listScan.setListen('0.5');
+        assert.deepEqual(sent.at(-1), { action: 'listen', listen: 0.5 });
+        await listScan.startListScan();
+        assert.equal(sent.at(-1).listen, 0.5);
+    } finally {
+        localStorage.setItem('rwc.listScan.listen', '1');
+        globalThis.fetch = idle;
+    }
 });
 
 test("RADIO SCAN lists the radio's scans and what they do on a signal", async () => {
