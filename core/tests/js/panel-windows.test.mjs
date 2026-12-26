@@ -26,6 +26,7 @@ function el(tag) {
         get childElementCount() { return this.children.length; },
         get offsetWidth() { return 1600; }, get offsetHeight() { return 900; },
         getBoundingClientRect() { return { width: 1600, height: 900 }; },
+        setAttribute() {}, prepend(k) { this.insertBefore(k, this.children[0] ?? null); },
         addEventListener(t, f) { (handlers[t] ??= []).push(f); },
         click() { for (const f of handlers.click ?? []) f(); },
         append(...kids) { for (const k of kids) this.insertBefore(k, null); },
@@ -87,6 +88,16 @@ function tearOff(w, gid, pid) {
 }
 
 // ── tests ────────────────────────────────────────────────────────────────────
+
+test('a key with an icon draws it before the name, and the others have none', () => {
+    const groups = [{ ...GROUPS[0], icon: 'M1 1h2' }, GROUPS[1]];
+    const { key } = mount({ groups });
+    const label = id => key(id).children.find(c => c.className === 'rp-skey-label');
+    assert.equal(label('cw').textContent, 'CW');
+    assert.equal(label('cw').children.length, 1);
+    assert.match(label('cw').children[0].innerHTML, /<svg[^>]*><path d="M1 1h2"/);
+    assert.equal(label('rtty').children.length, 0);
+});
 
 test('the CW key opens the window and lights; pressing it again closes it', () => {
     const { w, key, windowsOnBoard } = mount();

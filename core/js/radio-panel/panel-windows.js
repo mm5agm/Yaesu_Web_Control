@@ -50,15 +50,24 @@ function h(tag, cls, text) {
     return el;
 }
 
+// A small picture before the key's name, drawn in the key's own colour.
+function icon(path) {
+    const box = h('span', 'rp-skey-icon');
+    box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="${path}"/></svg>`;
+    return box;
+}
+
 /**
  * @param {object} o
  * @param {HTMLElement} o.board      the positioned board the windows sit on
  * @param {HTMLElement} o.launcher   where the launcher keys go
- * @param {Array<{id:string, key?:string, title:string, tip?:string, pos:number[],
+ * @param {Array<{id:string, key?:string, icon?:string, title:string, tip?:string, pos:number[],
  *          panels:Array<{id:string, title:string, w?:number, dpos?:number[], popout?:any}>, popout?:any}>} o.groups
  *        pos is [left, top, width, height] in board pixels. A group with no
  *        key gets no launcher key; the app opens it with open(). tip is the
- *        launcher key's tooltip (default: open or close the window).
+ *        launcher key's tooltip (default: open or close the window). icon is an
+ *        SVG path on a 16 x 16 grid, drawn before the key's name.
  * @param {{ get(k:string, d?:string):string|null, set(k:string, v:string):void }} o.store
  * @param {string} o.prefix
  * @param {(groupId:string, panelId:string, shown:boolean) => void} [o.onShow]
@@ -104,7 +113,9 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
         b.type = 'button';
         b.dataset.group = g.id;
         const led = h('span', 'rp-led'), sub = h('span', 'rp-sub', '');
-        b.append(led, h('span', 'rp-skey-label', g.key), sub);
+        const label = h('span', 'rp-skey-label', g.key);
+        if (g.icon) label.prepend(icon(g.icon));
+        b.append(led, label, sub);
         b.title = g.tip ?? `Open or close the ${g.title} window`;
         b.addEventListener('click', () => {
             if (onBoard(g.id)) { closeAll(g.id); return; }
