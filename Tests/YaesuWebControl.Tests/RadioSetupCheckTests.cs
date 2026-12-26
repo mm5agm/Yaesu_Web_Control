@@ -127,7 +127,28 @@ public class RadioSetupCheckTests
         Assert.Null(r.Error);
         Assert.Equal(now, r.Item!.Now);
         Assert.Equal(new[] { sent }, cat.Sets);
-        Assert.Single(cat.Dispatched);                       // the pages are told the new width
+        Assert.Equal(model.StartsWith("FTdx10") ? 2 : 1, cat.Dispatched.Count);   // the pages are told the new width, and the roofing filter
+    }
+
+    [Theory]
+    [InlineData("FTdx101MP", '9', "4000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "RF01;", '6')]   // found on the real radio
+    [InlineData("FTdx101MP", '9', "3000 Hz", "fix", "4000 Hz behind a 600 Hz roofing filter", "SH0018;RF02;", '7')]
+    [InlineData("FTdx101MP", '7', "4000 Hz", "ok", "4000 Hz behind a 3 kHz roofing filter", "RF01;", '6')]
+    [InlineData("FTdx101MP", '6', "3000 Hz", "ok", "4000 Hz", "SH0018;", '6')]                                  // never narrowed
+    [InlineData("FTdx10", '9', "4000 Hz", "fix", "4000 Hz behind a 500 Hz roofing filter", "RF01;", '6')]
+    public async Task ARoofingFilterNarrowerThanTheWidthIsSaidAndOpened(string model, char roof, string choice, string state, string now, string sent, char after)
+    {
+        var (cat, _, check) = New(model);
+        cat.Width = "21";
+        cat.Roof = roof;
+        var before = (await check.ReadAllAsync()).Single(i => i.Id == "data-filter");
+        Assert.Equal((state, now), (before.State, before.Now));
+
+        var r = await check.SetAsync("data-filter", choice: choice);
+        Assert.Null(r.Error);
+        Assert.Equal(("ok", choice), (r.Item!.State, r.Item.Now));
+        Assert.Equal(sent, string.Concat(cat.Sets));
+        Assert.Equal(after, cat.Roof);
     }
 
     [Fact]
@@ -170,7 +191,7 @@ public class RadioSetupCheckTests
         Assert.Equal(("ok", $"{widest} in DATA-U"), (r.Item!.State, r.Item.Now));
         Assert.Equal(sent, string.Concat(cat.Sets));
         Assert.Equal("05", cat.Widths['2']);                       // USB's own filter is left alone
-        Assert.Equal(2, cat.Dispatched.Count);                     // the pages get the mode and width again
+        Assert.Equal(model == "FT-991A" ? 2 : 3, cat.Dispatched.Count);   // the pages get the mode, width and roofing filter again
     }
 
     [Fact]
@@ -263,6 +284,8 @@ public class RadioSetupCheckTests
         public Dictionary<char, string> Widths { get; } = new();
         public string Width { get => Widths.GetValueOrDefault(ModeNow, "18"); set => Widths[ModeNow] = value; }
         public void UseMode(char code) => ModeNow = code;
+        /// <summary>The roofing filter as RF answers it.</summary>
+        public char Roof { get; set; } = '6';
         public bool StuckInData { get; set; }
         public bool NoMode { get; set; }
         public bool IgnoreSets { get; set; }
@@ -277,6 +300,7 @@ public class RadioSetupCheckTests
                     var command = ((string)args![0]!).TrimEnd(';');
                     // As the radio answers: SH0018;, or SH018; with no fixed 0.
                     if (command.StartsWith("SH")) return Task.FromResult($"{command}{(ShortSh ? "" : "0")}{Width};");
+                    if (command is "RF0" or "RF1") return Task.FromResult($"{command}{Roof};");
                     if (command is "MD0" or "MD1") return Task.FromResult(NoMode ? "" : $"{command}{ModeNow};");
                     if (!command.StartsWith("EX")) break;
                     var body = command[2..];
@@ -295,7 +319,9 @@ public class RadioSetupCheckTests
                     }
                     if (RefuseSets) return Task.FromException(new CatRejectedException(set));
                     Sets.Add(set);
-                    if (!IgnoreSets) Width = set.TrimEnd(';')[^2..];
+                    if (IgnoreSets) return Task.CompletedTask;
+                    if (set.StartsWith("RF")) Roof = " 6789A"[set[3] - '0'];
+                    else Width = set.TrimEnd(';')[^2..];
                     return Task.CompletedTask;
                 case nameof(ICatClient.SendCommandAndDispatchAsync):
                     Dispatched.Add((string)args![0]!);

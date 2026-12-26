@@ -245,7 +245,15 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             var code = await ReadWidthCodeAsync(ct);
             var want = Widths[0];
             if (YaesuIfWidth.HzForCode(_model, mode, code) is int hz)
-                return new(DataFilter, FilterTitle, FilterWhy, $"{hz} Hz", want, hz >= EnoughWidthHz ? "ok" : "fix", Caution: caution, Choices: Widths);
+            {
+                // The roofing filter comes first in the receiver, so the narrower of the two is what is heard.
+                var roof = await ReadRoofAsync(ct);
+                bool cut = roof is not null && RoofHz(roof.Value) < hz;
+                return new(DataFilter, FilterTitle, FilterWhy, cut ? $"{hz} Hz behind a {RoofName(roof!.Value)} roofing filter" : $"{hz} Hz", want,
+                    (cut ? RoofHz(roof!.Value) : hz) >= EnoughWidthHz ? "ok" : "fix",
+                    HasRoof && roof is null ? "The radio didn't say which roofing filter it is using." : cut ? "The roofing filter is the narrower one, so it decides what you hear." : null,
+                    caution, Widths);
+            }
             // Code 0 is the radio's own default for the mode; it doesn't say how wide that is.
             return int.TryParse(code, out var c) && c == 0
                 ? new(DataFilter, FilterTitle, FilterWhy, "the radio's default width", want, "optional",
@@ -258,7 +266,12 @@ namespace Yaesu_Web_Control.Services.RadioSetup
         {
             if (now.Now == want) return new(now, null);
             if (now.State == "unread") return new(now, "The radio didn't answer, so the filter was left as it was.");
-            try { await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, CodeFor(want), mode), ClientId, ct); }
+            try
+            {
+                if (now.Now?.StartsWith(want + " ", StringComparison.Ordinal) != true)
+                    await _cat.SendSetAsync(CatCommands.FormatIfWidth(_model, P1, CodeFor(want), mode), ClientId, ct);
+                await OpenRoofAsync(int.Parse(want.Split(' ')[0]), ct);
+            }
             catch (CatRejectedException)
             {
                 return new(await ReadFilterInAsync(mode, ct), "The radio refused it.");
@@ -267,10 +280,45 @@ namespace Yaesu_Web_Control.Services.RadioSetup
             return new(after, after.Now == want ? null : Problem(after) ?? $"The radio still has {after.Now}.");
         }
 
+        // ── The roofing filter ───────────────────────────────────────────────
+
+        /// <summary>The FTdx101 and FTdx10, whose RF codes are the same. The FTDX3000's differ, and it goes no wider than 2400 Hz.</summary>
+        private bool HasRoof => _model.StartsWith("FTdx10", StringComparison.Ordinal);
+
+        private static int RoofHz(char code) => code switch { '6' => 12000, '7' => 3000, '8' => 1200, '9' => 600, _ => 300 };
+
+        private string RoofName(char code) => code switch
+        {
+            '6' => "12 kHz", '7' => "3 kHz", '8' => "1.2 kHz",
+            '9' => RadioCapabilities.IsSingleReceiver(_model) ? "500 Hz" : "600 Hz",
+            _ => "300 Hz",
+        };
+
+        /// <summary>RF's answer code, from the radio's own answer (RF06;). It keeps one for each mode, like the width.</summary>
+        private async Task<char?> ReadRoofAsync(CancellationToken ct)
+        {
+            for (int i = 0; HasRoof && i < Attempts; i++)
+            {
+                var answer = (await _cat.SendCommandAsync($"RF{P1};", ClientId, ct, TimeoutMs))?.Trim() ?? "";
+                if (answer.Length >= 4 && answer.StartsWith("RF" + P1, StringComparison.Ordinal) && "6789A".Contains(answer[3]))
+                    return answer[3];
+            }
+            return null;
+        }
+
+        /// <summary>Opens the roofing filter when it is narrower than the width: 3 kHz where that is enough, else 12 kHz. Never narrows it.</summary>
+        private async Task OpenRoofAsync(int hz, CancellationToken ct)
+        {
+            if (await ReadRoofAsync(ct) is not { } roof || RoofHz(roof) >= hz) return;
+            await _cat.SendSetAsync($"RF{P1}{(hz <= 3000 ? 2 : 1)};", ClientId, ct);
+            await Task.Delay(100, ct);   // as the Radio page does before it reads RF back
+        }
+
         private async Task<RadioSetupResult> SetFilterInUseAsync(RadioSetupItem before, string want, CancellationToken ct)
         {
             var r = await SetFilterHereAsync(before, want, ct, Mode!);
             await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, ct);   // so the pages show it
+            if (HasRoof) await _cat.SendCommandAndDispatchAsync($"RF{P1};", ClientId, ct);
             return r;
         }
 
@@ -317,6 +365,7 @@ namespace Yaesu_Web_Control.Services.RadioSetup
                 // So the pages show the radio's mode and that mode's width.
                 await _cat.SendCommandAndDispatchAsync($"MD{p1};", ClientId, CancellationToken.None);
                 await _cat.SendCommandAndDispatchAsync($"SH{P1};", ClientId, CancellationToken.None);
+                if (HasRoof) await _cat.SendCommandAndDispatchAsync($"RF{P1};", ClientId, CancellationToken.None);
             }
 
             if (!back)
