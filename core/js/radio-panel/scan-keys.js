@@ -1,6 +1,6 @@
 // Radio Web Control – the radio panel's scan keys, shared by YWC and IWC.
-// MEM SCAN starts the scan of the memory list or a bank, with the settings in
-// the Memories window's MEM SCAN panel. RADIO SCAN lists the radio's own scans
+// M▸SCAN starts the scan of the memory list or a bank, with the settings in
+// the Memories window's M▸SCAN panel. RADIO SCAN lists the radio's own scans
 // (memory, select memory, VFO, programmed, ΔF, PMS: whichever the radio has,
 // from radio-support radioScans) and its scan resume (scanResume). A press
 // while any scan runs stops it.
@@ -20,7 +20,7 @@ const SHORT = {
 export const STOP_SHORT = {
     signal: 'SIGNAL', tuned: 'TUNED', transmit: 'TX', disconnected: 'NO RADIO', error: 'FAILED', radio: 'ENDED',
 };
-const MEM_TITLE = 'Scan your memories or a bank, and stop on a signal. What to scan and when to stop are in the MEMORIES window, under MEM SCAN. Press again to stop. It only receives';
+const MEM_TITLE = 'Scan your memories or a bank, and stop on a signal. What to scan and when to stop are in the MEMORIES window, under M▸SCAN. Press again to stop. It only receives';
 const FOLLOW_MS = 2000;   // how often to look for a scan started elsewhere
 const RESUME_SHORT = { off: 'OFF', on: 'ON', pause: 'PAUSE', time: '5 S' };
 
@@ -28,7 +28,7 @@ const RESUME_SHORT = { off: 'OFF', on: 'ON', pause: 'PAUSE', time: '5 S' };
 // its own that the app can start.
 export function scanKeyDefs({ radioScan = true } = {}) {
     return [
-        { id: 'scan', label: 'MEM SCAN', title: MEM_TITLE },
+        { id: 'scan', label: 'M▸SCAN', title: MEM_TITLE },
         ...(radioScan ? [
             { id: 'rscan', label: 'RADIO SCAN', title: "Pick one of the radio's own scans, or what they do when they find a signal. Press again to stop. It only receives" },
         ] : []),
