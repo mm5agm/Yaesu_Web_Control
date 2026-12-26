@@ -3875,6 +3875,24 @@
         </div>
     </details>
 
+    <!-- Radio setup check: the few radio menu settings WSJT-X needs -->
+    <details class="settings-section" data-tab="radio" id="radio-setup-check">
+        <summary><i class="bi bi-clipboard-check" aria-hidden="true"></i>&nbsp;Radio Setup Check</summary>
+        <div class="section-body">
+            <p class="text-muted">
+                Checks the radio&rsquo;s own menu settings that WSJT-X needs, and sets them for you,
+                so you don&rsquo;t have to find them in the radio&rsquo;s menus.
+                Checking only reads the radio. Nothing is changed until you press <strong>Set it for me</strong>, and nothing here transmits.
+            </p>
+            <div id="radioSetupCheck"></div>
+        </div>
+    </details>
+    <script type="module">
+        import { mountRadioSetupCheck } from '/js/setup/radio-setup-check.js?v=@Yaesu_Web_Control.AppVersion.Current';
+        mountRadioSetupCheck(document.getElementById('radioSetupCheck'),
+            { buttonClass: 'btn btn-outline-primary', setClass: 'btn btn-sm btn-primary' });
+    </script>
+
     <details class="settings-section" data-tab="radio">
         <summary><i class="bi bi-list-columns" aria-hidden="true"></i>&nbsp;Radio Menu</summary>
         <div class="section-body">
