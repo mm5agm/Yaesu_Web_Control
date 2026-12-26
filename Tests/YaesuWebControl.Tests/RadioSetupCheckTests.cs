@@ -140,22 +140,101 @@ public class RadioSetupCheckTests
         cat.Menu["010413"] = "1";
         Assert.Null((await check.SetAsync("data-source")).Error);        // right already
 
-        state.ModeA = "CW-U";
-        Assert.NotNull((await check.SetAsync("data-filter")).Error);     // wrong mode
-
         cat.Menu["010413"] = "0";
         state.IsTransmitting = true;
         Assert.Contains("transmitting", (await check.SetAsync("data-source")).Error);
         Assert.Empty(cat.Sets);
     }
 
-    /// <summary>A radio with a menu and a filter. Any other call fails the test.</summary>
+    [Theory]
+    [InlineData("FTdx101MP", 0, "MD0C;SH0018;MD02;")]
+    [InlineData("FTdx101MP", 1, "MD1C;SH1018;MD12;")]        // SUB in use
+    [InlineData("FTdx10", 1, "MD1C;SH0018;MD12;")]           // MD has a VFO B, SH doesn't
+    [InlineData("FT-991A", 1, "MD0C;NA00;SH017;MD02;")]      // no MD1: MD0 is the VFO in use
+    public async Task FromAnotherModeItOpensTheDataFilterAndComesBack(string model, int activeVfo, string sent)
+    {
+        var (cat, state, check) = New(model, activeVfo);
+        state.ModeA = state.ModeB = "USB";
+        cat.UseMode('2');
+        cat.Widths['2'] = "05";
+        cat.Widths['C'] = "08";
+
+        var before = (await check.ReadAllAsync()).Single(i => i.Id == "data-filter");
+        Assert.Equal(("manual", "3000 Hz"), (before.State, before.Want));
+        Assert.Contains("USB", before.Note);
+        Assert.Empty(cat.Sets);                                    // checking never changes the mode
+
+        var r = await check.SetAsync("data-filter");
+        Assert.Null(r.Error);
+        Assert.Equal(("ok", "3000 Hz in DATA-U"), (r.Item!.State, r.Item.Now));
+        Assert.Equal(sent, string.Concat(cat.Sets));
+        Assert.Equal("05", cat.Widths['2']);                       // USB's own filter is left alone
+        Assert.Equal(2, cat.Dispatched.Count);                     // the pages get the mode and width again
+    }
+
+    [Fact]
+    public async Task FromAnotherModeAFilterThatIsWideEnoughIsLeftAlone()
+    {
+        var (cat, state, check) = New();
+        state.ModeA = "CW-U";
+        cat.UseMode('3');
+        cat.Widths['C'] = "17";
+        var r = await check.SetAsync("data-filter");
+        Assert.Null(r.Error);
+        Assert.Equal("2400 Hz in DATA-U", r.Item!.Now);
+        Assert.Equal(new[] { "MD0C;", "MD03;" }, cat.Sets);
+    }
+
+    [Fact]
+    public async Task FromAnotherModeTheModeComesBackWhenTheFilterIsRefused()
+    {
+        var (cat, state, check) = New();
+        state.ModeA = "USB";
+        cat.UseMode('2');
+        cat.Widths['C'] = "08";
+        cat.RefuseSets = true;                                     // the filter; the mode is taken
+        var r = await check.SetAsync("data-filter");
+        Assert.Equal("The radio refused it.", r.Error);
+        Assert.Equal(("manual", "3000 Hz"), (r.Item!.State, r.Item.Want));
+        Assert.Equal('2', cat.ModeNow);
+    }
+
+    [Fact]
+    public async Task AModeThatDoesNotComeBackIsSaid()
+    {
+        var (cat, state, check) = New();
+        state.ModeA = "USB";
+        cat.UseMode('2');
+        cat.Widths['C'] = "18";
+        cat.StuckInData = true;
+        var r = await check.SetAsync("data-filter");
+        Assert.Equal("The radio didn't go back to USB: choose USB again.", r.Error);
+        Assert.Equal("ok", r.Item!.State);
+    }
+
+    [Fact]
+    public async Task WithNoAnswerToTheModeNothingIsSent()
+    {
+        var (cat, state, check) = New();
+        state.ModeA = "USB";
+        cat.NoMode = true;
+        Assert.NotNull((await check.SetAsync("data-filter")).Error);
+        Assert.Empty(cat.Sets);
+    }
+
+    /// <summary>A radio with a menu, a mode and a filter for each mode. Any other call fails the test.</summary>
     public class FakeCat : DispatchProxy
     {
         public bool ShortSh { get; set; }
         public List<string> Dispatched { get; } = new();
         public Dictionary<string, string> Menu { get; } = new();
-        public string Width { get; set; } = "18";
+        /// <summary>The receiver's mode as MD's code, and the width code each mode has.</summary>
+        public char ModeNow { get; private set; } = 'C';
+        public Dictionary<char, string> Widths { get; } = new();
+        public string Width { get => Widths.GetValueOrDefault(ModeNow, "18"); set => Widths[ModeNow] = value; }
+        public void UseMode(char code) => ModeNow = code;
+        public bool StuckInData { get; set; }
+        public bool NoMode { get; set; }
         public bool IgnoreSets { get; set; }
         public bool RefuseSets { get; set; }
         public List<string> Sets { get; } = new();
@@ -168,6 +247,7 @@ public class RadioSetupCheckTests
                     var command = ((string)args![0]!).TrimEnd(';');
                     // As the radio answers: SH0018;, or SH018; with no fixed 0.
                     if (command.StartsWith("SH")) return Task.FromResult($"{command}{(ShortSh ? "" : "0")}{Width};");
+                    if (command is "MD0" or "MD1") return Task.FromResult(NoMode ? "" : $"{command}{ModeNow};");
                     if (!command.StartsWith("EX")) break;
                     var body = command[2..];
                     if (Menu.TryGetValue(body, out var v)) return Task.FromResult($"EX{body}{v};");
@@ -177,6 +257,12 @@ public class RadioSetupCheckTests
                     return Task.FromResult("");
                 case nameof(ICatClient.SendSetAsync):
                     var set = (string)args![0]!;
+                    if (set.StartsWith("MD"))
+                    {
+                        Sets.Add(set);
+                        if (!StuckInData || set[3] == 'C') ModeNow = set[3];
+                        return Task.CompletedTask;
+                    }
                     if (RefuseSets) return Task.FromException(new CatRejectedException(set));
                     Sets.Add(set);
                     if (!IgnoreSets) Width = set.TrimEnd(';')[^2..];

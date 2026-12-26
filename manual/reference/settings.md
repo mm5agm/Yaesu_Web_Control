@@ -51,7 +51,7 @@ The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the radi
 | **DATA MOD SOURCE** and **REAR SELECT** | FTdx101MP, FTdx101D, FTdx10 | Where the transmit sound comes from in the data modes. WSJT-X needs **REAR**, and **USB** in REAR SELECT |
 | **MOD SOURCE** (in MODE PSK/DATA) | FT-710 | The same. WSJT-X needs **USB** or **AUTO** |
 | **DATA IN SELECT** and **DATA PORT SELECT** | FT-991A | The same. WSJT-X needs **REAR** and **USB** |
-| **Filter width in the data mode** | The radios above, FTDX3000, FTDX1200 | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz, YWC offers 3000 Hz, or 2400 Hz on the FTDX3000 and FTDX1200, which go no wider. The radio keeps a width for each mode, so put it in the data mode you use for FT8 (DATA-U) before you check |
+| **Filter width in the data mode** | The radios above, FTDX3000, FTDX1200 | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz, YWC offers 3000 Hz, or 2400 Hz on the FTDX3000 and FTDX1200, which go no wider. The radio keeps a width for each mode, and YWC can only see the width of the mode it is in. In any other mode, **Set it for me** changes the radio to DATA-U for a moment, opens the filter if it is too narrow, and changes back |
 
 If your computer's sound goes into the radio's RTTY/DATA socket, for example from an SCU-17, leave the sound settings as they are.
 

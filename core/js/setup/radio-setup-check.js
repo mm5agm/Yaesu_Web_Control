@@ -16,7 +16,8 @@
 //   ok        as it should be
 //   fix       wrong for WSJT-X: offer to set it
 //   optional  only needed for something not everyone uses: offer to set it
-//   manual    can't be set from here: note says why
+//   manual    can't be read just now: note says why. With a want it is still
+//             offered, and the app does what is needed to set it
 //   unread    the radio didn't answer
 // The page never sends a value, only the item's id.
 
@@ -48,17 +49,18 @@ export function stateText(state) {
 
 /** True when the item gets a "Set it for me" button. */
 export function canSet(item) {
-    return !!item && (item.state === 'fix' || item.state === 'optional') && !!item.want;
+    return !!item && ['fix', 'optional', 'manual'].includes(item.state) && !!item.want;
 }
 
 /** One line for the whole list. */
 export function summary(items) {
     const list = Array.isArray(items) ? items : [];
     const n = s => list.filter(i => i.state === s).length;
-    const fix = n('fix'), unread = n('unread');
+    const fix = n('fix'), unread = n('unread'), manual = n('manual');
     const parts = [];
     if (fix) parts.push(fix === 1 ? '1 setting needs changing.' : `${fix} settings need changing.`);
     if (unread) parts.push(unread === 1 ? 'The radio didn’t answer for 1 setting: check again.' : `The radio didn’t answer for ${unread} settings: check again.`);
+    if (manual) parts.push(manual === 1 ? '1 setting isn’t checked yet.' : `${manual} settings aren’t checked yet.`);
     if (!parts.length) parts.push(n('ok') ? 'Nothing needs changing.' : 'Nothing could be checked.');
     return parts.join(' ');
 }
@@ -147,10 +149,13 @@ export function mountRadioSetupCheck(host, { api = '/api/radio-setup', auto = fa
         let now = item, text;
         try {
             now = (await call(`${api}/${encodeURIComponent(item.id)}`, 'POST')).item || item;
-            text = now.state === 'ok' ? `${now.title} is set, and the radio confirmed it.` : `${now.title}: check it again.`;
+            // One that couldn't be read before may have been right already.
+            text = now.state !== 'ok' ? `${now.title}: check it again.`
+                : item.state === 'manual' ? `${now.title} is right: the radio has ${now.now}.`
+                : `${now.title} is set, and the radio confirmed it.`;
         } catch (e) {
             now = e.item || item;
-            text = `${item.title} was not set. ${e.message}`;
+            text = now.state === 'ok' ? `${item.title} is right. ${e.message}` : `${item.title} was not set. ${e.message}`;
         }
         items = items.map(i => i.id === item.id ? now : i);
         draw();

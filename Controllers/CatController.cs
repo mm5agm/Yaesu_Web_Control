@@ -1228,12 +1228,10 @@ namespace Yaesu_Web_Control.Controllers
                 // change is the moment the operator is most likely to have
                 // just been at the front panel, and it is cheap: two reads.
                 //
-                // Measured on the FTdx101MP, both receivers, 2026-09-11: the
-                // radio does NOT keep the SH code per mode. The code set in USB
-                // is the code read back in CW-U and DATA-U (the Hz it means
-                // changes with the mode; the code does not), and IS carries
-                // across the same way. So this is not "the radio restored a
-                // per-mode value"; it is a plain resync.
+                // The FTdx101MP keeps an SH code for each mode, so a mode change
+                // changes the width: with 20 set in USB, DATA-U still read 17
+                // and CW-U 11 (measured 2026-12-26; a note here from 2026-09-11
+                // said the opposite).
                 await _catClient.SendCommandAndDispatchAsync($"SH{mdP1};", "User");
                 await _catClient.SendCommandAndDispatchAsync($"IS{mdP1};", "User");
 
