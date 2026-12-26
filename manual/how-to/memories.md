@@ -196,13 +196,15 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 
 ## Scanning Your Memories
 
-**Scan** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for a second (or longer, if you choose), and stops on the first memory with a signal. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
+**Scan** (on the Memories page and the Memory Panel toolbar) and **MEM SCAN** (on the new radio panel) scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for a second (or longer, if you choose), and stops on the first memory with a signal. Press the button again (**Stop scan**, or **MEM SCAN**) to stop. Scanning only receives; it never transmits.
+
+On the new radio panel the settings are in the **MEMORIES** window, in a part of its own called **MEM SCAN**: **WHAT TO SCAN**, **WHEN TO STOP**, **LISTEN FOR** and **ON A SIGNAL**, with **START SCAN** above them. The **MEM SCAN** key on the main display starts and stops the same scan with the same settings, so once they are set you don't need the window open. The lists described below are the same ones *(new in the next pre-release; before that they were under the **SCAN** and **RESUME** keys)*.
 
 - **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. YWC reads the S-meter, so the radio's squelch doesn't matter. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
 - **One loud reading isn't enough.** The signal has to reach the level on two readings in a row, so a burst of static doesn't stop the scan.
-- **How long it listens.** The next list sets how long YWC listens on each memory: **1, 2, 3** or **5** seconds *(new in v2.5.8-pre32)*. A longer time gives a signal that comes and goes more chance to stop the scan. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is under the **SCAN** key too. It doesn't affect the radio's own scans.
+- **How long it listens.** The next list sets how long YWC listens on each memory: **1, 2, 3** or **5** seconds *(new in v2.5.8-pre32)*. A longer time gives a signal that comes and goes more chance to stop the scan. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is **LISTEN FOR**. It doesn't affect the radio's own scans.
 - **Frequency and mode only.** Each step sets the frequency and the mode on the receiver you're using. It doesn't change the antenna, filter or clarifier. Click the memory where the scan stopped to recall it in full.
-- **What happens on a signal.** The next list chooses it, for your list and for a bank *(new in v2.5.8-pre30)*. **Stop on a signal** ends the scan there, as before. **Go on after 5 s** stays five seconds, then moves on. **Go on when the signal has gone** stays until there has been no signal for about 3 seconds, so gaps in speech don't move it on. You can change it while a scan is running. On the radio panel it is under the **RESUME** key too. It is separate from the radio's own **Scan resume** below.
+- **What happens on a signal.** The next list chooses it, for your list and for a bank *(new in v2.5.8-pre30)*. **Stop on a signal** ends the scan there, as before. **Go on after 5 s** stays five seconds, then moves on. **Go on when the signal has gone** stays until there has been no signal for about 3 seconds, so gaps in speech don't move it on. You can change it while a scan is running. On the radio panel it is **ON A SIGNAL**. It is separate from the radio's own **Scan resume** below.
 - **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in YWC, not the memory channels on the radio, and you need at least two memories with a frequency.
@@ -212,8 +214,8 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m".
 
 1. Make the bank: press **New bank…**, tick the channels to scan, and save it. See [Making a bank by ticking channels](#making-a-bank-by-ticking-channels).
-2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the banks are in the **SCAN** key's list, under **SCAN WHAT**.
-3. Press **Scan**. The message says **Scanning bank** and the bank's name.
+2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the banks are in the **MEMORIES** window, in the **MEM SCAN** part, under **WHAT TO SCAN**.
+3. Press **Scan** (**MEM SCAN** on the radio panel). The message says **Scanning bank** and the bank's name.
 
 Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
 
@@ -231,7 +233,7 @@ The **Scan resume** list beside it sets what the radio does when it finds a sign
 - **MIC SCAN is handled for you.** The radio refuses to scan at all, from the front panel or from YWC, while the menu item MIC SCAN is set to DISABLE. YWC reads it, turns it on for the scan, and puts it back when the scan ends.
 - **The radio decides where to stop**, using its squelch and its own scan settings. In SSB and data modes it slows down on a signal rather than stopping.
 - Press **Stop scan** to stop. If the radio transmits or disconnects, YWC stops the scan. If the radio stops by itself, the message says so. The radio stays where the scan stopped, in memory or VFO mode.
-- Classic, Experimental and the new radio panel all have these scans. On the radio panel they are under the **SCAN** key ([Radio Panel](../reference/radio-panel.md)).
+- Classic, Experimental and the new radio panel all have these scans. On the radio panel they are under the **RADIO SCAN** key, and what they do on a signal is at the bottom of the same list ([Radio Panel](../reference/radio-panel.md)).
 
 ## Memory Banks
 

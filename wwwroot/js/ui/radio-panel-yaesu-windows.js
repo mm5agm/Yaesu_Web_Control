@@ -66,9 +66,10 @@ export const YAESU_WINDOWS = [
           popout: { name: 'rtty-tuner', url: '/RttyTuner', size: { width: 380, height: 520 } } },
         { id: 'rttySend', title: 'SEND', w: 220 },
     ] },
-    { id: 'mem', key: 'MEMORIES', title: 'MEMORIES', tip: "Open or close YWC's memories and banks", pos: [560, 150, 940, 460], popout: { width: 960, height: 500 }, panels: [
+    { id: 'mem', key: 'MEMORIES', title: 'MEMORIES', tip: "Open or close YWC's memories and banks", pos: [440, 150, 1140, 460], popout: { width: 1160, height: 500 }, panels: [
         { id: 'memBank', title: 'BANK', w: 200 },
         { id: 'memTiles', title: 'CHANNELS' },
+        { id: 'memScan', title: 'MEM SCAN', w: 215 },
         { id: 'memRadio', title: 'RADIO', w: 190 },
     ] },
     // The operator's CAT buttons (core cat-buttons.js), set up in Settings.

@@ -103,6 +103,7 @@
             limitedCat: @(Model.LimitedCat ? "true" : "false"),
             vfoSelect: @(Model.CanSelectRxVfo ? "true" : "false"),
             canSplit: @(Yaesu_Web_Control.Services.RadioCapabilities.CanSetSplit(Model.RadioModel) ? "true" : "false"),
+            hasRadioScan: @(Yaesu_Web_Control.Services.YaesuRadioScan.Supported(Model.RadioModel) ? "true" : "false"),
             scanResume: @(Yaesu_Web_Control.Services.YaesuRadioScan.ResumeAddress(Model.RadioModel) != null ? "true" : "false"),
             scopeCat: @(Model.HasScopeCat ? "true" : "false"),
             bandPlan: '@Model.BandPlan',
