@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-26 - v2.5.8-pre32 (pre-release)
+
+*The Squelch slider in every mode on the Classic page, and a choice of how long a scan listens. Everything in v2.5.8-pre31 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Classic and Experimental pages: Squelch in every mode**
+
+- The Squelch slider used to show only in the FM modes. It now shows in every mode.
+- Its range now matches the radio. It went up to 255 on every radio, but the CAT manuals of the FTdx101, FTdx10, FT-710 and FT-991A give 0 to 100, so more than half of the slider was out of range on those. The Radio page's SQUELCH buttons are corrected too. The FTDX3000, FTDX1200, FTDX5000 and FTX-1 still go to 255.
+
+**Scanning: how long to listen on each memory**
+
+- A scan of your memory list or a bank can listen for 1, 2, 3 or 5 seconds on each memory. It is in the lists beside **Scan**, and under the **SCAN** key on the Radio page. You can change it while a scan runs. It is 1 second unless you change it.
+
+Checked in a browser on the simulated radio. Not yet tried on a real radio. Changes from v2.5.8-pre1 to pre31 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-26 - v2.5.8-pre31 (pre-release)
 
 *Arrows on the Radio page spectrum, and the CAT buttons in their own window from RTTY Contest. Everything in v2.5.8-pre30 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
