@@ -45,6 +45,7 @@ function btn(cls, text, onClick) {
  * @param {(id:string, hz:number) => void} [opts.onTune]  a click on a pane; none, the panes do not tune
  * @param {(id:string, hz:number) => number} [opts.tuneTo]  where the dial lands for a click at hz
  * @param {(id:string, dir:number) => void} [opts.onStep]  a mouse wheel notch over a pane, +1 up or -1 down
+ * @param {(id:string, hz:number) => void} [opts.onJump]  the arrows at a pane's edges: tune one span down or up, to hz; none, no arrows
  * @param {() => void} [opts.onReattach]
  * @param {() => void} [opts.onClose]
  * @param {string} [opts.storagePrefix='rwc.radioPanel.']  the board's: the theme is read from it
@@ -112,6 +113,7 @@ export function mountSpectrumPopout(root, opts) {
             onTune: opts.onTune && (hz => opts.onTune(p.id, hz)),
             tuneTo: opts.onTune && opts.tuneTo && (hz => opts.tuneTo(p.id, hz)),
             onStep: opts.onStep && (dir => opts.onStep(p.id, dir)),
+            onJump: opts.onJump && (hz => opts.onJump(p.id, hz)),
         });
         pane.setName(p.name);
         if (opts.spans?.length) {

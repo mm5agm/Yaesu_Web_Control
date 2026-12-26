@@ -25,6 +25,22 @@ function h(tag, cls, text) {
     return el;
 }
 
+/**
+ * The pair of arrows for a scope's left and right edges, down then up.
+ * @param {(dir:number) => void} onDir  -1 one span down, +1 one span up
+ */
+export function jumpKeys(onDir) {
+    return [-1, 1].map(dir => {
+        const b = h('button', 'rp-jump ' + (dir < 0 ? 'rp-jump-dn' : 'rp-jump-up'), dir < 0 ? '◀' : '▶');
+        b.type = 'button';
+        b.title = dir < 0 ? 'One span down' : 'One span up';
+        b.setAttribute('aria-label', b.title);
+        for (const ev of ['pointerdown', 'pointermove', 'dblclick']) b.addEventListener(ev, e => e.stopPropagation());
+        b.addEventListener('click', e => { e.stopPropagation(); onDir(dir); });
+        return b;
+    });
+}
+
 export class SpectrumPane {
     /**
      * @param {HTMLElement} container  the pane fills it
@@ -142,18 +158,9 @@ export class SpectrumPane {
     // A pair of arrows, one span down and one span up. They sit on the part
     // on top (_placeJumps), and a click on them is theirs, not a tune.
     _jumps(onJump) {
-        this._jumpEls = [-1, 1].map(dir => {
-            const b = h('button', 'rp-jump ' + (dir < 0 ? 'rp-jump-dn' : 'rp-jump-up'), dir < 0 ? '◀' : '▶');
-            b.type = 'button';
-            b.title = dir < 0 ? 'One span down' : 'One span up';
-            b.setAttribute('aria-label', b.title);
-            for (const ev of ['pointerdown', 'pointermove', 'dblclick']) b.addEventListener(ev, e => e.stopPropagation());
-            b.addEventListener('click', e => {
-                e.stopPropagation();
-                const s = this._st;
-                if (s.hz > 0 && s.spanHz > 0) onJump(s.hz + dir * s.spanHz);
-            });
-            return b;
+        this._jumpEls = jumpKeys(dir => {
+            const s = this._st;
+            if (s.hz > 0 && s.spanHz > 0) onJump(s.hz + dir * s.spanHz);
         });
         this._placeJumps();
     }
