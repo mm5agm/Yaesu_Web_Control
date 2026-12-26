@@ -24,12 +24,13 @@ export class AudioSession {
   get running() { return this._running; }
 
   /**
-   * @param {{ deviceId?: string, preferredCodec?: 'opus'|'pcm16', jitter?: { maxFrames?: number, prefillFrames?: number } }} [opts]
+   * @param {{ deviceId?: string, preferredCodec?: 'opus'|'pcm16', jitter?: { maxFrames?: number, prefillFrames?: number }, listenOnly?: boolean }} [opts]
+   *   listenOnly: never ask for the microphone; the server is told, and sends receive audio only
    */
   async start(opts = {}) {
     if (this._running) return;
     if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      throw new Error('Microphone requires HTTPS (or localhost). Enable HTTPS in Settings → Web / HTTP, restart, and open the HTTPS URL.');
+      throw new Error('Remote audio requires HTTPS (or localhost). Enable HTTPS in Settings → Web / HTTP, restart, and open the HTTPS URL.');
     }
 
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -47,7 +48,8 @@ export class AudioSession {
 
     this._ws.send(frameMessage(MSG_CONTROL, 0, new TextEncoder().encode(JSON.stringify({
       cmd: 'hello',
-      codecs
+      codecs,
+      ...(opts.listenOnly ? { listenOnly: true } : {})
     }))));
 
     const ready = await this._waitReady();
@@ -56,14 +58,16 @@ export class AudioSession {
     this._playback = new AudioPlayback(opts.jitter);
     await this._playback.start(this._codec);
 
-    this._capture = new AudioCapture({
-      codec: this._codec,
-      onFrame: (buf) => {
-        if (this._ws && this._ws.readyState === WebSocket.OPEN)
-          this._ws.send(buf);
-      }
-    });
-    await this._capture.start({ deviceId: opts.deviceId || '' });
+    if (!opts.listenOnly) {
+      this._capture = new AudioCapture({
+        codec: this._codec,
+        onFrame: (buf) => {
+          if (this._ws && this._ws.readyState === WebSocket.OPEN)
+            this._ws.send(buf);
+        }
+      });
+      await this._capture.start({ deviceId: opts.deviceId || '' });
+    }
 
     this._ws.onmessage = (ev) => this._onMessage(ev.data);
     this._ws.onclose = () => {
