@@ -1,7 +1,7 @@
 // node --test tests/js/radio-setup-check.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stateText, canSet, summary } from '../../js/setup/radio-setup-check.js';
+import { stateText, canSet, firstChoice, summary } from '../../js/setup/radio-setup-check.js';
 
 test('only a setting that may be wrong, with a value to set, gets a button', () => {
     assert.equal(canSet({ state: 'fix', want: 'USB' }), true);
@@ -10,6 +10,17 @@ test('only a setting that may be wrong, with a value to set, gets a button', () 
     for (const state of ['fix', 'manual']) assert.equal(canSet({ state, want: null }), false);
     for (const state of ['ok', 'unread', undefined]) assert.equal(canSet({ state, want: 'USB' }), false);
     assert.equal(canSet(null), false);
+});
+
+test('a setting with choices can be changed when it is right, and starts on what the radio has', () => {
+    const choices = ['4000 Hz', '3000 Hz', '2400 Hz'];
+    assert.equal(canSet({ state: 'ok', want: '4000 Hz', choices }), true);
+    assert.equal(canSet({ state: 'ok', want: '2400 Hz', choices: ['2400 Hz'] }), false);
+    assert.equal(canSet({ state: 'unread', want: '4000 Hz', choices }), false);
+    assert.equal(firstChoice({ state: 'ok', now: '3000 Hz in DATA-U', want: '4000 Hz', choices }), '3000 Hz');
+    assert.equal(firstChoice({ state: 'ok', now: '3200 Hz', want: '4000 Hz', choices }), '4000 Hz');
+    assert.equal(firstChoice({ state: 'fix', now: '600 Hz', want: '4000 Hz', choices }), '4000 Hz');
+    assert.equal(firstChoice({ state: 'fix', want: 'USB' }), 'USB');
 });
 
 test('a state the page does not know reads as no answer', () => {
