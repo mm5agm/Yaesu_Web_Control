@@ -23,7 +23,7 @@ Setting **Radio RX device** on its own — with remote audio left off — is eno
 
 ## HTTPS for remote browsers
 
-Browsers only allow the microphone on a **secure context** (`https://` or `localhost`).
+Browsers only allow this kind of sound, and the microphone, on a **secure context** (`https://` or `localhost`), even if you only want to listen.
 
 1. Under **Settings → Web / HTTP**, enter any WireGuard/LAN IPs or hostnames under **Certificate SAN hostnames / IPs**.
 2. Click **Generate self-signed certificate**.
@@ -43,6 +43,12 @@ Local testing on the same PC can use `http://localhost:8080` without HTTPS.
 
 The status line shows the active codec while streaming (for example `Streaming (opus)`). A codec change requires stopping and reconnecting remote audio — it does not apply to an active session.
 
+### Listen without a microphone
+
+To hear the radio and nothing else, tick **Listen only** before you connect. It's in **Mic & Gain** on Home, and beside **Browser microphone** in the pop-out window and on the Radio panel's **AUDIO** window. The browser doesn't ask for a microphone, so you don't need to have one, and YWC doesn't open the radio's TX sound device for it. The choice is remembered in the browser. To talk again, stop the audio, untick it and connect again.
+
+The **TX** button still works, the same as on Home, but nothing you say goes out. *New in the next pre-release.*
+
 ### Pop-out window (keep audio while changing pages)
 
 Audio on the Index page stops when you leave Home (for example to open **Settings**). To keep streaming:
@@ -57,7 +63,8 @@ Audio on the Index page stops when you leave Home (for example to open **Setting
 
 | Symptom | What to try |
 |---------|-------------|
-| Mic permission denied / “requires HTTPS” | Use the HTTPS URL; regenerate the cert with the IP you type in the address bar; restart after enabling HTTPS. |
+| *The browser refused the microphone*, or *No microphone was found* | To listen, tick **Listen only** and connect again. To talk, allow the microphone for this page in the browser's site settings, or choose another one in **Mic & Gain**. |
+| “requires HTTPS” | Use the HTTPS URL; regenerate the cert with the IP you type in the address bar; restart after enabling HTTPS. |
 | No RX sound | Check Radio RX device; confirm radio AF gain / USB volume; look at the RX meter while Start audio is active. |
 | TX keys but no modulation | Confirm MOD SOURCE / USB; check Radio TX device is the radio USB **Speakers**/playback endpoint (not PC speakers); unmute mic; watch the TX meter while speaking. |
 | TX keys and you hear yourself in the PC speakers | Radio TX device is wrong (or was left blank on an older build). Set it to the radio USB playback / Speakers endpoint and Save. |

@@ -493,6 +493,14 @@
                 Device names appear after the first time you grant microphone permission.
                 Stop and reconnect remote audio for a mic change to apply.
             </div>
+            <div class="form-check mt-2 mb-0">
+                <input type="checkbox" class="form-check-input" id="remoteAudioListenOnly"
+                       aria-describedby="remoteAudioListenOnlyHelp">
+                <label class="form-check-label" for="remoteAudioListenOnly">Listen only (no microphone)</label>
+            </div>
+            <div class="form-text text-muted mt-1 mb-0" id="remoteAudioListenOnlyHelp">
+                Hear the radio without a microphone. Set it before you connect.
+            </div>
         </div>
         <div>
             <label class="mb-0 fw-semibold" for="remoteAudioCodecSelect">Audio codec</label>

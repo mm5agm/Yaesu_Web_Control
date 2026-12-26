@@ -86,7 +86,7 @@ Everything on it works the radio: the keys, the knobs, the main dial and the win
 - **CAT BUTTONS**: your own buttons, each sending the CAT commands you gave it in Settings ([Make your own CAT buttons](../how-to/cat-buttons.md)). The first 12 show, and **MORE…** shows the rest. A button with a line for the band VFO A is on is lit. A button marked **⇧** has second commands, sent by Shift+click, a right-click or a long press. **⇱ WINDOW** opens the buttons in a browser window of their own. *New in v2.5.8.*
 - **DX**: the DX spots list and the watch list ([DX Spots List](dx-spots.md#dx-spots-list)).
 - **METERS**: all the meters, and the S-meter history.
-- **AUDIO**: Remote Audio ([Set up Remote Audio](../how-to/remote-audio.md)).
+- **AUDIO** (the key with the headphones): Remote Audio ([Set up Remote Audio](../how-to/remote-audio.md)).
 - **SCOPE**: the radio's own scope over CAT ([Radio Scope](radio-scope.md)), and the Radio screen picture.
 - **RX SETUP**: the audio filter ([Audio Filter popout](receive-transmit.md#audio-filter-popout)), IF shift and notch, the squelch, NB and DNR levels, and the FM repeater settings.
 - **TX SETUP**: VOX on and off, with its gain, delay and anti-VOX. A **TX TIMEOUT**, which puts up a warning banner once you have been transmitting for longer than the limit you set; it only warns and does not unkey the radio, and **DISMISS** clears it. The **ATU**, with **ATU ON** and **THRU**. **TUNE** there makes the radio transmit a carrier, so it asks for a second press, as the TUNE key on the left does.
