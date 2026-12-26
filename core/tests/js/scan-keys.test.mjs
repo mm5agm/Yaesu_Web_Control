@@ -1,4 +1,4 @@
-// The SCAN key says why a scan stopped, unless the operator stopped it
+// The MEM SCAN key says why a scan stopped, unless the operator stopped it
 // (Toine, IWC D#318: a bank scan stopped and the key said nothing).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ const store = new Map([['rwc.listScan.source', 'list']]);
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
 globalThis.document = { createElement: () => ({ dataset: {}, appendChild() {}, addEventListener() {} }) };
 globalThis.Option = class {};
-const { scanKeys } = await import('../../js/radio-panel/scan-keys.js');
+const { scanKeys, scanKeyDefs } = await import('../../js/radio-panel/scan-keys.js');
 
 async function subAfter(stoppedBy) {
     const answer = { scanning: true };
@@ -29,7 +29,7 @@ for (const [why, text] of [['signal', 'SIGNAL'], ['tuned', 'TUNED'], ['transmit'
     test(`stopped by ${why}: "${text}"`, async () => assert.equal(await subAfter(why), text));
 }
 
-// A scan started from the Memories window lights SCAN too, and its reason
+// A scan started from the Memories window lights MEM SCAN too, and its reason
 // shows there (Toine, IWC D#318).
 const listScan = await import('../../js/ui/list-scan.js');
 function idlePanel() {
@@ -42,7 +42,7 @@ function idlePanel() {
     return { answer, seen, panel };
 }
 
-test('a scan started by the Memories window lights SCAN and shows why it stopped', async () => {
+test('a scan started by the Memories window lights MEM SCAN and shows why it stopped', async () => {
     const { answer, seen, panel } = idlePanel();
     let starts = 0;
     const done = new Promise(res => scanKeys(panel, { onStart: () => starts++, onStop: res }));
@@ -77,51 +77,81 @@ test("a scan the keys start themselves is counted once, on its own key", async (
     await keys.stop();
 });
 
-// Bruce VK2RT, YWC D#711: a bank and a level stay ticked together, and
-// START uses both.
-test('SCAN: what to scan and when to stop are kept together, and START sends both', async () => {
+test('RADIO SCAN is only on a radio with scans of its own', () => {
+    assert.deepEqual(scanKeyDefs({ radioScan: true }).map(k => k.label), ['MEM SCAN', 'RADIO SCAN']);
+    assert.deepEqual(scanKeyDefs({ radioScan: false }).map(k => k.label), ['MEM SCAN']);
+});
+
+test("a radio's own scan started elsewhere lights RADIO SCAN, not MEM SCAN", async () => {
+    const { answer, panel } = idlePanel();
+    const idle = globalThis.fetch, lit = [];
+    globalThis.fetch = async (url, opts) => {
+        const r = await idle(url, opts), d = await r.json();
+        return { ok: true, json: async () => (answer.scanning ? { ...d, scanning: true, source: 'radio', kind: 'vfo-up' } : d) };
+    };
+    panel.setKey = (id, s) => { if (s.on) lit.push(id + ' ' + s.sub); };
+    answer.scanning = true;
+    await new Promise(res => scanKeys(panel, { onStart: res }));
+    assert.deepEqual(lit, ['rscan VFO ▴']);
+    answer.scanning = false;
+});
+
+// Toine, IWC D#318: MEM SCAN starts at once with the settings chosen in the
+// Memories window, even when the Memory Panel last used a radio scan.
+test('MEM SCAN sends the settings chosen in the Memories window', async () => {
     const { answer, seen, panel } = idlePanel();
     const idle = globalThis.fetch;
-    let sent;
+    let sent, refuse = null;
     globalThis.fetch = async (url, opts) => {
         if (opts?.method === 'POST') sent = JSON.parse(opts.body);
-        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true, listListen: true }) };
-        if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m', '6m'] };
+        if (refuse && opts?.method === 'POST') return { ok: false, json: async () => ({ error: refuse }) };
+        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true, listListen: true, radioScans: ['memory'] }) };
         return idle(url, opts);
     };
-    let open;
-    panel.openKeyList = (id, items) => open(items);
+    listScan.setBank('6m');
+    listScan.setLevel('squelch');
+    await listScan.setListen(3);
+    await listScan.setListResume('time');
+    listScan.choose('radio:memory');
     const keys = scanKeys(panel);
-    const list = id => new Promise(res => { open = res; keys.press(id); });
-    const pick = (items, label) => { const i = items.find(x => x.label?.endsWith(label)); assert.ok(i.keep, label); return i.run(); };
-    let items = pick(await list('scan'), '6m');
-    items = pick(items, 'S7');
-    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ S7', '✓ 1 s']);
-    items = pick(items, 'SQUELCH OPENS');
-    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS', '✓ 1 s']);
-    items = pick(items, '3 s');
-    assert.deepEqual(sent, { action: 'listen', listen: 3 });
-    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS', '✓ 3 s']);
-    assert.equal(items[0].label, '▶ START: 6m, STOP WHEN SQUELCH OPENS');
-
-    (await list('resume')).find(i => i.label === 'Go on after 5 s').run();
-    assert.deepEqual(sent, { action: 'resume', resume: 'time' });
-
-    const lit = new Promise(res => listScan.onScanStarted(res));
-    items[0].run();
-    await lit;
-    await new Promise(res => setTimeout(res, 20));
+    const rest = ms => new Promise(res => setTimeout(res, ms));
+    keys.press('scan');
+    await rest(30);
     assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true, bank: '6m', resume: 'time', listen: 3 });
     assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
     answer.waiting = true;                                  // staying on a signal: still lit
-    await new Promise(res => setTimeout(res, 900));
+    await rest(900);
     assert.deepEqual(seen.at(-1), { on: true, sub: 'SIGNAL' });
     answer.waiting = false;
-    await new Promise(res => setTimeout(res, 900));
+    await rest(900);
     assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
-    await keys.stop();
-    answer.scanning = false;
+    keys.press('scan');                                     // a second press stops it
+    await rest(30);
+    assert.equal(sent.action, 'stop');
+    refuse = 'There is no bank called 6m.';
+    keys.press('scan');
+    await rest(30);
+    assert.deepEqual([seen.at(-1).on, seen.at(-1).sub], [false, 'NO BANK']);
     listScan.setBank(''); listScan.choose('5');
     localStorage.setItem('rwc.listScan.resume', 'off');
     localStorage.setItem('rwc.listScan.listen', '1');
+});
+
+test("RADIO SCAN lists the radio's scans and what they do on a signal", async () => {
+    const { panel } = idlePanel();
+    const sent = [];
+    globalThis.fetch = async (url, opts) => {
+        if (opts?.method === 'POST') sent.push(JSON.parse(opts.body));
+        return { ok: true, json: async () => String(url).includes('radio-support') ? { radioScans: ['memory', 'vfo-up'], scanResume: ['pause', 'time'] }
+            : String(url).includes('scan-resume') ? { value: 'pause' } : { source: 'radio', scanning: false } };
+    };
+    const keys = scanKeys(panel);
+    const items = await new Promise(res => { panel.openKeyList = (id, i) => res(i); keys.press('rscan'); });
+    assert.deepEqual(items.map(i => i.group ?? i.label), ["START THE RADIO'S OWN SCAN", 'Memory scan', 'VFO scan up',
+        'WHEN IT FINDS A SIGNAL', '✓ Resume: pause while the signal lasts', 'Resume: go on after 5 s']);
+    await items[5].run();
+    items[2].run();
+    await new Promise(res => setTimeout(res, 20));
+    assert.deepEqual(sent, [{ value: 'time' }, { action: 'start', source: 'radio', kind: 'vfo-up' }]);
+    await keys.stop();
 });

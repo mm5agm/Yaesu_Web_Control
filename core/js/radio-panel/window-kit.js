@@ -199,8 +199,8 @@ export function meterBars(body) {
 
 // ---- memories ----------------------------------------------------------------
 /**
- * The memories window: bank, channel tiles, save. Panels mem/memBank,
- * mem/memTiles and mem/memRadio.
+ * The memories window: bank, channel tiles, scan, save. Panels mem/memBank,
+ * mem/memTiles, mem/memScan and mem/memRadio.
  * @param {object} ctx  { post, selected(), freq(vfo), dual, appShort }  appShort: 'YWC' / 'IWC'
  * @returns {{ mark() }}  mark: light the tile the selected VFO sits on
  */
@@ -268,22 +268,34 @@ export function memoriesWindow(kit, ctx) {
     });
     const rb = h('div', 'rp-wbtns');
     rb.append(...radioKeys);
-    // List scan: the app tunes to each memory in this list in turn and stops
-    // on the first with a signal at or over the chosen S level (list-scan.js).
+    const radioMsg = h('div', 'rp-wnote', '');
+    saveBody.append(sb, saveMsg, rb, radioMsg, edit);
+
+    // MEM SCAN: the app tunes to each memory in the list, or in a saved bank
+    // scanned without loading it (Bruce VK2RT), in turn and stops on the first
+    // with a signal (list-scan.js). Its settings have a panel of their own
+    // (Toine, IWC D#318); the main display's MEM SCAN key uses them too.
+    const scanBody = slot('mem', 'memScan');
     let scanning = false, unwatch = null;
-    const SCAN_TITLE = listScan.SCAN_TITLE;
-    const scanKey = key('SCAN', () => scanCall());
-    const scanLevel = h('select', 'rp-wselect');
-    scanLevel.setAttribute('aria-label', 'Scan stop level or radio scan');
-    listScan.fillChoices(scanLevel, false);
-    // The memory list, or a saved bank scanned without loading it (Bruce VK2RT).
-    const scanSource = h('select', 'rp-wselect');
-    scanSource.setAttribute('aria-label', 'What to scan: the memory list or a saved bank');
-    scanSource.hidden = true;
+    const scanKey = key('START SCAN', () => scanCall());
+    const scanMsg = h('div', 'rp-wnote', '');
+    scanMsg.setAttribute('role', 'status');
+    const choice = (label, aria) => {
+        const s = h('select', 'rp-wselect');
+        s.setAttribute('aria-label', aria);
+        const box = h('div', 'rp-wchoice');
+        box.append(h('span', 'rp-wlabel', label), s);
+        return { sel: s, box };
+    };
+    const scanSource = choice('WHAT TO SCAN', 'What to scan: the memory list or a saved bank');
+    const scanLevel = choice('WHEN TO STOP', 'When the scan stops');
+    const listListen = choice('LISTEN FOR', 'How long the scan listens on each memory');
+    const listResume = choice('ON A SIGNAL', 'What the scan does on a signal');
+    const scanParts = [scanSource, scanLevel, listListen, listResume];
     const showScan = on => {
         scanning = on;
-        scanKey.textContent = on ? 'STOP SCAN' : 'SCAN';
-        scanKey.title = on ? 'Stop the scan' : SCAN_TITLE;
+        scanKey.textContent = on ? 'STOP SCAN' : 'START SCAN';
+        scanKey.title = on ? 'Stop the scan' : 'Tune to each memory in turn and stop on a signal. It only receives';
         scanKey.classList.toggle('on', on);
     };
     const watch = () => {
@@ -292,38 +304,31 @@ export function memoriesWindow(kit, ctx) {
             if (!st) return;
             showScan(!!st.scanning);
             const text = listScan.statusText(st);
-            if (text) radioMsg.textContent = text;
+            if (text) scanMsg.textContent = text;
         });
     };
-    const listResume = h('select', 'rp-wselect');
-    listResume.setAttribute('aria-label', 'On a signal, the scan of my list or a bank');
-    listResume.hidden = true;
-    const listListen = h('select', 'rp-wselect');
-    listListen.setAttribute('aria-label', 'How long the scan of my list or a bank listens on each memory');
-    listListen.hidden = true;
-    const scanResume = h('select', 'rp-wselect');
-    scanResume.setAttribute('aria-label', "The radio's scan resume");
-    scanKey.hidden = scanLevel.hidden = scanResume.hidden = true;
     showScan(false);
-    rb.append(scanKey, scanSource, scanLevel, listListen, listResume, scanResume);
-    const radioMsg = h('div', 'rp-wnote', '');
-    saveBody.append(sb, saveMsg, rb, radioMsg, edit);
+    scanKey.hidden = true;
+    for (const c of scanParts) c.box.hidden = true;
+    scanBody.append(scanKey, scanMsg, ...scanParts.map(c => c.box));
+    listScan.onScanStarted(() => { showScan(true); watch(); });   // by the main display's keys
     // Hide what this radio can't do (no memory CAT commands, or no writes yet).
-    getJson('/api/memory/radio-support').then(s => {
+    getJson('/api/memory/radio-support').then(async s => {
         if (!s) return;                       // an app without the call: show them all
         for (const b of radioKeys) {
             const isImport = b.dataset.act === 'import' || b.dataset.act === 'merge';
             b.hidden = isImport ? !s.canImport : !s.canExport;
         }
-        scanKey.hidden = scanLevel.hidden = !s.canScan;
-        if (s.canScan) listScan.fillSources(scanSource);
-        listScan.fillChoices(scanLevel, s);
-        listScan.fillListen(listListen, s);
-        listScan.fillListResume(listResume, s);
-        listScan.fillResume(scanResume, s);
+        if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
+        if (!s.canScan) { scanMsg.textContent = "Your memories can't be scanned on this radio."; return; }
+        scanKey.hidden = false;
+        listScan.fillStops(scanLevel.sel, s);
+        listScan.fillListen(listListen.sel, s);
+        listScan.fillListResume(listResume.sel, s);
+        await listScan.fillSources(scanSource.sel);
+        for (const c of scanParts) c.box.hidden = c.sel.hidden;
         showScan(!!s.scanning);
         if (s.scanning) watch();
-        if (!s.canImport) radioMsg.textContent = "This radio's memory channels can't be read or written over CAT.";
     });
 
     let list = [], armed = null, armTimer = null, armMsg = null;    // armed: the action waiting for its second press
@@ -335,7 +340,7 @@ export function memoriesWindow(kit, ctx) {
         sel.append(new Option('Choose a bank…', ''), new Option((ctx.appShort ?? '') + ' starter bank', STARTER));
         for (const n of names) sel.append(new Option(String(n), String(n)));
         if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
-        if (!scanKey.hidden) listScan.fillSources(scanSource);
+        if (!scanKey.hidden) listScan.fillSources(scanSource.sel).then(() => { scanSource.box.hidden = scanSource.sel.hidden; });
     }
     async function refreshTiles() {
         const got = await getJson('/api/memory');
@@ -441,18 +446,18 @@ export function memoriesWindow(kit, ctx) {
     async function scanCall() {
         const start = !scanning;
         scanKey.disabled = true;
-        radioMsg.textContent = start ? 'Starting the scan…' : 'Stopping the scan…';
+        scanMsg.textContent = start ? 'Starting the scan…' : 'Stopping the scan…';
         try {
-            const r = start ? await listScan.startScan() : await listScan.stopScan();
+            const r = start ? await listScan.startListScan() : await listScan.stopScan();
             if (r.ok) {
                 showScan(start);
-                radioMsg.textContent = listScan.statusText(r.data);
+                scanMsg.textContent = listScan.statusText(r.data);
                 if (start) watch();
             } else {
-                radioMsg.textContent = r.error ? '✗ ' + r.error : (start ? '✗ The scan did not start.' : '✗ The scan did not stop.');
+                scanMsg.textContent = r.error ? '✗ ' + r.error : (start ? '✗ The scan did not start.' : '✗ The scan did not stop.');
             }
         } catch {
-            radioMsg.textContent = '✗ Error';
+            scanMsg.textContent = '✗ Error';
         } finally {
             scanKey.disabled = false;
         }
