@@ -610,6 +610,7 @@ function _addToolbarKeys() {
             _SCAN_TITLE, () => _toggleScan()),
         _scanSourceSelect(),
         _scanLevelSelect(),
+        _listResumeSelect(),
         _scanResumeSelect(),
     ];
     for (const k of keys) bar.insertBefore(k, before);
@@ -639,6 +640,16 @@ function _scanSourceSelect() {
     sel.setAttribute('aria-label', 'What to scan: the memory list or a saved bank');
     sel.hidden = true;
     _listScan().then(ls => ls.fillSources(sel));
+    return sel;
+}
+
+// What the scan of the list or a bank does on a signal.
+function _listResumeSelect() {
+    const sel = document.createElement('select');
+    sel.id = 'memListResume';
+    sel.className = 'form-select form-select-sm d-inline-block w-auto';
+    sel.setAttribute('aria-label', 'On a signal, the scan of my list or a bank');
+    sel.hidden = true;
     return sel;
 }
 
@@ -718,6 +729,8 @@ async function _applyRadioSupport() {
     const ls = await _listScan();
     _SCAN_TITLE = ls.SCAN_TITLE;
     if (lvl) ls.fillChoices(lvl, s);
+    const lres = document.getElementById('memListResume');
+    if (lres) ls.fillListResume(lres, s);
     const res = document.getElementById('memScanResume');
     if (res) ls.fillResume(res, s);
     _showScan(!!s.scanning);

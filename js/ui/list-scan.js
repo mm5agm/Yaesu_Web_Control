@@ -8,15 +8,19 @@
 // ΔF, PMS, whichever the radio has; and scanResume fills a resume choice.
 // The list scan can scan a saved bank instead of the list, without loading
 // it (Bruce VK2RT's scan banks): fillSources fills that choice.
+// Where the app can read the radio's squelch (radio-support squelchStop), the
+// list scan can stop when it opens instead of at a level (Toine, IWC D#318).
 
 const LEVEL_KEY = 'rwc.listScan.level';
 const SOURCE_KEY = 'rwc.listScan.source';
 const KIND_KEY = 'rwc.listScan.radioKind';
 const BANK_KEY = 'rwc.listScan.bank';
+const LIST_RESUME_KEY = 'rwc.listScan.resume';
 const RADIO = 'radio';
 let _radioKinds = [];
+let _squelchStop = false;
 
-export const SCAN_TITLE = 'Scan. "Stop at" scans this memory list and stops on the first memory with a signal at that level or more. The radio\'s own scans (memory, select memory, VFO, programmed, ΔF, PMS) are started on the radio itself; on Yaesu, YWC turns menu MIC SCAN on for them and back afterwards. It only receives.';
+export const SCAN_TITLE = 'Scan. "Stop at" scans this memory list and stops on the first memory with a signal at that level or more, or where the squelch opens. The radio\'s own scans (memory, select memory, VFO, programmed, ΔF, PMS) are started on the radio itself; on Yaesu, YWC turns menu MIC SCAN on for them and back afterwards. It only receives.';
 
 // The radio's own scans, by the id the app's radio-support sends in
 // radioScans. Each app offers only those its radio has.
@@ -66,13 +70,33 @@ export const LEVELS = [
     { v: 7, text: 'S7' }, { v: 9, text: 'S9' }, { v: 20, text: 'S9+20' },
 ];
 
+// The other way to stop: when the radio's squelch opens.
+export const SQUELCH = 'squelch';
+
+// Every way to stop that this radio offers: when = how to say it in a
+// sentence, short = the SCAN key's second line.
+export function stopChoices() {
+    return [
+        ...LEVELS.map(l => ({ v: l.v, text: l.text, option: 'Stop at ' + l.text, when: `with a signal at ${l.text} or more`, short: l.text })),
+        ...(_squelchStop ? [{ v: SQUELCH, text: 'SQUELCH OPENS', option: 'Stop when the squelch opens', when: 'where the squelch opens', short: 'SQL' }] : []),
+    ];
+}
+export function stopChoice() {
+    const v = getLevel();
+    return stopChoices().find(c => c.v === v);
+}
+
+// The way to stop last chosen: a level, or SQUELCH.
 export function getLevel() {
-    const v = Number(localStorage.getItem(LEVEL_KEY));
+    const kept = localStorage.getItem(LEVEL_KEY);
+    if (kept === SQUELCH && _squelchStop) return SQUELCH;
+    const v = Number(kept);
     return LEVELS.some(l => l.v === v) ? v : 5;
 }
 
 export function setLevel(v) {
-    if (LEVELS.some(l => l.v === Number(v))) localStorage.setItem(LEVEL_KEY, String(v));
+    if (v === SQUELCH) localStorage.setItem(LEVEL_KEY, SQUELCH);
+    else if (LEVELS.some(l => l.v === Number(v))) localStorage.setItem(LEVEL_KEY, String(v));
 }
 
 // The raw S-meter value (0-255) where the operator's calibrated meter first
@@ -98,6 +122,36 @@ export function setBank(name) { localStorage.setItem(BANK_KEY, name || ''); }
 // Shown where the banks would be while none is saved.
 export const NO_BANKS = 'Scan bank: none saved yet - make one with New bank…';
 export const NO_BANKS_TITLE = 'To scan a bank, make one first: New bank… in the memories window, and tick the channels. It is then listed here';
+
+// What the list scan does on a signal. The app's own setting, not the
+// radio's scan resume (Bruce VK2RT, YWC D#711): it is sent with each start.
+export const LIST_RESUME = {
+    'off': { text: 'Stop on a signal', short: 'OFF' },
+    'time': { text: 'Go on after 5 s', short: '5 S' },
+    'pause': { text: 'Go on when the signal has gone', short: 'PAUSE' },
+};
+export function getListResume() {
+    const v = localStorage.getItem(LIST_RESUME_KEY);
+    return LIST_RESUME[v] ? v : 'off';
+}
+// Keeps the choice, and tells a list scan that is running now.
+export async function setListResume(v) {
+    if (!LIST_RESUME[v]) return;
+    localStorage.setItem(LIST_RESUME_KEY, v);
+    try { await post({ action: 'resume', resume: v }); } catch { /* sent again with the next start */ }
+}
+// Fill a <select> with those choices. Hidden where the app can't do it.
+export function fillListResume(sel, support) {
+    sel.hidden = !support?.listResume;
+    sel.textContent = '';
+    for (const [v, r] of Object.entries(LIST_RESUME)) sel.appendChild(new Option(r.text, v));
+    sel.value = getListResume();
+    sel.title = 'What the scan of your list or a bank does when it finds a signal';
+    if (!sel.dataset.resumeWired) {
+        sel.dataset.resumeWired = '1';
+        sel.addEventListener('change', () => setListResume(sel.value));
+    }
+}
 
 // The bank to offer as chosen: the one kept, while it is still saved.
 export function bankChoice(names, kept) {
@@ -144,10 +198,11 @@ export function radioChosen() {
 // older callers, canRadioScan). Safe to call again when radio-support answers.
 export function fillChoices(sel, support) {
     _radioKinds = radioKinds(support);
+    _squelchStop = !!support?.squelchStop;
     sel.textContent = '';               // options and their groups
     const list = document.createElement('optgroup');
-    list.label = 'Scan my list, stop at';
-    for (const l of LEVELS) list.appendChild(new Option('Stop at ' + l.text, String(l.v)));
+    list.label = 'Scan my list, and stop';
+    for (const c of stopChoices()) list.appendChild(new Option(c.option, String(c.v)));
     sel.appendChild(list);
     if (_radioKinds.length) {
         const radio = document.createElement('optgroup');
@@ -157,14 +212,14 @@ export function fillChoices(sel, support) {
     }
     const chosen = radioChosen();
     sel.value = chosen ? RADIO + ':' + chosen : String(getLevel());
-    sel.title = 'Stop level for the list scan, or one of the radio\'s own scans';
+    sel.title = 'When the list scan stops, or one of the radio\'s own scans';
     if (!sel.dataset.scanWired) {
         sel.dataset.scanWired = '1';
         sel.addEventListener('change', () => choose(sel.value));
     }
 }
 
-// Remember a choice: 'radio:<kind>' or a stop level.
+// Remember a choice: 'radio:<kind>', a stop level or SQUELCH.
 export function choose(value) {
     const v = String(value);
     if (v.startsWith(RADIO + ':')) {
@@ -215,12 +270,22 @@ export async function setResume(value) {
     } catch { return { ok: false, error: null }; }
 }
 
+// Called with each scan started from this page, whichever control started it:
+// fn(kind), kind being the radio scan's id, or null for the list scan.
+const _startListeners = new Set();
+export function onScanStarted(fn) {
+    _startListeners.add(fn);
+    return () => _startListeners.delete(fn);
+}
+
 async function post(body) {
     const r = await fetch('/api/memory/scan', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => null);
+    if (r.ok && body.action === 'start')
+        for (const fn of _startListeners) fn(body.source === RADIO ? body.kind : null);
     return { ok: r.ok, data: d, error: (!r.ok && d && d.error) ? d.error : null };
 }
 
@@ -228,7 +293,8 @@ export function startScan() {
     const kind = radioChosen();
     if (kind) return post({ action: 'start', source: RADIO, kind });
     const bank = getBank();
-    return post({ action: 'start', source: 'list', thresholdRaw: rawForLevel(getLevel()), ...(bank ? { bank } : {}) });
+    return post({ action: 'start', source: 'list', ...(getLevel() === SQUELCH ? { squelch: true } : { thresholdRaw: rawForLevel(getLevel()) }), ...(bank ? { bank } : {}),
+        ...(getListResume() === 'off' ? {} : { resume: getListResume() }) });
 }
 
 // Start one of the radio's own scans directly (the radio panel's keys).
@@ -266,6 +332,7 @@ export function statusText(st) {
             default: return '';
         }
     }
+    if (st.scanning && st.waiting) return `On a signal: ${where}. The scan goes on ${st.resume === 'time' ? 'after 5 s' : 'when the signal has gone'}.`;
     if (st.scanning) return st.bank ? `Scanning bank ${st.bank}… ${where}` : `Scanning… ${where}`;
     switch (st.stoppedBy) {
         case 'signal': return `✓ Stopped on a signal: ${where}. Press Scan to carry on.`;

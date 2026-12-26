@@ -28,3 +28,96 @@ for (const [why, text] of [['signal', 'SIGNAL'], ['tuned', 'TUNED'], ['transmit'
     ['disconnected', 'NO RADIO'], ['error', 'FAILED'], ['radio', 'ENDED'], ['operator', '']]) {
     test(`stopped by ${why}: "${text}"`, async () => assert.equal(await subAfter(why), text));
 }
+
+// A scan started from the Memories window lights SCAN too, and its reason
+// shows there (Toine, IWC D#318).
+const listScan = await import('../../js/ui/list-scan.js');
+function idlePanel() {
+    const answer = { scanning: false, stoppedBy: 'none' }, seen = [];
+    globalThis.fetch = async (url, opts) => {
+        if (opts?.method === 'POST') answer.scanning = JSON.parse(opts.body).action === 'start';
+        return { ok: true, json: async () => String(url).includes('radio-support') ? {} : { source: 'list', ...answer } };
+    };
+    const panel = { setKey: (id, s) => { if (id === 'scan' && 'sub' in s) seen.push(s); }, openKeyList() {} };
+    return { answer, seen, panel };
+}
+
+test('a scan started by the Memories window lights SCAN and shows why it stopped', async () => {
+    const { answer, seen, panel } = idlePanel();
+    let starts = 0;
+    const done = new Promise(res => scanKeys(panel, { onStart: () => starts++, onStop: res }));
+    await listScan.startScan();
+    assert.equal(seen.at(-1).on, true);
+    answer.scanning = false; answer.stoppedBy = 'signal';
+    await done;
+    assert.equal(starts, 1);
+    assert.deepEqual(seen.at(-1), { on: false, sub: 'SIGNAL' });
+});
+
+test('a scan started on another page is picked up', async () => {
+    const { answer, seen, panel } = idlePanel();
+    const lit = new Promise(res => scanKeys(panel, { onStart: res }));
+    answer.scanning = true;
+    const keep = setTimeout(() => {}, 5000);   // the follower's timer doesn't keep Node alive
+    await lit;
+    clearTimeout(keep);
+    assert.equal(seen.at(-1).on, true);
+    answer.scanning = false;
+});
+
+test("a scan the keys start themselves is counted once, on its own key", async () => {
+    const { answer, panel } = idlePanel();
+    const lit = [];
+    panel.setKey = (id, s) => { if (s.on) lit.push(id); };
+    let starts = 0;
+    const keys = scanKeys(panel, { onStart: () => starts++ });
+    await keys.startRadio('select', 'sscan');
+    assert.equal(starts, 1);
+    assert.deepEqual(lit, ['sscan']);
+    await keys.stop();
+});
+
+// Bruce VK2RT, YWC D#711: a bank and a level stay ticked together, and
+// START uses both.
+test('SCAN: what to scan and when to stop are kept together, and START sends both', async () => {
+    const { answer, seen, panel } = idlePanel();
+    const idle = globalThis.fetch;
+    let sent;
+    globalThis.fetch = async (url, opts) => {
+        if (opts?.method === 'POST') sent = JSON.parse(opts.body);
+        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true }) };
+        if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m', '6m'] };
+        return idle(url, opts);
+    };
+    let open;
+    panel.openKeyList = (id, items) => open(items);
+    const keys = scanKeys(panel);
+    const list = id => new Promise(res => { open = res; keys.press(id); });
+    const pick = (items, label) => { const i = items.find(x => x.label?.endsWith(label)); assert.ok(i.keep, label); return i.run(); };
+    let items = pick(await list('scan'), '6m');
+    items = pick(items, 'S7');
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ S7']);
+    items = pick(items, 'SQUELCH OPENS');
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS']);
+    assert.equal(items[0].label, '▶ START: 6m, STOP WHEN SQUELCH OPENS');
+
+    (await list('resume')).find(i => i.label === 'Go on after 5 s').run();
+    assert.deepEqual(sent, { action: 'resume', resume: 'time' });
+
+    const lit = new Promise(res => listScan.onScanStarted(res));
+    items[0].run();
+    await lit;
+    await new Promise(res => setTimeout(res, 20));
+    assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true, bank: '6m', resume: 'time' });
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
+    answer.waiting = true;                                  // staying on a signal: still lit
+    await new Promise(res => setTimeout(res, 900));
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SIGNAL' });
+    answer.waiting = false;
+    await new Promise(res => setTimeout(res, 900));
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
+    await keys.stop();
+    answer.scanning = false;
+    listScan.setBank(''); listScan.choose('5');
+    localStorage.setItem('rwc.listScan.resume', 'off');
+});
