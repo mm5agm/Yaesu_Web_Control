@@ -47,6 +47,7 @@ export function startYaesuSpectrumPopout(root, cfg) {
         onTune: (vfo, hz) => feed.tune(vfo, hz),
         tuneTo: (vfo, hz) => feed.tuneTo(vfo, hz),
         onStep: (vfo, dir) => stepper.turn(vfo, dir),
+        onJump: (vfo, hz) => stepper.nudge(vfo, hz - feed.state.freq[vfo]),
         onReattach: () => cfg.popout?.reattach(),
         onClose: () => window.close(),
         storagePrefix: 'ywc.radioPanel.',

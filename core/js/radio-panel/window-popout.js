@@ -54,7 +54,7 @@ export function mountWindowPopout(root, opts) {
     const sub = h('span', 'rp-win-sub', '');
     top.append(h('span', 'rp-spop-title', opts.title ?? ''), sub);
     const reattach = btn('rp-spop-key', 'REATTACH', () => opts.onReattach?.());
-    reattach.title = 'Put this window back on the radio panel and close it';
+    reattach.title = 'Put this window back on the page it came from and close it';
     const close = btn('rp-spop-key rp-spop-x', '×', () => opts.onClose?.());
     close.title = 'Close';
     top.append(reattach, close);

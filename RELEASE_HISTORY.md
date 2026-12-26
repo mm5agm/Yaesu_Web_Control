@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+## 2026-12-26 - v2.5.8-pre31 (pre-release)
+
+*Arrows on the Radio page spectrum, and the CAT buttons in their own window from RTTY Contest. Everything in v2.5.8-pre30 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Radio panel: ◀ ▶ on the spectrum** (asked for by Bruce VK2RT)
+
+- The spectrum now has the same arrows at its left and right edges as RTTY Contest. Each press tunes that receiver down or up by one span. They are on the separate spectrum window too.
+
+**RTTY Contest: the CAT buttons in their own window** (asked for by Bruce VK2RT)
+
+- The **CAT** list has **⇱ WINDOW** in its title bar. It opens your CAT buttons in a window you can leave open and move to another screen. The CAT key stays lit while the window is open, and pressing it brings the window to the front.
+- **REATTACH** in that window closes it and puts the list back on the page.
+- **EDIT** has moved from below the buttons to the title bar.
+
+Checked in a browser on the simulated radio. Not yet tried on a real radio. Changes from v2.5.8-pre1 to pre30 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-25 - v2.5.8-pre30 (pre-release)
 
 *Scanning a bank: the bank and the stop level stay ticked together, and a scan can go on after a signal. Everything in v2.5.8-pre29 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

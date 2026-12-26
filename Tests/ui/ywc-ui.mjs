@@ -618,6 +618,62 @@ test('/RadioSpectrum: a click tunes there, and the readout names it first', asyn
     } finally { await page.close(); }
 });
 
+test('/radio: the arrows at the scope edges move the dial one span', async () => {
+    const page = await open('/radio', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        await page.state('FrequencyA', 14_100_000);
+        const bins = Array.from({ length: 475 }, () => -110);
+        await page.state('SpectrumUpdate', { sdrId: 'A', bins, centreHz: 14_100_000, spanHz: 50_000, rfOrdered: true });
+        const press = dir => page.eval(`document.querySelector('.rp-specpane-A .rp-jump-${dir}').click()`);
+        const wrote = async () => (await page.writes()).filter(x => x.path === '/api/cat/frequency/a').map(x => x.body?.frequencyHz);
+        await press('up');
+        await sleep(300);
+        expect(JSON.stringify(await wrote()) === '[14150000]', `▶ wrote ${JSON.stringify(await wrote())}`);
+        await press('dn');
+        await press('dn');
+        await sleep(300);
+        expect((await wrote()).at(-1) === 14_050_000, `◀ twice wrote ${JSON.stringify(await wrote())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/RadioSpectrum: the arrows move the dial one span', async () => {
+    const page = await open('/RadioSpectrum', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the spectrum hub handler' });
+        await page.state('FrequencyA', 14_100_000);
+        const bins = Array.from({ length: 475 }, () => -110);
+        await page.state('SpectrumUpdate', { sdrId: 'A', bins, centreHz: 14_100_000, spanHz: 50_000, rfOrdered: true });
+        await page.eval(`document.querySelector('[data-pane="A"] .rp-jump-up').click()`);
+        await sleep(300);
+        const w = (await page.writes()).filter(x => x.path === '/api/cat/frequency/a');
+        expect(w.length === 1 && w[0].body?.frequencyHz === 14_150_000, `▶ wrote ${JSON.stringify(w)}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/rtty-contest: CAT has EDIT and ⇱ WINDOW, and REATTACH brings it back', async () => {
+    const page = await open('/rtty-contest', { settleMs: 1500, before: `
+        window.__opened = [];
+        window.open = (url, name) => { window.__opened.push([url, name]); return { closed: false, focus() {} }; };` });
+    try {
+        await page.eval(`document.querySelector('.rc-cat-key').click()`);
+        const isOpen = () => page.eval(`!!document.querySelector('.rc-cat')?.open`);
+        expect(await isOpen(), 'CAT did not open the buttons');
+        await page.eval(`document.querySelector('.rc-cat-edit').click()`);
+        await page.eval(`document.querySelector('.rc-cat-window').click()`);
+        const opened = await page.eval(`JSON.stringify(window.__opened)`);
+        expect(opened === '[["/Settings#catButtonsCard","_blank"],["/RadioWindow?g=catb","rwc-popout-radio-win-catb"]]', `opened ${opened}`);
+        expect(!(await isOpen()), 'the pop-up stayed open with its window out');
+        await page.eval(`(() => { const c = new BroadcastChannel('rwc-popout-radio-win-catb'); c.postMessage({ type: 'reattach' }); })()`);
+        await sleep(300);
+        expect(await isOpen(), 'REATTACH did not bring the pop-up back');
+        expect(!(await page.eval(`document.querySelector('.rc-cat-key').classList.contains('on')`)), 'the CAT key stayed lit');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/RadioSpectrum: the mouse wheel steps the dial by the board STEP', async () => {
     const page = await open('/RadioSpectrum', { settleMs: 1500 });
     try {

@@ -123,7 +123,11 @@ export function startYaesuRttyContest(root, cfg) {
             recall: m => post(`/api/memory/${m.id}/recall?vfo=${view.receiver}`),
             editHref: '/Memories',
         },
-        catButtons: { editHref: '/Settings#catButtonsCard' },
+        // Its window is the Radio page's own CAT BUTTONS window.
+        catButtons: {
+            editHref: '/Settings#catButtonsCard',
+            window: { name: 'radio-win-catb', url: '/RadioWindow?g=catb', size: { width: 780, height: 320 } },
+        },
         tuner: cfg.tuner,
         decode: cfg.decode,
         storagePrefix: 'ywc.rttyContest.',

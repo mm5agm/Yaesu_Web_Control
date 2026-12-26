@@ -37,6 +37,6 @@ These could transmit or write over the radio's memories, so a button that has on
 ## Pressing them
 
 - **Radio page:** press **CAT BUTTONS** under Windows. The window shows the first 12 buttons; **MORE…** shows all of them and **FEWER** goes back. A later button for the band you are on shows without MORE. **EDIT…** opens the CAT Buttons card in Settings in a new tab. **⇱ WINDOW** in the title bar opens the buttons in a browser window of their own, which can go on another screen; **REATTACH** puts them back on the Radio page.
-- **RTTY Contest:** press **CAT**, next to MEM. The same buttons drop down; **×**, Escape or CAT again closes the list.
+- **RTTY Contest:** press **CAT**, next to MEM. The same buttons drop down; **EDIT** opens the CAT Buttons card in Settings in a new tab. **⇱ WINDOW** opens the buttons in a browser window of their own, which can go on another screen; **REATTACH** in that window brings them back to the RTTY Contest page. **×**, Escape or CAT again closes the list. *EDIT and ⇱ WINDOW in the title bar are new in v2.5.8, as Bruce VK2RT asked.*
 
 The line under the buttons says how many commands were sent, or why nothing was. Nothing is sent while the radio is transmitting, or while YWC is not connected to the radio. After a button, YWC reads back the power, both frequencies, and each receiver's mode, width and shift, so the screen shows what the commands changed.
