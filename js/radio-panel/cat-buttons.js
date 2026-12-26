@@ -83,7 +83,8 @@ function el(tag, cls, text) {
  * Fill `container` with the buttons.
  * @param {HTMLElement} container
  * @param {object} o  { keyClass - the page's key class ('rp-wkey'), noteClass,
- *                      editHref - where EDIT… goes (null for no key) }
+ *                      editHref - where EDIT… goes (null for no key),
+ *                      editKey - false when the page has an EDIT key of its own }
  * @returns {{ refresh(), frequency(hz), shown(on) }}
  */
 export function catButtons(container, o = {}) {
@@ -113,7 +114,7 @@ export function catButtons(container, o = {}) {
         keys.replaceChildren();
         tools.replaceChildren();
         if (!list.length) {
-            msg.textContent = 'No CAT buttons yet.' + (o.editHref ? ' EDIT… sets them up.' : ' Set them up in Settings, CAT buttons.');
+            msg.textContent = 'No CAT buttons yet.' + (o.editHref ? (o.editKey === false ? ' EDIT sets them up.' : ' EDIT… sets them up.') : ' Set them up in Settings, CAT buttons.');
         }
         for (const b of visibleButtons(list, all)) {
             const k = el('button', keyClass + (b.forBand ? ' on' : ''), b.name);
@@ -142,7 +143,7 @@ export function catButtons(container, o = {}) {
         if (list.length > FIRST)
             tools.append(key(all ? 'FEWER' : `MORE… (${list.length})`, all ? `Show the first ${FIRST} only` : 'Show every CAT button',
                 () => { all = !all; draw(); }));
-        if (o.editHref)
+        if (o.editHref && o.editKey !== false)
             tools.append(key('EDIT…', 'Name the buttons and set their commands, in Settings (a new tab)',
                 () => window.open(o.editHref, '_blank', 'noopener')));
     }

@@ -385,9 +385,11 @@ body>#rttyTunerDialog{width:100% !important;height:100vh;border:0 !important;bor
  *          recall:(m:object) => void, editHref?:string}} [opts.memories]  the main page: a MEM
  *        key beside BANDS opens the memories, a click on one recalls it and EDIT opens
  *        editHref in a new tab (Bruce VK2RT, #250 2026-11-01). Without it there is no MEM
- * @param {{editHref?:string}} [opts.catButtons]  the main page: a CAT key beside MEM opens
+ * @param {{editHref?:string, window?:{name:string, url:string, size:object}}} [opts.catButtons]
+ *        the main page: a CAT key beside MEM opens
  *        the operator's CAT buttons (core cat-buttons.js; Bruce VK2RT, 2026-12-22). Without it
- *        there is no CAT key
+ *        there is no CAT key. EDIT opens editHref in a new tab, and ⇱ WINDOW opens window's page
+ *        in a browser window of its own
  */
 export function mountContestView(root, opts) {
     injectRadioPanelStyle(document, opts.fontBase);
@@ -1626,21 +1628,46 @@ export function mountContestView(root, opts) {
         markMemories();
     }
     // The operator's CAT buttons (core cat-buttons.js), a pop-up like MEM's.
-    let catDlg = null, catList = null;
+    // EDIT and ⇱ WINDOW sit in its title bar, and REATTACH in the window brings
+    // the pop-up back here (Bruce VK2RT, YWC D#714 2026-12-26).
+    let catDlg = null, catList = null, catHost = null;
+    const catKeyEl = root.querySelector('.rc-cat-key');
+    if (catKeyEl && opts.catButtons.window) {
+        const w = opts.catButtons.window;
+        catHost = new PopoutHost({
+            name: w.name,
+            url: w.url,
+            defaultSize: w.size,
+            onChange: o => {
+                catKeyEl.classList.toggle('on', o);
+                if (o && catDlg?.open) closeCatButtons();
+            },
+            onReattach: () => { if (!catDlg?.open) openCatButtons(); },
+        }).start();
+    }
+    function closeCatButtons() { catDlg.close(); catList.shown(false); }
     function openCatButtons() {
+        if (catHost?.isOpen) { catHost.focus(); return; }
         if (!catDlg) {
             catDlg = h('dialog', 'rc-manage rc-mem rc-cat');
             const head = h('div', 'rc-manage-head');
             const keys = h('div', 'rc-mem-head-keys');
-            keys.append(key('×', 'Close', () => { catDlg.close(); catList.shown(false); }, 'rc-pm'));
+            if (opts.catButtons.editHref)
+                keys.append(key('EDIT', 'Name the buttons and set their commands, in Settings (a new tab)',
+                    () => window.open(opts.catButtons.editHref, '_blank', 'noopener'), 'rc-cat-edit'));
+            if (catHost)
+                keys.append(key('⇱ WINDOW', 'Open your CAT buttons in a browser window of their own - it can go on another screen', () => {
+                    if (!catHost.open()) alert('The browser blocked the window. Allow pop-ups for this address and press the key again.');
+                }, 'rc-cat-window'));
+            keys.append(key('×', 'Close', closeCatButtons, 'rc-pm'));
             head.append(h('span', null, 'CAT BUTTONS'), keys);
             const body = h('div', 'rc-manage-body rc-cat-body');
             catDlg.append(head, body);
-            catList = catButtons(body, { keyClass: 'rp-spop-key', noteClass: 'rc-mem-note', editHref: opts.catButtons.editHref });
-            catDlg.addEventListener('keydown', e => { if (e.key === 'Escape') { catDlg.close(); catList.shown(false); } });
+            catList = catButtons(body, { keyClass: 'rp-spop-key', noteClass: 'rc-mem-note', editHref: opts.catButtons.editHref, editKey: false });
+            catDlg.addEventListener('keydown', e => { if (e.key === 'Escape') closeCatButtons(); });
             root.append(catDlg);
         }
-        if (catDlg.open) { catDlg.close(); catList.shown(false); return; }
+        if (catDlg.open) { closeCatButtons(); return; }
         catDlg.show();
         catList.shown(true);
     }

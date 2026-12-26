@@ -24,6 +24,7 @@ import { dropKey } from './drop-key.js';
 import { injectRadioPanelStyle } from './radio-panel-style.js';
 import { applyTheme, themeIds, resolveTheme, DEFAULT_THEME, SYSTEM_THEME } from './radio-panel-themes.js';
 import { SpectrumView } from './spectrum-view.js';
+import { jumpKeys } from './spectrum-pane.js';
 import { spectrumSettingsPanel, tidySpectrumSettings } from './spectrum-settings.js';
 import {
     formatFrequency, sMeterFraction, sMeterText, meterGeometry, LOWER_SCALES,
@@ -654,6 +655,13 @@ export function mountRadioPanel(root, opts = {}) {
                     act('dial', e.deltaY < 0 ? 'up' : 'down', d.id);
                 }, { passive: false });
             }
+        // Arrows at the spectrum's edges move that VFO one span down or up, as
+        // on the RTTY Contest page (Bruce VK2RT, YWC D#715 2026-12-26).
+        if (act)
+            spec.append(...jumpKeys(dir => {
+                const span = Math.round(st.spanHz[d.id]);
+                if (span > 0 && st.freq[d.id] > 0) act('tune', String(dir * span), d.id);
+            }));
         // A hairline and readout follow the pointer over the spectrum and
         // waterfall, naming the frequency under it, as the classic spectrum does.
         const xRead = h('div', 'rp-xread');
