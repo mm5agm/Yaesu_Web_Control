@@ -143,6 +143,10 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
             const stops = listScan.stopChoices();
             out.push({ group: stops.length > listScan.LEVELS.length ? 'STOP AT, OR WHEN' : 'STOP AT' });
             for (const c of stops) out.push(tick(c.v === how.v, c.text, `Stop on the first memory ${c.when}`, () => listScan.setLevel(c.v)));
+            if (s?.listListen) {
+                out.push({ group: 'LISTEN ON EACH MEMORY FOR' });
+                for (const v of listScan.LISTEN) out.push(tick(v === listScan.getListen(), `${v} s`, listScan.LISTEN_TITLE, () => { listScan.setListen(v); }));
+            }
             if (kinds.length) {
                 out.push({ group: "OR START THE RADIO'S OWN SCAN" });
                 for (const k of kinds) out.push({

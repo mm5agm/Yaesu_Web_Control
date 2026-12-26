@@ -86,6 +86,36 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(new long[] { 7_000_000, 14_000_000 }, r.Tuned);
         }
 
+        // Toine, IWC D#318: a squelch that opens late, 1.5 s after tuning.
+        // The scan passes that signal at 1 s and stops on it at 3 s.
+        [Theory]
+        [InlineData(1, ListScanStop.Transmit)]
+        [InlineData(3, ListScanStop.Signal)]
+        public async Task ListeningLongerCatchesASquelchThatOpensLate(int seconds, ListScanStop why)
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            int ms = 0;                    // since the last tune
+            var r = new FakeRadio { HasSquelchStatus = true, SquelchAt = _ => ms >= 1500 };
+            r.AfterTune = x => { ms = 0; if (x.Tuned.Count == 2) x.IsTransmitting = true; };
+            var s = Scanner(m, r);
+            s.Delay = async (d, ct) => { ct.ThrowIfCancellationRequested(); ms += d; await Task.Yield(); };
+            Assert.True(s.SetListen(seconds));
+            Assert.Null(s.Start(0, onSquelch: true));
+            await Finished(s);
+            Assert.Equal(why, s.Status.StoppedBy);
+        }
+
+        [Fact]
+        public async Task ListenTimeOutsideItsRangeChangesNothing()
+        {
+            var s = Scanner(await Memories(), new FakeRadio());
+            Assert.Equal(MemoryListScanner.ListenSecondsDefault, s.ListenSeconds);
+            Assert.True(s.SetListen(5));
+            Assert.False(s.SetListen(0));
+            Assert.False(s.SetListen(MemoryListScanner.ListenSecondsMax + 1));
+            Assert.Equal(5, s.ListenSeconds);
+        }
+
         [Theory]
         [InlineData(ListScanResume.Time)]
         [InlineData(ListScanResume.Pause)]
