@@ -57,6 +57,9 @@ namespace Yaesu_Web_Control.Services
             "SS0040000", "SS0130000", "SS0210000", "SS0303000", "SS04+30.0", "SS0590000",
             "SS0610000", "SS0702400", "SS0800000", "SS1120000", "SS1550000",
             "EX02020530",
+            // The FTdx101's DATA MOD SOURCE (REAR) and REAR SELECT (DATA), and
+            // the FTdx10's two, one address up: for the Radio setup check.
+            "EX0104131", "EX0104140", "EX0104151", "EX0104160",
         };
 
         // The FTX-1's own answers, as its CAT manual lays them out. The app

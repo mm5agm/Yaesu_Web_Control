@@ -40,7 +40,22 @@ Clicking **Restart Now** stops YWC and (when running as the installed exe) autom
 
 The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the radio model, serial port, baud rate and band plan one step at a time. After changing the serial port or baud rate here, click **Test Connection** to verify the radio responds. A green tick confirms success.
 
-> **Running WSJT-X / FT8 via USB audio?** Your radio needs **REAR SELECT = USB** in its menu before it'll transmit digital audio from a PC. This is a one-time radio setup — see FAQ [Frequently asked questions](../how-to/faq.md) for the menu numbers per radio.
+> **Running WSJT-X / FT8 via USB audio?** The radio's data modes must take their sound from USB, or it transmits no power. Press **Check the radio** in the Radio setup check, next on this page, or see the [table of menus for each radio](../how-to/faq.md#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode).
+
+## Radio setup check
+
+*New in the next pre-release.* **Settings → Radio → Radio Setup Check** looks at the few settings in the radio's own menus that WSJT-X needs, so you don't have to find them in the radio's menus. Press **Check the radio**. Checking only reads the radio. Each setting shows what the radio has now, and one that needs changing has a **Set it for me** button. YWC sets it, reads it back, and tells you if the radio didn't take it. The same list is on the last page of the setup wizard.
+
+| Setting | Radios | What it's for |
+|---|---|---|
+| **DATA MOD SOURCE** and **REAR SELECT** | FTdx101MP, FTdx101D, FTdx10 | Where the transmit sound comes from in the data modes. WSJT-X needs **REAR**, and **USB** in REAR SELECT |
+| **MOD SOURCE** (in MODE PSK/DATA) | FT-710 | The same. WSJT-X needs **USB** or **AUTO** |
+| **DATA IN SELECT** and **DATA PORT SELECT** | FT-991A | The same. WSJT-X needs **REAR** and **USB** |
+| **Filter width in the data mode** | The radios above, FTDX3000, FTDX1200 | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz, YWC offers 3000 Hz, or 2400 Hz on the FTDX3000 and FTDX1200, which go no wider. The radio keeps a width for each mode, so put it in the data mode you use for FT8 (DATA-U) before you check |
+
+If your computer's sound goes into the radio's RTTY/DATA socket, for example from an SCU-17, leave the sound settings as they are.
+
+YWC never sets the keying menus (**PC KEYING**, **RPTT SELECT**, **DATA PTT SELECT**) here: a wrong one can make the radio transmit when a program opens its port. It leaves the SSB, AM and FM sound menus alone too, because the [Voice Keyer](../how-to/voice-keyer.md) sets those itself for each message. Nothing is set while the radio is transmitting.
 
 ## Web Server Settings
 

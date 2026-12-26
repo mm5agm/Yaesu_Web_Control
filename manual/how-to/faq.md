@@ -2,25 +2,25 @@
 
 ## WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode
 
-This is the most common digital-mode setup pitfall, and it's not a YWC problem. The usual cause is a one-time radio menu setting that has to be done on the radio itself. Yaesu radios ship with the rear DATA/ACC jack as the default audio input for DATA modes, **not** the USB codec that WSJT-X is sending audio to. Until you switch the radio over, DATA-mode TX produces silence. If the menus are already right, work through the checklist after the table.
+This is the most common digital-mode setup pitfall, and it's not a YWC problem. The usual cause is one setting in the radio's own menus. Yaesu radios ship with the rear DATA/ACC jack as the default audio input for DATA modes, **not** the USB codec that WSJT-X is sending audio to. Until you switch the radio over, DATA-mode TX produces silence. If the menus are already right, work through the checklist after the table.
 
-**Fix on the radio menu:**
+**Let YWC do it:** from the next pre-release, press **Check the radio** in **Settings → Radio → Radio Setup Check**, then **Set it for me** beside anything that's wrong. It can do this on the FTdx101MP, FTdx101D, FTdx10, FT-710 and FT-991A ([Radio setup check](../reference/settings.md#radio-setup-check)).
+
+**Or set it on the radio:**
 
 | Radio | Menu item | Set to |
 |---|---|---|
-| FTdx101MP / FTdx101D | 070 **DATA MOD SOURCE** | **REAR** |
-| FTdx101MP / FTdx101D | 071 **REAR SELECT** | **USB** |
-| FTdx10 | 070 **MOD SOURCE / DATA** | **USB** |
-| FT-710 | 070 **DATA MOD SOURCE** | **REAR** |
-| FT-710 | 071 **REAR SELECT** | **USB** |
+| FTdx101MP, FTdx101D, FTdx10 | MODE PSK/DATA, **DATA MOD SOURCE** | **REAR** |
+| FTdx101MP, FTdx101D, FTdx10 | MODE PSK/DATA, **REAR SELECT** | **USB** |
+| FT-710 | MODE PSK/DATA, **MOD SOURCE** | **USB** (or **AUTO**) |
+| FT-991A | 070 **DATA IN SELECT** | **REAR** |
+| FT-991A | 072 **DATA PORT SELECT** | **USB** |
 | FTDX3000 | 075 **DATA IN SELECT** | **USB** |
 | FTDX1200 | 069 **DATA MODE** | **DATA** (the FTDX1200 has no built-in USB sound card: audio goes through the rear DATA jack, for example with an SCU-17) |
 
-(Menu numbers may shift slightly across firmware revisions — if a number doesn't match, look for an item with a similar name nearby.)
+The radio remembers this across power cycles, so it's a once-only change.
 
-The radio remembers this across power cycles, so it's a once-only change. **Why not configure it from YWC?** An earlier version of YWC tried to send the CAT commands for these menu items automatically, but testing revealed the commands were writing to the wrong menu addresses and never actually worked — the radio appeared to be correctly configured only because operators had set it manually at first install. The auto-config feature was removed rather than ship something misleading.
-
-If you can't find these menu items, your operating manual's index under "DATA MOD SOURCE" or "REAR SELECT" is the authoritative reference for your firmware version.
+If you can't find these menu items, your radio's operating manual is the authoritative reference for your firmware version.
 
 **Menus right but still no power?** Work down this list. It applies to WSJT-X and to programs built on it, such as WSJT-Z and WS. A quick test first: if CW gives power, and so does SSB when you whistle into the mic, the transmitter is fine and the problem is in one of these steps.
 

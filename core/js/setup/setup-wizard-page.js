@@ -16,6 +16,7 @@
 
 import { STEPS, STEP_TITLES, nextStep, canAdvance, orderPorts, suggestedPort, suggestedBaud, labelOf,
     buildSteps, extraOf, cleanCallsign, cleanGrid, cleanSwrLimit, SWR_STOP } from './setup-wizard-data.js';
+import { mountRadioSetupCheck } from './radio-setup-check.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -454,11 +455,23 @@ export function startSetupWizard(root, options = {}) {
                         el('dt', { text: 'Band plan' }), el('dd', { text: labelOf(o.bandPlans, choice.bandPlan) }),
                         el('dt', { text: 'High SWR' }), el('dd', { text: choice.swrStopEnabled ? `Stop transmitting above ${(cleanSwrLimit(choice.swrStopLimit) || SWR_STOP.suggested).toFixed(1)} : 1` : 'Don’t stop transmitting' })),
                     restartNeeded ? el('p', { class: 'hint', text: `You changed the radio model: close ${o.appName} from its tray icon and start it again so every page uses the new radio.` }) : null,
+                    o.radioSetupApi ? radioSetup() : null,
                     ...doneExtras(),
                     el('p', { class: 'help' }, 'Everything else is in ', el('a', { href: o.settingsHref, style: 'color:#8fc1ff', text: 'Settings' }), '.'),
                 ];
         }
         return [];
+    }
+
+    // The radio's own menu settings, checked on the Done page (an app that has
+    // the check passes options.radioSetupApi). Reads only, until a button is pressed.
+    function radioSetup() {
+        const host = el('div', { id: 'setupRadioCheck' });
+        mountRadioSetupCheck(host, { api: o.radioSetupApi, auto: !restartNeeded });
+        return el('div', { style: 'margin-top:14px' },
+            el('h3', { style: 'font-size:1rem; margin:0 0 4px', text: 'The radio’s own settings' }),
+            el('p', { class: 'help', text: `${o.appName} can check the radio’s menu settings that WSJT-X needs, and set them for you.` }),
+            host);
     }
 
     function render() {
