@@ -8,11 +8,28 @@ namespace YaesuWebControl.Tests;
 // blame a set for a "?;" that came before it.
 public sealed class CatSetRefusalTests
 {
+    // Answers to a set come inside the write itself, not on a timer: on a busy
+    // build machine a 10 ms timer ran past the 45 ms observation window and the
+    // refusal was missed (GitHub, 2026-12-26). The window has its own test.
+    private const int DuringWrite = 0;
+
+    [Fact]
+    public async Task Set_WaitsOutTheObservationWindow()
+    {
+        var (mux, _) = NewMultiplexer();
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await mux.SendSetAsync("MD02;");
+
+        // 20 ms of slack for a coarse system timer; a slow machine only takes longer.
+        Assert.True(sw.ElapsedMilliseconds >= CatMultiplexerService.SetObservationMs - 20, $"took {sw.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public async Task SetAnsweredWithQuestionMark_Throws()
     {
         var (mux, link) = NewMultiplexer();
-        link.Script["MD12;"] = ("?;", 10);
+        link.Script["MD12;"] = ("?;", DuringWrite);
 
         var ex = await Assert.ThrowsAsync<CatRejectedException>(() => mux.SendSetAsync("MD12;"));
 
@@ -34,7 +51,7 @@ public sealed class CatSetRefusalTests
     public async Task SetEchoedByAutoInformation_Succeeds()
     {
         var (mux, link) = NewMultiplexer();
-        link.Script["MD02;"] = ("MD02;", 20);
+        link.Script["MD02;"] = ("MD02;", DuringWrite);
 
         await mux.SendSetAsync("MD02;");
     }
@@ -44,7 +61,7 @@ public sealed class CatSetRefusalTests
     public async Task QuestionMarkInsideTheRadiosOwnBurst_IsNotARefusal()
     {
         var (mux, link) = NewMultiplexer();
-        link.Script["MD03;"] = ("CO000001;GT03;MD03;?;NA01;SH010;", 20);
+        link.Script["MD03;"] = ("CO000001;GT03;MD03;?;NA01;SH010;", DuringWrite);
 
         await mux.SendSetAsync("MD03;");
     }
@@ -63,7 +80,7 @@ public sealed class CatSetRefusalTests
     public async Task SetAfterARefusedOne_IsJudgedOnItsOwn()
     {
         var (mux, link) = NewMultiplexer();
-        link.Script["MD12;"] = ("?;", 10);
+        link.Script["MD12;"] = ("?;", DuringWrite);
 
         await Assert.ThrowsAsync<CatRejectedException>(() => mux.SendSetAsync("MD12;"));
         await mux.SendSetAsync("MD02;");
@@ -113,7 +130,7 @@ public sealed class CatSetRefusalTests
     {
         var (mux, link) = NewMultiplexer();
         link.Script["MR006;"] = ("?;", 10);
-        link.Script["MW006;"] = ("?;", 10);
+        link.Script["MW006;"] = ("?;", DuringWrite);
 
         await mux.SendReadOrRefusalAsync("MR006;", CancellationToken.None, timeoutMs: 2000);
         await Assert.ThrowsAsync<CatRejectedException>(() => mux.SendSetAsync("MW006;"));
@@ -142,7 +159,8 @@ public sealed class CatSetRefusalTests
         return (mux, link);
     }
 
-    // A link that answers what a script says, a given time after the write.
+    // A link that answers what a script says, a given time after the write,
+    // or before the write returns when the delay is DuringWrite.
     private sealed class ScriptedLink : ICatTransport
     {
         public Dictionary<string, (string Reply, int DelayMs)> Script { get; } = new();
@@ -164,7 +182,11 @@ public sealed class CatSetRefusalTests
         {
             var command = System.Text.Encoding.ASCII.GetString(buffer, offset, count);
             lock (Written) Written.Add(command);
-            if (Script.TryGetValue(command, out var answer))
+            if (!Script.TryGetValue(command, out var answer))
+                return;
+            if (answer.DelayMs == DuringWrite)
+                Raise(answer.Reply);
+            else
                 _ = Task.Run(async () => { await Task.Delay(answer.DelayMs); Raise(answer.Reply); });
         }
     }
