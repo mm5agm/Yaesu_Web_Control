@@ -139,7 +139,7 @@ namespace RadioWebControl.Core.Services.TxSafety
 
         public static string Text(IReadOnlyList<string> others) =>
             $"Not transmitting: another radio is connected ({string.Join(", ", others)}). No radio can transmit while more than one is connected. " +
-            "Disconnect the other one with its Connected button, or close its program, then try again.";
+            "Disconnect the other one in its own window, or close its program, then try again.";
 
         internal static string CannotTell(string folder) =>
             $"Not transmitting: couldn't check whether another radio is connected. The folder {folder} must be one this program can write to.";

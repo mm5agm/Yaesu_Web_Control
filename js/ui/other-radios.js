@@ -44,7 +44,7 @@
             box.append(
                 el('div', 'RECEIVE ONLY: more than one radio is connected', 'font-size:1.3rem;font-weight:700'),
                 el('p', 'Also connected: ' + names + '. All of them can listen, but none can transmit from Yaesu Web Control or Icom Web Control. ' +
-                    'To transmit, first disconnect the others with their Connected button, or close their programs.', 'margin:.4rem 0'),
+                    'To transmit, first disconnect the others in their own windows, or close their programs.', 'margin:.4rem 0'),
                 el('p', 'WARNING: transmitting on one radio can destroy the receiver of another. Power gets in through the aerials, even when only one radio is connected here.', 'margin:.4rem 0;font-weight:700'),
                 el('p', 'This program cannot stop a radio’s own microphone, key, foot switch, TUNE button or VOX, or another program with its own connection to the radio. ' +
                     'Never join two radios to one aerial with a plain T or splitter. If you are not sure, disconnect the aerial from the radio you are not using.', 'margin:.4rem 0'),
