@@ -351,9 +351,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         }
 
         public static string DefaultCustomDirectory() =>
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "Yaesu Web Control", "spur-profiles");
+            Path.Combine(AppFolder.Dir, "spur-profiles");
 
         public string CustomDirectory => _customDir;
 

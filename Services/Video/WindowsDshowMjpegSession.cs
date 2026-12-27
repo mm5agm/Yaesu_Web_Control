@@ -1090,10 +1090,7 @@ namespace Yaesu_Web_Control.Services.Video
 
             try
             {
-                var folder = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "MM5AGM",
-                    "Yaesu Web Control");
+                var folder = AppFolder.Dir;
                 Directory.CreateDirectory(folder);
 
                 var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");

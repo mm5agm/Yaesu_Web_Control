@@ -41,9 +41,7 @@ namespace Yaesu_Web_Control.Services.Voice
     {
         public const int TriesKept = 3;
 
-        public static readonly string DefaultPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "Voice", "setup-progress.json");
+        public static readonly string DefaultPath = Path.Combine(AppFolder.Dir, "Voice", "setup-progress.json");
 
         private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
         private readonly string _path;

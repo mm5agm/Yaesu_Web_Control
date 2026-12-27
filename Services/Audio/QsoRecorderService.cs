@@ -40,7 +40,7 @@ namespace Yaesu_Web_Control.Services.Audio
 
         /// <summary>Music\Yaesu Web Control Recordings, easy to find in Explorer.</summary>
         public static string DefaultFolder =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Yaesu Web Control Recordings");
+            AppFolder.Recordings;
 
         /// <summary>Starts recording. Returns the file name, or an error in words.</summary>
         public async Task<(string? Name, string? Error)> StartAsync(string? call)

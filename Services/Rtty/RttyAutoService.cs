@@ -270,9 +270,7 @@ namespace Yaesu_Web_Control.Services.Rtty
         /// Where the captures go: beside the CW bench captures, under the same user
         /// data directory as everything else the app writes.
         /// </summary>
-        public static string CaptureDirectory() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "RTTY Captures");
+        public static string CaptureDirectory() => Path.Combine(AppFolder.Dir, "RTTY Captures");
 
         /// <summary>
         /// The audio Auto just judged, written to a WAV named after the judgement.

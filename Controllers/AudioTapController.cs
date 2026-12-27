@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Yaesu_Web_Control.Services.Audio;
+using Yaesu_Web_Control.Services;
 
 namespace Yaesu_Web_Control.Controllers
 {
@@ -49,9 +50,7 @@ namespace Yaesu_Web_Control.Controllers
             float[] pcm;
             lock (gate) pcm = samples.ToArray();
 
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "Yaesu Web Control");
+            var dir = AppFolder.Dir;
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, $"tap-{DateTime.Now:yyyyMMdd-HHmmss}.wav");
             WriteWav(path, pcm, AudioConstants.SampleRate);

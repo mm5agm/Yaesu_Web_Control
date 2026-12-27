@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Text;
+using Yaesu_Web_Control.Services;
 
 namespace Yaesu_Web_Control.Controllers
 {
@@ -35,8 +36,7 @@ namespace Yaesu_Web_Control.Controllers
 
         private static string? TodayLogPath()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var logDir = Path.Combine(appData, "MM5AGM", "Yaesu Web Control", "logs");
+            var logDir = Path.Combine(AppFolder.Dir, "logs");
             if (!Directory.Exists(logDir)) return null;
 
             // When Detailed logging is on, that file is the one worth sending —

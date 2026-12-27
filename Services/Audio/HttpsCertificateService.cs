@@ -12,9 +12,7 @@ namespace Yaesu_Web_Control.Services.Audio
         public const string CertFileName = "https.pfx";
         public const string PfxPassword = "ywc-https"; // local-only; enables cross-platform Kestrel load
 
-        public static string AppDataDirectory => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control");
+        public static string AppDataDirectory => AppFolder.Dir;
 
         public static string CertificatePath => Path.Combine(AppDataDirectory, CertFileName);
 

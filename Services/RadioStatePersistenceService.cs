@@ -26,8 +26,7 @@ namespace Yaesu_Web_Control.Services
         {
             _logger = logger;
 
-            var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var stateDir = Path.Combine(appDataPath, "MM5AGM", "Yaesu Web Control");
+            var stateDir = AppFolder.Dir;
             Directory.CreateDirectory(stateDir);
             _filePath = Path.Combine(stateDir, "radio_state.json");
         }

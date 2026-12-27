@@ -21,9 +21,7 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
         public PcVoiceMessageStore() : this(DefaultFolder) { }
         public PcVoiceMessageStore(string folder) => _folder = folder;
 
-        public static string DefaultFolder => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "voice-messages");
+        public static string DefaultFolder => Path.Combine(AppFolder.Dir, "voice-messages");
 
         public string Folder => _folder;
         private string IndexPath => Path.Combine(_folder, "messages.json");

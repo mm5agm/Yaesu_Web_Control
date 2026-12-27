@@ -309,9 +309,7 @@ namespace Yaesu_Web_Control.Services.Sdr
         {
             try
             {
-                var path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+                var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
                 if (!File.Exists(path)) return null;
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
                 if (doc.RootElement.TryGetProperty("SdrplayInstallPath", out var p))

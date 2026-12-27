@@ -57,9 +57,7 @@ public sealed class VCTuneConfigurationStore : IVCTuneConfigurationStore
         _ = env; // reserved for future content-root lookups
         _logger = logger;
 
-        var dataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control");
+        var dataDir = AppFolder.Dir;
         Directory.CreateDirectory(dataDir);
         _filePath = Path.Combine(dataDir, "vcTune_config.json");
     }

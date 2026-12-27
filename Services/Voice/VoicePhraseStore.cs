@@ -22,9 +22,7 @@ namespace Yaesu_Web_Control.Services.Voice
     {
         public const string DefaultCulture = "en-GB";
 
-        private static readonly string AppDataRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control");
+        private static readonly string AppDataRoot = AppFolder.Dir;
 
         private static readonly string LegacyFilePath = Path.Combine(AppDataRoot, "voice_phrases.json");
         private static readonly string GrammarsRoot = Path.Combine(AppDataRoot, "Grammars");

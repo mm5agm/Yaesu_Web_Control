@@ -20,9 +20,7 @@ namespace Yaesu_Web_Control.Services
 
         public DxClusterCredentialsStore(string path) => _path = path;
 
-        public static string DefaultPath() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", FileName);
+        public static string DefaultPath() => Path.Combine(AppFolder.Dir, FileName);
 
         /// <summary>Returns the saved DX cluster password, or <c>""</c> when none is stored.</summary>
         public string LoadPassword()

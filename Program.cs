@@ -114,9 +114,7 @@ AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); }
 // "already running" box uses it.
 static string LoadConfiguredUrlHost()
 {
-    var path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
     return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost"; // same fallback as the running copy
 }
 #endif
@@ -172,9 +170,7 @@ static int LoadConfiguredHttpPort()
 {
     try
     {
-        var path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+        var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
         if (!File.Exists(path)) return 8080;
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         if (doc.RootElement.TryGetProperty("HttpPort", out var p) && p.TryGetInt32(out int port))
@@ -190,9 +186,7 @@ static (bool enabled, int port) LoadConfiguredHttps()
 {
     try
     {
-        var path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+        var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
         if (!File.Exists(path)) return (false, 8443);
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         bool enabled = doc.RootElement.TryGetProperty("HttpsEnabled", out var e) && e.ValueKind == JsonValueKind.True;
@@ -263,9 +257,7 @@ NativeLibrary.SetDllImportResolver(
 // Wire up Serilog with a rolling-daily file sink under %APPDATA% so we have a
 // readable record of what the app did — essential for diagnosing shutdown
 // hangs, CAT timeouts, SDR init failures and anything else the user can't see.
-var logDir = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Yaesu Web Control", "logs");
+var logDir = Path.Combine(AppFolder.Dir, "logs");
 try { Directory.CreateDirectory(logDir); } catch { /* fall through, Serilog will surface the problem */ }
 
 // Apply the saved "Detailed logging (for bug reports)" flag before the first
@@ -534,7 +526,7 @@ builder.Services.AddSingleton(_ =>
     var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
     http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
     var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "callsign-lookup.json"));
+        Path.Combine(AppFolder.Dir, "callsign-lookup.json"));
     return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
 });
 
@@ -545,7 +537,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton(sp =>
 {
     var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Yaesu Web Control", "rotator.json"));
+        Path.Combine(AppFolder.Dir, "rotator.json"));
     var rotatorLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Yaesu_Web_Control.Rotator");
     var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Yaesu_Web_Control.Services.Rotator.SerialRotatorPort.Open,
         log: line => rotatorLog.LogInformation("{Line}", line));
@@ -583,9 +575,7 @@ builder.Services.AddSingleton<RadioWebControl.Core.Services.Flex.IFlexLayoutStor
 {
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("FlexLayoutStore");
     return new RadioWebControl.Core.Services.Flex.FlexLayoutStore(
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "flex-layouts.json"),
+        Path.Combine(AppFolder.Dir, "flex-layouts.json"),
         msg => log.LogWarning("{Message}", msg));
 });
 
@@ -597,9 +587,7 @@ builder.Services.AddKeyedSingleton<RadioWebControl.Core.Services.Flex.IFlexLayou
 {
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RttyContestLayoutStore");
     return new RadioWebControl.Core.Services.Flex.FlexLayoutStore(
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "rtty-contest-layouts.json"),
+        Path.Combine(AppFolder.Dir, "rtty-contest-layouts.json"),
         msg => log.LogWarning("{Message}", msg));
 });
 
@@ -733,9 +721,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
 // from a version that ignored WebAddress, reset any non-0.0.0.0 value once so
 // existing users keep network access. Unparseable values log a warning and fall
 // back to 0.0.0.0 for that run instead of aborting startup.
-var userSettingsPath = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+var userSettingsPath = Path.Combine(AppFolder.Dir, "appsettings.user.json");
 var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
 if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
 if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
@@ -859,9 +845,7 @@ builder.Services.AddSingleton<ProcessStatusCacheService>();
 // Register radio memories services. Both live in core (shared with Icom
 // Web Control) and know nothing about where this app keeps its files, so the
 // paths are handed in here.
-var memoriesFolder = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Yaesu Web Control");
+var memoriesFolder = AppFolder.Dir;
 builder.Services.AddSingleton(new RadioWebControl.Core.Services.MemoryService(
     Path.Combine(memoriesFolder, "memories.json")));
 builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBankService(
@@ -896,9 +880,7 @@ builder.Services.AddSingleton(sp =>
 var dxClusterCredentials = new Yaesu_Web_Control.Services.DxClusterCredentialsStore(
     Yaesu_Web_Control.Services.DxClusterCredentialsStore.DefaultPath());
 {
-    var legacySettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+    var legacySettingsPath = Path.Combine(AppFolder.Dir, "appsettings.user.json");
     if (dxClusterCredentials.MigrateFromSettingsFile(legacySettingsPath, out var dxMigErr))
         Log.Information("[DxCluster] Migrated legacy password out of appsettings.user.json into {File}",
             Yaesu_Web_Control.Services.DxClusterCredentialsStore.FileName);
@@ -1142,9 +1124,7 @@ try
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.
     app.MapGet("/i18n/labels.json", (IWebHostEnvironment env) =>
     {
-        var userPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "labels.json");
+        var userPath = Path.Combine(AppFolder.Dir, "labels.json");
 
         if (!File.Exists(userPath))
         {

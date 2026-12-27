@@ -322,9 +322,7 @@ namespace Yaesu_Web_Control.Services.Cw
         /// session accumulates quickly, and mixed in with the operator's
         /// settings and state files they would bury them.
         /// </summary>
-        private static string TranscriptDirectory() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "CW Transcripts");
+        private static string TranscriptDirectory() => Path.Combine(AppFolder.Dir, "CW Transcripts");
 
         // ---- bench capture -------------------------------------------------
 
@@ -442,9 +440,7 @@ namespace Yaesu_Web_Control.Services.Cw
             var bench = Path.Combine(_host.ContentRootPath, "bench");
             if (Directory.Exists(bench)) return bench;
 
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "Yaesu Web Control", "CW Captures");
+            return Path.Combine(AppFolder.Dir, "CW Captures");
         }
 
         private static string SafeName(string? name)

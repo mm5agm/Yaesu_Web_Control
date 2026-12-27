@@ -202,9 +202,7 @@ namespace Yaesu_Web_Control.Services
         {
             try
             {
-                var folder = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "MM5AGM", "Yaesu Web Control");
+                var folder = AppFolder.Dir;
                 if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
                 Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
             }
