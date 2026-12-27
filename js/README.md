@@ -86,6 +86,12 @@ two repositories.
   `<html data-app="ywc|iwc">`, which both apps' layouts set; it picks the
   window names, the localStorage prefix and the server-rendered voice nudge
   values reconciled on load. Tested in `tests/js/tuning-step.test.mjs`.
+- `ui/other-radios.js` — a classic script: the red RECEIVE ONLY warning while
+  another copy of either app on this PC has a radio connected, asked from
+  `/api/other-radios`. Also shows why, when the server refuses to transmit with
+  a 409 carrying `X-Tx-Refused`. The rule itself is
+  `Services/TxSafety/ConnectedRadios.cs`. Tested in
+  `tests/js/other-radios.test.mjs`.
 - `ui/voice-control.js` — a classic script: the VFO mic buttons (press to
   talk to /api/voice), their nudge-step dropdowns and the right-click command
   list. Binds by scanning, so Experimental panels mounted later and the Radio
