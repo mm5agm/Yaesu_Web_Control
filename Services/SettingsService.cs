@@ -27,7 +27,8 @@ namespace Yaesu_Web_Control.Services
             // Read before anything saves: the first save creates the file.
             // Settings moved over from the old FTdx101 WebApp folder count as
             // an existing installation.
-            IsFirstRun = !File.Exists(_settingsFilePath);
+            // Settings copied from another radio don't count: this one isn't chosen yet.
+            IsFirstRun = RadioWebControl.Core.Services.Profiles.ProfileCopy.IsFirstRun(_settingsFilePath);
             _logger = logger;
             _logger.LogInformation("SettingsService initialized. File path: {Path}", _settingsFilePath);
 

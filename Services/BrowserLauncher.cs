@@ -18,6 +18,7 @@ namespace Yaesu_Web_Control.Services
         {
             // Headless / Docker hosts have no local browser to open.
             if (HostRuntime.IsContainer) return;
+            if (NewRadioPage.BrowserIsWaiting) return;
 
             lock (_lock)
             {
