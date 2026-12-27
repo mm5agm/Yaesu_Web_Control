@@ -1751,6 +1751,24 @@ test('Saving during a settings search shows every section again', async () => {
     }
 });
 
+// Nothing is saved.
+test('Settings: Show and Hide beside every password box', async () => {
+    const page = await open('/Settings');
+    try {
+        for (const id of ['webAccessPassword', 'webAccessPassword2', 'DxClusterPasswordInput']) {
+            const state = () => page.eval(`(i => i.type + ' ' + i.value + ' ' + document.getElementById('${id}Show').textContent)(document.getElementById('${id}'))`);
+            await page.eval(`document.getElementById('${id}').value = 'typed-here'`);
+            expect(await state() === 'password typed-here Show', `${id} did not start hidden`);
+            await page.eval(`document.getElementById('${id}Show').click()`);
+            expect(await state() === 'text typed-here Hide', `${id} was not shown`);
+            await page.eval(`document.getElementById('${id}Show').click()`);
+            expect(await state() === 'password typed-here Show', `${id} was not hidden again`);
+        }
+    } finally {
+        await page.close();
+    }
+});
+
 // Settings tabs (core/js/settings/settings-tabs.js). Nothing here posts the form.
 const tabNow = page => page.eval(`window.SettingsTabs.current()`);
 const shownEl = (page, sel) => page.eval(`(e => !!e && e.getClientRects().length > 0)(document.querySelector(${JSON.stringify(sel)}))`);
