@@ -643,7 +643,7 @@ namespace Yaesu_Web_Control.Pages
                     Process.Start(new ProcessStartInfo
                     {
                         FileName  = "cmd.exe",
-                        Arguments = $"/c timeout /t 2 /nobreak >nul && start \"\" \"{exePath}\"",
+                        Arguments = $"/c timeout /t 2 /nobreak >nul && start \"\" \"{exePath}\"{RadioWebControl.Core.Services.RigName.RestartArguments(Environment.ProcessId)}",
                         UseShellExecute = false,
                         CreateNoWindow  = true,
                     });

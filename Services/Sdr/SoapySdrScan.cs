@@ -179,6 +179,7 @@ internal static class SoapySdrScan
             RedirectStandardOutput = true,
             RedirectStandardError  = true,
         };
+        if (RadioWebControl.Core.Services.RigName.Current is { } rig) psi.ArgumentList.Add("--rig-name=" + rig);
         psi.ArgumentList.Add("--enumerate");
         if (driver != null)
         {

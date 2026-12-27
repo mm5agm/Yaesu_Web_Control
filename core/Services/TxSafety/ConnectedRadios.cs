@@ -8,6 +8,7 @@ using System.Threading;
 namespace RadioWebControl.Core.Services.TxSafety
 {
     /// <summary>
+    /// The second line of defence: <see cref="OneCopy"/> lets only one copy run at all.
     /// Any number of radios may listen, but none may transmit while more than one
     /// is connected (Colin, 2026-12-27): power from one radio can destroy the
     /// receiver of another through their aerials. This covers every copy of Yaesu

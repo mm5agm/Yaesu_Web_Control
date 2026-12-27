@@ -11,6 +11,9 @@ namespace Yaesu_Web_Control.Services
     {
         public const string AppName = "Yaesu Web Control";
 
+        /// <summary>The name shown to the user: "Yaesu Web Control (FT-991A)" when a radio profile is named.</summary>
+        public static string Title => RadioWebControl.Core.Services.RigName.Title(AppName);
+
         /// <summary>%APPDATA%\MM5AGM\Yaesu Web Control on Windows.</summary>
         public static string Dir => DataFolders.ForApp(AppName);
 

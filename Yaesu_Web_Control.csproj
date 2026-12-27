@@ -118,6 +118,7 @@
        #if WINDOWS. Mac menu-bar tray lives in MacSystemTrayService. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <Compile Remove="Services\SystemTrayService.cs" />
+    <Compile Remove="Services\OneCopyWindow.cs" />
     <Compile Remove="Controllers\SdrController.cs" />
     <Compile Remove="Controllers\VoiceController.cs" />
     <Compile Remove="Services\Voice\VoiceControlService.cs" />

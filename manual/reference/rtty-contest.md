@@ -107,7 +107,7 @@ YWC can open on RTTY Contest instead of the page it usually opens. Add `rtty-con
 "C:\Program Files\MM5AGM\Yaesu Web Control\Yaesu_Web_Control.exe" rtty-contest
 ```
 
-The other names are `radio`, `classic`, `experimental` and `settings`. If YWC is already running, the shortcut opens that page in a new tab. With a name given the page opens even when **Open browser automatically on startup** is off. *New in v2.5.4.*
+The other names are `radio`, `classic`, `experimental` and `settings`. If YWC is already running, choose **Keep** in the red window and that page opens in a new tab. With a name given the page opens even when **Open browser automatically on startup** is off. *New in v2.5.4.*
 
 **Sizes, windows and layouts**
 
