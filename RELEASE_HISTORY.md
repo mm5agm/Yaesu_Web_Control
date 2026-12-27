@@ -12,6 +12,30 @@ a different and much older format.
 
 ---
 
+## 2026-12-27 - v2.5.8-pre35 (pre-release)
+
+*A change of plan for anyone with more than one radio: each radio can have its own settings, and only one copy of Yaesu Web Control or Icom Web Control runs at a time. Everything in v2.5.8-pre34 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Only one copy at a time**
+
+- If Yaesu Web Control or Icom Web Control is already running and you start another, a red **DANGER** window warns you that two transmitters on at once could destroy a radio, and asks which one you want. **Keep** leaves the running one alone. **Close it and start** makes the running one stop transmitting and close before the new one starts.
+- This replaces what pre34 allowed, which was a Yaesu and an Icom both connected and listening. I decided that was too dangerous. If two radios ever are connected together, neither will transmit, as in pre34.
+- **If you have both programs, update both** (Icom Web Control v1.7.2-pre24). This version can't close an older one: it asks you to close it yourself.
+
+**A profile for each radio**
+
+- Start YWC with `--rig-name=` and a name, such as `--rig-name=FT-991A`, and that radio has its own settings, memories, logs and recordings. Put it in a desktop shortcut for each extra radio. (Asked for by a user.)
+- Your first radio needs no name and nothing about it changes. A new profile starts with nothing set.
+- The name shows in the browser tab, in the icon by the clock and in the names of backup files.
+- The steps are in the manual: [Use more than one radio](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/more-than-one-radio.html).
+
+**What it can't stop**
+
+- Power from one radio can still damage another through their aerials, even when no program is using the second one. Disconnect the aerial from a radio you aren't using.
+- It can't see YWC or IWC on another PC or in Docker, or another program connected straight to a radio.
+
+Tested on Windows with simulated radios: changing between two YWC profiles, and between YWC and IWC. **Not tested yet:** real radios, changing over while transmitting, an older version already running, macOS and Linux. Changes from v2.5.8-pre1 to pre34 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-27 - v2.5.8-pre34 (pre-release)
 
 *A safety change for anyone who runs Yaesu Web Control and Icom Web Control on the same PC: no radio can transmit while more than one is connected. Everything in v2.5.8-pre33 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
