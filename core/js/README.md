@@ -111,7 +111,8 @@ two repositories.
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
 - `ui/bank-picker.js` — `pickBank({ bank })`: the tick-list that makes or
-  changes a memory bank (`POST /api/memorybank/pick`), for the Memory Panel in
+  changes a memory bank (`POST /api/memorybank/pick`), renames it, puts it in
+  frequency order or deletes it, for the Memory Panel in
   both UIs and the radio panel's MEMORIES window. Tested in
   `tests/js/bank-picker.test.mjs`.
 - `ui/memory-dialogs.js` — the prompt, choice, yes/no and menu dialogs those

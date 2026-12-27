@@ -12,7 +12,7 @@ globalThis.window = {
     removeEventListener: (t, fn) => { const i = listeners.findIndex(l => l.t === t && l.fn === fn); if (i >= 0) listeners.splice(i, 1); },
 };
 globalThis.document = new FakeDocument();
-const { pickBank, pickerRows, pickerChanges } = await import('../../js/ui/bank-picker.js');
+const { pickBank, pickerRows, pickerChanges, pickedText } = await import('../../js/ui/bank-picker.js');
 
 const MEMS = [
     { id: 1, label: 'Net', frequencyHz: 3_700_000, mode: 'LSB' },
@@ -30,6 +30,7 @@ beforeEach(() => {
         const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
         if (url === '/api/memory') return reply(MEMS);
         if (url === '/api/memorybank/Scan/entries') return reply([{ id: 7, label: 'FT8', frequencyHz: 14_074_000, mode: 'DATA-U' }]);
+        if (url === '/api/memorybank/Scan' && opts?.method === 'DELETE') { sent.push('DELETE'); return reply({}); }
         if (url === '/api/memorybank/pick') {
             sent.push(JSON.parse(opts.body));
             const a = answers.shift() ?? { body: { name: sent.at(-1).name, count: 1 } };
@@ -91,7 +92,7 @@ test('a name already used is replaced only on a second press', async () => {
 test('edit: unticking sends the entry to take out; cancel sends nothing', async () => {
     let done = pickBank({ bank: 'Scan' });
     await settle();
-    assert.equal(byId('bankPickerName'), null);
+    assert.equal(byId('bankPickerName').value, 'Scan');
     tick(0, false); tick(1);
     byId('bankPickerSave').click();
     await done;
@@ -102,6 +103,51 @@ test('edit: unticking sends the entry to take out; cancel sends nothing', async 
     byId('bankPickerCancel').click();
     assert.equal(await done, null);
     assert.equal(sent.length, 1);
+});
+
+test('edit: a new name renames, and the list scan\'s remembered bank follows', async () => {
+    const store = new Map([['rwc.listScan.bank', 'Scan']]);
+    globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+    answers = [{ status: 409, body: { error: 'There is already a bank called HF. Type another name.' } }, { body: { name: '6 m', count: 1 } }];
+    const done = pickBank({ bank: 'Scan' });
+    await settle();
+    byId('bankPickerName').value = 'HF';
+    byId('bankPickerSave').click();
+    await settle();
+    assert.match(byId('bankPickerMsg').textContent, /already a bank called HF/);
+    assert.equal(byId('bankPickerSave').textContent, 'Save', 'a rename never offers to replace another bank');
+    assert.equal(store.get('rwc.listScan.bank'), 'Scan');
+    byId('bankPickerName').value = ' 6 m ';
+    byId('bankPickerOrder').checked = true;
+    byId('bankPickerSave').click();
+    const saved = await done;
+    assert.deepEqual(sent[1], { name: 'Scan', create: false, overwrite: false, add: [], remove: [], newName: '6 m', byFrequency: true });
+    assert.equal(store.get('rwc.listScan.bank'), '6 m');
+    assert.equal(pickedText(saved), 'Renamed Scan to 6 m: 1 memory.');
+    delete globalThis.localStorage;
+});
+
+test('edit: delete takes two presses, and any change takes the first one back', async () => {
+    const done = pickBank({ bank: 'Scan' });
+    await settle();
+    byId('bankPickerDelete').click();
+    assert.equal(byId('bankPickerDelete').textContent, 'Yes, delete it');
+    tick(1);
+    assert.equal(byId('bankPickerDelete').textContent, 'Delete bank');
+    byId('bankPickerDelete').click();
+    assert.deepEqual(sent, []);
+    byId('bankPickerDelete').click();
+    const saved = await done;
+    assert.deepEqual(sent, ['DELETE']);
+    assert.match(pickedText(saved), /^Deleted the bank Scan/);
+});
+
+test('a new bank has no Delete', async () => {
+    const done = pickBank();
+    await settle();
+    assert.equal(byId('bankPickerDelete'), null);
+    byId('bankPickerCancel').click();
+    await done;
 });
 
 test('a bank that can\'t be read can\'t be saved over', async () => {
