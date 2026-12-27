@@ -107,6 +107,14 @@ test('/flexui: a MicGain broadcast moves the MIC Gain key (#228)', async () => {
     } finally { await page.close(); }
 });
 
+test('/flexui: Remote Audio has Listen only', async () => {
+    const page = await open('/flexui', { settleMs: 3000 });
+    try {
+        expect(await page.eval(`document.querySelectorAll('#remoteAudioListenOnly[type=checkbox]').length`) === 1, 'Listen only is missing, or there twice');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // ----------------------------------------------------------------
 
 try {
