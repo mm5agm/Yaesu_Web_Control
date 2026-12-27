@@ -1,7 +1,7 @@
 # Several radios on one PC: plan for YWC and IWC
 
-Status: plan agreed by Colin, 2026-12-27; changed the same day to one active radio at a time.
-Stage 1 built. Asked for in YWC Discussion #728.
+Status: agreed by Colin, 2026-12-27. The transmit rule and stage 1 are built; named copies are not.
+Asked for in YWC Discussion #728.
 
 ## The idea
 
@@ -12,9 +12,9 @@ and it is exactly what it is today.
     Yaesu_Web_Control.exe --rig-name=FT-991A
     Icom_Web_Control.exe  --rig-name=IC-7100
 
-One copy of the program per radio, each with its own files and web address. **Only one
-is active at a time** (Colin, 2026-12-27, for safety). Starting another radio closes the
-connection to the first.
+One copy of the program per radio, each with its own files and web address. **Any number can be
+connected and listening. None can transmit while more than one is connected** (Colin,
+2026-12-27, for safety).
 
 The other way, one copy driving several radios, is not proposed. Nearly every
 service in both apps assumes one radio, so it would be a rewrite.
@@ -50,69 +50,84 @@ make the shortcut by hand, as with WSJT-X.
 
 ## Ports
 
+Several copies are connected at once, so each needs its own port for everything it serves.
+
 | Port | Today | Plan |
 |---|---|---|
 | Web page | 8080, already tries the next 9 if busy | A new radio is given its own free port when added, and keeps it, so bookmarks work |
 | HTTPS | YWC 8443, IWC 8444; off if busy | Own port when added |
-| rigctld (WSJT-X, loggers) | fixed at 4532 in both apps | Stays 4532 for every radio. Only the active copy opens it, so WSJT-X follows the active radio |
-| Loggers' servers (HRD, N1MM) | settings, one default each | No change. Only the active copy opens them |
+| rigctld (WSJT-X, loggers) | fixed at 4532 in both apps, so the first copy started has it. YWC keeps trying; IWC gives up until restarted | Must become a setting. No name keeps 4532; a new radio gets its own, shown on the panel to type into WSJT-X. IWC should keep trying, as YWC does |
+| Loggers' servers (HRD, N1MM) | settings, one default each | Own port when added |
 | Icom network (IWC) | one login per copy | Own address and login per radio |
-| DXLab Commander | one per PC, by Windows design | The active copy has it |
+| DXLab Commander | one per PC, by Windows design | One copy has it, chosen in Settings |
 | SDR worker (YWC) | picks a free port | No change expected; test two copies starting together |
 
 "Free" must mean not in use now **and** not saved by another radio on this PC, including
 radios of the other app.
 
-## Safety: only one radio is active
+## Safety: none transmits while more than one is connected (built)
 
-Decided by Colin, 2026-12-27, replacing "several running, one can transmit". It covers every
-copy of YWC **and** IWC running on the PC.
+Decided by Colin, 2026-12-27, replacing "one active radio at a time". It covers every copy of
+YWC **and** IWC run by the same user on the PC.
 
-- **Active** means connected to its radio. A copy that is not active has no COM port or network
-  link open and sends its radio nothing, so it can neither read nor key it.
-- **One copy running:** as today.
-- **Another copy starts:** it does not connect. It shows the aerial warning below, names the
-  active radio, and offers **Switch to IC-7100**.
-- **Switching:** the active copy is asked to let go. It refuses while its radio is transmitting.
-  It stops anything it was sending, closes its link and says it has. Only then does the
-  new copy connect.
-- **It never switches by itself.** If the active copy closes, no other copy connects until someone
-  presses its button.
-- A copy that is not active shows one plain page: which radio is active, a link to it, and the
-  switch button.
+- Each copy with a radio connected holds a file of its own open in `MM5AGM\Radios connected`. The
+  system lets go of it if the copy dies, so a crash doesn't block the others.
+- Every command that keys the radio is checked against that folder just before it is sent.
+  Commands that stop transmitting are never refused.
+- A copy counts itself as connected before it looks, so if two ask at the same moment at least
+  one sees the other.
+- A radio already transmitting when another connects is turned off.
+- Connected means the radio is answering. An open paddle key port also counts, because it can
+  key the radio by itself. Disconnect closes it.
+- If the folder can't be read or written, transmit is refused.
+- Simulated radios have a folder of their own, so they never affect a real one.
+- Every page shows a red warning with the names of the other radios. It can be made small but
+  not switched off.
 
-How: one lock file in the shared `MM5AGM` folder, held open by the active copy and released by
-the system if that copy dies. If the lock can't be taken or read, the copy does not connect.
-The check sits where each app opens its radio link, so nothing can get round it, including
-reconnecting after a dropped cable.
+Shared code: `core/Services/TxSafety/ConnectedRadios.cs` and `core/js/ui/other-radios.js`. Each app
+has a `OneRadioTransmitService`.
 
-**What it cannot stop**, and the manual must say so:
+**What it cannot stop**, and the manuals say so:
 
-- a radio that is switched on but not active still has its receiver on its aerial;
-- the radio's own microphone, key, foot switch, TUNE button, or VOX already on;
+- the radio's own microphone, key, foot switch or TUNE button, or VOX or break-in already on;
 - a program connected straight to a radio on its own COM port;
-- a YWC or IWC older than this feature, or one on another PC or in Docker.
+- a YWC or IWC older than this feature, on another PC, in Docker, or run by another Windows user.
 
-**Several radios at once** will be considered only if users ask for it (Colin, 2026-12-27). It
-would bring back the one-copy transmit rule, and still show the warning below.
+### The radio's own transmit inhibit
+
+From the manuals in `docs/manuals`; nothing has been tried on a radio. Setting it as well would
+cover the radio's own controls. **Not decided.**
+
+| Radio | What the manual gives |
+|---|---|
+| IC-7300, IC-7300MK2, IC-7610 | TX Inhibit, CI-V `16 66 00/01` |
+| IC-705 | PTT Lock, "inhibits all transmissions", CI-V menu item 0044 |
+| IC-9700, IC-7100 | PTT Lock, settable by CI-V; what it blocks isn't clearly stated |
+| FT-710, FTX-1 | TX INHIBIT menu item, settable by CAT `EX`; `RI` shows it |
+| FTdx101D/MP, FTdx10 | Only a TX INH pin on the rear LINEAR and TUNER sockets |
+| FT-817, FT-818, FT-857, FT-897 | Only a TX INH pin on a rear socket |
+| FTdx3000, FTdx5000, FT-847 | None found |
+| FT-991A, FTdx1200 | No CAT command; only the CAT manuals are here |
+
+The manuals don't say whether it survives switching off, or whether it blocks TUNE and VOX. A
+program that sets it must also clear it, or the user is left with a radio that won't transmit.
 
 ## Other programs
 
-Only the active copy has a radio, so only it starts or instructs other programs (WSJT-X, WS,
-loggers) or runs its rigctld port, and it works as it does today. Colin's concern of 2026-12-27
-still holds: WS or WSJT-X may have been started by hand and be set for the other radio. So
-switching tells the user to check which radio their other programs are set for, and never
-restarts or reconfigures them.
+The apps don't control other programs because several radios are running (Colin, 2026-12-27). WS
+or WSJT-X may have been started by hand and be set for the other radio. A request to transmit that
+comes through YWC or IWC is refused like any other. One that goes straight to a radio's COM port
+isn't seen.
 
 ## Aerials: warn about one radio's transmitter reaching another's receiver
 
 Transmit power getting into another radio can destroy its receiver. That can happen on a shared
-aerial, and also between separate aerials close together. **One active radio does not prevent
-it**: the other radio is still connected to its aerial. The app can't
-detect it either.
+aerial, and also between separate aerials close together. **The transmit rule does not prevent
+it**: a radio that is disconnected from the app is still on its aerial. The app can't detect it
+either.
 
-The warning is large and is shown even though only one radio is active: when a radio is added,
-and before every switch, which waits until it is answered:
+The warning is in the red box shown while more than one radio is connected (built), and in both
+manuals. When a radio is added (stage 3) it is shown in full, and waits until it is answered:
 
 > **WARNING: transmitting on one radio can destroy the receiver of another.**
 > Power from one radio can get into the others through their aerials.
@@ -122,9 +137,9 @@ and before every switch, which waits until it is answered:
 > - Separate aerials close together can also pass enough power to do damage.
 > - If you are not sure, disconnect the aerial from the radio you are not using.
 >
-> [ My aerials are safe, switch ]  [ Stay on FT-991A ]
+> [ I have checked my aerials ]  [ Cancel ]
 
-There is no "don't show again". The same words go in both manuals.
+There is no "don't show again".
 
 ## Faults this would cause if missed
 
@@ -150,37 +165,36 @@ Same order in both apps. The shared parts go in `core/`.
 
 | Stage | What | Why separate |
 |---|---|---|
-| 1 | One place that gives the data folder. Replace the folder built by hand in 21 files in IWC and 28 in YWC. No visible change | Large but mechanical; easy to check |
-| 2 | `--rig-name`, one-copy-per-name check, close and restart, titles, tray, cookie, recordings | Works by hand-made shortcut |
-| 3 | The one-active-radio rule and switching, aerial warning, port settings | **Needed before anyone outside gets it** |
-| 4 | Radios on this PC panel, shortcuts, copy settings, installer | The easy way in |
-| 5 | Manuals, website, release notes | |
+| - | The transmit rule. **Built** | Needed now: one YWC and one IWC can already run together |
+| 1 | One place that gives the data folder. **Built** | Large but mechanical; easy to check |
+| 2 | `--rig-name`, one-copy-per-name check, close and restart, titles, tray, cookie, recordings, a port each | Works by hand-made shortcut |
+| 3 | Radios on this PC panel, shortcuts, copy settings, installer | The easy way in |
+| 4 | Manuals, website, release notes | |
 
-Stages 1 to 3 go out together or not at all: stage 2 without 3 is the unsafe half.
-
-A test in stage 1 should fail if any file builds the folder by hand again.
+A test fails if any file builds the data folder by hand again.
 
 On a Mac the name works from the command line, with no shortcut made. In Docker, run one
-container per radio with its own data folder and ports, as can be done now.
+container per radio with its own data folder and ports, as can be done now. Containers can't see
+each other, so the transmit rule doesn't cover them.
 
 ## Testing
 
-- Unit tests: names, folders, ports, no-name unchanged, and that a copy without the lock never
-  opens a radio link, on every path that opens one.
-- Two copies on simulated radios: settings kept apart, restart, close one, sign in to both,
-  switch, refuse to switch while transmitting, kill the active copy, one YWC with one IWC.
-- An upgrade over an existing installation: same folder, same settings, nothing moved.
-- Real radios, receive only: switch between an FTdx101 in YWC and an IC-7300MK2 in IWC,
-  then between two names in one app.
-- Transmit, by Colin only, each radio on its own dummy load: try to switch while transmitting; then
-  switch and check the first radio can no longer be keyed from its old page or from WS.
+Done for the transmit rule: unit tests in both apps, and one YWC with one IWC on simulated radios
+(both refuse; either can transmit again after the other disconnects or is killed).
+
+Still to do:
+
+- Real radios: an FTdx101 in YWC and an IC-7300MK2 in IWC, both receiving.
+- Transmit, by Colin only, each radio on its own dummy load: try TX, TUNE, CW, voice and WSJT-X with both
+  connected; connect the second while the first is transmitting; disconnect it and transmit.
+- For named copies: names, folders, ports, no-name unchanged; settings kept apart, restart,
+  close one, sign in to both; an upgrade over an existing installation moves nothing.
 
 ## Decided by Colin, 2026-12-27
 
 1. The option is `--rig-name`, the same as WSJT-X.
 2. A new radio can start fresh or copy the current settings. Start fresh is the default.
-3. Any number of radios can be set up; only one is active at any time. Several at once only if
-   users ask, and with the warning.
+3. Any number of radios can be connected and listening. None can transmit while more than one is.
 4. No menu for switching radio inside one running copy, for now.
-5. When a second copy starts, the first stays active until the user switches.
+5. Starting another copy doesn't disconnect the first.
 6. The aerial warning is always shown.

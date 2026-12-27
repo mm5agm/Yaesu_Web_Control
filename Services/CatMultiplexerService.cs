@@ -38,13 +38,25 @@ namespace Yaesu_Web_Control.Services
 
         public bool IsConnected => _link?.IsOpen ?? false;
 
+        /// <summary>
+        /// Asked before anything that keys the radio: why it may not transmit, or
+        /// null. Set at start-up (Program.cs), and enforced on every command by
+        /// <see cref="TransmitGateTransport"/>.
+        /// </summary>
+        public Func<string?>? TransmitCheck { get; set; }
+
+        /// <summary>Why the radio may not transmit now, or null.</summary>
+        public string? TransmitRefusal => TransmitCheck?.Invoke();
+
+        private ICatTransport Gated(ICatTransport link) => new TransmitGateTransport(link, () => TransmitRefusal, _logger);
+
         /// <summary>Why the last ConnectAsync didn't open the port; None after a good one (#460).</summary>
         public ConnectFailure LastConnectFailure { get; private set; }
 
         // For tests: a scripted link in place of the port (see ConnectAsync).
         internal void AttachTransport(ICatTransport link)
         {
-            _link = link;
+            _link = Gated(link);
             _link.DataReceived += data => _messageBuffer.AppendData(data);
             _link.Open();
         }
@@ -292,6 +304,9 @@ namespace Yaesu_Web_Control.Services
                 // The FTX-1's CAT differs enough to need translating - see Ftx1Cat.
                 if (RadioCapabilities.IsFtx1(model))
                     _link = new Ftx1CatTransport(_link, _logger);
+
+                // Outermost, so nothing that keys the radio gets round it.
+                _link = Gated(_link);
 
                 _link.DataReceived += data => _messageBuffer.AppendData(data);
                 _link.Open();

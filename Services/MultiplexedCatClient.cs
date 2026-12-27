@@ -15,6 +15,7 @@ namespace Yaesu_Web_Control.Services
         private const string DefaultClientId = "WebUI";
 
         public bool IsConnected => _multiplexer.IsConnected;
+        public string? TransmitRefusal => _multiplexer.TransmitRefusal;
 
         public MultiplexedCatClient(CatMultiplexerService multiplexer, ILogger<MultiplexedCatClient> logger)
         {

@@ -416,6 +416,7 @@ namespace Yaesu_Web_Control.Services.Voice
             // TX P1: 0=CAT TX off (receive), 1=CAT TX on (key by CAT), 2=read-only
             // "keyed via PTT" answer. Same across FTdx101MP / FTdx10 / FT-710.
             // Keying therefore needs TX1; -- TX0; would just assert receive.
+            if (!_dryRun.Value && _catClient.TransmitRefusal is { } refused) return new DispatchResult(false, refused);
             await SendCommand("TX1;", ct);
             _state.IsTransmitting = true;
             if (!_dryRun.Value)
@@ -479,6 +480,7 @@ namespace Yaesu_Web_Control.Services.Voice
         // button stuck. The spoken confirmation is what the operator relies on.
         private async Task<DispatchResult> AtuTuneAsync(CancellationToken ct)
         {
+            if (!_dryRun.Value && _catClient.TransmitRefusal is { } refused) return new DispatchResult(false, refused);
             await SendCommand("AC002;", ct);
             _logger.LogInformation("[Voice] AtuTune (AC002;)");
             return new DispatchResult(true, "Antenna tuning");
