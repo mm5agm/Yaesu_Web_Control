@@ -44,6 +44,8 @@ namespace Yaesu_Web_Control.Controllers
             public bool Overwrite { get; set; }
             public List<int>? Add { get; set; }      // ids in the memory list
             public List<int>? Remove { get; set; }   // ids in the bank
+            public string? NewName { get; set; }     // rename an existing bank
+            public bool ByFrequency { get; set; }    // put the bank in frequency order
         }
 
         // Make or change a bank from a tick-list. The memory list is only read.
@@ -52,20 +54,24 @@ namespace Yaesu_Web_Control.Controllers
         {
             var name = request.Name?.Trim() ?? "";
             if (name.Length == 0) return BadRequest(new { error = "Type a name for the bank." });
+            var newName = request.NewName?.Trim();
+            // The other calls carry the name in the address, where these don't survive.
+            // An old bank that has one can still be renamed.
+            if ((request.Create ? name : newName ?? "").IndexOfAny(new[] { '/', '\\' }) >= 0)
+                return BadRequest(new { error = "A bank name can't have a slash in it." });
             if (request.Create)
             {
-                // The other calls carry the name in the address, where these don't survive.
-                if (name.Contains('/') || name.Contains('\\'))
-                    return BadRequest(new { error = "A bank name can't have a slash in it." });
                 name = _bankService.GetBankNames()
                     .FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) ?? name;
             }
             var result = await _bankService.PickAsync(name, request.Add ?? new(), request.Remove ?? new(),
-                request.Create, request.Overwrite);
+                request.Create, request.Overwrite, newName, request.ByFrequency);
+            if (!request.Create && !string.IsNullOrEmpty(newName) && result == MemoryBankService.PickResult.Saved) name = newName;
             return result switch
             {
                 MemoryBankService.PickResult.Saved => Ok(new { name, count = _bankService.GetBank(name)?.Count ?? 0 }),
                 MemoryBankService.PickResult.AlreadyExists => Conflict(new { exists = true, error = $"There is already a bank called {name}." }),
+                MemoryBankService.PickResult.NameTaken => Conflict(new { error = $"There is already a bank called {newName}. Type another name." }),
                 MemoryBankService.PickResult.NoSuchBank => NotFound(new { error = $"There is no bank called {name}." }),
                 _ => Conflict(new { error = "One of those memories is no longer in your list. Cancel, then open this again." }),
             };

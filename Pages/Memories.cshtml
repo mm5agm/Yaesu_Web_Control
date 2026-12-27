@@ -71,6 +71,11 @@
                         title="Save current app memories as a named bank">
                     <i class="bi bi-floppy" aria-hidden="true"></i> Save As…
                 </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="renameBankBtn"
+                        onclick="renameBank()" disabled
+                        title="Give this bank another name">
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Rename…
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-danger" id="deleteBankBtn"
                         onclick="deleteBank()" disabled
                         title="Delete this bank">
@@ -594,8 +599,10 @@
         const load = document.getElementById('loadBankBtn');
         const del  = document.getElementById('deleteBankBtn');
         if (load) load.disabled = !has;
-        // Built-in starter bank cannot be deleted
+        const ren  = document.getElementById('renameBankBtn');
+        // Built-in starter bank cannot be deleted or renamed
         if (del)  del.disabled  = !has || isStarter;
+        if (ren)  ren.disabled  = !has || isStarter;
     }
 
     async function loadBanks(selectName) {
@@ -670,6 +677,34 @@
                 statusEl.textContent = `✓ Saved as "${trimmed}"`;
             } else {
                 statusEl.textContent = '✗ Save failed';
+            }
+        } catch {
+            statusEl.textContent = '✗ Error';
+        }
+    }
+
+    async function renameBank() {
+        const name = document.getElementById('bankSelect')?.value;
+        if (!name) return;
+        const typed = (await pagePrompt(`New name for the bank "${name}":`, name))?.trim();
+        if (!typed || typed === name) return;
+
+        const statusEl = document.getElementById('bankStatus');
+        statusEl.textContent = 'Renaming…';
+        try {
+            const resp = await fetch('/api/memorybank/pick', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, newName: typed })
+            });
+            const d = await resp.json().catch(() => null);
+            if (resp.ok) {
+                // The list scan remembers its bank by name.
+                if (localStorage.getItem('rwc.listScan.bank') === name) localStorage.setItem('rwc.listScan.bank', typed);
+                await loadBanks(typed);
+                statusEl.textContent = `✓ "${name}" is now "${typed}"`;
+            } else {
+                statusEl.textContent = '✗ ' + (d?.error ?? 'Rename failed');
             }
         } catch {
             statusEl.textContent = '✗ Error';

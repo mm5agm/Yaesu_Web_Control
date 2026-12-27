@@ -269,6 +269,14 @@ The bank is then in the list beside **Scan**.
 
 To change a bank later, press **Edit bank…**. Its channels are at the top of the list, already ticked, with the rest of your memories below. Untick what you don't want, tick what you do, and press **Save**. On the radio panel, choose the bank under **BANK** first.
 
+The same window also does these:
+
+- **Rename the bank:** type a new name over the old one, then press **Save**. A name another bank already has is refused.
+- **Put it in frequency order:** tick **Put the bank in frequency order**, then press **Save**. The scan follows the bank's order. Channels you add later go on the end, so tick it again after adding some. This one works for a new bank as well.
+- **Delete the bank:** press **Delete bank**, then **Yes, delete it**. It can't be undone.
+
+If a bank is being scanned when you rename or delete it, the scan stops. Start it again.
+
 Neither one loads the bank or changes your memories.
 
 ### Adding one memory to a bank
@@ -284,6 +292,11 @@ The copy goes on the end of the bank. If it is the bank you have loaded, it is a
 ### Taking one memory out of a bank
 
 In the Memory Panel, open the **Banks…** list, choose **Show a bank's entries…**, and pick the bank. Its memories are listed without loading it; press **✕** beside one to take it out of the bank. If it is the bank you have loaded, the matching memory in your list goes too.
+
+**Renaming a bank:**
+
+1. Select the bank from the dropdown.
+2. Click **Rename…**, type the new name and click OK.
 
 **Deleting a bank:**
 
