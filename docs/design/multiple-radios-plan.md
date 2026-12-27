@@ -137,6 +137,8 @@ There is no "don't show again". The same words go in both manuals.
   name keeps today's cookie.
 - **Installer** closes all copies when upgrading. That is right, but it should say so. The
   uninstaller must not leave the extra shortcuts behind.
+- **The SDR worker (YWC) is a separate program** and reads the spur profiles and SDRplay path from
+  the data folder itself. It must be started with the radio's name too.
 - **Copying settings** must leave out the ports, COM port, network login and saved radio state.
 - **Browser-stored layout** is kept per web address and port, so each copy has its own. That
   is wanted, and is why the port must not move about.
