@@ -27,9 +27,7 @@ public sealed class ScopeAfFftMemory
     public static readonly TimeSpan SettleAfterWrite = TimeSpan.FromSeconds(1);
 
     /// <summary>Where the app saves the values between runs.</summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MM5AGM", "Yaesu Web Control", "scope-af-fft.txt");
+    public static string DefaultPath => Path.Combine(AppFolder.Dir, "scope-af-fft.txt");
 
     private readonly object _gate = new();
     private readonly string? _path;

@@ -25,9 +25,7 @@ namespace Yaesu_Web_Control.Services
             "CF-Connecting-IP", "True-Client-IP", "Tailscale-User-Login",
         };
 
-        public static string DefaultStorePath() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", WebAccessStore.FileName);
+        public static string DefaultStorePath() => Path.Combine(AppFolder.Dir, WebAccessStore.FileName);
 
         /// <summary>
         /// The facts the gate needs. Call it BEFORE UseForwardedHeaders, which

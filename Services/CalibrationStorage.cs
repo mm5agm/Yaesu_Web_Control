@@ -70,11 +70,7 @@ public class CalibrationStorage
         _settings = settings;
         _contributions = contributions;
         _wwwrootPath = Path.Combine(hostEnvironment.ContentRootPath, "wwwroot");
-        _userPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM",
-            "Yaesu Web Control",
-            "calibration.user.json");
+        _userPath = Path.Combine(AppFolder.Dir, "calibration.user.json");
     }
 
     public bool IsDevelopmentMode => _isDevelopment;

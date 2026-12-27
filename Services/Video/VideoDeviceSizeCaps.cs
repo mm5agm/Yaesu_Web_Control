@@ -28,9 +28,7 @@ namespace Yaesu_Web_Control.Services.Video
         /// device that has since changed does no harm: the session falls
         /// back to Auto and saves the real list.
         /// </summary>
-        internal static string FilePath => FilePathOverride ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "video-capture-sizes.json");
+        internal static string FilePath => FilePathOverride ?? Path.Combine(AppFolder.Dir, "video-capture-sizes.json");
 
         public static void Remember(string? deviceKey, string[]? sizes)
         {

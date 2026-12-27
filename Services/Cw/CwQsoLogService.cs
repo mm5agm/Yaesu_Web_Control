@@ -40,9 +40,7 @@ namespace Yaesu_Web_Control.Services.Cw
         }
 
         /// <summary>The log file, whether or not it exists yet.</summary>
-        public static string LogPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "ywc-log.adi");
+        public static string LogPath => Path.Combine(AppFolder.Dir, "ywc-log.adi");
 
         /// <summary>
         /// A draft QSO built from the recent copy and the radio's current

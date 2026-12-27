@@ -193,8 +193,19 @@ public sealed class Ftx1CatTests
     {
         using var link = new Ftx1CatTransport(new StubRadio("FTX-1"));
         link.Open();
-        Assert.Matches("^SM1[0-9]{3};$", await Ask(link, "SM1;"));
-        Assert.Matches("^SM0[0-9]{3};$", await Ask(link, "SM0;"));
+        Assert.Matches("^SM1[0-9]{3};$", await AskMeter("SM1;"));
+        Assert.Matches("^SM0[0-9]{3};$", await AskMeter("SM0;"));
+
+        // A late answer is dropped on purpose, so a machine that pauses at the
+        // wrong moment loses one, as a GitHub run did on 2026-12-27. YWC asks
+        // again at its next poll; so does this. A wrong label still fails.
+        async Task<string> AskMeter(string question)
+        {
+            var answer = "";
+            for (var tries = 0; answer == "" && tries < 3; tries++)
+                answer = await Ask(link, question);
+            return answer;
+        }
     }
 
     // ---- Power ----

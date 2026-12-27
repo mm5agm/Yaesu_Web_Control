@@ -54,9 +54,7 @@ namespace Yaesu_Web_Control.Services
                 // Mirrors SettingsService's path. ApplicationData resolves to
                 // %APPDATA% on Windows and $XDG_CONFIG_HOME (or ~/.config) on
                 // macOS/Linux, so this is correct on every host.
-                var path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "MM5AGM", "Yaesu Web Control", "appsettings.user.json");
+                var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
 
                 if (!File.Exists(path)) return false;
 

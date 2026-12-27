@@ -427,8 +427,7 @@ namespace Yaesu_Web_Control.Controllers
         {
             try
             {
-                var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                var path = Path.Combine(appData, "MM5AGM", "Yaesu Web Control", "Grammars");
+                var path = Path.Combine(AppFolder.Dir, "Grammars");
                 Directory.CreateDirectory(path);
                 Process.Start(new ProcessStartInfo
                 {
@@ -1179,8 +1178,7 @@ namespace Yaesu_Web_Control.Controllers
 
             try
             {
-                var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-                var logDir = Path.Combine(appData, "MM5AGM", "Yaesu Web Control", "logs");
+                var logDir = Path.Combine(AppFolder.Dir, "logs");
                 if (!Directory.Exists(logDir))
                     return Ok(new { lines = Array.Empty<string>(), source = (string?)null, note = "Log folder doesn't exist yet." });
 

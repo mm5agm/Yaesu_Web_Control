@@ -28,9 +28,7 @@ namespace Yaesu_Web_Control.Controllers
         private const int MaxFileChars = 256 * 1024;
 
         /// <summary>Where saves go: with the rest of YWC's files, so the user can find them.</summary>
-        public static string SavesFolder => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "Radio menus");
+        public static string SavesFolder => Path.Combine(AppFolder.Dir, "Radio menus");
 
         /// <summary>One load at a time, so two browsers cannot interleave writes.</summary>
         private static readonly SemaphoreSlim LoadGate = new(1, 1);

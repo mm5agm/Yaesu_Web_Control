@@ -48,9 +48,7 @@ namespace Yaesu_Web_Control.Services
         // Diagnostic log file. Cleared on every new session so it does not
         // grow without bound. User can open this file in any text editor
         // to see exactly what the cluster has been sending.
-        public static readonly string LogFilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "dx-cluster.log");
+        public static readonly string LogFilePath = Path.Combine(AppFolder.Dir, "dx-cluster.log");
         private readonly object _logFileLock = new();
 
         private void AppendLogFile(string line)

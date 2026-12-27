@@ -28,9 +28,7 @@ namespace Yaesu_Web_Control.Services.Voice
     /// </summary>
     public sealed class VoiceSetupHiddenStore
     {
-        public static readonly string DefaultPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Yaesu Web Control", "Voice", "setup-hidden.json");
+        public static readonly string DefaultPath = Path.Combine(AppFolder.Dir, "Voice", "setup-hidden.json");
 
         private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
         private readonly string _path;

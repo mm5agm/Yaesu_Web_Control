@@ -20,9 +20,7 @@ namespace Yaesu_Web_Control.Services
 
         public SettingsService(IWebHostEnvironment environment, ILogger<SettingsService> logger)
         {
-            var appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "Yaesu Web Control");
+            var appData = AppFolder.Dir;
             MigrateAppDataIfNeeded(appData);
             Directory.CreateDirectory(appData);
             _settingsFilePath = Path.Combine(appData, "appsettings.user.json");
@@ -300,8 +298,7 @@ namespace Yaesu_Web_Control.Services
         {
             if (Directory.Exists(newFolder)) return;
             var oldFolder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "FTdx101 WebApp");
+                RadioWebControl.Core.Services.DataFolders.Shared, "FTdx101 WebApp");
             if (!Directory.Exists(oldFolder)) return;
             Directory.CreateDirectory(newFolder);
             foreach (var file in Directory.GetFiles(oldFolder))
