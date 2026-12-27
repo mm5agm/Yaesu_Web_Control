@@ -1983,6 +1983,93 @@ test('/radio: the M▸SCAN key uses the Memories window settings, RADIO SCAN lis
     }
 });
 
+// ------------------------------------------------------ remote audio, listen only
+// The sound link and the microphone are faked, and nothing here presses TX. The
+// fake host is as strict as YWC: a second session while one is open is "busy".
+
+const listenPage = ticked => open('/RemoteAudio', { settleMs: 1200, before: `
+    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, rxGain: 1, txGain: 1 };
+    localStorage.${ticked ? `setItem('ywc.remoteAudio.listenOnly', '1')` : `removeItem('ywc.remoteAudio.listenOnly')`};
+    window.__mic = 0; window.__alerts = []; window.__hellos = []; window.__sessions = 0;
+    window.alert = m => { window.__alerts.push(String(m)); };
+    navigator.mediaDevices.getUserMedia = async () => { window.__mic++; throw new DOMException('no', 'NotAllowedError'); };
+    const Real = window.WebSocket;
+    window.WebSocket = class extends EventTarget {
+        static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+        constructor(url, ...rest) {
+            if (!/\\/audio$/.test(String(url))) return new Real(url, ...rest);
+            super(); this.readyState = 0;
+            setTimeout(() => { this.readyState = 1; this.onopen?.({}); }, 20);
+        }
+        send(data) {
+            const m = new Uint8Array(data); if (m[4] !== 0x10) return;
+            const o = JSON.parse(new TextDecoder().decode(m.slice(9)));
+            if (o.cmd !== 'hello') return;
+            window.__hellos.push(o);
+            const busy = window.__sessions > 0;
+            if (!busy) { window.__sessions++; this.mine = true; }
+            const p = new TextEncoder().encode(JSON.stringify(busy ? { cmd: 'busy', message: 'busy' } : { cmd: 'ready', codec: 'pcm16', sampleRate: 48000 }));
+            const b = new ArrayBuffer(9 + p.length), v = new DataView(b);
+            v.setUint32(0, 5 + p.length); v.setUint8(4, 0x10); new Uint8Array(b, 9).set(p);
+            setTimeout(() => this.onmessage?.({ data: b }), 20);
+        }
+        close() { if (this.mine) { this.mine = false; window.__sessions--; } this.readyState = 3; this.onclose?.({}); }
+    };` });
+const raDisabled = (page, id) => page.eval(`document.getElementById('${id}').disabled`);
+
+test('Remote Audio listens without a microphone when Listen only is ticked', async () => {
+    const page = await listenPage(true);
+    try {
+        expect(await page.eval(`document.getElementById('remoteAudioListenOnly').checked`), 'the choice was not remembered');
+        await page.eval(`document.getElementById('remoteAudioStartBtn').click()`);
+        await page.waitFor(`document.getElementById('remoteAudioStartBtn').disabled && !document.getElementById('remoteAudioStopBtn').disabled`, { what: 'the sound to connect' });
+        expect(await page.eval('__hellos.length === 1 && __hellos[0].listenOnly === true'), 'YWC was not told it is listening only');
+        expect(await page.eval('__mic') === 0, 'the browser was asked for the microphone');
+        for (const id of ['remoteAudioMicMute', 'remoteAudioMicSelect', 'remoteAudioTxGain', 'remoteAudioListenOnly'])
+            expect(await raDisabled(page, id), `${id} can be used while only listening`);
+        expect(!(await raDisabled(page, 'remoteAudioRxMute')), 'the sound cannot be muted');
+        await page.eval(`document.getElementById('remoteAudioStopBtn').click()`);
+        await page.waitFor(`!document.getElementById('remoteAudioListenOnly').disabled`, { what: 'Listen only to be free again after stopping' });
+        expect(await page.eval('__alerts.length') === 0, 'a message popped up');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.eval(`localStorage.removeItem('ywc.remoteAudio.listenOnly')`).catch(() => {});
+        await page.close();
+    }
+});
+
+test('Remote Audio: a refused microphone says what to do, and Listen only then connects', async () => {
+    const page = await listenPage(false);
+    try {
+        await page.eval(`document.getElementById('remoteAudioStartBtn').click()`);
+        await page.waitFor('__alerts.length === 1', { what: 'the message that the microphone was refused' });
+        expect(await page.eval('__mic === 1 && !__hellos[0].listenOnly'), 'it did not ask for the microphone');
+        expect((await page.eval('__alerts[0]')).includes('Listen only'), 'the message does not mention Listen only');
+        await page.waitFor(`!document.getElementById('remoteAudioStartBtn').disabled`, { what: 'the start button to be free again' });
+        await page.eval(`document.getElementById('remoteAudioListenOnly').click()`);
+        expect(await page.eval(`localStorage.getItem('ywc.remoteAudio.listenOnly')`) === '1', 'the choice was not saved');
+        await page.eval(`document.getElementById('remoteAudioStartBtn').click()`);
+        await page.waitFor(`!document.getElementById('remoteAudioStopBtn').disabled`, { what: 'the second try to connect' });
+        expect(await page.eval('__mic === 1 && __hellos[1].listenOnly === true && __alerts.length === 1'), 'the second try was refused, or asked for the microphone');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.eval(`localStorage.removeItem('ywc.remoteAudio.listenOnly')`).catch(() => {});
+        await page.close();
+    }
+});
+
+test('Home and the Radio page: Listen only is in Mic & Gain, and AUDIO has its headphones', async () => {
+    const home = await open('/');
+    try {
+        expect(await home.eval(`!!document.querySelector('#remoteAudioListenOnly[type=checkbox]')`), 'no Listen only on Home');
+    } finally { await home.close(); }
+    const radio = await open('/radio');
+    try {
+        await radio.waitFor(`!!document.querySelector('.rp-pop-keys [data-group="audio"] svg path')`, { what: 'the headphones on the AUDIO key' });
+        expect((await text(radio, '.rp-pop-keys [data-group="audio"]')).includes('AUDIO'), 'the key lost its name');
+    } finally { await radio.close(); }
+});
+
 // ----------------------------------------------------------------
 
 try {

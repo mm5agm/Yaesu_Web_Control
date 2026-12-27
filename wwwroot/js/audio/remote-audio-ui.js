@@ -6,6 +6,7 @@ const CHANNEL_NAME = 'ywc-remote-audio';
 const POPOUT_STORAGE_KEY = 'ywc.remoteAudio.popout';
 const MIC_STORAGE_KEY = 'ywc.remoteAudio.browserMic';
 const CODEC_STORAGE_KEY = 'ywc.remoteAudio.codec';
+const LISTEN_STORAGE_KEY = 'ywc.remoteAudio.listenOnly';
 const POPOUT_WINDOW_NAME = 'ywc-remote-audio';
 const POPOUT_FEATURES = 'width=780,height=380,resizable=yes,scrollbars=no';
 const SPECTRUM_HZ = 15;
@@ -23,6 +24,7 @@ const TIP_POPOUT_REOPEN =
 
 const TIP_MIC_ON = 'Mute microphone';
 const TIP_MIC_OFF = 'Unmute microphone';
+const TIP_MIC_UNUSED = 'Listen only: the microphone is not in use';
 const TIP_RX_ON = 'Deafen — mute received audio';
 const TIP_RX_OFF = 'Undeafen — hear received audio';
 const TIP_TX_OFF = 'Toggle transmit (PTT)';
@@ -148,6 +150,27 @@ function saveMicId(id) {
   } catch { /* ignore */ }
 }
 
+function getListenOnly() {
+  try { return localStorage.getItem(LISTEN_STORAGE_KEY) === '1'; }
+  catch { return false; }
+}
+
+function saveListenOnly(on) {
+  try {
+    if (on) localStorage.setItem(LISTEN_STORAGE_KEY, '1');
+    else localStorage.removeItem(LISTEN_STORAGE_KEY);
+  } catch { /* ignore */ }
+}
+
+// The browser's own words for a missing or refused microphone don't say what to do.
+function startErrorText(e) {
+  if (e?.name === 'NotAllowedError')
+    return 'The browser refused the microphone. Allow it for this page, or tick Listen only, then connect again.';
+  if (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError')
+    return 'No microphone was found. Choose another one, or tick Listen only, then connect again.';
+  return e?.message || String(e);
+}
+
 function getSavedCodec() {
   try {
     const v = localStorage.getItem(CODEC_STORAGE_KEY);
@@ -196,6 +219,7 @@ function bindRemoteAudioControls(role) {
   const rxMeter = document.getElementById('remoteAudioRxMeter');
   const txMeter = document.getElementById('remoteAudioTxMeter');
   const micSelect = document.getElementById('remoteAudioMicSelect');
+  const listenBox = document.getElementById('remoteAudioListenOnly');
   const codecSelect = document.getElementById('remoteAudioCodecSelect');
   const codecHint = document.getElementById('remoteAudioCodecHint');
   const rxGainSlider = document.getElementById('remoteAudioRxGain');
@@ -447,15 +471,24 @@ function bindRemoteAudioControls(role) {
 
   function updateLocalButtons() {
     const streaming = streamStatus === 'streaming';
-    if (micMute) micMute.disabled = !streaming;
+    // Fixed while streaming, so the box says how this session was started.
+    const listenOnly = !!listenBox?.checked;
+    if (listenBox) listenBox.disabled = streaming;
+    if (txGainSlider) txGainSlider.disabled = listenOnly;
+    if (micMute) micMute.disabled = !streaming || listenOnly;
     if (rxMute) rxMute.disabled = !streaming;
     // Mic and codec are chosen at session start only — changing either mid-stream
     // would only update localStorage / preference, not the live capture or wire codec.
-    if (micSelect) micSelect.disabled = streaming;
+    if (micSelect) micSelect.disabled = streaming || listenOnly;
     if (codecSelect) codecSelect.disabled = streaming;
     if (!streaming) {
       setMicMuteUi(micMute, micMuteIcon, micMuteTip, false);
       setRxMuteUi(rxMute, rxMuteIcon, rxMuteTip, false);
+    }
+    if (listenOnly) {
+      setMicMuteUi(micMute, micMuteIcon, micMuteTip, true);
+      micMute?.setAttribute('aria-label', TIP_MIC_UNUSED);
+      setTipText(micMuteTip, TIP_MIC_UNUSED);
     }
     if (role === 'popout') {
       if (startBtn) startBtn.disabled = streaming;
@@ -573,12 +606,16 @@ function bindRemoteAudioControls(role) {
     try {
       setStatusText('Connecting…');
       await ensureSession().start({
+        listenOnly: !!listenBox?.checked,
         deviceId: selectedMicId(),
         preferredCodec: selectedCodec()
       });
       await refreshMicList(); // labels appear after permission grant
     } catch (e) {
-      const msg = e.message || String(e);
+      const msg = startErrorText(e);
+      // The host is already streaming if only the microphone failed: end that,
+      // or the next try is refused as busy.
+      await session?.stop();
       setStatusText(msg);
       alert(msg);
       updateLocalButtons();
@@ -828,6 +865,17 @@ function bindRemoteAudioControls(role) {
     saveMicId(micSelect.value || '');
   });
 
+  listenBox?.addEventListener('change', () => {
+    saveListenOnly(listenBox.checked);
+    updateLocalButtons();
+  });
+  // Home and the pop-out share the choice. Only other windows get this event.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== LISTEN_STORAGE_KEY || !listenBox) return;
+    listenBox.checked = getListenOnly();
+    updateLocalButtons();
+  });
+
   codecSelect?.addEventListener('change', () => {
     if (applyingRemoteCodec) return;
     const next = codecSelect.value === 'pcm16' ? 'pcm16' : 'opus';
@@ -942,6 +990,7 @@ function bindRemoteAudioControls(role) {
   setTxButtonUi(txBtn, txTip, false);
   setTxVfoBadge(txVfoBadge, 0, false);
   initCodecSelect();
+  if (listenBox) listenBox.checked = getListenOnly();
   updateLocalButtons();
   ensureRemoteAudioTooltips();
   refreshMicList();

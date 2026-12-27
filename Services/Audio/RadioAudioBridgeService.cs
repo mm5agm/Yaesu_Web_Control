@@ -26,6 +26,8 @@ namespace Yaesu_Web_Control.Services.Audio
         private PortAudioSharp.Stream? _playbackStream;
         private OpusCodec? _codec;
         private string _codecName = AudioConstants.CodecOpus;
+        /// <summary>This session has no browser microphone, so the radio's TX device isn't opened for it.</summary>
+        private volatile bool _listenOnly;
         private float _rxGain = 1f;
         private float _txGain = 1f;
         private int _rxSeq;
@@ -313,11 +315,12 @@ namespace Yaesu_Web_Control.Services.Audio
                 }
             }
 
+            _listenOnly = IsListenOnly(root);
             EnsureCodec();
 
             bool reused = AudioDeviceEnumerator.Invoke(() =>
             {
-                if (CanReuseDevices(settings)) return true;
+                if (CanReuseDevices(settings, _listenOnly)) return true;
                 if (_devicesOpen)
                 {
                     _logger.LogInformation("Audio device selection changed — reopening PortAudio streams");
@@ -332,7 +335,7 @@ namespace Yaesu_Web_Control.Services.Audio
             else
             {
                 EnsureCodec();
-                string? openError = OpenDevices(settings);
+                string? openError = OpenDevices(settings, captureOnly: _listenOnly);
                 if (openError != null)
                 {
                     await SendControlAsync(socket, new { cmd = "error", message = openError });
@@ -412,6 +415,7 @@ namespace Yaesu_Web_Control.Services.Audio
 
         private void HandleTxAudio(byte msgType, ReadOnlySpan<byte> payload)
         {
+            if (_listenOnly) return;
             // Opus decode needs room for WebCodecs' default 20 ms packets (or longer).
             Span<float> pcm = stackalloc float[AudioConstants.OpusDecodeMaxSamples];
             int n;
@@ -487,10 +491,21 @@ namespace Yaesu_Web_Control.Services.Audio
             }
         }
 
-        private bool CanReuseDevices(ApplicationSettings settings) =>
+        /// <summary>True when the browser's hello says it has no microphone to send.</summary>
+        public static bool IsListenOnly(JsonElement hello) =>
+            hello.TryGetProperty("listenOnly", out var v) && v.ValueKind == JsonValueKind.True;
+
+        private bool CanReuseDevices(ApplicationSettings settings, bool listenOnly) =>
             _devicesOpen
-            && string.Equals(_openRxDeviceKey, settings.AudioRadioRxDevice, StringComparison.Ordinal)
-            && string.Equals(_openTxDeviceKey, settings.AudioRadioTxDevice, StringComparison.Ordinal);
+            && CanReuse(_openRxDeviceKey, _openTxDeviceKey, _captureOnly, settings.AudioRadioRxDevice, settings.AudioRadioTxDevice, listenOnly);
+
+        /// <summary>
+        /// Listening needs only the receive device to match. A session with a
+        /// microphone also needs the TX device, which an RX-only open doesn't have.
+        /// </summary>
+        public static bool CanReuse(string? openRx, string? openTx, bool captureOnly, string? wantRx, string? wantTx, bool listenOnly) =>
+            string.Equals(openRx, wantRx, StringComparison.Ordinal)
+            && (listenOnly || (!captureOnly && string.Equals(openTx, wantTx, StringComparison.Ordinal)));
 
         private void EnsureCodec()
         {

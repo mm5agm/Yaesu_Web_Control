@@ -50,6 +50,9 @@ import { catButtons } from '/js/radio-panel/cat-buttons.js';
 
 const LATER = 'Comes in a later build.';
 
+// Bootstrap Icons' headphones: this page doesn't load the icon font.
+const HEADPHONES = 'M8 3a5 5 0 0 0-5 5v1h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a6 6 0 1 1 12 0v5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1V8a5 5 0 0 0-5-5';
+
 export const YAESU_WINDOWS = [
     { id: 'cw', key: 'CW', title: 'CW', tip: 'Open or close the CW window: keyer, memories M1-M5, reader, zero-in and keyboard send. Opening it switches the selected receiver to CW-U', pos: [170, 230, 1280, 340], popout: { width: 1300, height: 400 }, panels: [
         { id: 'keyer', title: 'KEYER', w: 230, popAlone: true,
@@ -87,7 +90,7 @@ export const YAESU_WINDOWS = [
     ] },
     // One panel, so it cannot be torn off: moving a frame reloads it, and
     // reloading the Remote Audio page drops the audio.
-    { id: 'audio', key: 'AUDIO', title: 'REMOTE AUDIO', tip: 'Open or close Remote Audio', pos: [330, 150, 760, 380], panels: [
+    { id: 'audio', key: 'AUDIO', icon: HEADPHONES, title: 'REMOTE AUDIO', tip: 'Open or close Remote Audio', pos: [330, 150, 760, 380], panels: [
         { id: 'aLink', title: 'RECEIVE · TRANSMIT' },
     ] },
     { id: 'scope', key: 'SCOPE', title: 'SCOPE · SCREEN', tip: "Open or close the radio's own scope controls", pos: [300, 150, 1000, 520], popout: { width: 1020, height: 560 }, panels: [
