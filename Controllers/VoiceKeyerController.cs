@@ -78,6 +78,11 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
+                if (_catClient.TransmitRefusal is { } refused)
+                {
+                    _logger.LogInformation("Voice message {Channel} refused: {Reason}", request.Channel, refused);
+                    return StatusCode(409, new { error = refused, vfo, mode });
+                }
                 var cmd = VoiceKeyerCommands.YaesuPlay(request.Channel);
                 _logger.LogInformation("Voice message {Channel}: {Cmd} (VFO {Vfo}, {Mode})", request.Channel, cmd, vfo, mode);
                 await _catClient.SendWithoutReplyAsync(cmd, "WebUI", CancellationToken.None);

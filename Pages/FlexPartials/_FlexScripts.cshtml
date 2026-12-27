@@ -1547,7 +1547,8 @@
 
         async function startAtuTune() {
             try {
-                await fetch('/api/cat/atu/tune', { method: 'POST' });
+                const r = await fetch('/api/cat/atu/tune', { method: 'POST' });
+                if (r.status === 409) return;   // refused: other-radios.js says why
                 updateAtuTuningState(true);
                 clearTimeout(atuAutoclearTimer);
                 atuAutoclearTimer = setTimeout(refreshAtuAfterTune, ATU_TUNE_AUTOCLEAR_MS);
@@ -2715,11 +2716,11 @@
             const btn = document.getElementById('voxOnBtn');
             const on = btn.classList.contains('btn-warning');
             try {
-                await fetch('/api/cat/vox', {
+                const r = await fetch('/api/cat/vox', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ on: !on })
                 });
-                updateVoxButton(!on);
+                if (r.status !== 409) updateVoxButton(!on);   // refused: other-radios.js says why
             } catch (e) { console.error('toggleVox error:', e); }
         }
         function updateVoxButton(on) {

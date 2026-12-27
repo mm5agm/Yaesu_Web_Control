@@ -473,6 +473,17 @@ builder.Services.AddSingleton<CatMessageDispatcher>();
 // Register CatMultiplexerService as singleton
 builder.Services.AddSingleton<CatMultiplexerService>();
 
+// No radio transmits while more than one is connected, in any copy of YWC or IWC on this PC.
+builder.Services.AddSingleton(sp =>
+{
+    var state = sp.GetRequiredService<RadioStateService>();
+    return new RadioWebControl.Core.Services.TxSafety.ConnectedRadios(
+        RadioWebControl.Core.Services.TxSafety.ConnectedRadios.FolderFor(StubRadio.Enabled),
+        () => RadioWebControl.Core.Services.TxSafety.ConnectedRadios.Label(state.RadioModel, "Yaesu Web Control"));
+});
+builder.Services.AddSingleton<OneRadioTransmitService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<OneRadioTransmitService>());
+
 // Register the main CAT client for the web app
 builder.Services.AddSingleton<ICatClient, MultiplexedCatClient>();
 
@@ -927,6 +938,10 @@ try
 {
     var app = builder.Build();
 
+    // Before anything can connect or send.
+    app.Services.GetRequiredService<CatMultiplexerService>().TransmitCheck =
+        app.Services.GetRequiredService<RadioWebControl.Core.Services.TxSafety.ConnectedRadios>().Refusal;
+
     // Middleware to force Content-Language: en on all responses
     app.Use(async (context, next) =>
     {
@@ -1101,6 +1116,8 @@ try
         status = Yaesu_Web_Control.Services.AppStatus.InitializationStatus,
         message = Yaesu_Web_Control.Services.AppStatus.InitializationMessage,
     });
+    // For the receive-only warning (core/js/ui/other-radios.js).
+    app.MapGet("/api/other-radios", (OneRadioTransmitService one) => new { others = one.Others() });
     // The pages' Reconnect now key (#460): try the port again at once.
     app.MapPost("/api/status/reconnect", (Yaesu_Web_Control.Services.RadioInitializationService init) =>
     {

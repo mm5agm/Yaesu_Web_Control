@@ -297,6 +297,15 @@ namespace Yaesu_Web_Control.Controllers
             return Ok(new { powerOn = _radioStateService.RadioPowerOn });
         }
 
+        // 409 with the reason. The header is what core/js/ui/other-radios.js shows
+        // it by, whichever button sent the request.
+        private IActionResult TransmitRefused(string why)
+        {
+            _logger.LogWarning("[API] Transmit refused: {Reason}", why);
+            Response.Headers["X-Tx-Refused"] = "1";
+            return StatusCode(409, new { error = why, transmitting = _radioStateService.IsTransmitting });
+        }
+
         [HttpPost("tx")]
         public async Task<IActionResult> ToggleTransmit([FromBody] TxRequest request)
         {
@@ -310,6 +319,8 @@ namespace Yaesu_Web_Control.Controllers
                     _logger.LogInformation("[API] ToggleTransmit: CAT PTT on is not enabled for the {Model}", _radioStateService.RadioModel);
                     return Ok(new { message = "CAT PTT on is not enabled for this radio", transmitting = false });
                 }
+                if (request.Transmit && _catClient.TransmitRefusal is { } refused)
+                    return TransmitRefused(refused);
                 if (request.Transmit)
                 {
                     _logger.LogInformation("Turning TX ON...");
@@ -2802,6 +2813,8 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
+                if (_catClient.TransmitRefusal is { } refused)
+                    return TransmitRefused(refused);
                 await _catClient.SendSetAsync("AC002;", "WebUI", CancellationToken.None);
                 _logger.LogInformation("ATU auto-tune toggled (AC002;)");
                 return Ok(new { message = "ATU tune toggled" });
@@ -3193,7 +3206,7 @@ namespace Yaesu_Web_Control.Controllers
         }
 
         [HttpPost("disconnect")]
-        public async Task<IActionResult> Disconnect()
+        public async Task<IActionResult> Disconnect([FromServices] Yaesu_Web_Control.Services.Cw.CwKeyingService cwKeying)
         {
             // Closing the port while the radio is keyed would leave nothing to
             // unkey it, so a transmitting radio keeps its link.
@@ -3206,6 +3219,9 @@ namespace Yaesu_Web_Control.Controllers
                 // key only changed colour. Closing it here frees the COM port for
                 // other programs until Connect opens it again.
                 await _multiplexer.DisconnectAsync();
+                // The paddle's key port can key the radio too, so it goes with it
+                // (OneRadioTransmitService counts it as a radio connected).
+                cwKeying.SetKeyPort(null);
                 _radioStateService.IsConnected = false;
                 AppStatus.InitializationStatus = "disconnected";
                 _logger.LogInformation("CAT link closed by the operator");
@@ -3235,6 +3251,8 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
+                if (request.On && _catClient.TransmitRefusal is { } refused)
+                    return TransmitRefused(refused);
                 await _catClient.SendSetAsync($"VX{(request.On ? 1 : 0)};", "WebUI", CancellationToken.None);
                 _radioStateService.VoxOn = request.On;
                 return Ok();
@@ -3771,6 +3789,13 @@ namespace Yaesu_Web_Control.Controllers
             try
             {
                 await EnsureConnectedAsync();
+
+                // The CW panels show this error themselves.
+                if (_catClient.TransmitRefusal is { } refused)
+                {
+                    _logger.LogInformation("CW M{Slot} refused: {Reason}", request.Slot, refused);
+                    return StatusCode(409, new { error = refused });
+                }
 
                 // A press while something is playing cannot stop it, so say
                 // so rather than start a second message on top of the first.

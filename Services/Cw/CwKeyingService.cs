@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
 using RadioWebControl.Core.Services;
 using RadioWebControl.Core.Services.Cw;
+using RadioWebControl.Core.Services.TxSafety;
 using Yaesu_Web_Control.Hubs;
 
 namespace Yaesu_Web_Control.Services.Cw
@@ -69,6 +70,8 @@ namespace Yaesu_Web_Control.Services.Cw
         private Thread? _thread;
         private volatile bool _stopping;
         private readonly ISettingsService _settings;
+        // Null in tests. Says no while another radio is connected.
+        private readonly ConnectedRadios? _connected;
         private readonly DryRunCwKeyLine _dryRun;
         private string? _owner;
         private double _ownerLastMs;
@@ -77,8 +80,10 @@ namespace Yaesu_Web_Control.Services.Cw
         // Set by the line when the port failed mid-keying; acted on after the player returns.
         private Exception? _lineFailed;
 
-        public CwKeyingService(IHubContext<RadioHub> hub, ILogger<CwKeyingService> logger, ISettingsService settings)
+        public CwKeyingService(IHubContext<RadioHub> hub, ILogger<CwKeyingService> logger, ISettingsService settings,
+            ConnectedRadios? connected = null)
         {
+            _connected = connected;
             _hub = hub;
             _logger = logger;
             _settings = settings;
@@ -109,6 +114,12 @@ namespace Yaesu_Web_Control.Services.Cw
                     s._dryRun.SetKey(down);
                     return;
                 }
+                if (down && s._connected?.RecentRefusal() is { } refused)
+                {
+                    s._lineFailed = new InvalidOperationException(refused);
+                    s.CloseSerial();
+                    return;
+                }
                 try
                 {
                     s._serial.SetKey(down);
@@ -127,8 +138,8 @@ namespace Yaesu_Web_Control.Services.Cw
         {
             if (_lineFailed is not { } ex) return;
             _lineFailed = null;
-            _logger.LogWarning(ex, "CW keying: the key port failed; back to the dry run.");
-            _player.Abort($"the key port failed ({ex.Message}); back to the dry run", now);
+            _logger.LogWarning(ex, "CW keying: the key port failed or keying was refused; back to the dry run.");
+            _player.Abort($"keying stopped ({ex.Message}); back to the dry run", now);
         }
 
         private void CloseSerial()

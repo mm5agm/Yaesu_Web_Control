@@ -93,7 +93,7 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
             if (string.IsNullOrEmpty(mode)) return (vfo, mode, "The radio's mode isn't known yet.");
             if (!VoiceKeyerCommands.IsVoiceMode(mode))
                 return (vfo, mode, $"VFO {vfo} is in {mode}. Voice messages play only in LSB, USB, AM or FM.");
-            return (vfo, mode, null);
+            return (vfo, mode, _cat.TransmitRefusal);
         }
 
         // ── Sound devices ──────────────────────────────────────────────────
@@ -302,6 +302,12 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
                 _keyed = true;
                 _state.PcVoiceKeyerSending = true;   // the meter poller borrows POW + SWR, not COMP
                 await _cat.SendWithoutReplyAsync("TX1;", ClientId, ct);
+                // Another radio connected since the check above: TX1 wasn't sent.
+                if (_cat.TransmitRefusal is { } late)
+                {
+                    await UnkeyLockedAsync("not keyed");
+                    return Refuse(message, late);
+                }
                 await Task.Delay(KeyToAudioMs, ct);
 
                 var error = _audio.Play(_store.PathFor(message.Id), device, () => _ = UnkeyAsync(gen, "message ended"));

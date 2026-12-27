@@ -9,6 +9,14 @@ namespace Yaesu_Web_Control.Services
         Task<bool> ConnectAsync(string portName, int baudRate = 38400);
         Task DisconnectAsync();
         bool IsConnected { get; }
+
+        /// <summary>
+        /// Why the radio may not transmit now (another radio is connected), or
+        /// null. Ask it before keying, to tell the user; the command would be
+        /// dropped on its way to the radio anyway.
+        /// </summary>
+        string? TransmitRefusal => null;
+
         Task<string> SendCommandAsync(string command, string clientId, CancellationToken cancellationToken = default, int timeoutMs = 150);
 
         /// <summary>

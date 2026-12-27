@@ -715,6 +715,12 @@ namespace Yaesu_Web_Control.Services
             var keyed = ptt != "0";
             var command = keyed ? "TX1;" : "TX0;";
             _logger.LogInformation("Rigctld set_ptt: {Ptt} (client: {ClientId})", ptt, clientId);
+            if (keyed && _multiplexer.TransmitRefusal is { } refused)
+            {
+                // An error (Hamlib's "rejected"), so WSJT-X says so rather than play to a radio on receive.
+                _logger.LogWarning("Rigctld set_ptt refused: {Reason}", refused);
+                return "RPRT -9";
+            }
             await _multiplexer.SendCommandAsync(command, clientId);
 
             if (keyed)
