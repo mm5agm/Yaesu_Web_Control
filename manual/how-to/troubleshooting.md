@@ -50,6 +50,10 @@ A **Feature request** template is also available for ideas / improvements rather
 
 ## Common problems
 
+**"Not transmitting: another radio is connected"**
+
+- No radio can transmit while both Yaesu Web Control and Icom Web Control have one connected. Disconnect the other one. See [Use more than one radio](more-than-one-radio.md).
+
 **First thing to try: hard-refresh the browser (Ctrl+F5)**
 
 If something on screen isn't behaving the way you expect — a VFO panel looks greyed out or locked when it shouldn't be, a reading has stopped updating, a control seems stuck, or the layout looks wrong — the quickest fix is almost always a hard refresh of the browser. Click into the YWC page, then hold **Ctrl** and press **F5** (do it a couple of times if needed). If that doesn't help, close the browser tab completely and open a fresh one to the YWC address.

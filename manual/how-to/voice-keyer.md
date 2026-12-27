@@ -78,6 +78,7 @@ YWC won't transmit a message when:
 
 - the transmit VFO is not in LSB, USB, AM or FM (in split on a single-receiver radio, the transmit VFO is the other one);
 - the radio is not connected, or is already transmitting;
+- [another radio is connected](more-than-one-radio.md);
 - the radio uses the older five-byte CAT (FT-817, FT-818, FT-857, FT-897, FT-847);
 - no radio sound device is found: YWC never plays a message to the PC's speakers;
 - the MOD source can't be read or set ([25.2](#this-computer-setting-up-the-radio)).
