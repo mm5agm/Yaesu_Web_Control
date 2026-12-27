@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-27 - v2.5.8-pre34 (pre-release)
+
+*A safety change for anyone who runs Yaesu Web Control and Icom Web Control on the same PC: no radio can transmit while more than one is connected. Everything in v2.5.8-pre33 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**More than one radio**
+
+- You can have a Yaesu connected in Yaesu Web Control and an Icom in Icom Web Control at the same time. Both can listen, but neither can transmit until the other is disconnected or its program is closed. Before, both could transmit, and power from one radio can destroy the receiver of another through their aerials.
+- This covers TX, TUNE, switching VOX on, CW, the CW paddle, voice messages, and WSJT-X or a logger working through YWC. If one radio is already transmitting when the second connects, it is put back to receive.
+- A red box on every page says **RECEIVE ONLY** and names the other radio.
+- **Update both programs.** An older version of either one isn't seen, so nothing is refused.
+- It can't stop the radio's own microphone, key, foot switch or TUNE button, VOX that is already on, a program with its own connection to the radio, or a radio on another PC or in Docker. It doesn't make a shared aerial safe either. Please read [Use more than one radio](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/more-than-one-radio.html) in the manual.
+- With one radio connected, nothing changes.
+
+This was tried with both programs side by side on simulated radios, and by automatic tests. The CW paddle part was tested in Icom Web Control only. **It has not been tried on real radios yet**, so don't rely on it to protect your radio. Changes from v2.5.8-pre1 to pre33 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-27 - v2.5.8-pre33 (pre-release)
 
 *A check of the radio's menu settings for WSJT-X, renaming and sorting memory banks, and a fix for VHF and UHF memories. Everything in v2.5.8-pre32 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
