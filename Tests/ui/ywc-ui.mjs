@@ -113,6 +113,21 @@ test('DX cluster pop-out: saves the four cluster fields', async () => {
     } finally { await page.close(); }
 });
 
+test('/CwSend: the Break-in list sets the radio, follows it, and never sends', async () => {
+    const page = await open('/CwSend');
+    try {
+        const value = () => page.eval(`document.getElementById('cwSendBreakInSelect').value`);
+        await page.state('CwBreakIn', '0');
+        expect(await value() === '0', 'does not follow the radio');
+        await page.clearWrites();
+        await page.eval(`(() => { const s = document.getElementById('cwSendBreakInSelect'); s.value = '1'; s.dispatchEvent(new Event('change')); })()`);
+        await page.waitFor(`document.getElementById('cwSendBanner').hidden`, { what: 'the break-in-off banner going' });
+        const ws = await page.writes();
+        expect(ws.length === 1 && ws[0].path === '/api/cat/cw/breakin' && ws[0].body.mode === '1', `wrote ${JSON.stringify(ws)}`);
+        expect(await value() === '1', 'the list went back');
+    } finally { await page.close(); }
+});
+
 // ---------------------------------------------------------------- every page
 
 for (const path of PAGES) {

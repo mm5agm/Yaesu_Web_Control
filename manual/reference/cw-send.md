@@ -20,11 +20,13 @@ On the **FTDX3000, FTDX1200 and FT-991A**, CAT can only change the mode of the V
 
 **Break-in decides whether it goes out**, exactly as it does for M1–M5 ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). With Break-in **Semi** or **Full** the line is transmitted. With Break-in **Off** the radio plays it to the sidetone monitor and no RF leaves the set — a yellow banner across the top of the panel says so while that is the case, and each line is tagged **monitor only** rather than **sent**.
 
+Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in the next pre-release.* **Full** is refused on a radio YWC can't set it on.
+
 ## Practising without transmitting
 
 That last paragraph is the beginner's whole first evening, so it deserves saying plainly:
 
-**Set Break-in to Off on the CW Keyer panel, turn the radio's MONI level up, and everything you type is keyed to your own ears and nowhere else.** The yellow banner on the panel tells you that is the state you are in, and every line in the log is tagged **monitor only** rather than **sent**, so there is no way to be transmitting and think you are not.
+**Set Break-in to Off, turn the radio's MONI level up, and everything you type is keyed to your own ears and nowhere else.** The yellow banner on the panel tells you that is the state you are in, and every line in the log is tagged **monitor only** rather than **sent**, so there is no way to be transmitting and think you are not.
 
 That is worth an hour before you call anybody:
 
@@ -81,7 +83,7 @@ The panel is non-modal: it can stay open while you work the rest of the page, an
 | Symptom | What to try |
 |---|---|
 | Nothing is sent, and a banner says *"VFO A is in DATA-U, so the radio won't play CW"* (or another mode) | The radio only plays its keyer memories in CW. Press **Switch VFO A to CW** on the banner, or change the mode yourself, and send again. |
-| Lines are tagged **monitor only** and nothing is transmitted | Break-in is **Off**. Set it to **Semi** or **Full** on the CW Keyer panel ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). The yellow banner on the panel says the same. If you meant to practise, that is the setting you want ([Practising without transmitting](#practising-without-transmitting)). |
+| Lines are tagged **monitor only** and nothing is transmitted | Break-in is **Off**. Set **Break-in** to **Semi** or **Full** in the panel. The yellow banner on the panel says the same. If you meant to practise, that is the setting you want ([Practising without transmitting](#practising-without-transmitting)). |
 | I can’t hear the sending | With break-in off the radio plays to the monitor, so turn the radio’s **MONI** level up. |
 | “Radio is still sending – waiting for it to finish” | Something else is playing — an M button, or a piece from the previous line. It resumes on its own. |
 | Words run into each other at the joins between pieces | The radio is keying for longer than CW Send expects. CW Send times each piece by the radio's CW WEIGHT, reads it at the start of each line, and works to 1:4.5 until it knows. Versions before 2.5.8-pre22 timed every piece at 1:3.0, so a heavier weight on the radio made the pieces overlap. If it still happens, please say which radio and weight on [GitHub Discussions](https://github.com/mm5agm/Yaesu_Web_Control/discussions). |
