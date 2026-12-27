@@ -4,7 +4,7 @@
 
 This is the most common digital-mode setup pitfall, and it's not a YWC problem. The usual cause is one setting in the radio's own menus. Yaesu radios ship with the rear DATA/ACC jack as the default audio input for DATA modes, **not** the USB codec that WSJT-X is sending audio to. Until you switch the radio over, DATA-mode TX produces silence. If the menus are already right, work through the checklist after the table.
 
-**Let YWC do it:** from the next pre-release, press **Check the radio** in **Settings → Radio → Radio Setup Check**, then **Set it for me** beside anything that's wrong. It can do this on the FTdx101MP, FTdx101D, FTdx10, FT-710 and FT-991A ([Radio setup check](../reference/settings.md#radio-setup-check)).
+**Let YWC do it:** from v2.5.8-pre33, press **Check the radio** in **Settings → Radio → Radio Setup Check**, then **Set it for me** beside anything that's wrong. It can do this on the FTdx101MP, FTdx101D, FTdx10, FT-710 and FT-991A ([Radio setup check](../reference/settings.md#radio-setup-check)).
 
 **Or set it on the radio:**
 

@@ -47,7 +47,7 @@ The status line shows the active codec while streaming (for example `Streaming (
 
 To hear the radio and nothing else, tick **Listen only** before you connect. It's in **Mic & Gain** on Home, and beside **Browser microphone** in the pop-out window and on the Radio panel's **AUDIO** window. The browser doesn't ask for a microphone, so you don't need to have one, and YWC doesn't open the radio's TX sound device for it. The choice is remembered in the browser. To talk again, stop the audio, untick it and connect again.
 
-The **TX** button still works, the same as on Home, but nothing you say goes out. *New in the next pre-release.*
+The **TX** button still works, the same as on Home, but nothing you say goes out. *New in v2.5.8-pre33.*
 
 ### Pop-out window (keep audio while changing pages)
 

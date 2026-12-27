@@ -12,6 +12,45 @@ a different and much older format.
 
 ---
 
+## 2026-12-27 - v2.5.8-pre33 (pre-release)
+
+*A check of the radio's menu settings for WSJT-X, renaming and sorting memory banks, and a fix for VHF and UHF memories. Everything in v2.5.8-pre32 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Radio Setup Check**
+
+- **Settings → Radio → Radio Setup Check**, and the last page of the setup wizard, look at the few settings in the radio's own menus that WSJT-X needs: where data-mode sound comes from, and the filter width in the data mode. It is for the FTdx101MP, FTdx101D, FTdx10, FT-710 and FT-991A. On the FTDX3000 and FTDX1200 it checks the filter width only.
+- Checking only reads. Each setting that is wrong has its own **Set it for me** button, and you can choose the filter width.
+- The manual gave the wrong menu names for the FT-710 and FTdx10. They are corrected.
+
+**Memory banks** (asked for by Bruce VK2RT)
+
+- **Edit bank...** can now rename a bank, put it in frequency order, or delete it. The Memories page has a **Rename…** button too.
+
+**Scanning**
+
+- On the Radio page the scan settings have their own **M▸SCAN** part in the **MEMORIES** window: what to scan, when to stop, how long to listen and what to do on a signal. The **M▸SCAN** key starts and stops that scan, and **RADIO SCAN** has the radio's own scans.
+- A scan can listen for half a second on each memory, to get round a long list sooner. It may miss a signal. It is still 1 second unless you change it.
+
+**CW Send**
+
+- A **Break-in** list in CW Send and its pop-out sets the radio to Off, Semi or Full. Changing it sends nothing.
+
+**Settings**
+
+- **See what you type in a password box.** Press **Show** beside it.
+
+**Remote Audio**
+
+- **Listen only**: tick it and the browser doesn't ask for a microphone. The **TX** button still works, but nothing you say goes out.
+- The **AUDIO** key on the Radio page has headphones on it.
+
+**Fix: the Memories page with VHF or UHF memories**
+
+- One memory above 75 MHz stopped **Add Memory**, **Save** and the trash icon from working. Frequencies up to 470 MHz now work.
+- The noise blanker, clarifier and power boxes accept every value YWC saves.
+
+The filter part of the Radio Setup Check was tried on a real FTdx101MP. Everything else was checked in a browser on the simulated radio or by automatic tests, not on a real radio. Changes from v2.5.8-pre1 to pre32 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-26 - v2.5.8-pre32 (pre-release)
 
 *The Squelch slider in every mode on the Classic page, and a choice of how long a scan listens. Everything in v2.5.8-pre31 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

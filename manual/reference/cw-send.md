@@ -20,7 +20,7 @@ On the **FTDX3000, FTDX1200 and FT-991A**, CAT can only change the mode of the V
 
 **Break-in decides whether it goes out**, exactly as it does for M1–M5 ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). With Break-in **Semi** or **Full** the line is transmitted. With Break-in **Off** the radio plays it to the sidetone monitor and no RF leaves the set — a yellow banner across the top of the panel says so while that is the case, and each line is tagged **monitor only** rather than **sent**.
 
-Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in the next pre-release.* **Full** is refused on a radio YWC can't set it on.
+Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in v2.5.8-pre33.* **Full** is refused on a radio YWC can't set it on.
 
 ## Practising without transmitting
 
