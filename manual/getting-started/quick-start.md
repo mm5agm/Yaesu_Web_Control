@@ -19,7 +19,7 @@ The radio shows up as **two** COM ports. YWC uses the **Enhanced** one. If no po
 | Menu | Set to | Why |
 |---|---|---|
 | **CAT RATE** | **38400** (the factory setting) | YWC must use the same speed. The FT-817, FT-818, FT-857, FT-897 and FT-847 use 4800. |
-| **DATA MOD SOURCE** and **REAR SELECT** (FTdx101, FT-710), **MOD SOURCE / DATA** (FTdx10) or **DATA IN SELECT** (FTDX3000) | **REAR** and **USB**, or **USB** | Only for FT8 and other data modes through the USB cable. Without it, WSJT-X keys the radio but no power comes out. Full table in [WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode](../how-to/faq.md#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode). |
+| **DATA MOD SOURCE** and **REAR SELECT** (FTdx101, FTdx10), **MOD SOURCE** under MODE PSK/DATA (FT-710) or **DATA IN SELECT** (FTDX3000) | **REAR** and **USB**, or **USB** | Only for FT8 and other data modes through the USB cable. Without it, WSJT-X keys the radio but no power comes out. From the next pre-release, the last page of the setup wizard checks this and can set it for you (not on the FTDX3000). Full table in [WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode](../how-to/faq.md#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode). |
 
 ## Run the setup wizard
 

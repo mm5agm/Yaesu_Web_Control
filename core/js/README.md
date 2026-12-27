@@ -33,6 +33,12 @@ two repositories.
   own handlers act. A wheel that is scrolling the page is left to the page, and
   transmit levels named in `focusOnly` (or marked `data-wheel-focus`) only take
   it once focused. Tested in `tests/js/slider-wheel.test.mjs`.
+- `setup/radio-setup-check.js` — `mountRadioSetupCheck`: lists the radio's own
+  menu settings the app and WSJT-X need, says which are wrong, and puts a "Set
+  it for me" button on each. On the Settings page and the setup wizard's last
+  page. The app's `/api/radio-setup` does the reading and setting and holds the
+  values; the page only sends an item's name. Tested in
+  `tests/js/radio-setup-check.test.mjs`.
 - `vendor/esptool-js.js` — Espressif's esptool-js 0.7.1 bundle, unchanged but
   for a licence header (Apache-2.0, `vendor/LICENSE-esptool-js`). Loaded only
   when programming starts.

@@ -60,7 +60,8 @@ namespace Yaesu_Web_Control.Services.VoiceKeyer
             return steps;
         }
 
-        private static Step? Wanted(RadioMenuItem item, string label)
+        /// <summary>The item with the value it calls <paramref name="label"/>, or null if it has no such choice.</summary>
+        public static Step? Wanted(RadioMenuItem item, string label)
         {
             if (item.Values is null) return null;
             foreach (var v in item.Values)

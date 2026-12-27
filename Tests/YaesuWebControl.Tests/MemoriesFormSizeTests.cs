@@ -91,6 +91,21 @@ namespace YaesuWebControl.Tests
             Assert.Contains("WebFormLimits.ModelBindingCollectionSize", program, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// One box holding a value the browser won't accept stops every submit
+        /// button on the page, so the boxes must take what YWC saves: 2 m and
+        /// 70 cm on the FT-991A, FTX-1 and FT-8x7 (found on IWC D#318).
+        /// </summary>
+        [Fact]
+        public void EditorAcceptsVhfAndUhfAndDoesNotHoldUpAddOrDelete()
+        {
+            string markup = File.ReadAllText(LocateRepoPath("Pages/Memories.cshtml"));
+            Assert.Matches(@"min=""0\.03""\s+max=""470""\s+step=""0\.000001""", markup);
+            Assert.Matches(@"min=""-9990"" max=""9990"" step=""1""", markup);
+            Assert.Contains(@"asp-page-handler=""Delete"" formnovalidate", markup, StringComparison.Ordinal);
+            Assert.Contains(@"asp-page-handler=""Add"" formnovalidate", markup, StringComparison.Ordinal);
+        }
+
         private static string LocateRepoPath(string relative)
         {
             string native = relative.Replace('/', Path.DirectorySeparatorChar);

@@ -116,9 +116,9 @@ namespace Yaesu_Web_Control.Controllers
             /// "time" (go on after 5 s) or "pause" (go on when it has gone).
             /// Action "resume" changes it while scanning.</summary>
             public string? Resume { get; set; }
-            /// <summary>List scan only: seconds to listen on each memory, 1 to
-            /// 10; 1 if left out. Action "listen" changes it while scanning.</summary>
-            public int? Listen { get; set; }
+            /// <summary>List scan only: seconds to listen on each memory, 0.5
+            /// to 10; 1 if left out. Action "listen" changes it while scanning.</summary>
+            public double? Listen { get; set; }
             /// <summary>"list" (default) or "radio".</summary>
             public string? Source { get; set; }
             /// <summary>Raw S-meter value to stop at (list scan only); the page
@@ -187,7 +187,7 @@ namespace Yaesu_Web_Control.Controllers
                     : BadRequest(new { error = "resume must be 'off', 'time' or 'pause'" });
             if (string.Equals(request?.Action, "listen", StringComparison.OrdinalIgnoreCase))
                 return _scanner.SetListen(request!.Listen ?? 0) ? Ok(ScanStatusBody())
-                    : BadRequest(new { error = $"listen must be 1 to {MemoryListScanner.ListenSecondsMax} seconds" });
+                    : BadRequest(new { error = FormattableString.Invariant($"listen must be {MemoryListScanner.ListenSecondsMin} to {MemoryListScanner.ListenSecondsMax} seconds") });
             bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
             if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
                 return BadRequest(new { error = "action must be 'start', 'stop', 'resume' or 'listen'" });

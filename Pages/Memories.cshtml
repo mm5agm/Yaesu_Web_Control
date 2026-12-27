@@ -237,7 +237,7 @@
                                        type="number"
                                        value="@(m.FrequencyHz > 0 ? (m.FrequencyHz / 1_000_000.0).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture) : "")"
                                        min="0.03"
-                                       max="75"
+                                       max="470"
                                        step="0.000001"
                                        placeholder="e.g. 14.074"
                                        oninput="updateFreqHz(this, @i)" />
@@ -248,7 +248,7 @@
                             </td>
                             <td>
                                 <select class="form-select form-select-sm" name="Memories[@i].Mode">
-                                    @foreach (var mode in allModes)
+                                    @foreach (var mode in string.IsNullOrEmpty(m.Mode) || allModes.Contains(m.Mode) ? allModes : allModes.Append(m.Mode))
                                     {
                                         <option value="@mode" selected="@(m.Mode == mode ? "selected" : null)">@mode</option>
                                     }
@@ -259,7 +259,7 @@
                                        name="Memories[@i].ClarifierOffsetHz"
                                        type="number"
                                        value="@m.ClarifierOffsetHz"
-                                       min="-9990" max="9990" step="10" />
+                                       min="-9990" max="9990" step="1" />
                             </td>
                             <td class="text-center align-middle">
                                 <input class="form-check-input" type="checkbox"
@@ -317,7 +317,7 @@
                                        name="Memories[@i].NbLevel"
                                        type="number"
                                        value="@(m.NbLevel?.ToString() ?? "")"
-                                       min="1" max="20"
+                                       min="0" max="20"
                                        placeholder="—" />
                             </td>
                             <td class="advanced-col" style="display:none">
@@ -342,7 +342,7 @@
                                        name="Memories[@i].PowerWatts"
                                        type="number"
                                        value="@(m.PowerWatts?.ToString() ?? "")"
-                                       min="5" max="200"
+                                       min="0" max="200"
                                        placeholder="—" />
                             </td>
                             <td class="advanced-col" style="display:none">
@@ -371,7 +371,7 @@
                                         onclick="moveRow(this, 'down')">
                                     <i class="bi bi-chevron-down" aria-hidden="true"></i>
                                 </button>
-                                <button type="submit" asp-page-handler="Delete"
+                                <button type="submit" asp-page-handler="Delete" formnovalidate
                                         asp-route-id="@m.Id"
                                         class="btn btn-sm btn-outline-danger"
                                         aria-label="Delete memory @(i + 1)"
@@ -390,7 +390,7 @@
             <button type="submit" class="btn btn-primary">
                 <i class="bi bi-check-lg" aria-hidden="true"></i> Save
             </button>
-            <button type="submit" asp-page-handler="Add" class="btn btn-outline-success">
+            <button type="submit" asp-page-handler="Add" formnovalidate class="btn btn-outline-success">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Memory
             </button>
         </div>
@@ -523,6 +523,16 @@
             dlg.addEventListener('cancel', () => finish(false));
         });
     }
+
+    // A browser won't save while any box holds a value it can't accept, and it
+    // can't point to a box in a hidden column: it would refuse without a word.
+    // So show the advanced columns first.
+    document.querySelector('#memoriesTable').addEventListener('invalid', e => {
+        const sw = document.getElementById('showAdvanced');
+        if (!sw || sw.checked || !e.target.closest('.advanced-col')) return;
+        sw.checked = true;
+        toggleAdvanced(true);
+    }, true);
 
     async function confirmDelete(btn) {
         if (!await pageConfirm('Delete this memory?\n\nThis cannot be undone.')) return;

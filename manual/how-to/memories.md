@@ -96,7 +96,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 |-------|-------------|
 | Ch | The radio memory channel (1-99) this memory came from or goes to. Filled in by Import; leave it blank and Export puts the memory in the first free channel |
 | Label | Name shown on the memory tile (up to 12 characters) |
-| Frequency (MHz) | Frequency in MHz, e.g. 14.074 |
+| Frequency (MHz) | Frequency in MHz, e.g. 14.074 or 145.2125. VHF and UHF work here too, up to 470 MHz *(new in the next pre-release; before that, one memory above 75 MHz stopped **Add Memory**, **Save** and the trash icon from working)* |
 | Mode | Operating mode (LSB, USB, CW-U, DATA-U, FM, etc.) |
 | Clarifier (Hz) | Clarifier offset in Hz |
 | RX Clar | Whether the RX clarifier is enabled |
@@ -196,13 +196,13 @@ The radio has 99 memory channels (plus the PMS channels, which only take memorie
 
 ## Scanning Your Memories
 
-**Scan** (on the Memories page and the Memory Panel toolbar) and **MEM SCAN** (on the new radio panel) scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for a second (or longer, if you choose), and stops on the first memory with a signal. Press the button again (**Stop scan**, or **MEM SCAN**) to stop. Scanning only receives; it never transmits.
+**Scan** (on the Memories page and the Memory Panel toolbar) and **M▸SCAN** (on the new radio panel) scan your memory list in YWC. YWC tunes the radio to each memory in turn, listens for a second (or the time you choose), and stops on the first memory with a signal. Press the button again (**Stop scan**, or **M▸SCAN**) to stop. Scanning only receives; it never transmits.
 
-On the new radio panel the settings are in the **MEMORIES** window, in a part of its own called **MEM SCAN**: **WHAT TO SCAN**, **WHEN TO STOP**, **LISTEN FOR** and **ON A SIGNAL**, with **START SCAN** above them. The **MEM SCAN** key on the main display starts and stops the same scan with the same settings, so once they are set you don't need the window open. The lists described below are the same ones *(new in the next pre-release; before that they were under the **SCAN** and **RESUME** keys)*.
+On the new radio panel the settings are in the **MEMORIES** window, in a part of its own called **M▸SCAN**: **WHAT TO SCAN**, **WHEN TO STOP**, **LISTEN FOR** and **ON A SIGNAL**, with **START SCAN** above them. The **M▸SCAN** key on the main display starts and stops the same scan with the same settings, so once they are set you don't need the window open. The lists described below are the same ones *(new in the next pre-release; before that they were under the **SCAN** and **RESUME** keys)*.
 
 - **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. YWC reads the S-meter, so the radio's squelch doesn't matter. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
 - **One loud reading isn't enough.** The signal has to reach the level on two readings in a row, so a burst of static doesn't stop the scan.
-- **How long it listens.** The next list sets how long YWC listens on each memory: **1, 2, 3** or **5** seconds *(new in v2.5.8-pre32)*. A longer time gives a signal that comes and goes more chance to stop the scan. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is **LISTEN FOR**. It doesn't affect the radio's own scans.
+- **How long it listens.** The next list sets how long YWC listens on each memory: **half a second**, or **1, 2, 3** or **5** seconds *(new in v2.5.8-pre32; half a second is new in the next pre-release)*. It starts at 1 second. Half a second gets round a long list sooner, but may miss a signal. A longer time gives a signal that comes and goes more chance to stop the scan. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is **LISTEN FOR**. It doesn't affect the radio's own scans.
 - **Frequency and mode only.** Each step sets the frequency and the mode on the receiver you're using. It doesn't change the antenna, filter or clarifier. Click the memory where the scan stopped to recall it in full.
 - **What happens on a signal.** The next list chooses it, for your list and for a bank *(new in v2.5.8-pre30)*. **Stop on a signal** ends the scan there, as before. **Go on after 5 s** stays five seconds, then moves on. **Go on when the signal has gone** stays until there has been no signal for about 3 seconds, so gaps in speech don't move it on. You can change it while a scan is running. On the radio panel it is **ON A SIGNAL**. It is separate from the radio's own **Scan resume** below.
 - **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.
@@ -214,8 +214,8 @@ On the new radio panel the settings are in the **MEMORIES** window, in a part of
 The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m".
 
 1. Make the bank: press **New bank…**, tick the channels to scan, and save it. See [Making a bank by ticking channels](#making-a-bank-by-ticking-channels).
-2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the banks are in the **MEMORIES** window, in the **MEM SCAN** part, under **WHAT TO SCAN**.
-3. Press **Scan** (**MEM SCAN** on the radio panel). The message says **Scanning bank** and the bank's name.
+2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. Until you have saved a bank, the list says that none is saved yet. On the radio panel, the banks are in the **MEMORIES** window, in the **M▸SCAN** part, under **WHAT TO SCAN**.
+3. Press **Scan** (**M▸SCAN** on the radio panel). The message says **Scanning bank** and the bank's name.
 
 Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
 

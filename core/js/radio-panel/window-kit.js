@@ -271,10 +271,10 @@ export function memoriesWindow(kit, ctx) {
     const radioMsg = h('div', 'rp-wnote', '');
     saveBody.append(sb, saveMsg, rb, radioMsg, edit);
 
-    // MEM SCAN: the app tunes to each memory in the list, or in a saved bank
+    // M▸SCAN: the app tunes to each memory in the list, or in a saved bank
     // scanned without loading it (Bruce VK2RT), in turn and stops on the first
     // with a signal (list-scan.js). Its settings have a panel of their own
-    // (Toine, IWC D#318); the main display's MEM SCAN key uses them too.
+    // (Toine, IWC D#318); the main display's M▸SCAN key uses them too.
     const scanBody = slot('mem', 'memScan');
     let scanning = false, unwatch = null;
     const scanKey = key('START SCAN', () => scanCall());

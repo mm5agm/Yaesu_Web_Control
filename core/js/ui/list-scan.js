@@ -155,11 +155,13 @@ export function fillListResume(sel, support) {
 }
 
 // How long the list scan listens on each memory, in seconds: longer for a
-// radio whose squelch opens late (Toine, IWC D#318). Sent with each start.
-export const LISTEN = [1, 2, 3, 5];
+// radio whose squelch opens late, half a second to get round a long list
+// quickly (Toine, IWC D#318). Sent with each start.
+export const LISTEN = [0.5, 1, 2, 3, 5];
+export const LISTEN_DEFAULT = 1;   // the server's own, so it needn't be sent
 export function getListen() {
     const v = Number(localStorage.getItem(LISTEN_KEY));
-    return LISTEN.includes(v) ? v : LISTEN[0];
+    return LISTEN.includes(v) ? v : LISTEN_DEFAULT;
 }
 // Keeps the choice, and tells a list scan that is running now.
 export async function setListen(v) {
@@ -230,7 +232,7 @@ export function useSupport(support) {
 }
 
 // Fill a <select> with only the ways the scan of the list or a bank can stop
-// (the Memories window's MEM SCAN panel).
+// (the Memories window's M▸SCAN panel).
 export function fillStops(sel, support) {
     useSupport(support);
     sel.textContent = '';
@@ -348,7 +350,7 @@ export function startListScan() {
     const bank = getBank();
     return post({ action: 'start', source: 'list', ...(getLevel() === SQUELCH ? { squelch: true } : { thresholdRaw: rawForLevel(getLevel()) }), ...(bank ? { bank } : {}),
         ...(getListResume() === 'off' ? {} : { resume: getListResume() }),
-        ...(getListen() === LISTEN[0] ? {} : { listen: getListen() }) });
+        ...(getListen() === LISTEN_DEFAULT ? {} : { listen: getListen() }) });
 }
 
 // Start one of the radio's own scans directly (the radio panel's keys).
