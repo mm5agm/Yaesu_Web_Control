@@ -259,6 +259,17 @@
         </div>
     </div>
 
+    @* Radio profiles: shortcuts are made at once through /api/radios, so it sits
+       outside the settings form. core/js/settings/radios-panel.js. *@
+    <div class="card mb-4" data-tab="overview radio" id="radiosOnThisPc">
+        <div class="card-header"><h4 class="mb-0"><i class="bi bi-broadcast-pin" aria-hidden="true"></i> Radios on this PC</h4></div>
+        <div class="card-body"><div id="radiosPanel"></div></div>
+    </div>
+    <script type="module">
+        import { startRadiosPanel } from "/js/settings/radios-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        startRadiosPanel(document.getElementById('radiosPanel'), { api: '/api/radios', example: 'FT-991A' });
+    </script>
+
     @* Rotator: saved at once through /api/rotator, not by Save Settings, so it
        sits outside the settings form. core/js/rotator/rotator-settings.js. *@
     <div class="card mb-4" data-tab="rotator" id="rotatorSettings">

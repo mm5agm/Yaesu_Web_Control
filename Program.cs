@@ -47,6 +47,9 @@ var oneCopy = OneCopyStart.Take(AppFolder.AppName, simulated: StubRadio.Enabled,
 if (oneCopy is null) return;
 AppDomain.CurrentDomain.ProcessExit += (_, _) => oneCopy.Dispose();
 
+// A new radio can take some settings from another one. Before anything is read or built.
+if (!NewRadioPage.Ask(oneCopy)) return;
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 static bool IsPortInUseException(Exception ex)
 {
