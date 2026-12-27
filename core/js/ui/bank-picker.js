@@ -41,12 +41,27 @@ function el(tag, css, text) {
     return e;
 }
 
+/** The list scan remembers its bank by name (BANK_KEY in list-scan.js). */
+export function followRename(from, to) {
+    try {
+        if (localStorage.getItem('rwc.listScan.bank') === from) localStorage.setItem('rwc.listScan.bank', to);
+    } catch { /* storage blocked: the scan goes back to the memory list */ }
+}
+
+/** What the window that opened the picker says afterwards. */
+export function pickedText({ name, count, renamedFrom, deleted }) {
+    if (deleted) return `Deleted the bank ${name}. Your memories are as they were.`;
+    const n = `${count} ${count === 1 ? 'memory' : 'memories'}`;
+    return renamedFrom ? `Renamed ${renamedFrom} to ${name}: ${n}.` : `Saved ${name}: ${n}.`;
+}
+
 const BTN = 'min-height:36px;padding:4px 14px;border-radius:5px;border:1px solid #666;background:#2d2d44;color:#e0e0e0;cursor:pointer;font-size:0.9rem';
 
 /**
  * Open the tick-list.
  * @param {{ bank?: string|null }} opts  the bank to change, or none for a new one
- * @returns {Promise<{ name: string, count: number }|null>} null when cancelled
+ * @returns {Promise<{ name: string, count: number, renamedFrom?: string, deleted?: boolean }|null>}
+ *          null when cancelled
  */
 export async function pickBank({ bank = null } = {}) {
     const isNew = !bank;
@@ -73,7 +88,8 @@ export async function pickBank({ bank = null } = {}) {
         name.maxLength = 40;
         name.placeholder = 'Bank name';
         name.setAttribute('aria-label', 'Bank name');
-        if (isNew) dlg.append(name);
+        if (!isNew) name.value = bank;      // type over it to rename the bank
+        if (isNew || !unread) dlg.append(name);
 
         dlg.append(el('p', 'margin:0 0 8px;font-size:0.85rem;color:#bbb',
             'Tick the channels to have in the bank. Your memories stay as they are.'));
@@ -104,6 +120,14 @@ export async function pickBank({ bank = null } = {}) {
         }
         if (rows.length) dlg.append(bar, list);
 
+        // The order in the bank is the order it is scanned in.
+        const order = el('label', 'display:flex;align-items:center;gap:10px;min-height:36px;margin-top:6px;cursor:pointer;font-size:0.9rem');
+        const orderBox = el('input', 'width:20px;height:20px;flex:none');
+        orderBox.type = 'checkbox';
+        orderBox.id = 'bankPickerOrder';
+        order.append(orderBox, el('span', '', 'Put the bank in frequency order'));
+        if (rows.length) dlg.append(order);
+
         const msg = el('p', 'margin:10px 0 0;min-height:1.3em;font-size:0.9rem;color:#fc8');
         msg.id = 'bankPickerMsg';
         msg.setAttribute('role', 'alert');
@@ -113,6 +137,10 @@ export async function pickBank({ bank = null } = {}) {
         cancel.type = save.type = 'button';
         cancel.id = 'bankPickerCancel';
         save.id = 'bankPickerSave';
+        const del = el('button', BTN + ';border-color:#a55;color:#fbb;margin-right:auto', 'Delete bank');
+        del.type = 'button';
+        del.id = 'bankPickerDelete';
+        if (!isNew && !unread) foot.append(del);
         foot.append(cancel, save);
         dlg.append(msg, foot);
 
@@ -122,13 +150,14 @@ export async function pickBank({ bank = null } = {}) {
             save.disabled = true;
         }
 
-        let replace = false, busy = false;
+        let replace = false, busy = false, sure = false;
         const ticked = () => rows.filter(r => r.ticked).length;
         function changed() {
             count.textContent = `${ticked()} of ${rows.length} ticked`;
             if (rows.length) msg.textContent = '';
-            replace = false;
+            replace = sure = false;
             save.textContent = 'Save';
+            del.textContent = 'Delete bank';
         }
         function setAll(on) {
             rows.forEach((r, i) => { r.ticked = on; boxes[i].checked = on; });
@@ -141,8 +170,10 @@ export async function pickBank({ bank = null } = {}) {
 
         async function submit() {
             if (busy || save.disabled) return;
-            const bankName = isNew ? name.value.trim() : bank;
-            if (!bankName) { msg.textContent = 'Type a name for the bank.'; name.focus?.(); return; }
+            const typed = name.value.trim();
+            const bankName = isNew ? typed : bank;
+            const renamed = !isNew && typed !== bank;
+            if (!typed) { msg.textContent = 'Type a name for the bank.'; name.focus?.(); return; }
             if (!ticked()) { msg.textContent = 'Tick at least one channel.'; return; }
             busy = true;
             msg.textContent = '';
@@ -150,10 +181,15 @@ export async function pickBank({ bank = null } = {}) {
                 const r = await fetch('/api/memorybank/pick', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: bankName, create: isNew, overwrite: replace, ...pickerChanges(rows) }),
+                    body: JSON.stringify({ name: bankName, create: isNew, overwrite: replace, ...pickerChanges(rows),
+                        ...(renamed && { newName: typed }), ...(orderBox.checked && { byFrequency: true }) }),
                 });
                 const d = await r.json().catch(() => null);
-                if (r.ok) { finish({ name: d?.name ?? bankName, count: d?.count ?? ticked() }); return; }
+                if (r.ok) { 
+                    if (renamed) followRename(bank, d?.name ?? typed);
+                    finish({ name: d?.name ?? typed, count: d?.count ?? ticked(), ...(renamed && { renamedFrom: bank }) });
+                    return;
+                }
                 if (d?.exists) {
                     // Saving over a bank takes a second press.
                     replace = true;
@@ -164,6 +200,25 @@ export async function pickBank({ bank = null } = {}) {
                 msg.textContent = 'The bank was not saved: the app did not answer.';
             } finally { busy = false; }
         }
+        // Two presses: a bank that is gone can't be got back.
+        del.addEventListener('click', async () => {
+            if (busy) return;
+            if (!sure) {
+                changed();
+                sure = true;
+                del.textContent = 'Yes, delete it';
+                msg.textContent = `Delete the bank ${bank}? It can't be undone. Your own memories stay as they are.`;
+                return;
+            }
+            busy = true;
+            try {
+                const r = await fetch(`/api/memorybank/${encodeURIComponent(bank)}`, { method: 'DELETE' });
+                if (r.ok) { finish({ name: bank, count: 0, deleted: true }); return; }
+                msg.textContent = 'The bank was not deleted.';
+            } catch {
+                msg.textContent = 'The bank was not deleted: the app did not answer.';
+            } finally { busy = false; }
+        });
         save.addEventListener('click', submit);
         cancel.addEventListener('click', () => finish(null));
         dlg.addEventListener('cancel', () => finish(null));

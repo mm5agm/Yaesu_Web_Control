@@ -43,6 +43,13 @@ namespace RadioWebControl.Core.Models
         public int? PowerWatts { get; set; }        // RF power in watts (the app clamps to the model's maximum)
         public string? Notes { get; set; }
 
+        // FM repeater settings, null = leave the radio alone. Tones are CTCSS in
+        // tenths of a Hz (885 = 88.5 Hz), 0 = no tone.
+        public int? ToneTxTenths { get; set; }      // the tone to send
+        public int? ToneRxTenths { get; set; }      // the tone the receiver waits for
+        public string? RepeaterShift { get; set; }  // "simplex", "minus" or "plus"
+        public int? RepeaterOffsetHz { get; set; }  // how far the transmit frequency is shifted, always positive
+
         /// <summary>
         /// A field-for-field copy. Memory banks hold copies, never the live
         /// objects, and the copy must carry every field: until 2026-09-20

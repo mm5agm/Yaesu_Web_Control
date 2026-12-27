@@ -16,7 +16,7 @@
 
 import { PopoutHost } from '../popout/popout.js';
 import * as listScan from '../ui/list-scan.js';
-import { pickBank } from '../ui/bank-picker.js';
+import { pickBank, pickedText } from '../ui/bank-picker.js';
 import { memConfirm, memMenu, memPrompt, pickMode } from '../ui/memory-dialogs.js';
 
 export const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -222,7 +222,7 @@ export function memoriesWindow(kit, ctx) {
         if (!sel.value || sel.value === STARTER) { bankMsg.textContent = 'Choose a saved bank first.'; return; }
         tickBank(sel.value);
     });
-    editBtn.title = 'Tick or untick what is in the chosen bank, without loading it';
+    editBtn.title = 'Change what is in the chosen bank, its name or its order, or delete it, without loading it';
     bb.append(loadBtn, saveBtn, newBtn, editBtn);
     bankBody.append(sel, bb, bankMsg);
 
@@ -420,8 +420,8 @@ export function memoriesWindow(kit, ctx) {
         const saved = await pickBank({ bank });
         if (!saved) return;
         await refreshBanks();
-        sel.value = saved.name;
-        bankMsg.textContent = `Saved ${saved.name}: ${saved.count} ${saved.count === 1 ? 'memory' : 'memories'}.`;
+        if (!saved.deleted) sel.value = saved.name;
+        bankMsg.textContent = pickedText(saved);
     }
     // The tile the selected receiver is sitting on.
     function mark() {

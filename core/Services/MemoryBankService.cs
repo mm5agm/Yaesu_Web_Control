@@ -184,7 +184,7 @@ namespace RadioWebControl.Core.Services
         }
 
         /// <summary>What <see cref="PickAsync"/> did.</summary>
-        public enum PickResult { Saved, AlreadyExists, NoSuchBank, NoSuchMemory }
+        public enum PickResult { Saved, AlreadyExists, NoSuchBank, NoSuchMemory, NameTaken }
 
         /// <summary>
         /// Makes or changes a bank from a tick-list, without loading it and
@@ -194,12 +194,17 @@ namespace RadioWebControl.Core.Services
         /// <paramref name="add"/> are put on the end; an entry in neither list
         /// stays, so one added elsewhere meanwhile isn't lost. Anything but
         /// Saved changes nothing.
-        /// <para>The changed bank no longer matches the working list, so it
+        /// <para><paramref name="newName"/> renames an existing bank, never over
+        /// another one (NameTaken). <paramref name="byFrequency"/> puts the whole
+        /// bank in frequency order, which is the order it is scanned in.</para>
+        /// <para>A bank with other channels in it no longer matches the working list, so it
         /// stops being <see cref="LoadedBank"/>. Otherwise taking an entry out
-        /// later would delete the user's own memory as well.</para>
+        /// later would delete the user's own memory as well. A new name or
+        /// order alone leaves it the loaded bank.</para>
         /// </summary>
         public async Task<PickResult> PickAsync(string name, IReadOnlyCollection<int> add,
-            IReadOnlyCollection<int> remove, bool create, bool overwrite)
+            IReadOnlyCollection<int> remove, bool create, bool overwrite,
+            string? newName = null, bool byFrequency = false)
         {
             var wanted = add.ToHashSet();
             var added = _memoryService.GetAll().Where(m => wanted.Contains(m.Id))
@@ -211,6 +216,10 @@ namespace RadioWebControl.Core.Services
                 if (create && exists && !overwrite) return PickResult.AlreadyExists;
                 if (!create && !exists) return PickResult.NoSuchBank;
                 if (added.Count != wanted.Count) return PickResult.NoSuchMemory;
+                var saveAs = create || string.IsNullOrWhiteSpace(newName) ? name : newName.Trim();
+                // Another bank whose name differs only in capitals counts as taken.
+                if (saveAs != name && _banks.Keys.Any(k => k != name && string.Equals(k, saveAs, StringComparison.OrdinalIgnoreCase)))
+                    return PickResult.NameTaken;
 
                 var entries = create
                     ? new List<AppMemory>()
@@ -218,11 +227,13 @@ namespace RadioWebControl.Core.Services
                 // Kept entries keep their ids: another window may be showing them.
                 var nextId = !create && bank!.Count > 0 ? bank.Max(m => m.Id) + 1 : 1;
                 foreach (var m in added) { m.Id = nextId++; entries.Add(m); }
+                if (byFrequency) entries = entries.OrderBy(m => m.FrequencyHz).ToList();   // a stable sort
                 for (var i = 0; i < entries.Count; i++) entries[i].SortOrder = i + 1;
 
-                _banks[name] = entries;
+                if (saveAs != name) _banks.Remove(name);
+                _banks[saveAs] = entries;
                 SaveToDisk();
-                if (LoadedBank == name) LoadedBank = null;
+                if (LoadedBank == name) LoadedBank = create || added.Count > 0 || remove.Count > 0 ? null : saveAs;
                 return PickResult.Saved;
             }
             finally { _lock.Release(); }
