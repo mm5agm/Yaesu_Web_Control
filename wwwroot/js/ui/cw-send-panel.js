@@ -112,6 +112,7 @@ export class CwSendPanel {
             clearInputBtn: 'cwSendClearInputBtn',
             speedSlider: 'cwSendSpeedSlider',
             speedValue: 'cwSendSpeedValue',
+            breakInSelect: 'cwSendBreakInSelect',
             weightRow: 'cwSendWeightRow',
             weightSlider: 'cwSendWeightSlider',
             weightValue: 'cwSendWeightValue',
@@ -148,6 +149,8 @@ export class CwSendPanel {
         this._banner = $(this._ids.banner);
         this._speedSlider = $(this._ids.speedSlider);
         this._speedValue = $(this._ids.speedValue);
+        this._breakInSelect = $(this._ids.breakInSelect);
+        this._breakInSelect?.addEventListener('change', () => this._postBreakIn(this._breakInSelect.value));
         this._weightRow = $(this._ids.weightRow);
         this._weightSlider = $(this._ids.weightSlider);
         this._weightValue = $(this._ids.weightValue);
@@ -222,7 +225,9 @@ export class CwSendPanel {
     }
 
     setBreakIn(v) {
-        this._breakIn = v == null ? null : String(v);
+        this._breakIn = v == null || v === '' ? null : String(v);
+        // Blank until the radio has said, so it never shows a guess.
+        if (this._breakInSelect) this._breakInSelect.value = this._breakIn ?? '';
         this._renderBanner();
     }
 
@@ -647,6 +652,25 @@ export class CwSendPanel {
     }
 
     // ── Speed ────────────────────────────────────────────────────────────
+
+    // Changes the radio's setting only: it sends nothing. On a refusal the
+    // box goes back to what the radio was last known to hold.
+    async _postBreakIn(mode) {
+        const was = this._breakIn;
+        try {
+            const r = await fetch('/api/cat/cw/breakin', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode }),
+            });
+            if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `error ${r.status}`);
+            const now = (await r.json().catch(() => null))?.mode;
+            this.setBreakIn(now ?? mode);
+            if (!this._running) this._say('');
+        } catch (e) {
+            this.setBreakIn(was);
+            this._say(`Break-in was not changed: ${e.message}`, true);
+        }
+    }
 
     async _postSpeed(v) {
         try {
