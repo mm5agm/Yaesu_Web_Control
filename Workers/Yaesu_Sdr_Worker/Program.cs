@@ -39,6 +39,10 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        // The radio profile YWC was started for. First: it decides the data folder.
+        try { args = RadioWebControl.Core.Services.RigName.ReadFrom(args); }
+        catch (ArgumentException ex) { PrintUsage(ex.Message); return 1; }
+
         // Resolve sdrplay_api.dll from the SDRplay install location even when
         // PATH isn't set — same fix the main YWC process applies. See
         // SdrplayDllResolver and issue #53.

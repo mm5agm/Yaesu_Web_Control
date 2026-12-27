@@ -53,6 +53,8 @@ internal sealed class WorkerProcess : IDisposable
             RedirectStandardError  = true,
             RedirectStandardOutput = true,
         };
+        // It reads files from the data folder, so it needs the same radio profile.
+        if (RadioWebControl.Core.Services.RigName.Current is { } rig) psi.ArgumentList.Add("--rig-name=" + rig);
         psi.ArgumentList.Add("--device-key");   psi.ArgumentList.Add(deviceKey);
         psi.ArgumentList.Add("--vfo");          psi.ArgumentList.Add(vfo);
         psi.ArgumentList.Add("--port");         psi.ArgumentList.Add(port.ToString());

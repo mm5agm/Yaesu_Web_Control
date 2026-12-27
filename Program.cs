@@ -2,6 +2,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RadioWebControl.Core.Services;
+using RadioWebControl.Core.Services.TxSafety;
 using Serilog;
 using Yaesu_Web_Control.Services;
 using System.Diagnostics;
@@ -21,104 +23,31 @@ using System.Windows.Forms;
 if (OperatingSystem.IsMacOS())
     Environment.SetEnvironmentVariable("OPENCV_AVFOUNDATION_SKIP_AUTH", "1");
 
-LaunchPage.ReadFrom(args);
-
-// ── Single-instance guard ────────────────────────────────────────────────────
-const string MutexName = "Global\\Yaesu_Web_Control_SingleInstance";
-var mutex = new Mutex(initiallyOwned: true, name: MutexName, out bool createdNew);
-
-if (!createdNew)
-{
 #if WINDOWS
-    // An OK-only "already running" box is a dead end when the running copy is a
-    // stuck one: the operator sees no window, closes nothing, and every relaunch
-    // hits the same box with Task Manager the only way out. Offer the two useful
-    // actions instead: go to the running copy, or end it and start fresh.
 #pragma warning disable CA1416
-    var me = Process.GetCurrentProcess();
-    Process[] others;
-    try   { others = Process.GetProcessesByName(me.ProcessName).Where(p => p.Id != me.Id).ToArray(); }
-    catch { others = Array.Empty<Process>(); }
-
-    int existingPort = LoadConfiguredHttpPort();
-    string url = LaunchPage.At($"http://{LoadConfiguredUrlHost()}:{existingPort}");
-    string who = others.Length > 0
-        ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
-        : "(its window may be minimised to the system tray)";
-
-    var choice = MessageBox.Show(
-        $"Yaesu Web Control is already running {who}.\n\n" +
-        $"Yes\t— open the running copy at {url}\n" +
-        "No\t— close the running copy and start a new one\n" +
-        "Cancel\t— do nothing",
-        "Already Running",
-        MessageBoxButtons.YesNoCancel,
-        MessageBoxIcon.Information);
-
-    if (choice == DialogResult.Yes)
-    {
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
-        mutex.Dispose();
-        return;
-    }
-
-    if (choice != DialogResult.No)
-    {
-        mutex.Dispose();
-        return;
-    }
-
-    // Asked to end the running copy: request a clean close first, then force it.
-    foreach (var p in others)
-    {
-        try
-        {
-            if (!p.CloseMainWindow() || !p.WaitForExit(4000))
-                p.Kill(entireProcessTree: true);
-            p.WaitForExit(4000);
-        }
-        catch { /* already gone, or access denied — the mutex retry below decides */ }
-    }
-
-    // The old process holds the mutex until it actually exits; give the handle a
-    // moment to be released, then try to claim it ourselves.
-    mutex.Dispose();
-    Thread.Sleep(500);
-    mutex = new Mutex(initiallyOwned: true, name: MutexName, out createdNew);
-    if (!createdNew)
-    {
-        MessageBox.Show(
-            "The running copy of Yaesu Web Control could not be closed.\n\n" +
-            "End \"Yaesu_Web_Control.exe\" in Task Manager (Ctrl+Shift+Esc), then start it again.",
-            "Still Running",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Warning);
-        mutex.Dispose();
-        return;
-    }
+IOneCopyPrompt oneCopyPrompt = new OneCopyWindow();
 #pragma warning restore CA1416
 #else
-    Console.Error.WriteLine("Yaesu Web Control is already running.");
-    mutex.Dispose();
-    return;
+IOneCopyPrompt oneCopyPrompt = new OneCopyConsolePrompt();
 #endif
+
+// The radio profile (--rig-name=FT-991A) decides the data folder, so it is read
+// before anything asks for that.
+try { args = RigName.ReadFrom(args); }
+catch (ArgumentException ex)
+{
+    oneCopyPrompt.Tell("That radio name can't be used", ex.Message);
+    return;
 }
 
-// Keep the mutex alive for the lifetime of the process
-AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
+LaunchPage.ReadFrom(args);
+
+// Only one copy of YWC or IWC may run: two could put two transmitters on at once.
+var oneCopy = OneCopyStart.Take(AppFolder.AppName, simulated: StubRadio.Enabled, oneCopyPrompt);
+if (oneCopy is null) return;
+AppDomain.CurrentDomain.ProcessExit += (_, _) => oneCopy.Dispose();
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-#if WINDOWS
-// Host to put in the URL of the running copy: its bound address when it is a specific IP
-// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
-// "already running" box uses it.
-static string LoadConfiguredUrlHost()
-{
-    var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
-    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost"; // same fallback as the running copy
-}
-#endif
-
 static bool IsPortInUseException(Exception ex)
 {
     var full = ex.ToString();
@@ -483,6 +412,8 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<OneRadioTransmitService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<OneRadioTransmitService>());
+builder.Services.AddSingleton(oneCopy);
+builder.Services.AddHostedService<CloseForAnotherCopyService>();
 
 // Register the main CAT client for the web app
 builder.Services.AddSingleton<ICatClient, MultiplexedCatClient>();
@@ -1305,7 +1236,7 @@ try
     // when each shutdown phase fires. Helps diagnose "what's the framework
     // doing for 30 s between ApplicationStopping and the first hosted-service
     // StopAsync" — see project todo memory.
-    lifetime.ApplicationStarted.Register(() => appStarted = true);
+    lifetime.ApplicationStarted.Register(() => { appStarted = true; oneCopy.SetUrl(portInfo.RootUrl); });
     lifetime.ApplicationStopping.Register(() => { appStarted = true; Log.Information("[Lifecycle] ApplicationStopping fired"); });
     lifetime.ApplicationStopped.Register(()  => Log.Information("[Lifecycle] ApplicationStopped fired"));
 

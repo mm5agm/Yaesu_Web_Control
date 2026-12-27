@@ -15,7 +15,7 @@
        Control and so cannot know either app's repo or name. *@
     <meta name="x-app-repo" content="mm5agm/Yaesu_Web_Control">
     <meta name="x-app-name" content="Yaesu Web Control">
-    <title>@(ViewData["Title"]?.ToString() == "Yaesu Web Control" ? "Yaesu Web Control" : ViewData["Title"] + " - Yaesu Web Control")</title>
+    <title>@(ViewData["Title"]?.ToString() == "Yaesu Web Control" ? Yaesu_Web_Control.Services.AppFolder.Title : ViewData["Title"] + " - " + Yaesu_Web_Control.Services.AppFolder.Title)</title>
     <script type="importmap">{}</script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/limited-cat.css" asp-append-version="true" />

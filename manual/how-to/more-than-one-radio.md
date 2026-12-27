@@ -1,10 +1,10 @@
 # Use more than one radio
 
-*New in v2.5.8-pre34.*
+*Changed in v2.5.8-pre35.*
 
-You can run Yaesu Web Control and Icom Web Control on the same PC, each with its own radio. **Both can listen, but neither can transmit while both radios are connected.** Before this version nothing stopped both from transmitting.
+You can set up Yaesu Web Control for as many radios as you have, but **only one copy of Yaesu Web Control or Icom Web Control can run at a time**. With two running, two transmitters could be on at once, and that can destroy a radio.
 
-You can run only one copy of YWC at a time, so for now this means one Yaesu and one Icom.
+Each radio can have a **profile**: its own settings, memories, logs and recordings. You start the program with the profile's name, as you do in WSJT-X.
 
 !!! danger "Transmitting on one radio can destroy the receiver of another"
     Power from one radio can get into the others through their aerials, even when only one radio is connected to the PC. YWC and IWC can't detect or prevent that.
@@ -13,44 +13,52 @@ You can run only one copy of YWC at a time, so for now this means one Yaesu and 
     - Separate aerials close together can also pass enough power to do damage.
     - If you are not sure, disconnect the aerial from the radio you are not using.
 
-## What you see
+## Give a radio its own profile
 
-While both radios are connected, every page in both apps shows a red box, **RECEIVE ONLY: more than one radio is connected**, with the name of the other radio. **Make this small** shrinks it to one line at the bottom. It comes back in full when you open a page or connect another radio.
+Leave your first radio as it is: with no name, everything stays where it has always been. For each other radio, make a shortcut:
 
-Everything on receive works as usual in both apps.
+1. Copy the Yaesu Web Control shortcut on your desktop, and rename the copy, for example *Yaesu Web Control FT-991A*.
+2. Right-click the copy and choose **Properties**.
+3. At the end of **Target**, after the closing quote, add a space and `--rig-name=` with a name for the radio:
 
-These are refused, with a message saying why:
+    ```
+    "C:\Program Files\MM5AGM\Yaesu Web Control\Yaesu_Web_Control.exe" --rig-name=FT-991A
+    ```
 
-- TX, TUNE, and switching VOX on;
-- CW text, CW memories and the CW paddle;
-- voice messages and the Remote Audio microphone;
-- transmit requests from WSJT-X and any other program that works through YWC.
+4. Click **OK**, then start YWC with the new shortcut. The new profile starts with nothing set, so choose the radio and its COM port as you did the first time.
 
-If one radio is already transmitting when the second one connects, it is put back to receive.
+The name can have up to 40 letters, digits, spaces, hyphens, underscores and full stops. Put quotes round a name with a space in it: `--rig-name="FTDX10 shack"`. `-r FT-991A` works too. You can add a page name as well, for example `--rig-name=FT-991A rtty-contest`.
 
-## To transmit
+The name is shown in the browser tab, in the icon by the clock and in the name of a backup file. **Restart** in Settings comes back to the same profile.
 
-1. Disconnect the radio in the other app, or close that app. To disconnect, click the **CI-V** light on the Radio page, or the green **Connected** button on the Classic page.
-2. Check that the red box has gone.
-3. Check that WSJT-X, your logger and your other programs are set for the radio you are about to use. YWC doesn't change them.
+A profile's files are in a folder of their own beside the usual one: `%APPDATA%\MM5AGM\Yaesu Web Control - FT-991A`. Deleting a shortcut doesn't delete them.
 
-Connecting the second radio again makes both receive only again.
+On macOS and Linux, add `--rig-name=FT-991A` to the command that starts YWC.
 
-If YWC says it **couldn't check whether another radio is connected**, it won't transmit. The message names a folder that YWC must be able to write to.
+## Change to another radio
+
+1. Start the shortcut for the radio you want.
+2. A red window warns you that another copy is running, and asks which one you want.
+3. Click **Close it and start ...**. The running copy stops transmitting and closes, and then the new one starts.
+
+**Keep ...** leaves the running copy as it was and opens its page. Closing the red window does the same.
+
+It works the same way between Yaesu Web Control and Icom Web Control, and if you start the same radio twice.
+
+Check that WSJT-X, your logger and your other programs are set for the radio you are about to use. YWC doesn't change them.
+
+If the running copy doesn't close within 15 seconds, it is ended and you are told to **check that its radio isn't transmitting**. If it is an older version, or belongs to someone else signed in to the PC, YWC can't close it: close it yourself, with **Exit** on its icon by the clock.
 
 ## What this can't stop
 
-- The radio's own microphone, key, foot switch and TUNE button.
-- VOX or break-in that was already switched on in the radio.
-- A program connected straight to a radio on its own COM port.
-- A copy of YWC or IWC older than this feature.
-- Radios on another PC, in Docker, or run by someone else signed in to the same PC.
+- The aerial danger above: a radio that no program is using is still on its aerial.
+- The radio's own microphone, key, foot switch and TUNE button, and VOX or break-in that is switched on in the radio.
+- Another program connected straight to a radio on its own COM port.
+- YWC or IWC on another PC or in Docker. **Containers can't see each other.**
 
-Some radios have a setting of their own that blocks transmitting, which also covers some of these. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. YWC doesn't set it for you, and I haven't tried any of them.
+There is a second safeguard. If two copies ever do have a radio connected at the same time, neither will transmit, and every page shows **RECEIVE ONLY: more than one radio is connected**. Close one of them. If YWC says it **couldn't check whether another radio is connected**, it won't transmit either: the message names a folder that YWC must be able to write to.
 
-## WSJT-X and loggers
-
-Both apps use the same port, 4532, for WSJT-X and other Hamlib programs, and only one can have it. **The app you start first gets it**, so WSJT-X works with that app's radio. If Icom Web Control has it, YWC tries again every 2 seconds and takes it once Icom Web Control closes.
+Some radios have a setting of their own that blocks transmitting. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. YWC doesn't set it for you, and I haven't tried any of them.
 
 !!! note "What has been tried"
-    One copy of each app, with simulated radios. Not yet two real radios.
+    Changing between copies on Windows, with simulated radios. Not yet with real radios, and not on macOS or Linux.

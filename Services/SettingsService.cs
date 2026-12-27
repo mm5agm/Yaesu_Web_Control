@@ -297,6 +297,8 @@ namespace Yaesu_Web_Control.Services
         private static void MigrateAppDataIfNeeded(string newFolder)
         {
             if (Directory.Exists(newFolder)) return;
+            // A new radio profile starts fresh.
+            if (RadioWebControl.Core.Services.RigName.Current is not null) return;
             var oldFolder = Path.Combine(
                 RadioWebControl.Core.Services.DataFolders.Shared, "FTdx101 WebApp");
             if (!Directory.Exists(oldFolder)) return;

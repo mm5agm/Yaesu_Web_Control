@@ -66,7 +66,7 @@ public sealed class MacSystemTrayService : IDisposable
 
             var menu = new NativeMenu();
 
-            var openItem = new NativeMenuItem("Open Yaesu Web Control");
+            var openItem = new NativeMenuItem("Open " + AppFolder.Title);
             openItem.Click += (_, _) => OpenBrowser();
             menu.Add(openItem);
 
@@ -86,13 +86,13 @@ public sealed class MacSystemTrayService : IDisposable
 
             menu.Add(new NativeMenuItemSeparator());
 
-            var exitItem = new NativeMenuItem("Exit Yaesu Web Control");
+            var exitItem = new NativeMenuItem("Exit " + AppFolder.Title);
             exitItem.Click += (_, _) => OnExit();
             menu.Add(exitItem);
 
             _trayIcon = new TrayIcon
             {
-                ToolTipText = $"Yaesu Web Control v{AppVersion.Display} — {_portInfo.RootUrl}",
+                ToolTipText = $"{AppFolder.Title} v{AppVersion.Display} — {_portInfo.RootUrl}",
                 Icon = LoadTrayIcon(),
                 Menu = menu,
                 IsVisible = true,

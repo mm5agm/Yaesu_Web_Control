@@ -52,7 +52,7 @@ A **Feature request** template is also available for ideas / improvements rather
 
 **"Not transmitting: another radio is connected"**
 
-- No radio can transmit while both Yaesu Web Control and Icom Web Control have one connected. Disconnect the other one. See [Use more than one radio](more-than-one-radio.md).
+- Another copy of Yaesu Web Control or Icom Web Control has a radio connected. Close one of them. See [Use more than one radio](more-than-one-radio.md).
 
 **First thing to try: hard-refresh the browser (Ctrl+F5)**
 
@@ -123,13 +123,13 @@ Up to and including v2.4.2 — and in the v2.4.3 pre-releases up to pre3 — the
 - The scan is not repeated automatically once it has crashed in a session; click **Scan** to run it again.
 - If you do use one of those SDRs, the log (Diagnostics page) lists the SoapySDR folders and driver modules that were loaded, and Windows Event Viewer (Windows Logs → Application, source "Application Error", faulting application `Yaesu_Sdr_Worker.exe`) names the DLL that faulted. Please attach both to an issue.
 
-**App will not start — "Already Running"**
+**A red window says "DANGER: YOU COULD DESTROY YOUR RADIO"**
 
-- Only one instance of the app can run at a time. If you launch it again while a copy is already running, a box appears offering three choices:
-    - **Yes** — open the running copy in your browser (at its address, e.g. `http://localhost:8080`).
-    - **No** — close the running copy and start a fresh one. YWC asks the old copy to close cleanly first, and force-ends it if it will not go.
-    - **Cancel** — do nothing and leave the running copy alone.
-- The box also shows the running copy's process ID, or notes that its window may be minimised to the system tray. If **No** reports it "could not be closed", end **Yaesu_Web_Control.exe** in Windows Task Manager (**Ctrl+Shift+Esc**) and start it again.
+- Another copy of Yaesu Web Control or Icom Web Control is already running, perhaps with no window open: look for its icon by the clock. Only one may run, because two could put two transmitters on at once.
+- **Keep ...** leaves the running copy alone and opens its page. Use it when you only lost the tab.
+- **Close it and start ...** closes the running copy, then starts the new one. Use it to change radio, or when the running copy is stuck.
+- If it could not be closed, end **Yaesu_Web_Control.exe** or **Icom_Web_Control.exe** in Task Manager (**Ctrl+Shift+Esc**), check that its radio isn't transmitting, then press **OK**.
+- More in [Use more than one radio](more-than-one-radio.md). *Changed in v2.5.8-pre35.*
 
 **App shuts down unexpectedly after closing the browser**
 

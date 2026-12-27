@@ -27,6 +27,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RadioWebControl.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- js/ is browser code consumed by copying, not by compiling. Keep MSBuild
          out of it entirely so a .js file can never end up in the assembly or
          the publish output by accident. -->
