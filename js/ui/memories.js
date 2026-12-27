@@ -3,7 +3,7 @@
 // Floating memories panel — open/close, drag, tile rendering, recall on click.
 
 import { esc as _esc, guardDialogKeys, memConfirm as _memConfirm, memPrompt as _memPrompt, memSelect as _memSelect, pickMode } from './memory-dialogs.js';
-import { pickBank } from './bank-picker.js';
+import { pickBank, pickedText } from './bank-picker.js';
 
 const MEM_PANEL_KEY = 'memoriesPanel';
 
@@ -605,7 +605,7 @@ function _addToolbarKeys() {
         _toolBtn('memNewBankBtn', '<i class="bi bi-check2-square" aria-hidden="true"></i> New bank…',
             'Make a bank by ticking the memories to put in it. Your memories stay as they are', () => _newBank()),
         _toolBtn('memEditBankBtn', '<i class="bi bi-ui-checks" aria-hidden="true"></i> Edit bank…',
-            'Tick or untick what is in a bank, without loading it', () => _editBank()),
+            'Change what is in a bank, its name or its order, or delete it, without loading it', () => _editBank()),
         _toolBtn('memScanBtn', '<i class="bi bi-broadcast" aria-hidden="true"></i> Scan',
             _SCAN_TITLE, () => _toggleScan()),
         _scanSourceSelect(),
@@ -784,7 +784,7 @@ async function _editBank() {
 async function _bankPicked(saved) {
     if (!saved) return;
     await _loadBanks();
-    _setToolbarBusy(false, `✓ Saved bank "${saved.name}": ${saved.count} ${saved.count === 1 ? 'memory' : 'memories'}`);
+    _setToolbarBusy(false, `✓ ${pickedText(saved)}`);
 }
 
 async function _saveToBank() {

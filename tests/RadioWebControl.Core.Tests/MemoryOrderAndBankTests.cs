@@ -46,7 +46,8 @@ namespace RadioWebControl.Core.Tests
             ClarifierOffsetHz = 120, RxClarOn = true, TxClarOn = false,
             Antenna = "2", IfWidthCode = "8", IfShiftHz = -40, RoofingCode = "7",
             NbOn = true, NbLevel = 5, NrLevel = "1", AgcMode = "4", PowerWatts = 50,
-            Notes = "the whole setup"
+            Notes = "the whole setup",
+            ToneTxTenths = 885, ToneRxTenths = 770, RepeaterShift = "minus", RepeaterOffsetHz = 600_000
         };
 
         [Fact]
@@ -175,6 +176,37 @@ namespace RadioWebControl.Core.Tests
             Assert.Null(banks.LoadedBank);
             Assert.True(await banks.RemoveFromBankAsync("Scan", inBank["B"]));
             Assert.Equal(2, memories.GetAll().Count);
+        }
+
+        // Bruce VK2RT: rename a scan bank and put it in frequency order.
+        [Fact]
+        public async Task PickRenamesAndSortsWithoutTouchingTheMemories()
+        {
+            var memories = NewMemoryService();
+            await memories.ReplaceAllAsync(new List<AppMemory> {
+                FullMemory("C", 7_200_000), FullMemory("A", 7_000_000), FullMemory("B", 7_100_000) });
+            var banks = NewBankService(memories);
+            await banks.SaveBankAsync("HF");
+            await banks.SaveBankAsync("Scan");                       // now the loaded bank
+            var none = Array.Empty<int>();
+
+            Assert.Equal(MemoryBankService.PickResult.NameTaken,
+                await banks.PickAsync("Scan", none, none, create: false, overwrite: true, newName: "hf"));
+            Assert.Equal(new[] { "HF", "Scan" }, banks.GetBankNames());
+
+            Assert.Equal(MemoryBankService.PickResult.Saved,
+                await banks.PickAsync("Scan", none, none, create: false, overwrite: false, newName: " 40 m ", byFrequency: true));
+            Assert.Equal(new[] { "40 m", "HF" }, banks.GetBankNames());
+            Assert.Equal(new[] { "A", "B", "C" }, banks.GetBank("40 m")!.Select(m => m.Label));
+            Assert.Equal("the whole setup", banks.GetBank("40 m")![0].Notes);
+            Assert.Equal("40 m", banks.LoadedBank);
+            Assert.Equal(new[] { "C", "A", "B" }, banks.GetBank("HF")!.Select(m => m.Label));
+            Assert.Equal(new[] { "C", "A", "B" }, memories.GetAll().OrderBy(m => m.SortOrder).ThenBy(m => m.Id).Select(m => m.Label));
+
+            // Only the capitals: the same bank, not a clash.
+            Assert.Equal(MemoryBankService.PickResult.Saved,
+                await banks.PickAsync("40 m", none, none, create: false, overwrite: false, newName: "40 M"));
+            Assert.Equal(new[] { "40 M", "HF" }, NewBankService(memories).GetBankNames());   // on disk
         }
 
         [Fact]
