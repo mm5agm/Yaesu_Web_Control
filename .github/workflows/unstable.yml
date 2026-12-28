@@ -16,19 +16,11 @@ name: Unstable develop snapshot
 # not try to parse this version as SemVer. GITHUB_TOKEN-created releases
 # also do not trigger other workflows; the skip is belt-and-braces.
 
+# Run by hand only (2026-12-28): it used to run on every push to develop, but
+# hardly anyone downloaded it and it failed whenever GitHub had no Mac free.
+# Pull requests don't build the Mac version, so run this before a release if a
+# change might affect it:  gh workflow run unstable.yml --ref develop
 on:
-  push:
-    branches: [develop]
-    # Doc-only merges don't change the program, so they don't make a snapshot.
-    # A push that touches anything else still builds. The manual (manual/)
-    # is the exception: it ships in the app at /docs. Order matters: the last
-    # pattern that matches a file wins.
-    paths:
-      - '**'
-      - '!docs/**'
-      - '!core/docs/**'
-      - '!**/*.md'
-      - 'manual/**'
   workflow_dispatch:
 
 concurrency:
