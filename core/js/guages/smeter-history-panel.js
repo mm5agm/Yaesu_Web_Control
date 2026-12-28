@@ -1,7 +1,7 @@
 // Radio Web Control – S-Meter History Panel, shared by YWC and IWC
 //
-// Compact 30-second strip-chart that sits below the analog S-meter and shows:
-//   - History polyline of the last 30 s of raw S-meter readings
+// Compact strip-chart (30 seconds unless told otherwise) that sits below the analog S-meter and shows:
+//   - History polyline of the window's raw S-meter readings
 //   - Peak-hold horizontal line at the highest reading still inside the window
 //   - Noise-floor reference line at the 10th-percentile reading in the window
 //
@@ -21,11 +21,21 @@
 // tables (see calibration-engine.js), so this sees the page's calibration.
 import { calibrateSMeterLabel } from '../calibration/calibration-engine.js';
 
+/** Seconds back from now for the time-axis ticks: every 10 s, or 30 s in a window over a minute. */
+export function historyTicks(windowMs) {
+    const span = windowMs / 1000, step = span <= 60 ? 10 : 30, out = [];
+    for (let s = 0; s <= span; s += step) out.push(s);
+    return out;
+}
+
 export class SMeterHistoryPanel {
 
     /**
      * @param {string} canvasId   id of the <canvas> element to render into
-     * @param {object} [options]  windowMs (default 30000), gridColor, etc.
+     * @param {object} [options]  windowMs (default 30000), colors, fontPx (default 9),
+     *                            repeatMs: the apps send a reading only when it changes,
+     *                            so with this the last one is repeated that often and a
+     *                            steady signal keeps the strip moving (see setLive)
      */
     constructor(canvasId, options = {}) {
         this.canvas  = document.getElementById(canvasId);
@@ -35,6 +45,7 @@ export class SMeterHistoryPanel {
         }
         this.ctx      = this.canvas.getContext('2d');
         this.windowMs = options.windowMs ?? 30000;
+        this.fontPx   = options.fontPx ?? 9;
         this.colors   = Object.assign({
             background:  '#1e2a38',
             grid:        'rgba(180,200,220,0.12)',
@@ -61,7 +72,18 @@ export class SMeterHistoryPanel {
             this._ro = new ResizeObserver(() => this._scheduleRender());
             this._ro.observe(this.canvas);
         }
+
+        this._live = true;
+        if (options.repeatMs > 0) {
+            this._timer = setInterval(() => {
+                const last = this._samples[this._samples.length - 1];
+                if (this._live && last && performance.now() - last.t >= options.repeatMs) this.push(last.v);
+            }, options.repeatMs);
+        }
     }
+
+    /** False while no readings are coming (radio off, transmitting): nothing is repeated. */
+    setLive(live) { this._live = !!live; }
 
     /**
      * Add a sample. Caller passes the raw 0-255 S-meter value as broadcast
@@ -97,6 +119,7 @@ export class SMeterHistoryPanel {
      */
     stop() {
         this._stopped = true;
+        clearInterval(this._timer);
         if (this._ro) {
             try { this._ro.disconnect(); } catch { /* ignore */ }
             this._ro = null;
@@ -138,10 +161,11 @@ export class SMeterHistoryPanel {
         ctx.fillStyle = this.colors.background;
         ctx.fillRect(0, 0, W, H);
 
-        const padL = 28;  // room for "S9" labels
-        const padR = 4;
-        const padT = 4;
-        const padB = 12;  // room for time tick at the bottom
+        const k = this.fontPx / 9;
+        const padL = 28 * k;  // room for "S9" labels
+        const padR = 4 * k;
+        const padT = 4 * k;
+        const padB = 12 * k;  // room for time tick at the bottom
         const plotW = Math.max(1, W - padL - padR);
         const plotH = Math.max(1, H - padT - padB);
 
@@ -149,7 +173,7 @@ export class SMeterHistoryPanel {
         // the chart math stays simple and the labels come from the same
         // calibration table that drives the radial gauge.
         const yTicks = [0, 64, 128, 192, 255]; // sparse, deliberately
-        ctx.font = '9px sans-serif';
+        ctx.font = `${this.fontPx}px sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'right';
         ctx.fillStyle = this.colors.gridLabel;
@@ -165,11 +189,11 @@ export class SMeterHistoryPanel {
             ctx.fillText(label, padL - 3, y);
         }
 
-        // Time-axis ticks every 10 s. Labels: "-30s", "-20s", "-10s", "now".
+        // Time-axis ticks. Labels: "-30s", "-20s", "-10s", "now".
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        for (let s = 0; s <= 30; s += 10) {
-            const x = padL + plotW - (s / 30) * plotW;
+        for (const s of historyTicks(this.windowMs)) {
+            const x = padL + plotW - (s * 1000 / this.windowMs) * plotW;
             ctx.strokeStyle = this.colors.grid;
             ctx.beginPath();
             ctx.moveTo(x, padT);
@@ -177,6 +201,8 @@ export class SMeterHistoryPanel {
             ctx.stroke();
             ctx.fillStyle = this.colors.gridLabel;
             const label = s === 0 ? 'now' : `-${s}s`;
+            // The end labels sit inside the plot, not half off it.
+            ctx.textAlign = s === 0 ? 'right' : s * 1000 === this.windowMs ? 'left' : 'center';
             ctx.fillText(label, x, padT + plotH + 1);
         }
 
