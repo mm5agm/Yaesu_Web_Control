@@ -156,6 +156,30 @@ namespace RadioWebControl.Core.Tests
             Assert.Same(Yaesu, prompt.Opened);
         }
 
+        [Theory]
+        [InlineData("Icom Web Control", true, false)]    // the other app: its page is already there
+        [InlineData("Icom Web Control", false, true)]
+        [InlineData("Yaesu Web Control", true, true)]    // the same app: its page was asked for
+        public void KeepingOneOpensASecondPageOnlyWhenAskedFor(string starting, bool pageOpen, bool opens)
+        {
+            var prompt = new Prompt(false);
+            OneCopyStart.Take<string>(() => null, () => Yaesu with { PageOpen = pageOpen }, (_, _) => CloseResult.Closed, Copy(starting), prompt);
+            Assert.Equal(opens, prompt.Opened is not null);
+        }
+
+        [Fact]
+        public void TheRunningCopySaysWhetherAPageIsOpen()
+        {
+            using var copy = OneCopy.TryTake(new[] { _lock }, _files, CopyInfo.ThisProcess("Yaesu Web Control"))!;
+            Assert.False(_files.Running()!.PageOpen);
+            copy.SetPageOpen(true);
+            copy.SetUrl("http://localhost:8080");
+            Assert.True(_files.Running()!.PageOpen);
+            copy.SetPageOpen(false);
+            Assert.False(_files.Running()!.PageOpen);
+            Assert.Equal("http://localhost:8080", _files.Running()!.Url);
+        }
+
         [Fact]
         public void TheNewOneStartsOnlyAfterTheOtherHasGone()
         {
