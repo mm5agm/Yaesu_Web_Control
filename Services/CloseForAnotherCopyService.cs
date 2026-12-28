@@ -19,6 +19,7 @@ namespace Yaesu_Web_Control.Services
             {
                 while (await timer.WaitForNextTickAsync(stoppingToken))
                 {
+                    oneCopy.SetPageOpen(RadioHub.PageOpenHere);
                     var (asked, sameRadio) = oneCopy.CloseAsked();
                     if (!asked) continue;
 

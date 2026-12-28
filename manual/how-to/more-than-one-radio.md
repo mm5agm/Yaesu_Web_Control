@@ -74,7 +74,7 @@ A profile's files are in a folder of their own beside the usual one: `%APPDATA%\
 2. A red window warns you that another copy is running, and asks which one you want.
 3. Click **Close it and start ...**. The running copy stops transmitting and closes, and then the new one starts.
 
-**Keep ...** leaves the running copy as it was and opens its page. Closing the red window does the same.
+**Keep ...** leaves the running copy as it was, and opens its page if you don't already have it open. Closing the red window does the same.
 
 It works the same way between Yaesu Web Control and Icom Web Control, and if you start the same radio twice.
 
