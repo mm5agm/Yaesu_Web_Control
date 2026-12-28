@@ -150,6 +150,8 @@ public class SpectrumStreamServiceTests
     public async Task A_client_that_never_reads_is_dropped_and_does_not_hold_back_another_or_the_publisher()
     {
         var (svc, srv) = await Start();
+        // Long enough that a pause on a busy build machine doesn't drop the client that does read.
+        svc.SendTimeout = TimeSpan.FromSeconds(2);
         await using var _ = srv;
         using var stuck = await Connect(srv.Url, "A");
         using var fast = await Connect(srv.Url, "A");
@@ -170,15 +172,21 @@ public class SpectrumStreamServiceTests
             }
         });
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < 200; i++)
+        int sent = 0;
+        async Task Send(int value)
         {
-            Array.Fill(src, (byte)(i & 0xFF));
+            Array.Fill(src, (byte)value);
             svc.Publish("A", 1, 2, false, src);
+            sent++;
             await Task.Delay(5);
         }
+        while (sent < 200) await Send(sent % 199);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"publishing took {sw.Elapsed}");
 
-        await WaitFor(() => svc.ClientCount == 1, 10000);   // the stuck one
+        // Linux can hold tens of MB unread for a client, so keep sending until the stuck one shows.
+        while (svc.ClientCount == 2 && sw.Elapsed < TimeSpan.FromSeconds(20)) await Send(sent % 199);
+        Assert.True(svc.ClientCount == 1, $"{svc.ClientCount} clients left after {sent} frames and {sw.Elapsed}");
+        await Send(199);   // tells the reader to stop
         await reader;
         Assert.Equal(0, mixed);
         Assert.True(whole >= 1);
