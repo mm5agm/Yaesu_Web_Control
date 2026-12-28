@@ -539,6 +539,10 @@ export function startYaesuWindows(windows, ctx) {
         const vddFull = ctx.model === 'FTdx101MP' ? 55 : 16;
 
         let history = null;
+        // Readings come only when they change, so the strip repeats the last one,
+        // but not while the radio is off or transmitting, when none come at all.
+        const live = { on: true, tx: false };
+        const setLive = () => history?.setLive(live.on && !live.tx);
         const histBody = slot('meters', 'mHistory');
         const canvas = h('canvas', 'rp-wcanvas');
         canvas.id = 'rpWinSMeterHistory';
@@ -548,7 +552,8 @@ export function startYaesuWindows(windows, ctx) {
         shows['meters/mHistory'] = shown => {
             // The history panel finds its canvas by id, so it is made once the
             // canvas is in the document.
-            if (shown && !history) history = new SMeterHistoryPanel(canvas.id, { windowMs: 60000 });
+            if (shown && !history) history = new SMeterHistoryPanel(canvas.id, { windowMs: 60000, repeatMs: 500 });
+            setLive();
             histNote.textContent = 'Last 60 s, ' + (ctx.selected() === 'B' ? 'SUB' : 'MAIN') + ' receiver';
         };
         const sm = vfo => v => {
@@ -575,7 +580,14 @@ export function startYaesuWindows(windows, ctx) {
             // Raw 0 is "no reading", never a real supply or temperature.
             VDDMeter: v => { if (num(v) > 0) { const x = calibrateNumeric('VPA', num(v)); set('VDD', x / vddFull, x.toFixed(1) + ' V'); } },
             Temperature: v => { if (num(v) > 0) { const x = calibrateNumeric('TPA', num(v)); set('TEMP', x / 100, Math.round(x) + ' °C'); } },
-            ActiveVfo: () => shows['meters/mHistory'](windows.isShown?.('meters', 'mHistory') ?? false),
+            IsConnected: v => { live.on = on(v); setLive(); },
+            IsTransmitting: v => { live.tx = on(v); setLive(); },
+            ActiveVfo: () => {
+                shows['meters/mHistory'](windows.isShown?.('meters', 'mHistory') ?? false);
+                // The other receiver's level, which may not change for a while.
+                const s = state['SMeter' + (ctx.selected() === 'B' ? 'B' : 'A')];
+                if (s !== undefined) history?.push(num(s));
+            },
         };
     })();
 

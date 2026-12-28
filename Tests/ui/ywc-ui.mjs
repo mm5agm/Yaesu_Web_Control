@@ -1088,6 +1088,29 @@ test('/rtty-contest: TRACE starts thin and keeps what is picked', async () => {
     } finally { await page.eval(`localStorage.removeItem('ywc.rttyContest.trace')`).catch(() => {}); await page.close(); }
 });
 
+// Readings come only when they change, so the strip repeats the last one. The
+// transmitting here is only the page being told so: nothing is sent.
+test('/RadioWindow?g=meters: S-METER HISTORY moves on with a steady signal, and stops while transmitting', async () => {
+    const page = await open('/RadioWindow?g=meters', { settleMs: 2500 });
+    try {
+        // The trace's own green, right of the middle: only there if readings are drawn.
+        const green = `(() => { const c = document.getElementById('rpWinSMeterHistory'), x = Math.floor(c.width * 0.6);
+            const d = c.getContext('2d').getImageData(x, 0, c.width - x, c.height).data;
+            let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 1] > 200 && d[i + 2] < 190) n++;
+            return n; })()`;
+        for (const [p, v] of [['IsConnected', true], ['IsTransmitting', false], ['ActiveVfo', 0], ['SMeterA', 40], ['SMeterA', 180]]) await page.state(p, v);
+        await page.waitFor(`${green} > 0`, { what: 'the trace' });
+        const was = await page.eval(green);
+        await page.waitFor(`${green} > ${was} + 5`, { what: 'the trace to move on with a steady signal', timeoutMs: 8000 });
+        await page.state('IsTransmitting', true);
+        await sleep(300);
+        const held = await page.eval(green);
+        await sleep(2500);
+        expect(await page.eval(green) === held, 'the trace ran on while transmitting');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // Bruce VK2RT, 2026-10-26: the Radio panel's mode keys had no DATA-L.
 test('/radio: the mode keys include RTTY-U and DATA-L, and write MD 9 and 8', async () => {
     const page = await open('/radio', { settleMs: 1500 });
