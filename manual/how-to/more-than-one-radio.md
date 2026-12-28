@@ -91,7 +91,7 @@ If the running copy doesn't close within 15 seconds, it is ended and you are tol
 
 There is a second safeguard. If two copies ever do have a radio connected at the same time, neither will transmit, and every page shows **RECEIVE ONLY: more than one radio is connected**. Close one of them. If YWC says it **couldn't check whether another radio is connected**, it won't transmit either: the message names a folder that YWC must be able to write to.
 
-Some radios have a setting of their own that blocks transmitting. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. YWC doesn't set it for you, and I haven't tried any of them.
+Some radios have a setting of their own that blocks transmitting. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. YWC doesn't set it for you. I have tried only the IC-7300 MkII's, which Icom Web Control can set when it closes.
 
 !!! note "What has been tried"
     Changing between copies, and copying settings to a new radio, on Windows with simulated radios. Not yet with real radios, and not on macOS or Linux.
