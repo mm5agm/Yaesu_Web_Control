@@ -76,7 +76,11 @@ The manuals say so:
 
 ### The radio's own transmit inhibit
 
-From the manuals in `docs/manuals`; nothing has been tried on a radio. **Not decided.**
+From the manuals in `docs/manuals`. **Decided 2026-12-28: IWC sets it on the IC-7300MK2 as it closes, if
+ticked in Settings (off by default), and clears it when it next connects.** Tried on that radio and a
+dummy load: the mic, TRANSMIT, TUNER and VOX all stayed in receive, and switching the radio off and on
+cleared it. No other radio has been tried, so none is sent it. The FT-710 and FTX-1 have it as a menu
+item, which a power cycle may not clear.
 
 | Radio | What the manual gives |
 |---|---|
