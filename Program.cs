@@ -1077,12 +1077,8 @@ try
     {
         var userPath = Path.Combine(AppFolder.Dir, "labels.json");
 
-        if (!File.Exists(userPath))
-        {
-            var defaultPath = Path.Combine(env.WebRootPath, "i18n", "labels.default.json");
-            Directory.CreateDirectory(Path.GetDirectoryName(userPath)!);
-            File.Copy(defaultPath, userPath);
-        }
+        RadioWebControl.Core.Services.DefaultFile.Ensure(
+            Path.Combine(env.WebRootPath, "i18n", "labels.default.json"), userPath);
 
         return Results.File(userPath, "application/json");
     });
