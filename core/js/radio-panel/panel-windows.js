@@ -62,6 +62,8 @@ function icon(path) {
  * @param {object} o
  * @param {HTMLElement} o.board      the positioned board the windows sit on
  * @param {HTMLElement} o.launcher   where the launcher keys go
+ * @param {Object<string, HTMLElement>} [o.homes]  by group id: a placeholder the group's
+ *        launcher key takes the place of, for a key that belongs elsewhere on the board
  * @param {Array<{id:string, key?:string, icon?:string, title:string, tip?:string, pos:number[],
  *          panels:Array<{id:string, title:string, w?:number, dpos?:number[], popout?:any}>, popout?:any}>} o.groups
  *        pos is [left, top, width, height] in board pixels. A group with no
@@ -78,7 +80,7 @@ function icon(path) {
  *        true if the app dealt with it (its window is popped out), and the
  *        board then leaves the window as it is
  */
-export function mountPanelWindows({ board, launcher, groups, store, prefix, onShow, onPopout, onLaunch }) {
+export function mountPanelWindows({ board, launcher, homes = {}, groups, store, prefix, onShow, onPopout, onLaunch }) {
     const defs = Object.fromEntries(groups.map(g => [g.id, g]));
     const saved = load();
     // open: group window showing; shut: panels closed inside it;
@@ -121,7 +123,7 @@ export function mountPanelWindows({ board, launcher, groups, store, prefix, onSh
             if (onBoard(g.id)) { closeAll(g.id); return; }
             if (!onLaunch?.(g.id)) open(g.id);
         });
-        grid.append(b);
+        if (homes[g.id]) homes[g.id].replaceWith(b); else grid.append(b);
         keys[g.id] = { b, led, sub };
     }
     if (grid.childElementCount) launcher.append(head, grid);
