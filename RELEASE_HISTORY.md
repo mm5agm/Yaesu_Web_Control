@@ -12,6 +12,23 @@ a different and much older format.
 
 ---
 
+## 2026-12-28 - v2.5.8-pre36 (pre-release)
+
+*Adding another radio is now a button in Settings, and the new radio can start with settings copied from one you have already set up. Everything in v2.5.8-pre35 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**More than one radio**
+
+- **Add another radio from Settings (Windows).** Type a name under **Settings → Overview → Radios on this PC** and click **Add radio**. YWC puts a shortcut for it on the desktop. The panel also lists the radios you have set up.
+- **Copy settings to the new radio.** The first time you start it, a page asks what to copy from a radio you have already set up, such as your callsign, DX spots, loggers and layout. Its port, sound devices, passwords and voice messages are never copied.
+- **Changing from one copy to another is tidier.** **Keep** no longer opens a second page. **Close it and start** closes the old copy's page too, or the page says the app has closed.
+- The steps are in the manual: [Use more than one radio](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/more-than-one-radio.html).
+
+**S-meter history on the Radio page**
+
+- Fixed: it stood still on a steady signal, and labelled its 60 seconds as 30. It also changes to the other receiver straight away when you select the other VFO.
+
+Tested on Windows with simulated radios. **Not tested yet:** real radios, macOS and Linux. Changes from v2.5.8-pre1 to pre35 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-27 - v2.5.8-pre35 (pre-release)
 
 *A change of plan for anyone with more than one radio: each radio can have its own settings, and only one copy of Yaesu Web Control or Icom Web Control runs at a time. Everything in v2.5.8-pre34 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
