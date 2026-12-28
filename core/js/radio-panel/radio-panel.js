@@ -122,6 +122,7 @@ function knob2Svg(size) {
  *                                          act('dial', 'up' | 'down', vfo); without it the
  *                                          wheel over the dial acts with vfo undefined
  *   memKeys:[{ id, label, sub, inert, title }]  a Memory group under the VFO keys,
+ *                                          { window: groupId } puts that window's launcher key there,
  *                                          "acts on" the selected receiver: act('memKey', id)
  *   clarKeys:[{ id, label }]               small keys beside the clarifier readout,
  *                                          act('vfoKey', id); lit through setKey(id, { on })
@@ -893,6 +894,7 @@ export function mountRadioPanel(root, opts = {}) {
     }
     // Memory keys act on the selected receiver, as the radio's own do.
     let memBox = null, memOn = null;
+    const windowKeyHomes = {};
     if (opts.memKeys?.length) {
         memBox = h('div', 'rp-mem');
         const head = h('div', 'rp-mem-head');
@@ -901,6 +903,8 @@ export function mountRadioPanel(root, opts = {}) {
         // More than nine keys go four across, so they stay at three rows.
         const grid = h('div', 'rp-mem-keys' + (opts.memKeys.length > 9 ? ' rp-mem-wide' : ''));
         for (const k of opts.memKeys) {
+            // { window: groupId }: that window's launcher key goes here.
+            if (k.window) { grid.append(windowKeyHomes[k.window] = h('span')); continue; }
             const b = button('rp-skey', 'memKey', k.id, k.inert);
             if (k.title) b.title = k.title;
             const led = h('span', 'rp-led'), sub = h('span', 'rp-sub', k.sub ?? '');
@@ -1349,7 +1353,7 @@ export function mountRadioPanel(root, opts = {}) {
 
     // Windows (CW, RTTY, Memories ...) sit on the board, so they scale with it.
     const windows = mountPanelWindows({
-        board: panel, launcher, groups: opts.windows ?? [], store, prefix,
+        board: panel, launcher, homes: windowKeyHomes, groups: opts.windows ?? [], store, prefix,
         onShow: opts.onWindowPanel,
         onPopout: opts.onWindowPopout,
         onLaunch: opts.onWindowLaunch,
