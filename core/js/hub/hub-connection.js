@@ -61,6 +61,96 @@
         }
     };
 
+    // ---- The app has closed ------------------------------------------------
+    //
+    // The server sends ServerShutdown just before it stops. It is handled here,
+    // on every connection, so that no page of either app can be left looking
+    // live with nothing behind it.
+
+    var connections = [];
+    var stopped = false;
+
+    function appName() {
+        var app = document.documentElement.getAttribute("data-app");
+        return app === "iwc" ? "Icom Web Control" : app === "ywc" ? "Yaesu Web Control" : "The app";
+    }
+
+    function onThisPc() {
+        var h = location.hostname;
+        return h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+    }
+
+    function showStopped(restarting) {
+        var name = appName();
+        // A modal dialog sits above everything, pop-ups included, and keeps the
+        // keyboard and a screen reader out of the dead page behind it. Opaque,
+        // so panels that animate themselves don't show through.
+        var box = document.createElement("dialog");
+        box.id = "rwcServerStopped";
+        box.setAttribute("role", "alertdialog");
+        box.setAttribute("aria-labelledby", "rwcServerStoppedTitle");
+        box.setAttribute("aria-describedby", "rwcServerStoppedText");
+        box.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;" +
+            "margin:0;border:0;box-sizing:border-box;padding:24px;z-index:99999;background:#141820;color:#e0e0e0;" +
+            "display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;" +
+            "font-family:system-ui,sans-serif";
+
+        var title = document.createElement("div");
+        title.id = "rwcServerStoppedTitle";
+        title.style.cssText = "font-size:2rem;margin-bottom:0.5rem";
+        title.textContent = name + (restarting ? " is restarting" : " has closed");
+
+        var text = document.createElement("div");
+        text.id = "rwcServerStoppedText";
+        text.style.cssText = "font-size:1rem;max-width:520px;line-height:1.5;margin-bottom:1.5rem;color:#aab";
+        text.textContent = restarting
+            ? "This page comes back by itself when it is ready. If it doesn't, press Reload page."
+            : "This page no longer controls the radio. You can close it. If you start " + name +
+              " again, press Reload page to carry on here.";
+
+        var reload = document.createElement("button");
+        reload.type = "button";
+        reload.id = "rwcServerStoppedReload";
+        reload.style.cssText = "padding:8px 22px;border-radius:6px;border:1px solid #4a8abf;background:#2a4860;" +
+            "color:#e0e0ff;cursor:pointer;font-size:0.95rem";
+        reload.textContent = "Reload page";
+        reload.addEventListener("click", function () { location.reload(); });
+
+        box.appendChild(title);
+        box.appendChild(text);
+        box.appendChild(reload);
+        box.addEventListener("cancel", function (e) { e.preventDefault(); });
+        document.body.appendChild(box);
+        // Without showModal the fixed box still covers the page.
+        try { box.showModal(); } catch (e) { box.setAttribute("open", ""); }
+    }
+
+    // Reload once the restarted app answers. The old one can still answer for a
+    // few seconds while it stops, so wait for a miss, or long enough to be sure.
+    function reloadWhenBack() {
+        var began = Date.now(), missed = false;
+        setInterval(function () {
+            fetch(location.href, { method: "HEAD", cache: "no-store" }).then(function () {
+                if (missed || Date.now() - began > 20000) location.reload();
+            }, function () { missed = true; });
+        }, 1000);
+    }
+
+    function serverStopped(update) {
+        if (stopped) return;
+        stopped = true;
+        try { showStopped(!!update.restart); } catch (e) { /* still stop the connections */ }
+        // Closing our end leaves the server nothing to wait for as it stops.
+        connections.forEach(function (c) {
+            try { Promise.resolve(c.stop()).catch(function () { }); } catch (e) { /* already closed */ }
+        });
+        if (update.restart) reloadWhenBack();
+        // Another copy is taking over on this PC and opens its own page, so this
+        // one should go. A browser refuses if the user has moved between pages
+        // in this tab; then the notice stays.
+        else if (update.closePage && onThisPc()) window.close();
+    }
+
     /**
      * Build a hub connection that will not quietly give up.
      *
@@ -76,11 +166,16 @@
         conn.serverTimeoutInMilliseconds = SERVER_TIMEOUT_MS;
         conn.keepAliveIntervalInMilliseconds = KEEPALIVE_MS;
 
+        connections.push(conn);
+        conn.on("RadioStateUpdate", function (update) {
+            if (update && update.property === "ServerShutdown") serverStopped(update);
+        });
+
         // A frozen tab cannot run the reconnect timer either, so coming back
         // to the tab is itself a reason to try. Cheap, and it is the moment
         // the user is most likely to be about to click something.
         document.addEventListener("visibilitychange", function () {
-            if (document.visibilityState !== "visible") return;
+            if (stopped || document.visibilityState !== "visible") return;
             if (conn.state !== signalR.HubConnectionState.Disconnected) return;
             conn.start().catch(function () { /* the retry policy has it */ });
         });

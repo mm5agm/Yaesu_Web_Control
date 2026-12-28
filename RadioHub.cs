@@ -29,7 +29,17 @@ namespace Yaesu_Web_Control.Hubs
         // exit underneath them 30s later. Counting the connection itself asks
         // nothing of a new page beyond connecting to this hub, which any page
         // wanting live state does anyway.
-        private static readonly ConcurrentDictionary<string, byte> _connections = new();
+        // The value is whether the page is on this PC, not a tablet or another computer.
+        private static readonly ConcurrentDictionary<string, bool> _connections = new();
+
+        /// <summary>A page is open in a browser on this PC.</summary>
+        internal static bool PageOpenHere => _connections.Values.Contains(true);
+
+        private bool IsOnThisPc()
+        {
+            var c = Context.GetHttpContext()?.Connection;
+            return c?.RemoteIpAddress is { } from && (System.Net.IPAddress.IsLoopback(from) || from.Equals(c.LocalIpAddress));
+        }
 
         // Grace-period shutdown: starts when the last connection drops,
         // cancelled if any client reconnects within the window.
@@ -179,7 +189,7 @@ namespace Yaesu_Web_Control.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            if (_connections.TryAdd(Context.ConnectionId, 0))
+            if (_connections.TryAdd(Context.ConnectionId, IsOnThisPc()))
                 _txWatchdog?.BrowserConnected();
             _presence.Report(true);
             CancelShutdown("browser connected");

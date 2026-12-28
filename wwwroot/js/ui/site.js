@@ -1,47 +1,6 @@
-// Full-page "server has stopped" overlay. Shown when the SystemTrayService
-// broadcasts ServerShutdown right before stopping the host, so the browser
-// tab doesn't sit on stale data with a frozen meter needle. The page can't
-// reliably close its own tab (browsers only allow window.close() for tabs
-// the page itself opened) — we try it as a courtesy and otherwise leave a
-// clear visual cue.
-function showServerStoppedOverlay() {
-    if (document.getElementById('ywcServerStoppedOverlay')) return;
-    const overlay = document.createElement('div');
-    overlay.id = 'ywcServerStoppedOverlay';
-    overlay.setAttribute('role', 'alertdialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Yaesu Web Control has been closed');
-    overlay.style.cssText = [
-        'position:fixed', 'inset:0', 'z-index:99999',
-        // Fully opaque, not rgba(...,0.96) — at 4% transparency, any canvas
-        // panel that's still self-animating (notably the filter scope, which
-        // runs a 20 fps requestAnimationFrame loop) was ghosting through and
-        // making the page look "frozen except for the filter graphic" instead
-        // of clearly stopped.
-        'background:#141820', 'color:#e0e0e0',
-        'display:flex', 'flex-direction:column',
-        'justify-content:center', 'align-items:center', 'text-align:center',
-        'padding:24px', 'font-family:system-ui,sans-serif'
-    ].join(';');
-    overlay.innerHTML =
-        '<div style="font-size:2rem;margin-bottom:0.5rem">Yaesu Web Control has stopped</div>' +
-        '<div style="font-size:1rem;max-width:520px;line-height:1.5;margin-bottom:1.5rem;color:#aab">' +
-            'The app has been closed from the system-tray icon. The radio is no longer being controlled from this browser tab.' +
-            '<br><br>Once you restart Yaesu Web Control, click <strong>Reload page</strong> below to continue. Or just close this browser tab using its X button.' +
-        '</div>' +
-        '<button type="button" id="ywcServerStoppedReloadBtn" ' +
-            'style="padding:8px 22px;border-radius:6px;border:1px solid #4a8abf;background:#2a4860;color:#e0e0ff;cursor:pointer;font-size:0.95rem">' +
-            '↻ Reload page' +
-        '</button>';
-    document.body.appendChild(overlay);
-    document.getElementById('ywcServerStoppedReloadBtn')?.addEventListener('click', () => {
-        // location.reload() works for any tab regardless of how it was opened.
-        // If YWC isn't back up yet, the reload will fail and the browser shows
-        // its own "can't connect" page — which is still a clearer outcome than
-        // a tab stuck on the overlay.
-        location.reload();
-    });
-
+// The app is closing. The full-page notice comes from js/hub/hub-connection.js,
+// which every page has; this only stops the panels particular to this page.
+function stopPanelsForShutdown() {
     // Cleanly stop any panels that drive their own animation timers. The
     // overlay is opaque so they'd be hidden anyway, but cancelling the RAF
     // loops avoids burning CPU on a tab the user has clearly walked away
@@ -1351,13 +1310,9 @@ connection.on("RadioStateUpdate", function (update) {
     }
 
     // --- SERVER SHUTDOWN ---
-    // Sent by SystemTrayService just before the host stops, so the browser
-    // tab can replace the stale UI with a clear "server has stopped" notice
-    // instead of sitting with a frozen meter. Attempt window.close() as a
-    // courtesy — only works for tabs the page itself opened, but harmless
-    // when it doesn't.
+    // Sent just before the host stops. hub-connection.js puts up the notice.
     if (update.property === "ServerShutdown") {
-        try { showServerStoppedOverlay(); } catch (e) { /* best-effort */ }
+        try { stopPanelsForShutdown(); } catch (e) { /* best-effort */ }
         // Explicitly tear down the SignalR connection so Kestrel doesn't sit
         // for 5 s waiting for our long-lived hub connection to drain on
         // server-side shutdown. Without this, `_lifetime.StopApplication()`

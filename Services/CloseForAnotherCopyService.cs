@@ -19,6 +19,7 @@ namespace Yaesu_Web_Control.Services
             {
                 while (await timer.WaitForNextTickAsync(stoppingToken))
                 {
+                    oneCopy.SetPageOpen(RadioHub.PageOpenHere);
                     var (asked, sameRadio) = oneCopy.CloseAsked();
                     if (!asked) continue;
 
@@ -31,7 +32,7 @@ namespace Yaesu_Web_Control.Services
 
                     try
                     {
-                        await hub.Clients.All.SendAsync("RadioStateUpdate", new { property = "ServerShutdown", value = true }, stoppingToken)
+                        await hub.Clients.All.SendAsync("RadioStateUpdate", new { property = "ServerShutdown", value = true, closePage = true }, stoppingToken)
                             .WaitAsync(TimeSpan.FromMilliseconds(300), stoppingToken);
                         await Task.Delay(250, stoppingToken);
                     }

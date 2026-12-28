@@ -8,7 +8,8 @@ using System.Threading;
 namespace RadioWebControl.Core.Services.TxSafety
 {
     /// <summary>A running copy of Yaesu Web Control or Icom Web Control.</summary>
-    public sealed record CopyInfo(string App, string? Rig, int ProcessId, string ProcessName, DateTime StartedUtc, string Url)
+    /// <param name="PageOpen">One of its pages is open in a browser on this PC. An older version doesn't say, which reads as false.</param>
+    public sealed record CopyInfo(string App, string? Rig, int ProcessId, string ProcessName, DateTime StartedUtc, string Url, bool PageOpen = false)
     {
         /// <summary>"Icom Web Control (IC-7100)".</summary>
         public string Title => RigName.Title(App, Rig);
@@ -49,6 +50,7 @@ namespace RadioWebControl.Core.Services.TxSafety
 
         private readonly List<Mutex> _held;
         private readonly OneCopyFiles _files;
+        private readonly object _writing = new();
         private CopyInfo _me;
 
         private OneCopy(List<Mutex> held, OneCopyFiles files, CopyInfo me)
@@ -90,8 +92,22 @@ namespace RadioWebControl.Core.Services.TxSafety
         /// <summary>Where this copy's pages are, once known, so another start can open them.</summary>
         public void SetUrl(string url)
         {
-            _me = _me with { Url = url };
-            _files.Write(_me);
+            lock (_writing)
+            {
+                _me = _me with { Url = url };
+                _files.Write(_me);
+            }
+        }
+
+        /// <summary>Whether a page is open on this PC, so another start doesn't open a second one.</summary>
+        public void SetPageOpen(bool open)
+        {
+            lock (_writing)
+            {
+                if (_me.PageOpen == open) return;
+                _me = _me with { PageOpen = open };
+                _files.Write(_me);
+            }
         }
 
         /// <summary>Whether another copy has asked this one to close, and whether to start this same radio again.</summary>

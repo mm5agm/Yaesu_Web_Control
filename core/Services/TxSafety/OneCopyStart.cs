@@ -63,7 +63,9 @@ namespace RadioWebControl.Core.Services.TxSafety
                 var running = findRunning();
                 if (!prompt.AskToClose(OneCopyQuestion.For(running, me)))
                 {
-                    if (running is not null) prompt.Open(running);
+                    // Read again: a page may have been opened or closed while the question was up.
+                    running = findRunning() ?? running;
+                    if (running is not null && ShouldOpen(running, me)) prompt.Open(running);
                     return null;
                 }
 
@@ -91,6 +93,12 @@ namespace RadioWebControl.Core.Services.TxSafety
                 }
             }
         }
+
+        /// <summary>
+        /// Starting the same app again asks for its page. Starting the other app
+        /// doesn't, so the kept one gets a page only if it has none on this PC.
+        /// </summary>
+        private static bool ShouldOpen(CopyInfo running, CopyInfo me) => running.App == me.App || !running.PageOpen;
 
         /// <summary>The system can take a moment to free the locks of a copy that has just gone.</summary>
         private static OneCopy? TakeSoon(Func<OneCopy?> tryTake)
