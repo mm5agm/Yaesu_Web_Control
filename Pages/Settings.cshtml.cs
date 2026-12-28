@@ -604,9 +604,8 @@ namespace Yaesu_Web_Control.Pages
         /// Restart Now action — invoked from the restart-required banner on the
         /// Settings page. Spawns a small detached helper that waits two seconds
         /// then relaunches the YWC executable, broadcasts ServerShutdown so any
-        /// open browser tab shows the existing "Yaesu Web Control has stopped"
-        /// overlay, and stops the host. The user reloads the browser once the
-        /// app is back up.
+        /// open browser tab shows "Yaesu Web Control is restarting",
+        /// and stops the host. The pages reload themselves once the app is back.
         ///
         /// Restart only works when running as the published `Yaesu_Web_Control.exe`
         /// — if YWC was launched via `dotnet run` the auto-relaunch path is
@@ -621,7 +620,7 @@ namespace Yaesu_Web_Control.Pages
             try
             {
                 await _hubContext.Clients.All
-                    .SendAsync("RadioStateUpdate", new { property = "ServerShutdown", value = true })
+                    .SendAsync("RadioStateUpdate", new { property = "ServerShutdown", value = true, restart = true })
                     .WaitAsync(TimeSpan.FromMilliseconds(300));
             }
             catch (Exception ex)
