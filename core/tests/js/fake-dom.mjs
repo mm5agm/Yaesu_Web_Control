@@ -23,6 +23,15 @@ export class FakeElement {
         this._html = '';
     }
 
+    get classList() {
+        const has = c => this.className.split(' ').includes(c);
+        return {
+            contains: has,
+            add: (...cs) => { for (const c of cs) if (!has(c)) this.className = (this.className + ' ' + c).trim(); },
+            remove: (...cs) => { this.className = this.className.split(' ').filter(c => !cs.includes(c)).join(' '); },
+        };
+    }
+
     get textContent() {
         return this._text + this.children.map(c => (typeof c === 'string' ? c : c.textContent)).join('');
     }

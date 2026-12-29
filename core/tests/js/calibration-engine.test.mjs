@@ -86,6 +86,53 @@ test('calibrateSMeterLabel snaps down to the nearest label', async () => {
     assert.equal(calibrateSMeterLabel(255), '+60');
 });
 
+// ---- above S9 the scale is dB: 9..10 stands for the first 10 dB ----
+
+// The IC-7100's shipped points (Toine, IWC D#318).
+const IC7100 = [[0, 'S0'], [13, 'S1'], [40, 'S3'], [67, 'S5'], [93, 'S7'], [120, 'S9'], [161, '+20'], [201, '+40'], [241, '+60']];
+async function engineWith(points) {
+    const engine = await freshEngine();
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ 'S-Meter': points.map(([Raw, Radio]) => ({ Raw, Radio })) }) });
+    try { assert.equal(await engine.loadFromBackend({ 'S-Meter': ['SMETER', 'SMETER_LABELS'] }), true); }
+    finally { globalThis.fetch = original; }
+    return engine;
+}
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} vs ${b}`);
+
+test('just over S9 reads as a few dB, not eleven', async () => {
+    const { calibrateNumeric } = await engineWith(IC7100);
+    near(calibrateNumeric('SMETER', 128), 9 + (8 / 41 * 20) / 10);      // S9+3.9
+    near(calibrateNumeric('SMETER', 140.5), 10);                        // halfway to +20 is +10
+    near(calibrateNumeric('SMETER', 192), 20 + 31 / 40 * 20);           // S9+35.5
+    for (const [raw, label] of IC7100)
+        near(calibrateNumeric('SMETER', raw), Number(label.replace('S', '')), label);
+});
+
+test('the reading never falls as the signal rises, with or without an S9 or +10 point', async () => {
+    const has = l => IC7100.filter(([, n]) => n !== l);
+    const tables = [IC7100, has('S9'), [...IC7100.slice(0, 6), [138, '+10'], ...IC7100.slice(6)]];
+    for (const points of tables) {
+        const { calibrateNumeric, calibrateSMeterForGauge } = await engineWith(points);
+        for (let raw = 1; raw <= 255; raw++) {
+            assert.ok(calibrateNumeric('SMETER', raw) >= calibrateNumeric('SMETER', raw - 1), 'reading at ' + raw);
+            assert.ok(calibrateSMeterForGauge(raw) >= calibrateSMeterForGauge(raw - 1), 'needle at ' + raw);
+        }
+    }
+});
+
+test('the Classic needle over S9 is where it was: even in dB', async () => {
+    const { calibrateSMeterForGauge } = await engineWith(IC7100);
+    near(calibrateSMeterForGauge(140.5), (159.375 + 191.25) / 2);
+    near(calibrateSMeterForGauge(161), 191.25);
+    near(calibrateSMeterForGauge(181), (191.25 + 223.125) / 2);
+});
+
+test('sMeterScalePoints gives each label at its own raw value', async () => {
+    const { sMeterScalePoints } = await engineWith(IC7100);
+    assert.deepEqual(sMeterScalePoints(), IC7100.map(([raw, label]) => ({ raw, label })));
+});
+
 // ---- calibrateSMeterForGauge (S-unit -> static gauge needle position) ----
 
 test('calibrateSMeterForGauge maps calibrated S-units onto the static dial', async () => {
