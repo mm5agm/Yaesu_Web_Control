@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using RadioWebControl.Core.Services.TxSafety;
 
 namespace Yaesu_Web_Control.Services.N1mm
 {
@@ -34,6 +35,7 @@ namespace Yaesu_Web_Control.Services.N1mm
         private const int SlowBatchesLogged = 20;
         private static readonly TimeSpan SettingsPoll = TimeSpan.FromSeconds(2);
 
+        private readonly CatMultiplexerService _mux;
         private readonly ICatPassThrough _link;
         private readonly ISettingsService _settings;
         private readonly RadioStateService _radio;
@@ -49,6 +51,7 @@ namespace Yaesu_Web_Control.Services.N1mm
             CatClientPresence? presence = null)
         {
             _presence = presence;
+            _mux = mux;
             _link = new MultiplexerPassThrough(mux);
             _settings = settings;
             _radio = radio;
@@ -150,7 +153,7 @@ namespace Yaesu_Web_Control.Services.N1mm
             catch (SocketException) { }
         }
 
-        private async Task HandleClientAsync(TcpClient client, CancellationToken token)
+        internal async Task HandleClientAsync(TcpClient client, CancellationToken token)
         {
             var who = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
             Interlocked.Increment(ref _clientCount);
@@ -181,6 +184,8 @@ namespace Yaesu_Web_Control.Services.N1mm
                 using (client)
                 {
                     client.NoDelay = true;
+                    // A lost network must end the read below, or TX1 is never released.
+                    DeadLink.Watch(client.Client);
                     var stream = client.GetStream();
                     var buffer = new byte[1024];
                     while (!token.IsCancellationRequested)
@@ -209,7 +214,7 @@ namespace Yaesu_Web_Control.Services.N1mm
                             _logger.LogInformation("N1MM CAT client {Who} keyed the radio (TX1)", who);
                             watchdog?.Cancel();
                             watchdog = CancellationTokenSource.CreateLinkedTokenSource(token);
-                            _ = ReleaseAfterTimeoutAsync(session, who, watchdog.Token);
+                            _ = ReleaseAfterTimeoutAsync(session, who, watchdog.Token, token);
                         }
                         else if (!session.Keyed && wasKeyed)
                         {
@@ -228,19 +233,20 @@ namespace Yaesu_Web_Control.Services.N1mm
             finally
             {
                 watchdog?.Cancel();
-                if (session.Keyed)
-                {
-                    _logger.LogWarning("N1MM CAT client {Who} disconnected while it had the radio keyed. Sending TX0.", who);
-                    await ForceReceiveAsync();
-                }
                 Interlocked.Decrement(ref _clientCount);
                 _presence?.N1mmDisconnected();
                 _logger.LogInformation("N1MM CAT client disconnected: {Who} ({Count} commands, {Sets} sets, {Unanswered} reads unanswered)",
                     who, session.Commands, session.Sets, session.Unanswered);
+                // Last, as it goes on until the radio confirms it.
+                if (session.Keyed)
+                {
+                    _logger.LogWarning("N1MM CAT client {Who} disconnected while it had the radio keyed. Sending TX0.", who);
+                    await _mux.ReleaseTransmitAsync($"N1MM {who}", token);
+                }
             }
         }
 
-        private async Task ReleaseAfterTimeoutAsync(N1mmCatSession session, string who, CancellationToken token)
+        private async Task ReleaseAfterTimeoutAsync(N1mmCatSession session, string who, CancellationToken token, CancellationToken serverToken)
         {
             try
             {
@@ -249,20 +255,8 @@ namespace Yaesu_Web_Control.Services.N1mm
             catch (OperationCanceledException) { return; }
             if (!session.Keyed) return;
             _logger.LogWarning("TX safety: N1MM CAT client {Who} held TX1 for over {Seconds}s. Sending TX0.", who, TxSafetyTimeoutSeconds);
-            await ForceReceiveAsync();
             session.ClearKeyed();
-        }
-
-        private async Task ForceReceiveAsync()
-        {
-            try
-            {
-                if (_link.IsConnected) await _link.WriteAsync("TX0;", CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "N1MM CAT server: TX0 failed");
-            }
+            await _mux.ReleaseTransmitAsync($"N1MM {who}", serverToken);
         }
     }
 }

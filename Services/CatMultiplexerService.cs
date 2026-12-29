@@ -48,7 +48,26 @@ namespace Yaesu_Web_Control.Services
         /// <summary>Why the radio may not transmit now, or null.</summary>
         public string? TransmitRefusal => TransmitCheck?.Invoke();
 
-        private ICatTransport Gated(ICatTransport link) => new TransmitGateTransport(link, () => TransmitRefusal, _logger);
+        private ICatTransport Gated(ICatTransport link) => new TransmitGateTransport(link, () => TransmitRefusal, _logger,
+            keying: () => Interlocked.Increment(ref _keyUps));
+
+        // Commands sent that key the radio, whoever sent them.
+        private long _keyUps;
+
+        /// <summary>
+        /// Transmit off for a program that has gone or held transmit too long,
+        /// sent until the radio confirms it (<see cref="TransmitRelease"/>).
+        /// </summary>
+        public Task<bool> ReleaseTransmitAsync(string who, CancellationToken stopping)
+        {
+            var before = Interlocked.Read(ref _keyUps);
+            return TransmitRelease.UntilReceivingAsync(
+                () => SendCommandAsync("TX0;", who),
+                () => SendCommandAsync("TX;", who),
+                () => Interlocked.Read(ref _keyUps) != before,
+                tx2IsOperator: !RadioCapabilities.UsesFiveByteCat(_radioStateService.RadioModel),
+                who, _logger, stopping);
+        }
 
         /// <summary>Why the last ConnectAsync didn't open the port; None after a good one (#460).</summary>
         public ConnectFailure LastConnectFailure { get; private set; }

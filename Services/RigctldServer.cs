@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using RadioWebControl.Core.Services.TxSafety;
 
 namespace Yaesu_Web_Control.Services
 {
@@ -61,6 +62,7 @@ namespace Yaesu_Web_Control.Services
         private bool _rigctldPttActive = false;
         private string? _pttClientId = null;
         private CancellationTokenSource? _pttWatchdogCts;
+        private CancellationToken _stopping;
 
         private static readonly HashSet<string> SupportedModes = new()
         {
@@ -127,6 +129,7 @@ namespace Yaesu_Web_Control.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            _stopping = stoppingToken;
             try
             {
                 _listener = await StartListeningAsync(stoppingToken);
@@ -253,13 +256,16 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
-        private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
+        internal async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
         {
             var remoteEndPoint = client.Client.RemoteEndPoint;
             var clientEndpoint = remoteEndPoint != null ? remoteEndPoint.ToString() : "unknown";
             var clientId = remoteEndPoint != null
                 ? $"rigctld-{remoteEndPoint}"
                 : "rigctld-unknown";
+            // A lost network must end the read below, or PTT is never released.
+            if (!DeadLink.Watch(client.Client))
+                _logger.LogDebug("[{ClientId}] Lost-connection checks not available", clientId);
             var stream = client.GetStream();
             var buffer = new byte[1024];
             var pending = new StringBuilder();
@@ -323,13 +329,14 @@ namespace Yaesu_Web_Control.Services
                 }
                 _presence.RigctldDisconnected();
 
-                // Safety net: never leave the radio keyed because a client that
-                // held PTT went away without releasing it.
-                await ReleasePttIfClientHeldAsync(clientId);
                 _dataModeGuard.Forget(clientId);
-
                 client.Close();
                 _logger.LogInformation("[{ClientId}] Client disconnected", clientId);
+
+                // Safety net: never leave the radio keyed because a client that
+                // held PTT went away without releasing it. Last, as it goes on
+                // until the radio confirms it.
+                await ReleasePttIfClientHeldAsync(clientId, cancellationToken);
             }
         }
 
@@ -769,8 +776,7 @@ namespace Yaesu_Web_Control.Services
                     _logger.LogWarning(
                         "TX safety watchdog: PTT held via rigctld for over {Seconds}s with no release (client: {ClientId}). Forcing TX0;.",
                         TxSafetyTimeoutSeconds, clientId);
-                    try { await _multiplexer.SendCommandAsync("TX0;", clientId); }
-                    catch (Exception ex) { _logger.LogError(ex, "TX safety watchdog: failed to force TX0;."); }
+                    await _multiplexer.ReleaseTransmitAsync(clientId, _stopping);
                 }
             });
         }
@@ -790,7 +796,7 @@ namespace Yaesu_Web_Control.Services
 
         // On client disconnect: if that client keyed the radio and never released
         // it, force the radio back to RX so a dropped connection can't leave it keyed.
-        private async Task ReleasePttIfClientHeldAsync(string clientId)
+        private async Task ReleasePttIfClientHeldAsync(string clientId, CancellationToken stopping)
         {
             bool shouldRelease = false;
             lock (_pttLock)
@@ -810,8 +816,7 @@ namespace Yaesu_Web_Control.Services
             {
                 _logger.LogWarning(
                     "rigctld client {ClientId} disconnected while holding PTT. Forcing TX0; for safety.", clientId);
-                try { await _multiplexer.SendCommandAsync("TX0;", clientId); }
-                catch (Exception ex) { _logger.LogError(ex, "Failed to force TX0; after client disconnect."); }
+                await _multiplexer.ReleaseTransmitAsync(clientId, stopping);
             }
         }
 
