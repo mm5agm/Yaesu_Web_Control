@@ -12,6 +12,23 @@ a different and much older format.
 
 ---
 
+## 2026-12-29 - v2.5.8-pre37 (pre-release)
+
+*A safety release: if another program or a web page has keyed the radio and its connection is lost, YWC now makes sure the radio stops transmitting. Everything in v2.5.8-pre36 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Stopping a transmission when a connection is lost**
+
+- **WSJT-X, N1MM or another program on a different computer.** If it had the radio transmitting and the network failed, YWC didn't notice, and only the 3-minute cut-off would stop the transmission. YWC now notices in about 10 seconds and switches transmit off.
+- **Transmit off is repeated until the radio confirms it.** Before, YWC sent it once, so if the radio missed it, the radio stayed in transmit. This covers a lost program, a web page that closes or loses its connection while transmitting, and the 3-minute cut-off. YWC stops repeating if something else keys the radio, or if the radio doesn't answer at all for about 10 seconds.
+- A web page no longer shows that the radio is receiving until the radio has confirmed it.
+
+**Also**
+
+- Fixed: an error on a new install when several pages opened at once, before YWC had made its labels file.
+- The manual and the Settings page now say correctly what the SDR centre frequency does: YWC tunes the SDR to that setting on every radio, and it doesn't follow the VFO. An SDR on an antenna therefore doesn't show the band around the dial. Only the wording changed.
+
+Tested with simulated radios that miss the command or never obey it. Noticing a lost connection was timed on real connections between Windows and Linux, and took 5 to 12 seconds. **Not tested yet:** a real radio transmitting, an IF adapter, and macOS. Changes from v2.5.8-pre1 to pre36 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-28 - v2.5.8-pre36 (pre-release)
 
 *Adding another radio is now a button in Settings, and the new radio can start with settings copied from one you have already set up. Everything in v2.5.8-pre35 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
