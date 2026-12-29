@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
+using RadioWebControl.Core.Services.TxSafety;
 using Yaesu_Web_Control.Services;
 using Yaesu_Web_Control.Services.N1mm;
 
@@ -125,6 +126,39 @@ public sealed class TransmitReleaseTests
             Assert.Equal(3, radio.Tx0Count);
         }
         finally { listener.Stop(); }
+    }
+
+    // A web page that keyed the radio and disappeared (TxWatchdogService).
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(int.MaxValue, true)] // the radio never obeys, then the page keys it again
+    public async Task A_page_that_vanished_is_released_until_confirmed(int ignoreTx0, bool keyedAgain)
+    {
+        var (state, dispatcher) = ModeVfoRoutingTests.NewDispatcher(singleReceiver: true, activeVfo: 0);
+        var mux = new CatMultiplexerService(NullLogger<CatMultiplexerService>.Instance,
+            new CatMessageBuffer(NullLogger<CatMessageBuffer>.Instance), dispatcher, state);
+        var radio = new DeafRadio(ignoreTx0);
+        mux.AttachTransport(radio);
+        var watchdog = new TxWatchdog();
+        var service = new TxWatchdogService(watchdog, mux, state, NullLogger<TxWatchdogService>.Instance);
+        var keyedAt = DateTimeOffset.UtcNow;
+        watchdog.BrowserConnected();
+        watchdog.Keyed(TxKeySource.WebPage, keyedAt);
+        await mux.SendCommandAsync("TX1;", "page");
+        state.IsTransmitting = true;
+
+        var tick = service.TickAsync(keyedAt.AddSeconds(9), default);
+        if (keyedAgain)
+        {
+            await Until(() => radio.Tx0Count >= 2);
+            await mux.SendCommandAsync("TX1;", "page");
+        }
+        Assert.Equal(TxWatchdogTrip.NoKeepAlive, await tick.WaitAsync(TimeSpan.FromSeconds(20)));
+
+        // Never shown as receiving while it is still transmitting.
+        Assert.Equal(keyedAgain, radio.Transmitting);
+        Assert.Equal(keyedAgain, state.IsTransmitting);
+        if (!keyedAgain) Assert.Equal(3, radio.Tx0Count);
     }
 
     private static async Task Until(Func<bool> done)

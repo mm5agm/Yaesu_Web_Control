@@ -51,43 +51,6 @@ public class TxWatchdogServiceTests
     }
 
     [Fact]
-    public async Task Failed_unkey_retries_then_gives_up()
-    {
-        var w = new TxWatchdog();
-        w.BrowserConnected();
-        w.Keyed(TxKeySource.WebPage, T0);
-        int tries = 0;
-        var svc = new TxWatchdogService(w, () => true, _ => { tries++; throw new IOException("port gone"); }, NullLogger<TxWatchdogService>.Instance);
-
-        Assert.Equal(TxWatchdogTrip.NoKeepAlive, await svc.TickAsync(At(9), default));
-        for (int i = 1; i <= 10; i++)
-            await svc.TickAsync(At(9 + i * 0.5), default);
-
-        // First try plus five retries, then it stops and logs "check the radio".
-        Assert.Equal(6, tries);
-        Assert.False(w.Armed);
-    }
-
-    [Fact]
-    public async Task Retry_succeeds_on_the_next_look()
-    {
-        var w = new TxWatchdog();
-        w.BrowserConnected();
-        w.Keyed(TxKeySource.WebPage, T0);
-        int tries = 0;
-        var svc = new TxWatchdogService(w, () => true, _ =>
-        {
-            if (++tries == 1) throw new IOException("busy");
-            return Task.CompletedTask;
-        }, NullLogger<TxWatchdogService>.Instance);
-
-        await svc.TickAsync(At(9), default);
-        Assert.Equal(TxWatchdogTrip.TooLong, await svc.TickAsync(At(9.5), default));
-        Assert.Equal(TxWatchdogTrip.None, await svc.TickAsync(At(10), default));
-        Assert.Equal(2, tries);
-    }
-
-    [Fact]
     public void Controller_keys_unkeys_and_answers_keepalive()
     {
         var src = File.ReadAllText(Repo("Controllers", "CatController.cs"));
