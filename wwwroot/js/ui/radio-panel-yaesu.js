@@ -308,6 +308,16 @@ export function startYaesuRadioPanel(root, cfg) {
         popScreen: () => radioScreen?.popout(),
         onTxTimeout: s => txWarning(s),
         onAtuTune: s => { atuKey = s; refreshTune(); },
+        // The keypad's CHANNEL choice. The radio is asked whether it is on a memory channel.
+        channel: cfg.channelVfos ? {
+            can: v => cfg.channelVfos.includes(v),
+            state: async v => {
+                const res = await fetch('/api/cat/memchannel');
+                const d = res.ok ? await res.json() : null;
+                return { on: v === 'A' && !!d?.memoryMode, now: /^\d{3}$/.test(d?.channel ?? '') && Number(d.channel) <= 99 ? 'M-' + d.channel.slice(1) : '' };
+            },
+            go: (v, n) => post(`/api/cat/memchannel/${v.toLowerCase()}/${n}`),
+        } : undefined,
     });
 
     // ---- the CW and RTTY windows bring their mode -------------------------

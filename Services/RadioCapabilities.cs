@@ -66,6 +66,19 @@ public static class RadioCapabilities
     };
 
     /// <summary>
+    /// The VFOs that can be put on one of the radio's memory channels by its
+    /// number: "AB", "A" or none. MC picks the channel and MA; or MB; copies it
+    /// to the VFO; the CAT manuals of the radios left out here have no MB. YWC
+    /// sends the FTX-1 no MC (see <see cref="Ftx1Cat"/>).
+    /// </summary>
+    public static string ChannelNumberVfos(string radioModel) => radioModel switch
+    {
+        "FTdx101MP" or "FTdx101D" or "FTDX10" or "FT-710" => "AB",
+        "FTX-1" => "",
+        _ => HasLimitedCat(radioModel) ? "" : "A",
+    };
+
+    /// <summary>
     /// True when the radio has the older Yaesu CAT, which reaches frequency,
     /// mode, the S-meter, the PO meter and PTT, and nothing else: no AGC, DSP,
     /// filters, gains, memories, split or menus. The layouts put the

@@ -282,8 +282,11 @@ public sealed class YaesuRadioScan
     {
         var a = answer?.Trim().TrimEnd(';');
         if (a == null || a.Length < 23 || !a.StartsWith("IF")) return null;
-        if (!long.TryParse(a.AsSpan(5, 9), out var hz)) return null;
-        return (a.Substring(2, 3), hz, a[22] == '1');
+        // The FTDX5000, FTDX3000 and FTDX1200 give the frequency in 8 digits,
+        // the rest in 9 (their CAT manuals), so what follows sits one earlier.
+        int digits = a[13] is '+' or '-' ? 8 : 9;
+        if (!long.TryParse(a.AsSpan(5, digits), out var hz)) return null;
+        return (a.Substring(2, 3), hz, a[13 + digits] == '1');
     }
 }
 
