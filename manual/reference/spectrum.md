@@ -133,21 +133,20 @@ The spectrum display requires an SDR receiver. On the FTdx101MP, FTdx101D, and F
 >
 > **Always remember:** an antenna physically close to your TX antenna can still couple enough RF into the SDR to damage it, even if it's not directly connected. The further apart, the safer.
 >
-> YWC also displays this warning on the Settings page whenever you have an SDR configured, and a more prominent danger banner if your selected radio is an FTdx10 or FT-710 (since those users are obliged to connect to an antenna):
-
-![SDR safety warnings on the Settings page when an FTdx10 is selected — the red banner appears only for FTdx10 and FT-710 (no IF tap); the yellow notice appears for all radios reminding the operator that the IF Frequency setting has no effect when connecting to an antenna](../pictures/Settings_SDR_Warning.png)
+> YWC also displays this warning on the Settings page whenever you have an SDR configured, and a more prominent danger banner if your selected radio is an FTdx10 or FT-710 (since those radios have no IF output).
 
 **Spectrum view depends on connection point:**
 
 - **IF output** (FTdx101 / FTDX3000) — VFO-centred panoramic view of the band you're tuned to, regardless of where on the band you tune. The **SDR centre frequency** settings tell YWC where each SDR is tuned. On the FTdx101 series the two IF OUT sockets are on different frequencies — MAIN is 9.005 MHz, SUB is 8.900 MHz — so the VFO A and VFO B SDRs need different values (see the table below). I measured this on my own FTdx101MP; before this split a single shared setting left the VFO B spectrum showing a slice of band 100 kHz above the SUB dial.
-- **Antenna port** (FTdx10 / FT-710) — absolute RF frequencies from the connected antenna. The SDR centre frequency settings have no effect. The Settings page shows a reminder of this when FTdx10 or FT-710 is selected.
+- **Antenna** (FTdx10 / FT-710) — not a usable band display. YWC tunes the SDR to the **SDR centre frequency** in Settings on every radio, and it stays there: it doesn't follow your VFO. With the default of 9,000,000 Hz you see whatever the antenna picks up around 9 MHz, labelled as if it were around your VFO, and with high and low reversed, because YWC expects a radio's IF output. For a spectrum on the FTdx10, use the radio's own scope from its [ACC socket](#ftdx101-the-radios-own-scope-from-its-acc-socket-experimental); on the FT-710, use [its own scope over USB](#ft-710-the-radios-own-scope-no-sdr-needed-experimental).
+- **IF adapter fitted inside a radio with no IF output** — set the **SDR centre frequency** to the frequency the adapter puts out. Its maker can tell you what that is. I haven't tested one.
 
 **Where signals are drawn (FTdx101 series).** The IF OUT socket is not at the SDR's centre — MAIN is 9.005 MHz against a 9.000 MHz SDR — and the radio also slides its IF a little with the IF width, IF shift and CW pitch. Until September 2026 YWC ignored both, so every signal was drawn 5–7 kHz from where it really was, and clicking on a peak tuned you *near* it rather than *onto* it. The panel now corrects for both, using the filter settings it already knows, so a signal is drawn at its true frequency and a click lands on it. Two things follow from that:
 
 - The **amber dial marker is a few kHz left of the canvas centre**, not on it. The centre of the canvas is where the SDR is looking; the dial is where the radio is tuned. That is correct, not a fault.
 - In **CW**, clicking a peak puts the station on your CW pitch straight away, which is where the CW reader ([CW Reader](cw-reader.md)) is listening. I checked this with the decoder rather than by ear: a 40 m signal clicked on the spectrum came out at 738 Hz against a 700 Hz pitch.
 
-I measured all of this on my own FTdx101MP. Other models are drawn dial-at-centre as before, because I have no measurements for them — if you have an FTdx10 or FT-710 with an SDR on the antenna port this does not apply to you at all, and on an FTDX3000 IF tap the offset is unknown.
+I measured all of this on my own FTdx101MP. Other models are drawn dial-at-centre as before, because I have no measurements for them — on an FTDX3000 IF tap the offset is unknown.
 
 **Supported hardware:**
 
@@ -168,7 +167,7 @@ The spectrum panel appears on the main page when a device is saved. If you want 
 
 | SDR Setting | Recommended Value |
 |-------------|------------------|
-| SDR centre frequency, VFO A | 9,000,000 Hz (FTdx101MP, FTdx101D, FTDX3000) — no effect on FTdx10 or FT-710 |
+| SDR centre frequency, VFO A | 9,000,000 Hz (FTdx101MP, FTdx101D, FTDX3000). With an IF adapter, the frequency the adapter puts out |
 | SDR centre frequency, VFO B | 8,895,000 Hz (FTdx101MP, FTdx101D — IF OUT (SUB) is 8.900 MHz) |
 | Sample Rate | 2,000,000 (2M) |
 | FFT Size | 1024 |

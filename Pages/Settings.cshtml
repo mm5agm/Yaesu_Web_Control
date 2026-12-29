@@ -2966,8 +2966,9 @@
                 <div class="alert alert-warning" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
                     <strong>@Model.Settings.RadioModel:</strong> This radio does not have a rear-panel IF output.
-                    SDR spectrum display will show absolute RF frequencies from the connected antenna
-                    rather than a VFO-centred view. The IF Frequency setting has no effect.
+                    An SDR on an antenna will not show the band around your VFO: YWC tunes it to the
+                    <strong>SDR centre frequency</strong> below, and it stays there. If the radio has an IF
+                    adapter fitted, set that to the frequency the adapter puts out.
                 </div>
             }
             else
