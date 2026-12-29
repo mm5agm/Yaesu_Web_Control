@@ -170,6 +170,9 @@ public class YaesuRadioScanTests
         Assert.Equal(("001", 7000000L, true), p);
         Assert.False(YaesuRadioScan.Parse("IF001003703870+000000C01000;")!.Value.Memory);
         Assert.Null(YaesuRadioScan.Parse("?;"));
+        // Eight digits: FTDX5000, FTDX3000, FTDX1200 (from their CAT manuals, not a real radio).
+        Assert.Equal(("014", 7000000L, true), YaesuRadioScan.Parse("IF01407000000+000000210000;"));
+        Assert.False(YaesuRadioScan.Parse("IF01407000000-001000201000;")!.Value.Memory);
     }
 
     private sealed class NoScan(FakeRadio inner) : IRadioScanLink

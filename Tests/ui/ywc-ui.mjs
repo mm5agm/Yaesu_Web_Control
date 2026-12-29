@@ -1112,6 +1112,20 @@ test('/RadioWindow?g=meters: S-METER HISTORY moves on with a steady signal, and 
 });
 
 // Bruce VK2RT, 2026-10-26: the Radio panel's mode keys had no DATA-L.
+test('/radio: on a memory channel the ENT keypad opens on CHANNEL and takes its number', async () => {
+    const page = await open('/radio', { settleMs: 1500, before: `__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: true };` });
+    try {
+        await page.click('.rp-vfo-head .rp-chip.ent:not(.hidden)');
+        await page.waitFor(`document.querySelector('.rp-wentry')?.textContent === 'M-05'`, { what: 'the channel the radio is on' });
+        await page.clearWrites();
+        await page.eval(`(() => { const k = t => [...document.querySelectorAll('.rp-wpad button, .rp-wbtns button')].find(b => b.textContent === t).click(); k('1'); k('4'); k('ENTER'); })()`);
+        await page.waitFor(`__rwcTest.writes.some(w => /memchannel/.test(w.path))`, { what: 'the channel' });
+        const w = (await page.writes()).map(x => x.path).filter(x => /memchannel|frequency/.test(x));
+        expect(JSON.stringify(w) === JSON.stringify(['/api/cat/memchannel/a/14']), `wrote ${JSON.stringify(w)}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: the mode keys include RTTY-U and DATA-L, and write MD 9 and 8', async () => {
     const page = await open('/radio', { settleMs: 1500 });
     try {

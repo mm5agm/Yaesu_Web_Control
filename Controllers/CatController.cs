@@ -2297,6 +2297,76 @@ namespace Yaesu_Web_Control.Controllers
             finally { _requestSemaphore.Release(); }
         }
 
+        // The keypad's CHANNEL choice (asked for on IWC D#318): the radio's
+        // memory channel by its number, M-01 to M-99.
+        //   GET  memchannel        → { channel: "012", memoryMode }
+        //   POST memchannel/a/14   → { channel, memoryMode }
+        // In memory mode the radio goes to the channel; in VFO mode the VFO is
+        // tuned to it, as the M.CH keys do.
+        [HttpGet("memchannel")]
+        public async Task<IActionResult> ReadMemoryChannelAndMode()
+        {
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                return Ok(new { memoryMode = await InMemoryModeAsync(), channel = await ReadMemoryChannelAsync() });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error reading the memory channel and mode");
+                return StatusCode(500, new { error = "Failed to read memory channel" });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        [HttpPost("memchannel/{vfo}/{n:int}")]
+        public async Task<IActionResult> GoToMemoryChannel(string vfo, int n)
+        {
+            var v = vfo.ToUpperInvariant();
+            if (v is not ("A" or "B")) return BadRequest(new { error = "vfo must be a or b" });
+            if (n is < 1 or > 99) return BadRequest(new { error = "Memory channels are 1 to 99." });
+            var model = _radioStateService.RadioModel ?? "";
+            if (!RadioCapabilities.ChannelNumberVfos(model).Contains(v))
+                return Conflict(new { error = "YWC can't do this on this radio." });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                bool memory = await InMemoryModeAsync();
+                // Memory mode is VFO A's (MAIN's), and MC would move it.
+                if (memory && v == "B")
+                    return Conflict(new { error = "VFO-A is on a memory channel. Press V/M first." });
+                // "?;" is an empty channel; nothing at all is a radio that didn't answer.
+                var held = await _catClient.SendReadOrRefusalAsync($"MR{n:000};", "WebUI", CancellationToken.None, timeoutMs: 500);
+                if (string.IsNullOrWhiteSpace(held))
+                    return StatusCode(504, new { error = "The radio did not answer." });
+                if (MemoryController.IsEmptyChannelReply(held, model))
+                    return Conflict(new { error = $"Channel {n} is empty." });
+                await _catClient.SendSetAsync($"MC{n:000};", "WebUI", CancellationToken.None);
+                memory = memory || await InMemoryModeAsync();
+                if (!memory)
+                    await _catClient.SendSetAsync($"M{v};", "WebUI", CancellationToken.None);
+                _logger.LogInformation("Memory channel {Channel} by number ({Mode})", n, memory ? "memory mode" : $"VFO-{v} tuned");
+                return Ok(new { channel = n.ToString("000"), memoryMode = memory });
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error going to memory channel {Channel}", n);
+                return StatusCode(500, new { error = "Failed to go to the memory channel" });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        private async Task<bool> InMemoryModeAsync() =>
+            Services.YaesuRadioScan.Parse(await _catClient.SendCommandAsync("IF;", "WebUI", CancellationToken.None))?.Memory == true;
+
         [HttpPost("memvfo/{op}")]
         public async Task<IActionResult> MemoryVfo(string op, [FromBody] MemoryVfoRequest? req)
         {

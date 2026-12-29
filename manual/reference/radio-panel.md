@@ -36,7 +36,7 @@ Everything on it works the radio: the keys, the knobs, the main dial and the win
 
 **The screen.**
 
-- **MAIN · VFO-A** on the left and **SUB · VFO-B** on the right show each VFO's frequency, mode, IF width, AGC, and anything switched on such as IPO, ATT, NB, DNR, DNF or NOTCH. On the FTdx101MP and FTdx101D, SUB has its own small S-meter bar as well. **SPLIT** appears beside MAIN when split is on. Chips along the bottom of each box show the antenna (**ANT**), the roofing filter (**ROOF**) and the band segment (**SEG**), where the radio has them, and clicking one gives a list to change it. **ENT** opens a keypad for typing in a frequency. If the radio doesn't take the frequency, the keypad stays open and says so.
+- **MAIN · VFO-A** on the left and **SUB · VFO-B** on the right show each VFO's frequency, mode, IF width, AGC, and anything switched on such as IPO, ATT, NB, DNR, DNF or NOTCH. On the FTdx101MP and FTdx101D, SUB has its own small S-meter bar as well. **SPLIT** appears beside MAIN when split is on. Chips along the bottom of each box show the antenna (**ANT**), the roofing filter (**ROOF**) and the band segment (**SEG**), where the radio has them, and clicking one gives a list to change it. **ENT** opens a keypad for typing in a frequency. If the radio doesn't take the frequency, the keypad stays open and says so. The keypad can also take one of the radio's memory channels by its number: see [**CHANNEL** on the ENT keypad](#channel-on-the-ent-keypad).
 - **The spectrum** shows the SDR for each VFO that has one ([Spectrum Display](spectrum.md#spectrum-display)), with the passband shaded, the band edges and band-plan marks, the frequency along the bottom and DX cluster spots ([DX Spots List](dx-spots.md#dx-spots-list)) marked on it. **OUT OF BAND** appears when the dial is outside the band. With two SDRs, the **Main**, **Sub** and **Both** tabs choose which you see; **Both** stacks them and outlines the selected receiver's one. With no SDR set up, it says so.
     - **Click** to tune there, or turn the **mouse wheel** to tune one step a notch. A thin line and a readout follow the mouse and show exactly the frequency a click would send. While the dial moves under a still mouse, the readout keeps showing the frequency now under it. In RTTY the readout also shows **→ dial**, because the dial is set half the shift away from where you click, so that the signal lands in the middle of the filter ([RTTY tuner and reader](rtty.md)).
     - The **arrows** (**◀** and **▶**) at the left and right edges of the spectrum move that VFO down or up by one span, to look along the band a screen at a time. They are in the spectrum's own window (**⇱**) too. *New in v2.5.8, as Bruce VK2RT asked.*
@@ -102,3 +102,11 @@ The CW Keyer, Memories, Reader and Send, the RTTY tuner and the DX spots each ha
 ![The Radio panel in the Silver classic theme](../pictures/Radio_Silver_Classic.png)
 
 The Radio panel has none of the screen-reader or voice-control work of the Classic page, and no launch buttons for WSJT-X or other programs. Those stay on the Classic page.
+
+## CHANNEL on the ENT keypad
+
+*New in v2.5.8-pre38.* The keypad that **ENT** opens has two keys at the top, **FREQ** and **CHANNEL**. With **CHANNEL** lit, type one of the radio's own memory channels, 1 to 99, and press **ENTER**. With **FREQ** lit, the keypad takes a frequency, so 14 is 14 MHz.
+
+- If the radio is on a memory channel, the keypad opens on **CHANNEL**, and the radio goes to the channel you type. Otherwise it opens on **FREQ**; if you choose **CHANNEL** there, YWC tunes the VFO to the channel and the radio stays in VFO mode.
+- If the channel is empty, the keypad stays open and says so, and the radio stays where it is.
+- It works for both VFOs on the FTdx101MP, FTdx101D, FTDX10 and FT-710, and for VFO-A on the FT-991A, FTDX5000, FTDX3000 and FTDX1200, which have no command to copy a memory channel to VFO-B. The FTX-1 and the older radios (FT-817, FT-818, FT-847, FT-857 and FT-897) don't have it.

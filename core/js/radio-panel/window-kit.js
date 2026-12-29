@@ -577,9 +577,21 @@ export function dxWatchWindow(kit) {
 }
 
 // ---- frequency entry -----------------------------------------------------------
+/** The highest channel the keypad takes: ordinary memories, or those in a bank. */
+const LAST_CHANNEL = 99;
+
 /**
  * Panel kbd/kbdPad, opened by a VFO box's ENT chip.
- * @param {object} ctx  { post, freq(vfo), dual, maxHz, minHz? }
+ * With ctx.channel there is a FREQ / CHANNEL choice, so 14 can be memory
+ * channel 14 and not 14 MHz (Toine, IWC D#318). It opens on CHANNEL when the
+ * radio is on a memory channel.
+ * @param {object} ctx  { post, freq(vfo), dual, maxHz, minHz?, channel? }
+ *   channel: {
+ *     can(vfo)      false where this VFO can't be put on a channel
+ *     state(vfo)    { on, now, bank } or a promise of it: on a memory channel,
+ *                   that channel's name, and the bank the numbers are in
+ *     go(vfo, n)    puts the radio on channel n; the server's response
+ *   }
  * @returns {{ open(vfo), draw() }}
  */
 export function frequencyEntryWindow(kit, ctx) {
@@ -587,9 +599,11 @@ export function frequencyEntryWindow(kit, ctx) {
     const minHz = ctx.minHz ?? 30000;
     const body = windows.slot('kbd', 'kbdPad');
     let target = 'A', typed = '', asked = 0, waiting = false;
+    let byChannel = false, chose = false, at = {};
     const shown = h('div', 'rp-wentry', '');
-    const HINT = 'Type MHz with a point, or kHz without.';
-    const err = h('div', 'rp-wnote', HINT);
+    const hint = () => (byChannel ? `Type a memory channel${at.bank ? ' in bank ' + at.bank : ''}, 1 to ${LAST_CHANNEL}.`
+        : 'Type MHz with a point, or kHz without.');
+    const err = h('div', 'rp-wnote', hint());
     err.setAttribute('role', 'status');
     const pad = h('div', 'rp-wpad');
     for (const d of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'])
@@ -600,16 +614,34 @@ export function frequencyEntryWindow(kit, ctx) {
     go.classList.add('on');
     clr.style.flex = go.style.flex = '1';
     ends.append(clr, go);
-    body.append(shown, pad, ends, err);
+    const which = h('div', 'rp-wbtns');
+    const byFreq = key('FREQ', () => { chose = true; choose(false); });
+    const byCh = key('CHANNEL', () => { chose = true; choose(true); });
+    byFreq.style.flex = byCh.style.flex = '1';
+    which.append(byFreq, byCh);
+    which.style.display = 'none';
+    body.append(which, shown, pad, ends, err);
+    function choose(channel) {
+        if (waiting) return;
+        byChannel = channel;
+        typed = '';
+        for (const [b, on] of [[byFreq, !channel], [byCh, channel]]) {
+            b.classList[on ? 'add' : 'remove']('on');
+            b.setAttribute('aria-pressed', String(on));
+        }
+        err.textContent = hint();
+        draw();
+    }
     function draw() {
-        shown.textContent = typed || mhzText(ctx.freq(target));
+        shown.textContent = byChannel ? (typed ? 'CH ' + typed : at.now || 'CH --') : typed || mhzText(ctx.freq(target));
         shown.style.opacity = typed ? '1' : '.55';
     }
     function press(d) {
         if (d === '⌫') typed = typed.slice(0, -1);
+        else if (byChannel) { if (d !== '.' && typed.length < 2) typed += d; }
         else if (d === '.') { if (!typed.includes('.')) typed = (typed || '0') + '.'; }
         else if (typed.replace('.', '').length < 10) typed += d;
-        err.textContent = HINT;
+        err.textContent = hint();
         draw();
     }
     // 14.074 is MHz; 14074 is kHz; a bare number up to the radio's top MHz
@@ -622,24 +654,25 @@ export function frequencyEntryWindow(kit, ctx) {
     }
     async function enter() {
         if (waiting) return;
-        const hz = toHz(typed);
-        if (hz == null || hz < minHz || hz > ctx.maxHz) {
+        const hz = byChannel ? null : toHz(typed), ch = byChannel ? Number(typed) : 0;
+        if (byChannel && !(ch >= 1 && ch <= LAST_CHANNEL)) { err.textContent = hint(); return; }
+        if (!byChannel && (hz == null || hz < minHz || hz > ctx.maxHz)) {
             err.textContent = `Between ${(minHz / 1e6).toFixed(3)} and ${(ctx.maxHz / 1e6).toFixed(3)} MHz.`;
             return;
         }
-        // The keypad closes only when the radio has taken the frequency.
+        // The keypad closes only when the radio has taken it.
         const mine = ++asked;
         waiting = true;
         err.textContent = 'Setting…';
         let res, why;
         try {
-            res = await ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz });
+            res = await (ch ? ctx.channel.go(target, ch) : ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz }));
             if (!res?.ok) why = (await res?.json())?.error;
         } catch { /* no reason given */ }
         if (mine !== asked) return;     // opened again meanwhile
         waiting = false;
         if (!res?.ok) { err.textContent = 'Not set. ' + (why || (res ? "The radio didn't take it." : 'No answer from the program.')); return; }
-        err.textContent = HINT;
+        err.textContent = hint();
         typed = '';
         draw();
         windows.close('kbd');
@@ -656,15 +689,33 @@ export function frequencyEntryWindow(kit, ctx) {
         else return;
         e.preventDefault();
     });
+    function aim(vfo) {
+        target = vfo === 'B' ? 'B' : 'A';
+        const mine = ++asked;
+        waiting = false;
+        chose = false;
+        at = {};
+        const can = !!ctx.channel && ctx.channel.can?.(target) !== false;
+        which.style.display = can ? '' : 'none';
+        const state = can ? ctx.channel.state(target) : null;
+        if (state && typeof state.then !== 'function') at = state;
+        choose(!!at.on);
+        // One that has to ask the radio: the answer doesn't take the keypad
+        // from somebody who has begun typing or has chosen.
+        if (state && at !== state) Promise.resolve(state).then(s => {
+            if (mine !== asked || !s) return;
+            at = s;
+            if (s.on && !chose && !typed) choose(true);
+            else draw();
+        }, () => {});
+        windows.setSubtitle('kbd', ctx.dual ? (target === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'VFO-' + target);
+        draw();
+    }
+    // Left open when the page was last closed, it comes back without ENT.
+    queueMicrotask(() => { if (!asked && windows.isOpen('kbd')) aim('A'); });
     return {
         open(vfo) {
-            target = vfo === 'B' ? 'B' : 'A';
-            typed = '';
-            asked++;
-            waiting = false;
-            err.textContent = HINT;
-            windows.setSubtitle('kbd', ctx.dual ? (target === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'VFO-' + target);
-            draw();
+            aim(vfo);
             windows.open('kbd');
         },
         draw,

@@ -102,6 +102,7 @@
             maxHz: @Model.MaxHz,
             squelchMax: @Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel),
             limitedCat: @(Model.LimitedCat ? "true" : "false"),
+            channelVfos: '@Yaesu_Web_Control.Services.RadioCapabilities.ChannelNumberVfos(Model.RadioModel)',
             vfoSelect: @(Model.CanSelectRxVfo ? "true" : "false"),
             canSplit: @(Yaesu_Web_Control.Services.RadioCapabilities.CanSetSplit(Model.RadioModel) ? "true" : "false"),
             hasRadioScan: @(Yaesu_Web_Control.Services.YaesuRadioScan.Supported(Model.RadioModel) ? "true" : "false"),

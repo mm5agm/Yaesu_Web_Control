@@ -200,6 +200,42 @@ namespace Yaesu_Web_Control.Services
             }
         }
 
+        // The simulated FTdx101MP's memory channels: channel -> MHz as FA gives it.
+        // Anything else is empty and answers "?;", as the radio does.
+        private static readonly Dictionary<string, string> Channels = new()
+        {
+            ["001"] = "014074000", ["005"] = "003760000", ["014"] = "007090000",
+        };
+        private string _channel = "001", _vfoBeforeMemory = "";
+        private bool _memoryMode;
+
+        private IEnumerable<string>? HandleMemory(string letters, string body)
+        {
+            switch (letters)
+            {
+                case "MR" when body.Length == 3:
+                    return new[] { Channels.TryGetValue(body, out var held) ? $"MR{body}{held}+000000200000" : "?" };
+                case "MC":
+                    if (body.Length == 0) return new[] { "MC" + _channel };
+                    if (!Channels.ContainsKey(body)) return new[] { "?" };
+                    _channel = body;
+                    if (!_memoryMode) return Array.Empty<string>();
+                    _values["FA"] = "FA" + Channels[body];
+                    return Echo("FA");
+                case "VM" when body.Length == 0:
+                    _memoryMode = !_memoryMode;
+                    if (_memoryMode) _vfoBeforeMemory = _values["FA"];
+                    _values["FA"] = _memoryMode ? "FA" + Channels[_channel] : _vfoBeforeMemory;
+                    return Echo("FA");
+                case "MA":
+                case "MB":
+                    var vfo = letters == "MA" ? "FA" : "FB";
+                    _values[vfo] = vfo + Channels[_channel];
+                    return Echo(vfo);
+            }
+            return null;
+        }
+
         private IEnumerable<string> Handle(string command)
         {
             if (command.Length < 2) return Array.Empty<string>();
@@ -222,6 +258,8 @@ namespace Yaesu_Web_Control.Services
                     _faults.Add(command);
                     return new[] { "?" };
                 }
+
+                if (!_ftx1 && HandleMemory(letters, body) is { } answers) return answers;
 
                 switch (letters)
                 {
@@ -343,7 +381,7 @@ namespace Yaesu_Web_Control.Services
         {
             var fa = _values["FA"].Substring(2).PadLeft(9, '0');
             var mode = _values.TryGetValue("MD0", out var md) ? md[3] : '2';
-            return $"IF{(_ftx1 ? "00001" : "001")}{fa}+000000{mode}01000";
+            return $"IF{(_ftx1 ? "00001" : _channel)}{fa}+000000{mode}{(_memoryMode ? 1 : 0)}1000";
         }
 
         private void Copy(string from, string to) => _values[to] = to + _values[from].Substring(from.Length);

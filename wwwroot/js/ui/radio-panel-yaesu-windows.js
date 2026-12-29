@@ -994,7 +994,7 @@ export function startYaesuWindows(windows, ctx) {
 
     // ---- frequency entry -------------------------------------------------
     // The shared keypad (core window-kit.js), the same as IWC's.
-    const entry = frequencyEntryWindow({ windows }, { post: ctx.post, freq: ctx.freq, dual: ctx.dual, maxHz: ctx.maxHz });
+    const entry = frequencyEntryWindow({ windows }, { post: ctx.post, freq: ctx.freq, dual: ctx.dual, maxHz: ctx.maxHz, channel: ctx.channel });
 
     // RTTY send needs a transmit path this radio's CAT does not have: there is
     // no CAT text-to-RTTY command (KY is CW only), so it would mean generating
