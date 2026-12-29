@@ -3174,6 +3174,7 @@ window.setApfFreq = setApfFreq;
         });
     }
 
+    // Answers with the reason when the frequency was not set, else nothing.
     async function setFrequency(receiver, freqHz) {
         try {
             const response = await fetch(`/api/cat/frequency/${receiver.toLowerCase()}`, {
@@ -3181,8 +3182,16 @@ window.setApfFreq = setApfFreq;
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ frequencyHz: freqHz })
             });
+            if (!response.ok) {
+                // Not set: show where the radio still is.
+                const still = lastVfoHz[receiver] || state.lastBackendFreq[receiver];
+                if (still) updateFrequencyDisplay(receiver, still);
+                const answer = await response.json().catch(() => null);
+                return answer?.error || "The radio didn't take it.";
+            }
             updateFrequencyDisplay(receiver, freqHz);
         } catch (error) {
+            return 'No answer from the program.';
         }
     }
 

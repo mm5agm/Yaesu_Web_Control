@@ -45,7 +45,7 @@ import { sMeterFraction, sMeterText, txMeterFraction } from '/js/radio-panel/pan
 import { SMeterHistoryPanel } from '/js/guages/smeter-history-panel.js';
 import { TxTimeout, stepTimeout, timeoutText } from '/js/radio-panel/tx-timeout.js';
 import { PopoutHost, screenShare } from '/js/popout/popout.js';
-import { wheelSteps, launchWithPopouts, memoriesWindow } from '/js/radio-panel/window-kit.js';
+import { wheelSteps, launchWithPopouts, memoriesWindow, frequencyEntryWindow } from '/js/radio-panel/window-kit.js';
 import { catButtons } from '/js/radio-panel/cat-buttons.js';
 
 const LATER = 'Comes in a later build.';
@@ -194,11 +194,6 @@ function note(el, text) { el.append(h('div', 'rp-wnote', text)); }
 
 async function getJson(url) {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
-}
-
-function mhzText(hz) {
-    const f = num(hz) / 1e6;
-    return f.toFixed(f >= 10 ? 4 : 5).replace(/0+$/, '').replace(/\.$/, '.0');
 }
 
 /**
@@ -998,74 +993,8 @@ export function startYaesuWindows(windows, ctx) {
     })();
 
     // ---- frequency entry -------------------------------------------------
-    const entry = (() => {
-        const body = slot('kbd', 'kbdPad');
-        let target = 'A', typed = '';
-        const shown = h('div', 'rp-wentry', '');
-        const err = h('div', 'rp-wnote', 'Type MHz with a point, or kHz without.');
-        const pad = h('div', 'rp-wpad');
-        for (const d of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'])
-            pad.append(key(d, () => press(d)));
-        const ends = h('div', 'rp-wbtns');
-        const clr = key('CLR', () => { typed = ''; draw(); });
-        const go = key('ENTER', () => enter());
-        go.classList.add('on');
-        clr.style.flex = go.style.flex = '1';
-        ends.append(clr, go);
-        body.append(shown, pad, ends, err);
-        function draw() {
-            shown.textContent = typed || mhzText(ctx.freq(target));
-            shown.style.opacity = typed ? '1' : '.55';
-        }
-        function press(d) {
-            if (d === '⌫') typed = typed.slice(0, -1);
-            else if (d === '.') { if (!typed.includes('.')) typed = (typed || '0') + '.'; }
-            else if (typed.replace('.', '').length < 10) typed += d;
-            err.textContent = 'Type MHz with a point, or kHz without.';
-            draw();
-        }
-        // 14.074 is MHz; 14074 is kHz; a bare number up to the radio's top
-        // MHz with no point is still MHz (7 -> 7 MHz), as on the radio's keypad.
-        function toHz(t) {
-            const v = Number(t);
-            if (!t || !Number.isFinite(v) || v <= 0) return null;
-            if (t.includes('.') || v <= ctx.maxHz / 1e6) return Math.round(v * 1e6);
-            return Math.round(v * 1e3);
-        }
-        function enter() {
-            const hz = toHz(typed);
-            if (hz == null || hz < 30000 || hz > ctx.maxHz) {
-                err.textContent = `Between 0.030 and ${(ctx.maxHz / 1e6).toFixed(3)} MHz.`;
-                return;
-            }
-            ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz });
-            typed = '';
-            draw();
-            windows.close('kbd');
-        }
-        // Keys typed while the keypad is open go to it.
-        document.addEventListener('keydown', e => {
-            if (!windows.isOpen('kbd') || e.ctrlKey || e.altKey || e.metaKey) return;
-            const t = e.target;
-            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
-            if (/^[0-9.]$/.test(e.key)) press(e.key);
-            else if (e.key === 'Backspace') press('⌫');
-            else if (e.key === 'Enter') enter();
-            else if (e.key === 'Escape') windows.close('kbd');
-            else return;
-            e.preventDefault();
-        });
-        return {
-            open(vfo) {
-                target = vfo === 'B' ? 'B' : 'A';
-                typed = '';
-                windows.setSubtitle('kbd', ctx.dual ? (target === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'VFO-' + target);
-                draw();
-                windows.open('kbd');
-            },
-            draw,
-        };
-    })();
+    // The shared keypad (core window-kit.js), the same as IWC's.
+    const entry = frequencyEntryWindow({ windows }, { post: ctx.post, freq: ctx.freq, dual: ctx.dual, maxHz: ctx.maxHz });
 
     // RTTY send needs a transmit path this radio's CAT does not have: there is
     // no CAT text-to-RTTY command (KY is CW only), so it would mean generating
