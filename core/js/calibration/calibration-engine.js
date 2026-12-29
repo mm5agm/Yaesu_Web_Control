@@ -53,6 +53,24 @@ function interpolate(table, raw) {
     return table[table.length - 1].value;
 }
 
+// The SMETER scale changes unit at S9: 0..9 are S-units and 10..60 are dB over
+// S9, so S9 itself is 0 dB, and 9..10 stands for the first 10 dB (9.4 = S9+4).
+// panel-math.js draws and names readings by the same rule.
+const DB_PER_S_UNIT = 6;
+const dbOverS9 = v => (v < 10 ? (v - 9) * 10 : v);
+const sValueFromDb = db => (db <= 0 ? 9 + db / DB_PER_S_UNIT : db < 10 ? 9 + db / 10 : db);
+
+// interpolate() for the SMETER table. Above S9 the sum is done in dB: straight
+// from the numbers, halfway from S9 to +20 would be 14.5, not 10.
+function interpolateSMeter(table, raw) {
+    const i = table.findIndex(p => raw <= p.raw);
+    if (i <= 0 || table[i].value <= 9) return interpolate(table, raw);
+    const prev = table[i - 1], next = table[i];
+    const t = (raw - prev.raw) / (next.raw - prev.raw);
+    const from = prev.value < 9 ? (prev.value - 9) * DB_PER_S_UNIT : dbOverS9(prev.value);
+    return sValueFromDb(from + t * (dbOverS9(next.value) - from));
+}
+
 // Snap to the nearest lower-or-equal raw entry (used for S-meter labels).
 function snapLabel(table, raw) {
     let last = table[0];
@@ -79,7 +97,7 @@ function snapLabel(table, raw) {
 export function calibrateNumeric(meterName, raw) {
     const table = tables[meterName];
     if (!table || table.length === 0) return raw;
-    return interpolate(table, raw);
+    return meterName === 'SMETER' ? interpolateSMeter(table, raw) : interpolate(table, raw);
 }
 
 /**
@@ -90,6 +108,16 @@ export function calibrateNumeric(meterName, raw) {
  */
 export function calibrateSMeterLabel(raw) {
     return snapLabel(tables.SMETER_LABELS, raw);
+}
+
+/**
+ * The S-meter calibration's own points, for an axis drawn on the raw scale:
+ * each label belongs exactly at its raw value.
+ *
+ * @returns {{raw: number, label: string}[]}  e.g. { raw: 120, label: 'S9' }
+ */
+export function sMeterScalePoints() {
+    return (tables.SMETER ?? []).map(p => ({ raw: p.raw, label: (p.value <= 9 ? 'S' : '+') + p.value }));
 }
 
 /**
@@ -157,7 +185,9 @@ function interpolateToGaugePosition(sUnit) {
         if (sUnit <= STATIC_SMETER_TICKS[i].value) {
             const prev = STATIC_SMETER_TICKS[i - 1];
             const next = STATIC_SMETER_TICKS[i];
-            const t = (sUnit - prev.value) / (next.value - prev.value);
+            // Over S9 the dial is even in dB, and S9 is 0 dB.
+            const at = sUnit > 9 ? dbOverS9 : v => v;
+            const t = (at(sUnit) - at(prev.value)) / (at(next.value) - at(prev.value));
             return prev.position + t * (next.position - prev.position);
         }
     }

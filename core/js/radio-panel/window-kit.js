@@ -586,9 +586,11 @@ export function frequencyEntryWindow(kit, ctx) {
     const { windows } = kit;
     const minHz = ctx.minHz ?? 30000;
     const body = windows.slot('kbd', 'kbdPad');
-    let target = 'A', typed = '';
+    let target = 'A', typed = '', asked = 0, waiting = false;
     const shown = h('div', 'rp-wentry', '');
-    const err = h('div', 'rp-wnote', 'Type MHz with a point, or kHz without.');
+    const HINT = 'Type MHz with a point, or kHz without.';
+    const err = h('div', 'rp-wnote', HINT);
+    err.setAttribute('role', 'status');
     const pad = h('div', 'rp-wpad');
     for (const d of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'])
         pad.append(key(d, () => press(d)));
@@ -607,7 +609,7 @@ export function frequencyEntryWindow(kit, ctx) {
         if (d === '⌫') typed = typed.slice(0, -1);
         else if (d === '.') { if (!typed.includes('.')) typed = (typed || '0') + '.'; }
         else if (typed.replace('.', '').length < 10) typed += d;
-        err.textContent = 'Type MHz with a point, or kHz without.';
+        err.textContent = HINT;
         draw();
     }
     // 14.074 is MHz; 14074 is kHz; a bare number up to the radio's top MHz
@@ -618,13 +620,26 @@ export function frequencyEntryWindow(kit, ctx) {
         if (t.includes('.') || v <= ctx.maxHz / 1e6) return Math.round(v * 1e6);
         return Math.round(v * 1e3);
     }
-    function enter() {
+    async function enter() {
+        if (waiting) return;
         const hz = toHz(typed);
         if (hz == null || hz < minHz || hz > ctx.maxHz) {
             err.textContent = `Between ${(minHz / 1e6).toFixed(3)} and ${(ctx.maxHz / 1e6).toFixed(3)} MHz.`;
             return;
         }
-        ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz });
+        // The keypad closes only when the radio has taken the frequency.
+        const mine = ++asked;
+        waiting = true;
+        err.textContent = 'Setting…';
+        let res, why;
+        try {
+            res = await ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz });
+            if (!res?.ok) why = (await res?.json())?.error;
+        } catch { /* no reason given */ }
+        if (mine !== asked) return;     // opened again meanwhile
+        waiting = false;
+        if (!res?.ok) { err.textContent = 'Not set. ' + (why || (res ? "The radio didn't take it." : 'No answer from the program.')); return; }
+        err.textContent = HINT;
         typed = '';
         draw();
         windows.close('kbd');
@@ -645,6 +660,9 @@ export function frequencyEntryWindow(kit, ctx) {
         open(vfo) {
             target = vfo === 'B' ? 'B' : 'A';
             typed = '';
+            asked++;
+            waiting = false;
+            err.textContent = HINT;
             windows.setSubtitle('kbd', ctx.dual ? (target === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'VFO-' + target);
             draw();
             windows.open('kbd');

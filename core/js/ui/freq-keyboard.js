@@ -23,6 +23,8 @@ function digitCount() { return maxFreqHz() >= 100_000_000 ? 9 : 8; }
 let _receiver = 'A';
 let _digits   = Array(8).fill('0');  // [d0..d7] → d0d1.d2d3d4d5d6d7 MHz (nine digits on a 470 MHz radio)
 let _cursor   = 0;                   // current digit position, 0 to digitCount() - 1
+let _asked    = 0;                   // counts requests, so a late answer is ignored
+let _waiting  = false;               // a frequency is on its way to the radio
 
 // ── DOM refs ─────────────────────────────────────────────────────────────────
 
@@ -120,8 +122,22 @@ async function pressEnter() {
         showError(`Must be between 0.030 and ${(maxFreqHz() / 1e6).toFixed(3)} MHz`);
         return;
     }
-    if (window.radioControl?.setFrequency) {
-        await window.radioControl.setFrequency(_receiver, hz);
+    // The keypad closes only when the radio has taken the frequency.
+    // setFrequency answers with the reason when it was not set.
+    if (_waiting) return;
+    const mine = ++_asked;
+    _waiting = true;
+    let why;
+    try {
+        why = await window.radioControl?.setFrequency?.(_receiver, hz);
+    } catch {
+        why = 'No answer from the program.';
+    }
+    if (mine !== _asked) return;    // closed or opened again meanwhile
+    _waiting = false;
+    if (why) {
+        showError(`Not set. ${why}`);
+        return;
     }
     // Confirm the entry to a voice-announcement user
     if (window.voiceAnnounce) window.voiceAnnounce.sayFrequencyEntered(hz);
@@ -215,6 +231,8 @@ function initFrequencyUpdateListener() {
 // ── Open / close ──────────────────────────────────────────────────────────────
 
 export function openKeyboard(receiver) {
+    _asked++;
+    _waiting = false;
     _receiver = receiver;
     _title.textContent = `VFO ${receiver} Frequency`;
     clearError();
@@ -230,6 +248,8 @@ export function openKeyboard(receiver) {
 }
 
 function closeKeyboard() {
+    _asked++;
+    _waiting = false;
     _dialog.close();
 }
 

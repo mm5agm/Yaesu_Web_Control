@@ -22,8 +22,8 @@ export function formatFrequency(hz) {
 // arc starts) and S9+60 at full scale.
 //
 // Input is the calibrated S-meter scale both apps' calibration tables use:
-// 0..9 are S-units, 10..60 are dB over S9. Between 9 and 10 the table is
-// interpolating from S9 towards +10 dB, so that stretch is read as 0..10 dB.
+// 0..9 are S-units, 10..60 are dB over S9, and 9..10 stands for the first
+// 10 dB (9.4 = S9+4). calibrateNumeric('SMETER') gives values on this scale.
 export function sMeterFraction(sValue) {
     const v = Number(sValue);
     if (!Number.isFinite(v) || v <= 0) return 0;
