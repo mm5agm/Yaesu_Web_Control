@@ -19,7 +19,24 @@
 
 // Any URL for the engine is fine: every copy shares one set of calibration
 // tables (see calibration-engine.js), so this sees the page's calibration.
-import { calibrateSMeterLabel } from '../calibration/calibration-engine.js';
+import { sMeterScalePoints } from '../calibration/calibration-engine.js';
+
+// The labels to keep first when there isn't room for every one.
+const LEVEL_ORDER = ['S9', '+60', '+20', '+40', 'S5', 'S1', 'S0', 'S7', 'S3'];
+
+/**
+ * The level lines: the calibration's own points, so that each label is at its
+ * true height, less those that would sit closer than minGap to one already kept.
+ * @param {{raw:number,label:string}[]} points
+ * @param {number} minGap  the least distance between two lines, on the raw scale
+ */
+export function levelTicks(points, minGap) {
+    const rank = p => { const i = LEVEL_ORDER.indexOf(p.label); return i < 0 ? LEVEL_ORDER.length : i; };
+    const kept = [];
+    for (const p of [...points].sort((a, b) => rank(a) - rank(b)))
+        if (p.raw >= 0 && p.raw <= 255 && kept.every(k => Math.abs(k.raw - p.raw) >= minGap)) kept.push(p);
+    return kept.sort((a, b) => a.raw - b.raw);
+}
 
 /** Seconds back from now for the time-axis ticks: every 10 s, or 30 s in a window over a minute. */
 export function historyTicks(windowMs) {
@@ -169,23 +186,21 @@ export class SMeterHistoryPanel {
         const plotW = Math.max(1, W - padL - padR);
         const plotH = Math.max(1, H - padT - padB);
 
-        // Y-axis tick raw values and labels. We use raw 0-255 internally —
-        // the chart math stays simple and the labels come from the same
-        // calibration table that drives the radial gauge.
-        const yTicks = [0, 64, 128, 192, 255]; // sparse, deliberately
+        // The chart is drawn on the raw 0-255 scale, with its lines where the
+        // calibration that drives the S-meter puts S5, S9 and so on.
+        const yTicks = levelTicks(sMeterScalePoints(), (this.fontPx * 1.2 / plotH) * 255);
         ctx.font = `${this.fontPx}px sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'right';
         ctx.fillStyle = this.colors.gridLabel;
         ctx.strokeStyle = this.colors.grid;
         ctx.lineWidth = 1;
-        for (const raw of yTicks) {
+        for (const { raw, label } of yTicks) {
             const y = padT + plotH - (raw / 255) * plotH;
             ctx.beginPath();
             ctx.moveTo(padL, y);
             ctx.lineTo(padL + plotW, y);
             ctx.stroke();
-            const label = calibrateSMeterLabel(raw) || '';
             ctx.fillText(label, padL - 3, y);
         }
 
