@@ -12,7 +12,7 @@ N1MM Logger+ wants a CAT port of its own, and Yaesu Web Control already has the 
 - **Radio**: your radio's own model, for example **FTDX101D** for an FTdx101MP or D.
 - **IP Addr:Port**: `127.0.0.1:4535`.
 
-**What N1MM can do:** whatever it can do with the radio on its own COM port, transmit included (N1MM keys the radio by CAT, as with a splitter). Yaesu Web Control never sends N1MM's voice-memory or transmit commands itself. Two safety nets: if N1MM's connection drops while it has the radio keyed, or it holds transmit for over 3 minutes, Yaesu Web Control sends receive.
+**What N1MM can do:** whatever it can do with the radio on its own COM port, transmit included (N1MM keys the radio by CAT, as with a splitter). Yaesu Web Control never sends N1MM's voice-memory or transmit commands itself. Two safety nets: if N1MM's connection drops while it has the radio keyed, or it holds transmit for over 3 minutes, Yaesu Web Control puts the radio back to receive, and keeps trying until the radio confirms it. *New in v2.5.8-pre37:* a network failure between the two computers counts as a dropped connection, and is noticed within about 10 seconds.
 
 **Start Yaesu Web Control first**, then N1MM. N1MM connects to the CAT port when it starts, and Yaesu Web Control opens the port a few seconds after it starts, before the radio is even connected. If N1MM was already running, close it and start it again.
 

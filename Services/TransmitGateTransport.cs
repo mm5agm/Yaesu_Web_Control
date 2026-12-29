@@ -8,9 +8,9 @@ namespace Yaesu_Web_Control.Services
     /// sent it: a page, WSJT-X, a logger or a macro. While transmitting isn't
     /// allowed (another radio is connected, see ConnectedRadios) it drops the
     /// commands that would key the radio and lets the rest through. Commands that
-    /// stop transmitting always go.
+    /// stop transmitting always go. <c>keying</c> is called before one that keys goes out.
     /// </summary>
-    internal sealed class TransmitGateTransport(ICatTransport inner, Func<string?> refusal, ILogger logger) : ICatTransport
+    internal sealed class TransmitGateTransport(ICatTransport inner, Func<string?> refusal, ILogger logger, Action? keying = null) : ICatTransport
     {
         public string PortName => inner.PortName;
         public int BaudRate => inner.BaudRate;
@@ -33,8 +33,10 @@ namespace Yaesu_Web_Control.Services
         public void Write(byte[] buffer, int offset, int count)
         {
             var text = Encoding.ASCII.GetString(buffer, offset, count);
-            if (!Keys(text) || refusal() is not { } why)
+            bool keys = Keys(text);
+            if (!keys || refusal() is not { } why)
             {
+                if (keys) keying?.Invoke();
                 inner.Write(buffer, offset, count);
                 return;
             }

@@ -9,6 +9,8 @@ The app integrates with WSJT-X in two ways:
 
 **Chasing CW or SSB with WSJT-X open** *(new in v2.5.7-pre18)*: tune away as you like, with a spot click, a band button or the knob. You don't need to close WSJT-X or set its Mode to None. YWC copies WSJT-X's frequency to the radio only when you change it in WSJT-X, not while WSJT-X is still catching up with the radio. When WSJT-X asks for a data mode (PKTUSB) while the radio is more than 5 kHz from where WSJT-X last tuned it, YWC keeps your mode, and the log says so. Change band in WSJT-X, or tune back near its frequency, and the data mode comes back as before. Other programs on the rigctld port, such as Log4OM setting CW for a spot, are not affected.
 
+**If the connection is lost while WSJT-X is transmitting:** YWC puts the radio back to receive, and keeps trying until the radio confirms it. That happens when WSJT-X closes or crashes. *New in v2.5.8-pre37:* it also happens within about 10 seconds if WSJT-X runs on another computer and the network between them fails, for example a cable is pulled out or that computer goes to sleep. YWC also stops any transmission WSJT-X has held for over 3 minutes.
+
 **Configuring WSJT-X for use with this app:**
 
 The default command line (`--rig-name=WebApp`) causes WSJT-X to use a separate configuration profile called "WebApp". You must configure this profile once:
