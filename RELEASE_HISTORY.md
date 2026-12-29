@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+## 2026-12-29 - v2.5.8-pre38 (pre-release)
+
+*Type a memory channel's number to go to it, and keypads that say when a frequency isn't set. Everything in v2.5.8-pre37 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Go to a memory channel by its number**
+
+- On the Radio page, the keypad that **ENT** opens now has **FREQ** and **CHANNEL** keys. With **CHANNEL** lit, type a number from 1 to 99 and press **ENTER**.
+- If the radio is on a memory channel, the keypad opens on **CHANNEL** and the radio goes to the number you type. Otherwise the VFO is tuned to that channel. An empty channel isn't gone to: the keypad stays open and says it is empty.
+- It works for both VFOs on the FTdx101MP, FTdx101D, FTDX10 and FT-710, and for VFO-A on the FT-991A, FTDX5000, FTDX3000 and FTDX1200. The FTX-1, FT-817, FT-818, FT-847, FT-857 and FT-897 don't have it. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/reference/radio-panel.html#channel-on-the-ent-keypad).
+
+**Fixed**
+
+- The keypads on the Radio, Classic and Experimental pages stay open and give the reason if the radio doesn't take the frequency. Before, they closed as if it had.
+- The S-meter read too high just above S9, and the S-meter history labels were in the wrong places.
+- YWC didn't notice when an FTDX5000, FTDX3000 or FTDX1200 was on a memory channel. This comes from those radios' CAT manuals.
+
+Tested on Windows with a simulated FTdx101MP only. **Not tested yet:** any of these on a real radio, the keypad change on the Experimental page, macOS and Linux. Changes from v2.5.8-pre1 to pre37 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-29 - v2.5.8-pre37 (pre-release)
 
 *A safety release: if another program or a web page has keyed the radio and its connection is lost, YWC now makes sure the radio stops transmitting. Everything in v2.5.8-pre36 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
