@@ -154,7 +154,7 @@ public sealed class Ftx1CatTests
         link.Open();
         var bytes = Encoding.ASCII.GetBytes("FR01;");
         radio.Write(bytes, 0, bytes.Length);
-        await Send(link, "VS;FT;");
+        await Ask(link, "VS;FT;");
         Assert.StartsWith("?;", await Ask(link, "VS1;"));
         Assert.Equal("VS0", radio.Peek("VS"));
         Assert.Empty(radio.Faults);
@@ -382,7 +382,7 @@ public sealed class Ftx1CatTests
         await Send(link, "NB01;");
         Assert.Equal("NL0005", radio.Peek("NL0"));
         Assert.Contains("NB01;", await Ask(link, "NB0;"));
-        await Send(link, "FT;VS;");
+        await Ask(link, "FT;VS;");
         Assert.Equal("?;", await Ask(link, "ST1;"));
         Assert.Equal("FT0", radio.Peek("FT"));
         await Send(link, "VS1;");
