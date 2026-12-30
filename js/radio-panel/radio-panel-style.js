@@ -331,6 +331,7 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .rp-group.sel .rp-group-name{color:${v('highlight')}}
 .rp-group-shared .rp-group-name{color:${v('legend-dim')}}
 .rp-chip.rp-group-tag{font-size:12px;letter-spacing:.16em;padding:1px 7px}
+.rp-chip.rp-group-note{font-size:13px;font-weight:700;padding:1px 8px;background:#ffb000;border-color:#ffb000;color:#1a1200}
 .rp-group-row{display:flex;gap:10px;align-items:flex-start}
 .rp-group-shared .rp-group-row{justify-content:center;gap:8px}
 .rp-cknob{width:92px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -347,7 +348,9 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .slid .rp-gkeys{flex:none;grid-template-columns:repeat(5,minmax(0,1fr))}
 .slid.single .rp-gkeys{flex:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .slid.single .rp-gkeys .rp-skey{height:52px}
-.rp-slset{display:grid;gap:8px 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rp-slset{display:grid;gap:8px 20px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.rp-slset .rp-slider{grid-column:span 3}
+.rp-slset .rp-slider.third{grid-column:span 2}
 .slid .rp-group-shared .rp-slset{flex:1}
 .slid.single .rp-group-A .rp-slset{flex:0 0 560px}
 .rp-slider{min-width:0}

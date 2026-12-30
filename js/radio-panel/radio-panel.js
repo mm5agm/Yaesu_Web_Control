@@ -1026,9 +1026,10 @@ export function mountRadioPanel(root, opts = {}) {
         const name = h('span', 'rp-group-name', dual ? (vfo === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'RECEIVER · VFO-A');
         const tag = h('span', 'rp-chip sel rp-group-tag hidden', 'SELECTED');
         tag.title = 'The selected receiver';
-        head.append(name, tag);
+        const note = h('span', 'rp-chip rp-group-note');     // empty is hidden
+        head.append(name, tag, note);
         const row = h('div', 'rp-group-row');
-        const g = { box, name, tag, knobs: {} };
+        const g = { box, name, tag, note, knobs: {} };
         if (opts.rxGroups.sliders) row.append(sliderSet(vfo, opts.rxGroups.sliders, dual ? vfo : undefined));
         else for (const k of opts.rxGroups.knobs ?? []) g.knobs[k.id] = concentric(row, k, dual ? vfo : undefined);
         const grid = h('div', 'rp-gkeys');
@@ -1622,6 +1623,14 @@ export function mountRadioPanel(root, opts = {}) {
             }
             k.val.textContent = text ?? '--';
             if (title !== undefined) k.wrap.title = title ?? '';
+        },
+        // An amber badge at the top of a receiver's group ('A' | 'B'), for a setting
+        // that can be mistaken for a fault, as a closed squelch can. '' hides it.
+        setGroupNote(group, text, title) {
+            const n = groupEls[group]?.note;
+            if (!n) return;
+            n.textContent = text ?? '';
+            n.title = title ?? '';
         },
         // A Radio-S slider in a group ('A' | 'B' | 'shared' | 'clar'); null is
         // not known yet. `extra` may change its max, label or title.
