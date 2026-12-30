@@ -108,5 +108,6 @@ The Radio panel has none of the screen-reader or voice-control work of the Class
 *New in v2.5.8-pre38.* The keypad that **ENT** opens has two keys at the top, **FREQ** and **CHANNEL**. With **CHANNEL** lit, type one of the radio's own memory channels, 1 to 99, and press **ENTER**. With **FREQ** lit, the keypad takes a frequency, so 14 is 14 MHz.
 
 - If the radio is on a memory channel, the keypad opens on **CHANNEL**, and the radio goes to the channel you type. Otherwise it opens on **FREQ**; if you choose **CHANNEL** there, YWC tunes the VFO to the channel and the radio stays in VFO mode.
+- While **M▸SCAN** is in use, the number is a place in the list being scanned, not one of the radio's channels: see [Going to a memory by its number](../how-to/memories.md#going-to-a-memory-by-its-number).
 - If the channel is empty, the keypad stays open and says so, and the radio stays where it is.
 - It works for both VFOs on the FTdx101MP, FTdx101D, FTDX10 and FT-710, and for VFO-A on the FT-991A, FTDX5000, FTDX3000 and FTDX1200, which have no command to copy a memory channel to VFO-B. The FTX-1 and the older radios (FT-817, FT-818, FT-847, FT-857 and FT-897) don't have it.

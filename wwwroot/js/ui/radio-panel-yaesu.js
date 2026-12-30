@@ -39,6 +39,7 @@ import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
 import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
+import { scanPlace, goToPlace } from '/js/ui/list-scan.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
 import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
@@ -309,14 +310,18 @@ export function startYaesuRadioPanel(root, cfg) {
         onTxTimeout: s => txWarning(s),
         onAtuTune: s => { atuKey = s; refreshTune(); },
         // The keypad's CHANNEL choice. The radio is asked whether it is on a memory channel.
+        // While M▸SCAN is in use on this VFO the number is a place in its list instead.
         channel: cfg.channelVfos ? {
             can: v => cfg.channelVfos.includes(v),
             state: async v => {
+                const place = v === r.sel ? await scanPlace() : null;
+                if (place?.scanning) return place;      // don't break into the scan to ask
                 const res = await fetch('/api/cat/memchannel');
                 const d = res.ok ? await res.json() : null;
+                if (place && !d?.memoryMode) return place;
                 return { on: v === 'A' && !!d?.memoryMode, now: /^\d{3}$/.test(d?.channel ?? '') && Number(d.channel) <= 99 ? 'M-' + d.channel.slice(1) : '' };
             },
-            go: (v, n) => post(`/api/cat/memchannel/${v.toLowerCase()}/${n}`),
+            go: (v, n, scan) => scan ? goToPlace(n) : post(`/api/cat/memchannel/${v.toLowerCase()}/${n}`),
         } : undefined,
     });
 
