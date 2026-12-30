@@ -378,6 +378,16 @@ export async function scanPlace() {
         scan: { name: st.bank ? `bank ${st.bank}` : 'your memory list', count: st.count } };
 }
 
+// The same place for a chip beside the frequency, while it scans and after:
+// { n, hz, text }. Null when the radio isn't on a memory of the list.
+export function placeOf(st) {
+    if (st?.source !== 'list' || !st.inUse || !(st.number > 0) || !(st.frequencyHz > 0)) return null;
+    return { n: st.number, hz: st.frequencyHz, text: `SCAN ${st.number}` };
+}
+// The status comes a moment after the radio moves, so the chip shows only
+// with the frequency it belongs to. 10 Hz: the server's own tolerance.
+export const samePlace = (place, hz) => !!place && Math.abs(hz - place.hz) <= 10;
+
 // Puts the radio on memory n of that list; the server's response.
 export const goToPlace = n => fetch(`/api/memory/scan/go/${n}`, { method: 'POST' });
 

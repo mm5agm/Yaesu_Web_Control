@@ -177,3 +177,32 @@ test("RADIO SCAN lists the radio's scans and what they do on a signal", async ()
     assert.deepEqual(sent, [{ value: 'time' }, { action: 'start', source: 'radio', kind: 'vfo-up' }]);
     await keys.stop();
 });
+
+// Which memory the list scan is on, or stopped on (Toine, IWC D#318).
+test('the panel is told the place in the list, and when it is left', async () => {
+    const { answer, panel } = idlePanel();
+    const seen = [];
+    const keys = scanKeys(panel, { onPlace: p => seen.push(p && p.text) });
+    Object.assign(answer, { scanning: true, inUse: true, number: 4, count: 7, frequencyHz: 14_074_000 });
+    await keys.look();
+    const until = async n => { for (let i = 0; i < 60 && seen.length < n; i++) await new Promise(r => setTimeout(r, 50)); };
+    await until(1);
+    Object.assign(answer, { number: 5, frequencyHz: 14_080_000 });
+    await until(2);
+    Object.assign(answer, { scanning: false, stoppedBy: 'signal' });
+    for (let i = 0; i < 40 && keys.running; i++) await new Promise(r => setTimeout(r, 50));
+    assert.equal(keys.running, '');
+    assert.deepEqual(seen, ['SCAN 4', 'SCAN 5'], 'the number stays when it stops');
+    Object.assign(answer, { inUse: false, number: 0, count: 0 });
+    await keys.look();
+    assert.deepEqual(seen, ['SCAN 4', 'SCAN 5', null]);
+});
+
+test('a place counts only on its own frequency', () => {
+    const p = listScan.placeOf({ source: 'list', inUse: true, number: 3, count: 7, frequencyHz: 14_074_000 });
+    assert.equal(listScan.samePlace(p, 14_074_010), true);
+    assert.equal(listScan.samePlace(p, 14_075_000), false);
+    assert.equal(listScan.samePlace(null, 0), false);
+    assert.equal(listScan.placeOf({ source: 'list', inUse: true, number: 0, frequencyHz: 1 }), null);
+    assert.equal(listScan.placeOf({ source: 'radio', scanning: true, frequencyHz: 1 }), null);
+});
