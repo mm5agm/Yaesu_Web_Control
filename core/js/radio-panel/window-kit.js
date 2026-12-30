@@ -589,8 +589,12 @@ const LAST_CHANNEL = 99;
  *   channel: {
  *     can(vfo)      false where this VFO can't be put on a channel
  *     state(vfo)    { on, now, bank } or a promise of it: on a memory channel,
- *                   that channel's name, and the bank the numbers are in
- *     go(vfo, n)    puts the radio on channel n; the server's response
+ *                   that channel's name, and the bank the numbers are in.
+ *                   With scan { name, count } the numbers are places in the
+ *                   app's own list that M▸SCAN is using. later: a promise of a
+ *                   state to use instead, or of null to keep this one
+ *     go(vfo, n, scan)  puts the radio on channel n, or on place n where the
+ *                   keypad was showing a scan's list; the server's response
  *   }
  * @returns {{ open(vfo), draw() }}
  */
@@ -601,7 +605,9 @@ export function frequencyEntryWindow(kit, ctx) {
     let target = 'A', typed = '', asked = 0, waiting = false;
     let byChannel = false, chose = false, at = {};
     const shown = h('div', 'rp-wentry', '');
-    const hint = () => (byChannel ? `Type a memory channel${at.bank ? ' in bank ' + at.bank : ''}, 1 to ${LAST_CHANNEL}.`
+    const last = () => at.scan?.count ?? LAST_CHANNEL;
+    const hint = () => (byChannel && at.scan ? `M▸SCAN is using ${at.scan.name}. Type a place in it, 1 to ${last()}.`
+        : byChannel ? `Type a memory channel${at.bank ? ' in bank ' + at.bank : ''}, 1 to ${LAST_CHANNEL}.`
         : 'Type MHz with a point, or kHz without.');
     const err = h('div', 'rp-wnote', hint());
     err.setAttribute('role', 'status');
@@ -638,7 +644,7 @@ export function frequencyEntryWindow(kit, ctx) {
     }
     function press(d) {
         if (d === '⌫') typed = typed.slice(0, -1);
-        else if (byChannel) { if (d !== '.' && typed.length < 2) typed += d; }
+        else if (byChannel) { if (d !== '.' && typed.length < Math.max(2, String(last()).length)) typed += d; }
         else if (d === '.') { if (!typed.includes('.')) typed = (typed || '0') + '.'; }
         else if (typed.replace('.', '').length < 10) typed += d;
         err.textContent = hint();
@@ -655,7 +661,7 @@ export function frequencyEntryWindow(kit, ctx) {
     async function enter() {
         if (waiting) return;
         const hz = byChannel ? null : toHz(typed), ch = byChannel ? Number(typed) : 0;
-        if (byChannel && !(ch >= 1 && ch <= LAST_CHANNEL)) { err.textContent = hint(); return; }
+        if (byChannel && !(ch >= 1 && ch <= last())) { err.textContent = hint(); return; }
         if (!byChannel && (hz == null || hz < minHz || hz > ctx.maxHz)) {
             err.textContent = `Between ${(minHz / 1e6).toFixed(3)} and ${(ctx.maxHz / 1e6).toFixed(3)} MHz.`;
             return;
@@ -666,7 +672,7 @@ export function frequencyEntryWindow(kit, ctx) {
         err.textContent = 'Setting…';
         let res, why;
         try {
-            res = await (ch ? ctx.channel.go(target, ch) : ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz }));
+            res = await (ch ? ctx.channel.go(target, ch, at.scan) : ctx.post(`/api/cat/frequency/${target.toLowerCase()}`, { frequencyHz: hz }));
             if (!res?.ok) why = (await res?.json())?.error;
         } catch { /* no reason given */ }
         if (mine !== asked) return;     // opened again meanwhile
@@ -702,11 +708,13 @@ export function frequencyEntryWindow(kit, ctx) {
         choose(!!at.on);
         // One that has to ask the radio: the answer doesn't take the keypad
         // from somebody who has begun typing or has chosen.
-        if (state && at !== state) Promise.resolve(state).then(s => {
-            if (mine !== asked || !s) return;
+        const later = at === state ? state?.later : state;
+        if (later) Promise.resolve(later).then(s => {
+            // A channel number half typed is for the list the keypad named.
+            if (mine !== asked || !s || (byChannel && typed)) return;
             at = s;
             if (s.on && !chose && !typed) choose(true);
-            else draw();
+            else { err.textContent = hint(); draw(); }
         }, () => {});
         windows.setSubtitle('kbd', ctx.dual ? (target === 'A' ? 'MAIN · VFO-A' : 'SUB · VFO-B') : 'VFO-' + target);
         draw();

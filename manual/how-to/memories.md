@@ -219,6 +219,16 @@ The scan doesn't have to use the memories you have now: it can scan one of your 
 
 Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
 
+### Going to a memory by its number
+
+*New in v2.5.8-pre39.* On the new radio panel you can go straight to a memory in the list that **M▸SCAN** is using. Press **ENT** in the box of the receiver you're using. The keypad opens on **CHANNEL** and names the list, for example "M▸SCAN is using bank Scan 6m. Type a place in it, 1 to 7." Type the number and press **ENTER**.
+
+- **What the number counts.** It is the memory's place in your memory list, or in the bank being scanned, counting only memories that have a frequency. So 5 is the fifth one the scan visits.
+- **The scan stops there.** Press **M▸SCAN** to carry on from the memory after it.
+- **When it applies.** It works while the scan is running, and after it stops until you tune away or press **V/M**. After that, a number is one of [the radio's own channels](../reference/radio-panel.md#channel-on-the-ent-keypad) again.
+- To type a frequency instead, press **FREQ** first.
+- It works on the radios whose keypad has the **CHANNEL** key.
+
 ### The radio's own scans
 
 On the FTdx101MP, FTdx101D, FTDX10, FT-710 and FT-991A the stop-level list also has the radio's own scans, under **The radio's own scan**. Choose one and press **Scan**. They are the same scans as on the radio's front panel:

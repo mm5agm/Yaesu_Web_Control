@@ -164,6 +164,7 @@ namespace Yaesu_Web_Control.Controllers
                     frequencyHz = rs.FrequencyHz,
                 };
             var st = _scanner.Status;
+            var place = _scanner.Place;
             return new
             {
                 source = "list",
@@ -176,6 +177,9 @@ namespace Yaesu_Web_Control.Controllers
                 waiting = st.Waiting,
                 resume = _scanner.Resume.ToString().ToLowerInvariant(),
                 listen = _scanner.ListenSeconds,
+                inUse = place.InUse,
+                number = place.Number,
+                count = place.Count,
             };
         }
 
@@ -213,6 +217,19 @@ namespace Yaesu_Web_Control.Controllers
         /// <summary>The MD code for a memory's mode, as the recall sends it.</summary>
         internal static char? ModeCode(string? mode) =>
             mode != null && ModeToCode.TryGetValue(mode, out char c) ? c : null;
+
+        // The keypad's CHANNEL choice while M▸SCAN is in use: memory n of the
+        // list or bank being scanned, counting only those with a frequency.
+        [HttpPost("scan/go/{n:int}")]
+        public async Task<IActionResult> ScanGo(int n)
+        {
+            if (_radioScan.Status.Scanning)
+                return Conflict(new { error = "The radio's own scan is running. Stop it first." });
+            var why = await _scanner.GoToAsync(n);
+            if (why != null) return Conflict(new { error = why });
+            _lastWasRadio = false;
+            return Ok(ScanStatusBody());
+        }
 
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] AppMemory memory)

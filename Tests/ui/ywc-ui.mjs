@@ -1126,6 +1126,29 @@ test('/radio: on a memory channel the ENT keypad opens on CHANNEL and takes its 
     } finally { await page.close(); }
 });
 
+// Toine, IWC D#318.
+test('/radio: while M▸SCAN is in use the ENT keypad counts in its list', async () => {
+    const scan = { source: 'list', scanning: false, stoppedBy: 'signal', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Scan 6m', inUse: true, number: 3, count: 7 };
+    const page = await open('/radio', { settleMs: 1500, before: `__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: false }; __rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify(scan)};` });
+    const pad = async want => {
+        await page.click('.rp-vfo-head .rp-chip.ent:not(.hidden)');
+        await page.waitFor(`document.querySelector('.rp-wentry')?.textContent === '${want}'`, { what: `the keypad to show ${want}` });
+    };
+    try {
+        await pad('3 · GB3XX');
+        expect(/bank Scan 6m.*1 to 7/.test(await page.eval(`[...document.querySelectorAll('.rp-wnote')].map(n => n.textContent).join('|')`)), 'the list is not named');
+        await page.clearWrites();
+        await page.eval(`(() => { const k = t => [...document.querySelectorAll('.rp-wpad button, .rp-wbtns button')].find(b => b.textContent === t).click(); k('5'); k('ENTER'); })()`);
+        await page.waitFor(`__rwcTest.writes.some(w => /scan.go/.test(w.path))`, { what: 'the place in the list' });
+        const w = (await page.writes()).map(x => x.path).filter(x => /memchannel|frequency|scan.go/.test(x));
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/scan/go/5']), `wrote ${JSON.stringify(w)}`);
+        // V/M pressed since: the radio's own channels again.
+        await page.eval(`__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: true }`);
+        await pad('M-05');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: the mode keys include RTTY-U and DATA-L, and write MD 9 and 8', async () => {
     const page = await open('/radio', { settleMs: 1500 });
     try {
