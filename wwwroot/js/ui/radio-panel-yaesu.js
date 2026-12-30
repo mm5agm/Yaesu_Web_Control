@@ -783,10 +783,14 @@ export function startYaesuRadioPanel(root, cfg) {
                 return MODE_CAT[id] ? post(`/api/cat/mode/${rx}`, { mode: MODE_CAT[id] }) : undefined;
             case 'step':
                 if (id === 'cycle') {
-                    stepHz = STEPS_HZ[(STEPS_HZ.indexOf(stepHz) + 1) % STEPS_HZ.length];
-                    try { localStorage.setItem(STEP_KEY, String(stepHz)); } catch { /* private window */ }
-                    panel.setStep(stepText(stepHz));
-                    return;
+                    return panel.openKeyList('step', STEPS_HZ.map(hz => ({
+                        label: (hz === stepHz ? '✓ ' : '') + stepText(hz), on: hz === stepHz,
+                        run: () => {
+                            stepHz = hz;
+                            try { localStorage.setItem(STEP_KEY, String(hz)); } catch { /* private window */ }
+                            panel.setStep(stepText(hz));
+                        },
+                    })));
                 }
                 return tuneBy(id === 'up' ? stepHz : -stepHz);
             case 'key':
