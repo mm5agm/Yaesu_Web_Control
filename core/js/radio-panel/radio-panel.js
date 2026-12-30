@@ -34,6 +34,7 @@ import {
 import { mountPanelWindows } from './panel-windows.js';
 import { freqDigits, wheelDigits } from './freq-digits.js';
 import { turnable } from './turnable.js';
+import { panelSlider } from './slider.js';
 import { PopoutHost } from '../popout/popout.js';
 import { sendCallToLogger } from '../loggers/logger-callsign.js';
 import { liveRegion, announceInto, createRadioAnnouncer, describeVfo, spokenFrequency } from '../ui/sr-announce.js';
@@ -914,6 +915,21 @@ export function mountRadioPanel(root, opts = {}) {
         }
         memBox.append(head, grid);
     }
+    // The Radio-S view's sliders (slider.js), in place of the two-part knobs:
+    // rxGroups.sliders, sharedSliders and clarSlider hold their definitions.
+    // Moving one is act('slide', id, vfo, value); setSlider shows the radio's.
+    const sliderEls = {};     // 'A' | 'B' | 'shared' | 'clar' -> id -> slider
+    function addSlider(group, def, vfo) {
+        const fmt = x => def.fmt(x, vfo);
+        const sl = panelSlider({ ...def, fmt }, act ? x => act('slide', def.id, vfo, x) : null);
+        (sliderEls[group] ??= {})[def.id] = sl;
+        return sl.el;
+    }
+    function sliderSet(group, defs, vfo) {
+        const set = h('div', 'rp-slset');
+        for (const d of defs) set.append(addSlider(group, d, vfo));
+        return set;
+    }
     const clar = h('div', 'rp-clar');
     const clarKnob = knobSvg(dualDial ? 76 : 88);
     const clarBox = h('div');
@@ -930,7 +946,10 @@ export function mountRadioPanel(root, opts = {}) {
     }
     clarBox.append(clarName, clarRow);
     clar.append(clarKnob.svg, clarBox);
-    if (act && opts.clarTurn) {
+    if (opts.clarSlider) {
+        clar.classList.add('slid');
+        clar.append(addSlider('clar', opts.clarSlider));
+    } else if (act && opts.clarTurn) {
         turnable(clarKnob.svg, { onStep: (_, dir) => act('knob', 'clar', undefined, dir) });
         clarKnob.svg.append(s('title', {}, 'Clarifier offset: mouse wheel or drag to turn'));
         keyTurn(clarKnob.svg, { label: 'Clarifier offset', step: dir => act('knob', 'clar', undefined, dir) });
@@ -1010,7 +1029,8 @@ export function mountRadioPanel(root, opts = {}) {
         head.append(name, tag);
         const row = h('div', 'rp-group-row');
         const g = { box, name, tag, knobs: {} };
-        for (const k of opts.rxGroups.knobs ?? []) g.knobs[k.id] = concentric(row, k, dual ? vfo : undefined);
+        if (opts.rxGroups.sliders) row.append(sliderSet(vfo, opts.rxGroups.sliders, dual ? vfo : undefined));
+        else for (const k of opts.rxGroups.knobs ?? []) g.knobs[k.id] = concentric(row, k, dual ? vfo : undefined);
         const grid = h('div', 'rp-gkeys');
         for (const k of opts.rxGroups.keys ?? []) {
             const b = h('button', 'rp-skey');
@@ -1030,7 +1050,7 @@ export function mountRadioPanel(root, opts = {}) {
         if (act && dual) {
             box.classList.add('pick');
             box.addEventListener('click', e => {
-                if (!e.target.closest('button, .rp-turn')) act('vfo', vfo);
+                if (!e.target.closest('button, .rp-turn, .rp-slider')) act('vfo', vfo);
             });
         }
         groupEls[vfo] = g;
@@ -1038,11 +1058,12 @@ export function mountRadioPanel(root, opts = {}) {
     }
     let bottom = knobs;
     if (opts.rxGroups) {
-        bottom = h('div', 'rp-groups' + (dual ? '' : ' single'));
+        bottom = h('div', 'rp-groups' + (dual ? '' : ' single') + (opts.rxGroups.sliders ? ' slid' : ''));
         const shared = h('div', 'rp-group rp-group-shared');
         const sharedRow = h('div', 'rp-group-row');
         const sg = { box: shared, name: h('span', 'rp-group-name', opts.sharedName ?? 'SHARED · TX'), tag: null, knobs: {} };
-        for (const k of opts.sharedKnobs ?? []) sg.knobs[k.id] = concentric(sharedRow, k);
+        if (opts.sharedSliders) sharedRow.append(sliderSet('shared', opts.sharedSliders));
+        else for (const k of opts.sharedKnobs ?? []) sg.knobs[k.id] = concentric(sharedRow, k);
         const sharedHead = h('div', 'rp-group-head');
         sharedHead.append(sg.name);
         shared.append(sharedHead, sharedRow);
@@ -1602,6 +1623,9 @@ export function mountRadioPanel(root, opts = {}) {
             k.val.textContent = text ?? '--';
             if (title !== undefined) k.wrap.title = title ?? '';
         },
+        // A Radio-S slider in a group ('A' | 'B' | 'shared' | 'clar'); null is
+        // not known yet. `extra` may change its max, label or title.
+        setSlider(group, id, value, extra) { sliderEls[group]?.[id]?.set(value, extra); },
         setClarifier(text, frac) {
             clarTxt.textContent = text;
             clarKnob.g.setAttribute('transform', `rotate(${knobAngle(frac ?? 0.5)} 32 32)`);

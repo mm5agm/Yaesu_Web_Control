@@ -10,7 +10,14 @@ namespace Yaesu_Web_Control.Pages
     /// </summary>
     public class RadioPanelModel : IndexModel
     {
-        protected override string? ViewKey => Models.AppViews.Radio;
+        /// <summary>
+        /// True at /radio-s, the same page with a slider for each of the small
+        /// knobs (its second route is added in Program.cs).
+        /// </summary>
+        public bool Sliders => string.Equals(
+            PageContext?.HttpContext?.Request.Path.Value?.TrimEnd('/'), "/radio-s", StringComparison.OrdinalIgnoreCase);
+
+        protected override string? ViewKey => Sliders ? Models.AppViews.RadioS : Models.AppViews.Radio;
 
         public bool IsDual => RadioCapabilities.IsDualReceiver(RadioModel);
         public int MaxPower => RadioCapabilities.MaxPowerWatts(RadioModel);

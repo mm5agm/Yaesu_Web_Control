@@ -12,6 +12,7 @@ namespace Yaesu_Web_Control.Services
         {
             ["rtty-contest"] = "/rtty-contest",
             ["radio"]        = "/radio",
+            ["radio-s"]      = "/radio-s",
             ["classic"]      = "/",
             ["experimental"] = "/flexui",
             ["settings"]     = "/Settings",

@@ -648,7 +648,10 @@ builder.Services.AddSingleton<VCTuneViewModel>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<RadioInitializationService>());
 
 // ADD THIS LINE for Razor Pages support:
-builder.Services.AddRazorPages();
+// /radio-s is the Radio page with sliders for its small knobs: the same
+// markup and scripts, so the two cannot drift apart.
+builder.Services.AddRazorPages(options =>
+    options.Conventions.AddPageRoute("/RadioPanel", "radio-s"));
 
 // The Memories page posts every memory row in one form, so the framework's
 // default 1024-field ceiling is really a limit on how many memories the
