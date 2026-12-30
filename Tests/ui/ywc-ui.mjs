@@ -1263,7 +1263,7 @@ test('/radio: on a memory channel the ENT keypad opens on CHANNEL and takes its 
     } finally { await page.close(); }
 });
 
-// Toine, IWC D#318.
+// IWC D#318.
 test('/radio: while M▸SCAN is in use the ENT keypad counts in its list', async () => {
     const scan = { source: 'list', scanning: false, stoppedBy: 'signal', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Scan 6m', inUse: true, number: 3, count: 7 };
     const page = await open('/radio', { settleMs: 1500, before: `__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: false }; __rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify(scan)};` });
@@ -1286,7 +1286,7 @@ test('/radio: while M▸SCAN is in use the ENT keypad counts in its list', async
     } finally { await page.close(); }
 });
 
-// Toine, IWC D#318.
+// IWC D#318.
 test('/radio: while M▸SCAN is in use the M.CH keys step through its list', async () => {
     const page = await open('/radio', { settleMs: 1500, before: `__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: false };` });
     try {
