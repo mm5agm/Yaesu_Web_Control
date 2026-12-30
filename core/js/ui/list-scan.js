@@ -9,7 +9,7 @@
 // The list scan can scan a saved bank instead of the list, without loading
 // it (Bruce VK2RT's scan banks): fillSources fills that choice.
 // Where the app can read the radio's squelch (radio-support squelchStop), the
-// list scan can stop when it opens instead of at a level (Toine, IWC D#318).
+// list scan can stop when it opens instead of at a level (IWC D#318).
 
 const LEVEL_KEY = 'rwc.listScan.level';
 const SOURCE_KEY = 'rwc.listScan.source';
@@ -156,7 +156,7 @@ export function fillListResume(sel, support) {
 
 // How long the list scan listens on each memory, in seconds: longer for a
 // radio whose squelch opens late, half a second to get round a long list
-// quickly (Toine, IWC D#318). Sent with each start.
+// quickly (IWC D#318). Sent with each start.
 export const LISTEN = [0.5, 1, 2, 3, 5];
 export const LISTEN_DEFAULT = 1;   // the server's own, so it needn't be sent
 export function getListen() {
@@ -390,6 +390,16 @@ export const samePlace = (place, hz) => !!place && Math.abs(hz - place.hz) <= 10
 
 // Puts the radio on memory n of that list; the server's response.
 export const goToPlace = n => fetch(`/api/memory/scan/go/${n}`, { method: 'POST' });
+
+// The M.CH keys while that list is in use (IWC D#318): the memory after
+// (dir 1) or before (-1) the one it is on, going round at the ends. Returns
+// { n, res }, or null when the list isn't in use and nothing was sent.
+export async function stepPlace(dir) {
+    const st = await scanStatus();
+    if (st?.source !== 'list' || !st.inUse || !(st.count > 0)) return null;
+    const n = st.number > 0 ? (st.number - 1 + dir + st.count) % st.count + 1 : dir > 0 ? 1 : st.count;
+    return { n, res: await goToPlace(n) };
+}
 
 function mhz(hz) {
     return hz ? (hz / 1e6).toFixed(hz % 1000 ? 6 : 3).replace(/0+$/, '').replace(/\.$/, '') + ' MHz' : '';

@@ -1286,6 +1286,34 @@ test('/radio: while M▸SCAN is in use the ENT keypad counts in its list', async
     } finally { await page.close(); }
 });
 
+// Toine, IWC D#318.
+test('/radio: while M▸SCAN is in use the M.CH keys step through its list', async () => {
+    const page = await open('/radio', { settleMs: 1500, before: `__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: false };` });
+    try {
+        const place = o => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: false, stoppedBy: 'signal', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Scan 6m', inUse: true, number: 7, count: 7, ...o })}`);
+        const sent = `__rwcTest.writes.map(w => w.path).filter(x => /memstep|scan.go/.test(x))`;
+        const press = async (label, want) => {
+            await page.clearWrites();
+            await page.eval(`[...document.querySelectorAll('.rp-mem-keys button')].find(b => b.textContent.startsWith(${JSON.stringify(label)})).click()`);
+            await page.waitFor(`${sent}.length > 0`, { what: want });
+            await sleep(200);
+            const w = await page.eval(sent);
+            expect(JSON.stringify(w) === JSON.stringify([want]), `wrote ${JSON.stringify(w)}, not ${want}`);
+        };
+        await page.state('ActiveVfo', 0);
+        await place({});
+        await press('M.CH\u25B8', '/api/memory/scan/go/1');
+        await press('\u25C2M.CH', '/api/memory/scan/go/6');
+        // V/M pressed since: the radio's own channels again.
+        await page.eval(`__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: true }`);
+        await press('M.CH\u25B8', '/api/cat/memstep/up-a');
+        await page.eval(`__rwcTest.getOverrides['/api/cat/memchannel'] = { channel: '005', memoryMode: false }`);
+        await place({ inUse: false, number: 0, count: 0 });
+        await press('M.CH\u25B8', '/api/cat/memstep/up-a');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: the VFO box shows which place M▸SCAN is on, until the VFO leaves it', async () => {
     const page = await open('/radio', { settleMs: 1500 });
     const at = (hz, n) => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: true, stoppedBy: 'none', label: 'GB3XX', frequencyHz: hz, bank: 'Bank A', inUse: true, number: n, count: 7 })}`);

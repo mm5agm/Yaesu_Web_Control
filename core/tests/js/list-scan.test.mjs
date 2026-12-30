@@ -98,6 +98,29 @@ test('scan banks: the chosen bank is kept, sent with the start, and dropped once
     delete globalThis.fetch;
 });
 
+test('stepPlace steps the list in use, goes round at the ends, and sends nothing otherwise', async () => {
+    let st, sent = [];
+    globalThis.fetch = async (url, init) => {
+        if (init?.method === 'POST') { sent.push(url); return { ok: true }; }
+        return { ok: true, json: async () => st };
+    };
+    const step = async (dir, o) => {
+        st = { source: 'list', inUse: true, number: 3, count: 7, ...o };
+        sent = [];
+        const r = await ls.stepPlace(dir);
+        return [r?.n ?? null, ...sent];
+    };
+    assert.deepEqual(await step(1), [4, '/api/memory/scan/go/4']);
+    assert.deepEqual(await step(-1), [2, '/api/memory/scan/go/2']);
+    assert.deepEqual(await step(1, { number: 7 }), [1, '/api/memory/scan/go/1']);
+    assert.deepEqual(await step(-1, { number: 1 }), [7, '/api/memory/scan/go/7']);
+    assert.deepEqual(await step(1, { number: 0 }), [1, '/api/memory/scan/go/1']);
+    assert.deepEqual(await step(-1, { number: 0 }), [7, '/api/memory/scan/go/7']);
+    assert.deepEqual(await step(1, { inUse: false, number: 0, count: 0 }), [null]);
+    assert.deepEqual(await step(1, { source: 'radio' }), [null]);
+    delete globalThis.fetch;
+});
+
 test('stop when the squelch opens: only offered, kept and sent where the app can read it', async () => {
     let sent;
     globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return { ok: true, json: async () => ({}) }; };
