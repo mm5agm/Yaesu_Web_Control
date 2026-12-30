@@ -19,7 +19,7 @@
     <meta name="x-app-version" content="@Yaesu_Web_Control.AppVersion.Display">
     <meta name="x-app-repo" content="mm5agm/Yaesu_Web_Control">
     <meta name="x-app-name" content="Yaesu Web Control">
-    <title>Radio - @(Yaesu_Web_Control.Services.AppFolder.Title)</title>
+    <title>@(Model.Sliders ? "Radio-S" : "Radio") - @(Yaesu_Web_Control.Services.AppFolder.Title)</title>
     <link rel="icon" href="~/favicon.ico" />
     <link rel="stylesheet" href="~/css/limited-cat.css" asp-append-version="true" />
     <style>html, body { margin: 0; height: 100%; background: #0b0d10; }</style>
@@ -97,6 +97,8 @@
         startYaesuRadioPanel(document.getElementById('radioPanel'), {
             conn,
             model: '@Model.RadioModel',
+            // The Radio-S view: sliders in place of the small knobs.
+            sliders: @(Model.Sliders ? "true" : "false"),
             dual: @(Model.IsDual ? "true" : "false"),
             maxPowerW: @Model.MaxPower,
             maxHz: @Model.MaxHz,
@@ -122,7 +124,8 @@
             views: [
                 { label: 'Classic', href: '/' },
                 { label: 'Experimental', href: '/flexui' },
-                { label: 'Radio', href: '/radio', on: true },
+                { label: 'Radio', href: '/radio', on: @(Model.Sliders ? "false" : "true") },
+                { label: 'Radio-S', href: '/radio-s', on: @(Model.Sliders ? "true" : "false") },
                 { label: 'RTTY Contest', href: '/rtty-contest' },
                 { label: 'Tiles', href: '/tiles' },
             ],

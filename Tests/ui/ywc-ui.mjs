@@ -21,7 +21,7 @@ const PAGES = [
     '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration', '/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
-    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual',
+    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual', '/radio-s',
     '/rtty-contest/window?p=both', '/rtty-contest/window?p=waterfall', '/rtty-contest/window?p=wheel', '/RttyTuner?contest=true', '/RttyTuner?contest=true&decode=true',
 ];
 
@@ -1109,6 +1109,71 @@ test('/RadioWindow?g=meters: S-METER HISTORY moves on with a steady signal, and 
         expect(await page.eval(green) === held, 'the trace ran on while transmitting');
         expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
+});
+
+test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
+    const page = await open('/radio-s', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        for (const [p, v] of [['ModeA', 'USB'], ['AfGainA', 100], ['RfGainA', 200], ['IfShiftA', 0], ['IfWidthA', '10'], ['ManualNotchFreqA', 1000], ['ContourFreqA', 1000],
+            ['MicGain', 50], ['ProcLevel', 30], ['ProcOnA', true], ['PowerA', 50], ['MonitorLevelA', 20], ['CwSpeed', 20], ['CwPitch', 30]])
+            await page.state(p, v);
+        expect(await page.eval(`document.querySelectorAll('.rp-cknob').length`) === 0, 'the two-part knobs are still there');
+        await sleep(800);
+        const track = name => `[...document.querySelectorAll('.rp-sl-track')].find(t => t.getAttribute('aria-label') === ${JSON.stringify(name)})`;
+        const press = async (name, key) => {
+            await page.clearWrites();
+            await page.eval(`${track(name)}.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }))`);
+            await sleep(120);
+            return (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        };
+        const up = async (name, sent) => {
+            const got = await press(name, 'ArrowRight');
+            expect(got.length === 1 && got[0] === sent, `${name} sent ${JSON.stringify(got)}, expected ${sent}`);
+        };
+        await up('AF GAIN', '/api/cat/afgain/a 105');
+        await up('RF GAIN', '/api/cat/rfgain/a {"value":205}');
+        await up('IF SHIFT', '/api/cat/ifshift/a {"shiftHz":20}');
+        await up('IF WIDTH', '/api/cat/ifwidth/a {"code":"11"}');
+        await up('NOTCH', '/api/cat/manualnotchfreq/a {"frequencyHz":1010}');
+        await up('CONTOUR', '/api/cat/contour/a {"on":false,"freqHz":1010}');
+        await up('MIC GAIN', '/api/cat/micgain {"value":51}');
+        await up('PROC LEVEL', '/api/cat/proclevel {"value":31}');
+        await up('RF POWER', '/api/cat/power/a {"Watts":51}');
+        await up('MONITOR', '/api/cat/monitorlevel/a {"level":21}');
+        await up('CW SPEED', '/api/cat/cw/speed {"speed":21}');
+        await up('CW PITCH', '/api/cat/cwpitch {"code":31}');
+        await up('CLARIFIER', '/api/cat/clarifier {"vfo":"A","rxOn":false,"txOn":false,"offsetHz":10}');
+        // AM has no widths: the slider dims and sends nothing.
+        await sleep(800);
+        await page.state('ModeA', 'AM');
+        expect(await page.eval(`${track('IF WIDTH')}.closest('.rp-slider').classList.contains('idle')`), 'IF WIDTH is not dimmed in AM');
+        expect((await press('IF WIDTH', 'ArrowRight')).length === 0, 'IF WIDTH sent something in AM');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/radio-s: a press on a track does nothing, and /radio keeps its knobs', async () => {
+    const page = await open('/radio-s', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        await page.state('MicGain', 50);
+        await page.clearWrites();
+        const box = await page.eval(`(() => { const r = [...document.querySelectorAll('.rp-sl-track')].find(t => t.getAttribute('aria-label') === 'MIC GAIN').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; })()`);
+        const at = f => ({ x: box.x + box.w * f, y: box.y });
+        await page.drag(at(0.9), at(0.9), 1);
+        await sleep(200);
+        expect((await page.writes()).length === 0, 'pressing the track moved the mic gain');
+        await page.drag(at(0.5), at(0.7), 6);
+        await sleep(300);
+        const last = (await page.writes()).filter(w => w.path === '/api/cat/micgain').at(-1)?.body.value;
+        expect(Math.abs(last - 70) <= 2, `dragged from 50 a fifth of the way along, mic gain is ${last}`);
+    } finally { await page.close(); }
+    const radio = await open('/radio', { settleMs: 1000 });
+    try {
+        const n = await radio.eval(`[document.querySelectorAll('.rp-cknob').length, document.querySelectorAll('.rp-slider').length]`);
+        expect(n[0] > 0 && n[1] === 0, `/radio has ${n[0]} knobs and ${n[1]} sliders`);
+    } finally { await radio.close(); }
 });
 
 // Bruce VK2RT, 2026-10-26: the Radio panel's mode keys had no DATA-L.

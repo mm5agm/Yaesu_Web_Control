@@ -130,6 +130,33 @@ export function startYaesuRadioPanel(root, cfg) {
     const mainsubKey = { id: 'mainsub', label: dual ? 'MAIN / SUB' : 'VFO A / B', title: dual ? 'Select MAIN or SUB: the keys, knobs and rows act on the selected receiver' : 'Select VFO A or VFO B' };
     const bands = ['FT-991A', 'FTX-1', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 'FT-897'].includes(model) ? [...BANDS, '2m', '70cm'] : BANDS;
 
+    // The Radio-S view: a slider for each half of the two-part knobs, with the
+    // knobs' own ids, steps and limits (knobTurn). The width slider moves
+    // through the widths the radio has in that mode, so its value is a place
+    // in that list.
+    const pcText = x => Math.round(x * 100 / 255) + '%', hzText = x => x + ' Hz';
+    const signedHz = x => (x >= 0 ? '+' : '') + x + ' Hz';
+    const sliders = !cfg.sliders || limitedCat ? null : {
+        rx: [
+            { id: 'afrf:inner', label: 'AF GAIN', min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
+            { id: 'afrf:outer', label: 'RF GAIN', min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
+            { id: 'shiftwidth:inner', label: 'IF SHIFT', min: -1000, max: 1000, step: 20, mid: 0, fmt: signedHz, title: 'IF shift. The centre is no shift' },
+            { id: 'shiftwidth:outer', label: 'IF WIDTH', min: 0, max: 20, step: 1, fmt: (i, v) => ifWidthOptionsFor(model, r.mode[v ?? r.sel])?.[i]?.label ?? '--', title: 'IF width: the widths the radio has in this mode. Not used in AM or FM' },
+            { id: 'notchcont:inner', label: 'NOTCH', min: 10, max: 3200, step: 10, fmt: hzText, title: 'Manual notch frequency; the NOTCH key switches the notch on' },
+            { id: 'notchcont:outer', label: 'CONTOUR', min: 10, max: 3200, step: 10, fmt: hzText, title: 'Contour frequency; the CONT key switches the contour on' },
+        ],
+        shared: [
+            { id: 'micproc:inner', label: 'MIC GAIN', min: 0, max: 100, step: 1, fmt: String, title: 'Microphone gain' },
+            { id: 'micproc:outer', label: 'PROC LEVEL', min: 0, max: 100, step: 1, fmt: String, title: 'Speech processor level, or AMC output while the processor is off' },
+            { id: 'powermon:inner', label: 'RF POWER', min: Math.min(5, maxPowerW), max: maxPowerW, step: 1, fmt: x => x + ' W', title: 'Transmit power. Setting it does not transmit' },
+            { id: 'powermon:outer', label: 'MONITOR', min: 0, max: 100, step: 1, fmt: String, title: 'Monitor level: how loud you hear your own transmit audio' },
+            { id: 'speedpitch:inner', label: 'CW SPEED', min: 4, max: 60, step: 1, fmt: x => x + ' wpm', title: 'CW keyer speed' },
+            { id: 'speedpitch:outer', label: 'CW PITCH', min: 0, max: 75, step: 1, fmt: x => 300 + x * 10 + ' Hz', title: 'CW pitch' },
+        ],
+        // The track is the 1 kHz either side that is used; the keys go on to the radio's limit.
+        clar: { id: 'clar', label: 'CLARIFIER', min: -1000, max: 1000, step: 10, mid: 0, lo: -9990, hi: 9990, fmt: signedHz, title: 'Clarifier offset. − and + and the wheel go on past 1 kHz' },
+    };
+
     let radioScreen = null;     // set just after mount; the panel may call onScreenView during it
     let win = null;             // likewise: windows restored from last time report during mount
     let atuKey = { armed: false, tuning: false };    // the TX SETUP window's TUNE, also reports during mount
@@ -154,7 +181,10 @@ export function startYaesuRadioPanel(root, cfg) {
         ],
         // With no groups the board draws its plain knob row, here empty.
         knobs: [],
+        sharedSliders: sliders?.shared,
+        clarSlider: sliders?.clar,
         rxGroups: limitedCat ? undefined : {
+            sliders: sliders?.rx,
             knobs: [
                 { id: 'afrf', label: 'AF / RF·SQL', turn: true, title: 'Inner: AF gain (volume). Outer: RF gain' + U },
                 { id: 'shiftwidth', label: 'SHIFT / WIDTH', turn: true, title: 'Inner: IF shift. Outer: IF width' + U },
@@ -478,7 +508,11 @@ export function startYaesuRadioPanel(root, cfg) {
         if (opts?.length && Number.isFinite(code)) {
             const i = Math.max(0, opts.findIndex(o => o.code === code || String(o.code) === String(code)));
             wFrac = opts.length > 1 ? i / (opts.length - 1) : 0;
-        }
+            panel.setSlider(g, 'shiftwidth:outer', i, { max: Math.max(1, opts.length - 1) });
+        } else panel.setSlider(g, 'shiftwidth:outer', null);
+        // Radio-S shows the same values; no-ops on Radio.
+        for (const [id, x] of Object.entries({ 'afrf:inner': af, 'afrf:outer': rf, 'shiftwidth:inner': r.shift[vfo],
+            'notchcont:inner': r.notchHz[vfo], 'notchcont:outer': r.contourHz[vfo] })) panel.setSlider(g, id, x);
         const wTxt = hz ? (hz >= 1000 ? (hz / 1000).toFixed(hz % 100 ? 2 : 1) + 'k' : hz + '') : '--';
         panel.setGroupKnob(g, 'shiftwidth', {
             inner: 0.5 + r.shift[vfo] / 2400, outer: wFrac, text: signed(r.shift[vfo]) + ' · ' + wTxt,
@@ -499,6 +533,10 @@ export function startYaesuRadioPanel(root, cfg) {
     // radio has no AMC (AmcCodes), and the ring stays the processor level.
     const outerAmc = () => r.procType === 1 || (r.procType === 0 && !r.proc);
     function refreshSharedKnobs() {
+        const amc = outerAmc();
+        for (const [id, x] of Object.entries({ 'micproc:inner': r.mic, 'powermon:inner': r.power, 'powermon:outer': r.mon,
+            'speedpitch:inner': r.speed, 'speedpitch:outer': r.pitchKnown ? r.pitchCode : null })) panel.setSlider('shared', id, x);
+        panel.setSlider('shared', 'micproc:outer', amc ? r.amc : r.procl, { label: amc ? 'AMC LEVEL' : 'PROC LEVEL' });
         panel.setGroupKnob('shared', 'micproc', {
             inner: frac(r.mic, 100), outer: frac(outerAmc() ? r.amc : r.procl, 100),
             text: val(r.mic) + ' · ' + val(outerAmc() ? r.amc : r.procl),
@@ -701,6 +739,8 @@ export function startYaesuRadioPanel(root, cfg) {
                 return wheelTune(v, num(id));
             case 'knob':
                 return knobTurn(id, v, dir > 0 ? 1 : -1);
+            case 'slide':       // Radio-S: the value itself, in `dir`
+                return knobTurn(id, v, 0, dir);
             case 'dial':
                 return dialTune(v, id === 'up' ? 1 : -1);
             case 'vfo':
@@ -800,13 +840,14 @@ export function startYaesuRadioPanel(root, cfg) {
         } finally { q.busy = false; }
     }
     const clampTo = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-    function knobTurn(id, v, dir) {
+    // One notch in `dir`, or straight to `at` when a slider gives it.
+    function knobTurn(id, v, dir, at) {
         const rx = v.toLowerCase();
         // key, current value, step, low, high, show it, send it
         const turn = (key, now, step, lo, hi, show, send) => {
             if (now == null) return;
             const from = knobFrom(key, now);
-            const to = clampTo(Math.round((from + dir * step) / step) * step, lo, hi);
+            const to = clampTo(at ?? Math.round((from + dir * step) / step) * step, lo, hi);
             if (to === from) return;
             show(to);
             return knobSend(key, to, send);
@@ -826,7 +867,7 @@ export function startYaesuRadioPanel(root, cfg) {
                 const code = parseInt(knobFrom('width' + v, r.widthCode[v]), 10);
                 if (!opts?.length || !Number.isFinite(code)) return;
                 const i = opts.findIndex(o => parseInt(o.code, 10) === code);
-                const o = opts[clampTo((i < 0 ? 0 : i) + dir, 0, opts.length - 1)];
+                const o = opts[clampTo(at ?? (i < 0 ? 0 : i) + dir, 0, opts.length - 1)];
                 if (parseInt(o.code, 10) === code) return;
                 r.widthCode[v] = o.code;
                 refreshWidth(v);
@@ -970,6 +1011,7 @@ export function startYaesuRadioPanel(root, cfg) {
         const hz = r.clarHz[r.sel];
         const txt = (hz >= 0 ? '+' : '') + hz + ' Hz';
         panel.setClarifier(r.rxClar || r.txClar ? txt : 'OFF ' + txt, 0.5 + hz / 19980);
+        panel.setSlider('clar', 'clar', hz);
         panel.setKey('rxclar', { on: r.rxClar });
         panel.setKey('txclar', { on: r.txClar });
     }

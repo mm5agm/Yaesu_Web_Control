@@ -163,6 +163,7 @@ namespace YaesuWebControl.Tests
         [InlineData(AppViews.Classic, "/")]
         [InlineData(AppViews.Experimental, "/flexui")]
         [InlineData(AppViews.Radio, "/radio")]
+        [InlineData(AppViews.RadioS, "/radio-s")]
         [InlineData(AppViews.RttyContest, "/rtty-contest")]
         public void Each_view_maps_to_its_page(string key, string path) =>
             Assert.Equal(path, AppViews.For(key).Path);

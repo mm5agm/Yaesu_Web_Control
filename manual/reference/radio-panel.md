@@ -4,7 +4,7 @@
 
 ![The Radio panel on an FTdx101MP with numbered callouts: the meter and keys on the left, MAIN and SUB VFOs above the spectrum in the middle, the main dial on the right and the knobs along the bottom](../pictures/Callouts_Radio.png)
 
-1. **VIEWS**: Classic, Experimental, Radio, RTTY Contest and Tiles. **Tiles** opens a list of big tiles: FT8 Tiles, SSB Tiles and Main page. After you've used a tiles page, the Radio page shows a big **◀ Back to …** button at the top left that goes straight back to it.
+1. **VIEWS**: Classic, Experimental, Radio, [Radio-S](#radio-s-sliders-instead-of-small-knobs), RTTY Contest and Tiles. **Tiles** opens a list of big tiles: FT8 Tiles, SSB Tiles and Main page. After you've used a tiles page, the Radio page shows a big **◀ Back to …** button at the top left that goes straight back to it.
 2. UTC clock and the **CAT**, **SDR**, **DX** and WSJT-X TX lamps, then any [logger buttons](settings.md#logger-buttons) you ticked: **N1MM**, **DXLab**, **HRD**, **N3FJP**. A logger's lamp is green while it runs, red when it doesn't, and dark when YWC can't find the program; click the name to open it.
 3. Theme and size.
 4. **MENU**: Settings and YWC's other pages, the User Manual, and Close YWC.
@@ -62,6 +62,20 @@ Everything on it works the radio: the keys, the knobs, the main dial and the win
 - **MIC/PROC**: the inner knob is the mic gain. The outer ring is the speech processor level or, while the processor is off, the AMC output level.
 - **POWER/MONI**: the inner knob is the RF power, the outer ring the monitor level. **SPEED/PITCH** is the CW keyer speed and pitch.
 - **The clarifier knob** sets the clarifier offset. **RX** and **TX** beside it switch the clarifier on and off, and **CLR** sets the offset back to zero without switching it off.
+
+### Radio-S: sliders instead of small knobs
+
+**Radio-S** under **VIEWS**, at `http://localhost:8080/radio-s`, is the same panel with a slider for each of the small knobs, for anyone who finds the two-part knobs awkward. The main dial, the keys, the screen and the windows are the same, and both views can be open at once. *New in v2.5.8-pre39.*
+
+- **Drag** the handle, or drag anywhere along the track: the handle moves with the mouse from where it is, so a press on the track by itself changes nothing.
+- **−** and **+** at the ends, or the **mouse wheel** over the slider, move it one step at a time.
+- With the keyboard, **Tab** to a slider and use the **arrow** keys for one step, or **Page Up** and **Page Down** for ten.
+- **IF SHIFT** and the clarifier have their middle marked, and a drag catches there. **Double-click** one to put it back to the middle.
+- **IF WIDTH** moves through the widths the radio has in the mode you are in. It is dimmed in AM and FM, which have none.
+- **PROC LEVEL** becomes **AMC LEVEL** while the processor is off, as the radio's own knob does.
+- The clarifier slider covers 1 kHz either way. Its **−** and **+** keys go further.
+- A slider is dimmed until YWC knows the radio's setting.
+- The FT-817, FT-818, FT-847, FT-857 and FT-897 have none of these settings over CAT, so on them Radio-S is the same as Radio.
 
 **The keys.** Each key's light shows whether that function is on for the selected receiver, and the small text under some of them shows the setting.
 
