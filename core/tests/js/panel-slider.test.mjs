@@ -1,7 +1,7 @@
 // The Radio-S view's sliders (core/js/radio-panel/slider.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { panelSlider, stepValue, dragValue, SETTLE_MS, STOP_MS } from '../../js/radio-panel/slider.js';
+import { panelSlider, stepValue, dragValue, SETTLE_MS } from '../../js/radio-panel/slider.js';
 
 test('a step lands on a whole step and stops at the ends', () => {
     assert.equal(stepValue(93, 1, 5, 0, 255), 100);
@@ -18,7 +18,6 @@ test('a drag moves from where the handle is, and catches at the centre', () => {
     const c = { min: -1000, max: 1000, step: 10, mid: 0 };
     assert.equal(dragValue(c, 0.5, 0.015), 0);
     assert.equal(dragValue(c, 0.5, 0.05), 100);
-    assert.equal(dragValue({ ...c, stop: true }, 0.4, 0.14), 0);
 });
 
 // Just enough of a page to build one on.
@@ -75,17 +74,6 @@ test("the radio's older reports wait while a slider is held, and the last one sh
     assert.equal(text(), '70%');
     t.mock.timers.tick(SETTLE_MS * 3);
     assert.equal(text(), '66%');
-});
-
-test('a stop slider halts at the centre until the wheel rests', t => {
-    const { sl, sent } = make(t, { min: -255, max: 255, step: 5, mid: 0, stop: true });
-    sl.set(-10);
-    const up = () => sl.el.fire('wheel', { deltaY: -1 });
-    up(); up(); up(); up();
-    assert.deepEqual(sent, [-5, 0]);
-    t.mock.timers.tick(STOP_MS);
-    up();
-    assert.deepEqual(sent, [-5, 0, 5]);
 });
 
 test('steps may go past the track, and a change of range redraws', t => {

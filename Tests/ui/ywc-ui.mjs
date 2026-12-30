@@ -1111,11 +1111,35 @@ test('/RadioWindow?g=meters: S-METER HISTORY moves on with a steady signal, and 
     } finally { await page.close(); }
 });
 
+test('/radio-s: has every control /radio has, none hidden or cut off', async () => {
+    const controls = async path => {
+        const page = await open(path, { settleMs: 1500 });
+        try {
+            await sleep(800);
+            return await page.eval(`(() => {
+                const board = document.querySelector('.rp-group').parentElement.parentElement.getBoundingClientRect();
+                return [...document.querySelectorAll('button, select, input, a[href], [role=slider]')]
+                    .filter(e => !e.closest('.rp-cknob, .rp-slider, .rp-clar svg') && e.getClientRects().length)
+                    .map(e => {
+                        const c = e.getBoundingClientRect();
+                        const cut = e.closest('.rp-groups') && (c.bottom > board.bottom + 1 || c.right > board.right + 1);
+                        return (e.getAttribute('aria-label') || e.querySelector('.rp-skey-label')?.textContent || e.textContent.trim() || e.title) + (cut ? ' (cut off)' : '');
+                    });
+            })()`);
+        } finally { await page.close(); }
+    };
+    const radio = await controls('/radio'), left = await controls('/radio-s');
+    expect(radio.length > 40, `only ${radio.length} controls found on /radio`);
+    expect(!left.some(n => n.endsWith('(cut off)')), `cut off: ${left.filter(n => n.endsWith('(cut off)')).join(', ')}`);
+    const missing = radio.filter(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); return i < 0; });
+    expect(missing.length === 0, `not on /radio-s: ${missing.join(', ')}`);
+});
+
 test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
     const page = await open('/radio-s', { settleMs: 1500 });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
-        for (const [p, v] of [['ModeA', 'USB'], ['AfGainA', 100], ['RfGainA', 200], ['IfShiftA', 0], ['IfWidthA', '10'], ['ManualNotchFreqA', 1000], ['ContourFreqA', 1000],
+        for (const [p, v] of [['ModeA', 'USB'], ['AfGainA', 100], ['RfGainA', 200], ['SquelchA', 0], ['IfShiftA', 0], ['IfWidthA', '10'], ['ManualNotchFreqA', 1000], ['ContourFreqA', 1000],
             ['MicGain', 50], ['ProcLevel', 30], ['ProcType', 0], ['ProcEnabled', true], ['AmcLevel', 40], ['Power', 50], ['MonitorLevelA', 20], ['CwSpeed', 20], ['CwPitch', 30], ['ClarifierOffsetA', 0]])
             await page.state(p, v);
         expect(await page.eval(`document.querySelectorAll('.rp-cknob').length`) === 0, 'the two-part knobs are still there');
@@ -1133,6 +1157,10 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
         };
         await up('AF GAIN', '/api/cat/afgain/a 105');
         await up('RF GAIN', '/api/cat/rfgain/a {"value":205}');
+        const note = () => page.eval(`document.querySelector('.rp-group-A .rp-group-note').textContent`);
+        expect(await note() === '', `squelch open, the badge says ${await note()}`);
+        await up('SQUELCH', '/api/cat/squelch/a {"value":1}');
+        expect(await note() === 'SQL 1', `squelch at 1, the badge says ${await note()}`);
         await up('IF SHIFT', '/api/cat/ifshift/a {"shiftHz":20}');
         await up('IF WIDTH', '/api/cat/ifwidth/a {"code":"11"}');
         await up('NOTCH', '/api/cat/manualnotchfreq/a {"frequencyHz":1010}');

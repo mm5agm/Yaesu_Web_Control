@@ -11,8 +11,7 @@
 // pull the handle back from under the pointer.
 
 export const SETTLE_MS = 700;
-export const STOP_MS = 400;     // the rest a `stop` slider needs at its centre
-const SNAP = 0.02, STOP_SNAP = 0.05;    // how near the centre, of the whole track, counts as on it
+const SNAP = 0.02;      // how near the centre, of the whole track, counts as on it
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
@@ -23,19 +22,19 @@ export function stepValue(v, n, step, lo, hi) {
 
 /**
  * Where a drag takes a slider: from fraction f0 of the track, moved by df.
- * d.mid catches the handle as it passes, wider when d.stop is set.
+ * d.mid catches the handle as it passes.
  */
 export function dragValue(d, f0, df) {
     const f = clamp(f0 + df, 0, 1), span = d.max - d.min;
-    if (d.mid != null && Math.abs(f - (d.mid - d.min) / span) <= (d.stop ? STOP_SNAP : SNAP)) return d.mid;
+    if (d.mid != null && Math.abs(f - (d.mid - d.min) / span) <= SNAP) return d.mid;
     return clamp(Math.round((d.min + f * span) / d.step) * d.step, d.min, d.max);
 }
 
 /**
  * One slider. def: { label, title, min, max, step, fmt(value) }, and optionally
  *   mid     the centre value: marked, caught by a drag, and set by a double-click
- *   stop    the wheel and keys halt at mid until they rest (RF gain, then squelch)
  *   lo, hi  how far the steps may go, where that is further than the track
+ *   third   three of these share a row of the panel, where the others go two to a row
  * onChange(value) is called for each change made here. Returns { el, set }:
  * set(value, { max, label, title }) shows the radio's own; null is not known.
  */
@@ -48,7 +47,7 @@ export function panelSlider(def, onChange, now = () => Date.now()) {
         return e;
     };
     const lo = () => d.lo ?? d.min, hi = () => d.hi ?? d.max;
-    const el = h('div', 'rp-slider idle');
+    const el = h('div', 'rp-slider idle' + (d.third ? ' third' : ''));
     const name = h('span', 'rp-sl-name'), val = h('span', 'rp-sl-val', '--');
     const head = h('div', 'rp-sl-head'), line = h('div', 'rp-sl-line'), track = h('div', 'rp-sl-track');
     const fill = h('div', 'rp-sl-fill'), cap = h('div', 'rp-sl-cap');
@@ -65,7 +64,7 @@ export function panelSlider(def, onChange, now = () => Date.now()) {
     track.tabIndex = 0;
     track.setAttribute('role', 'slider');
 
-    let v = null, hold = null, busyUntil = 0, waiting, timer = 0, stepped = -Infinity;
+    let v = null, hold = null, busyUntil = 0, waiting, timer = 0;
     const frac = x => clamp((x - d.min) / (d.max - d.min), 0, 1);
     function names() {
         name.textContent = d.label;
@@ -107,14 +106,7 @@ export function panelSlider(def, onChange, now = () => Date.now()) {
     }
     function stepBy(n) {
         if (v == null) return;
-        if (d.stop) {
-            const rested = now() - stepped >= STOP_MS;
-            stepped = now();
-            if (v === d.mid && !rested) return;
-        }
-        let to = stepValue(v, n, d.step, lo(), hi());
-        if (d.stop && (v - d.mid) * (to - d.mid) < 0) to = d.mid;
-        change(to);
+        change(stepValue(v, n, d.step, lo(), hi()));
     }
     less.addEventListener('click', () => stepBy(-1));
     more.addEventListener('click', () => stepBy(1));

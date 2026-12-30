@@ -134,12 +134,14 @@ export function startYaesuRadioPanel(root, cfg) {
     // knobs' own ids, steps and limits (knobTurn). The width slider moves
     // through the widths the radio has in that mode, so its value is a place
     // in that list.
+    const squelchMax = num(cfg.squelchMax) || 255;      // 100 or 255, by model
     const pcText = x => Math.round(x * 100 / 255) + '%', hzText = x => x + ' Hz';
     const signedHz = x => (x >= 0 ? '+' : '') + x + ' Hz';
     const sliders = !cfg.sliders || limitedCat ? null : {
         rx: [
-            { id: 'afrf:inner', label: 'AF GAIN', min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
-            { id: 'afrf:outer', label: 'RF GAIN', min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
+            { id: 'afrf:inner', label: 'AF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
+            { id: 'afrf:outer', label: 'RF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
+            { id: 'sql', label: 'SQUELCH', third: true, min: 0, max: squelchMax, step: squelchMax > 100 ? 5 : 1, fmt: String, title: 'Squelch: 0 is open. Any higher silences the receiver until a signal is strong enough' },
             { id: 'shiftwidth:inner', label: 'IF SHIFT', min: -1000, max: 1000, step: 20, mid: 0, fmt: signedHz, title: 'IF shift. The centre is no shift' },
             { id: 'shiftwidth:outer', label: 'IF WIDTH', min: 0, max: 20, step: 1, fmt: (i, v) => ifWidthOptionsFor(model, r.mode[v ?? r.sel])?.[i]?.label ?? '--', title: 'IF width: the widths the radio has in this mode. Not used in AM or FM' },
             { id: 'notchcont:inner', label: 'NOTCH', min: 10, max: 3200, step: 10, fmt: hzText, title: 'Manual notch frequency; the NOTCH key switches the notch on' },
@@ -332,7 +334,7 @@ export function startYaesuRadioPanel(root, cfg) {
 
     win = startYaesuWindows(panel.windows, {
         model, dual, maxPowerW, maxHz: num(cfg.maxHz) || 75_000_000,
-        squelchMax: num(cfg.squelchMax) || 255, post,
+        squelchMax, post,
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
         showScreen: () => panel.setScreenView('tft'),
@@ -497,6 +499,7 @@ export function startYaesuRadioPanel(root, cfg) {
         const g = groupFor(vfo);
         if (!g) return;
         const { af, rf, sql } = { af: r.af[vfo], rf: r.rf[vfo], sql: r.sql[vfo] };
+        panel.setGroupNote(g, sql > 0 ? 'SQL ' + sql : '', 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything');
         panel.setGroupKnob(g, 'afrf', {
             inner: frac(af, 255), outer: frac(rf, 255), text: val(af) + ' · ' + val(rf),
             title: `AF ${val(af)} (inner) · RF ${val(rf)} (outer) · SQL ${val(sql)}` + U,
@@ -511,7 +514,7 @@ export function startYaesuRadioPanel(root, cfg) {
             panel.setSlider(g, 'shiftwidth:outer', i, { max: Math.max(1, opts.length - 1) });
         } else panel.setSlider(g, 'shiftwidth:outer', null);
         // Radio-S shows the same values; no-ops on Radio.
-        for (const [id, x] of Object.entries({ 'afrf:inner': af, 'afrf:outer': rf, 'shiftwidth:inner': r.shift[vfo],
+        for (const [id, x] of Object.entries({ 'afrf:inner': af, 'afrf:outer': rf, sql, 'shiftwidth:inner': r.shift[vfo],
             'notchcont:inner': r.notchHz[vfo], 'notchcont:outer': r.contourHz[vfo] })) panel.setSlider(g, id, x);
         const wTxt = hz ? (hz >= 1000 ? (hz / 1000).toFixed(hz % 100 ? 2 : 1) + 'k' : hz + '') : '--';
         panel.setGroupKnob(g, 'shiftwidth', {
@@ -859,6 +862,9 @@ export function startYaesuRadioPanel(root, cfg) {
             case 'afrf:outer':
                 return turn('rf' + v, r.rf[v], 5, 0, 255, x => { r.rf[v] = x; refreshRxKnobs(v); },
                     x => post(`/api/cat/rfgain/${rx}`, { value: x }));
+            case 'sql':
+                return turn('sql' + v, r.sql[v], 1, 0, squelchMax, x => { r.sql[v] = x; refreshRxKnobs(v); },
+                    x => post(`/api/cat/squelch/${rx}`, { value: x }));
             case 'shiftwidth:inner':
                 return turn('shift' + v, r.shift[v], 20, -1000, 1000, x => { r.shift[v] = x; refreshRxKnobs(v); },
                     x => post(`/api/cat/ifshift/${rx}`, { shiftHz: x }));
