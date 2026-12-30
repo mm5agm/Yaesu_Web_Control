@@ -38,8 +38,9 @@ export function scanKeyDefs({ radioScan = true } = {}) {
 // panel: the mounted radio panel. Options:
 //   onStart(kind)  a scan started: kind is the radio scan's id, or null for the list scan
 //   onStop()       it stopped
-// Returns { press(id) → true if it was a scan key, startRadio(kind, keyId) }.
-export function scanKeys(panel, { onStart, onStop } = {}) {
+//   onPlace(place) where the list scan is now, or stopped: list-scan.js placeOf, or null
+// Returns { press(id) → true if it was a scan key, startRadio(kind, keyId), look() }.
+export function scanKeys(panel, { onStart, onStop, onPlace } = {}) {
     let support = null, running = '', unwatch = null, sayTimer = 0, starting = false, waiting = false, runText = '';
     const getSupport = async () => {
         if (support) return support;
@@ -53,7 +54,16 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         show(id, false, text);
         sayTimer = setTimeout(() => show(id, false, ''), 4000);
     };
+    let placeText = '';
+    const setPlace = st => {
+        if (!onPlace || !st) return;
+        const p = listScan.placeOf(st), text = p ? `${p.n}|${p.hz}` : '';
+        if (text === placeText) return;
+        placeText = text;
+        onPlace(p);
+    };
     const stopped = st => {
+        setPlace(st);
         const id = running;
         running = '';
         if (unwatch) { unwatch(); unwatch = null; }
@@ -64,13 +74,16 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
     const watch = () => {
         if (unwatch) unwatch();
         // While it stays on a signal the key stays lit and says SIGNAL.
+        // It may listen for only half a second on each memory, so a panel that
+        // shows the number asks more often.
         unwatch = listScan.watchScan(st => {
+            setPlace(st);
             if (st && !st.scanning) return stopped(st);
             if (st && !!st.waiting !== waiting && running) {
                 waiting = !!st.waiting;
                 show(running, true, waiting ? STOP_SHORT.signal : runText);
             }
-        });
+        }, onPlace ? 250 : undefined);
     };
     const started = (keyId, kind) => {
         clearTimeout(sayTimer);
@@ -152,11 +165,13 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
     const lookForScan = async () => {
         if (running || starting) return;
         const st = await listScan.scanStatus();
+        if (running || starting) return;
+        setPlace(st);
         if (st?.scanning) follow(st.source === 'radio' ? (st.kind || 'radio') : null);
     };
     listScan.onScanStarted(follow);
     getSupport().then(async s => {
-        if (s?.scanning) await lookForScan();
+        if (s?.scanning || onPlace) await lookForScan();
         setInterval(lookForScan, FOLLOW_MS).unref?.();   // unref: Node, in the tests
     });
 
@@ -168,6 +183,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         },
         startRadio,
         stop,
+        look: lookForScan,
         get running() { return running; },
     };
 }
