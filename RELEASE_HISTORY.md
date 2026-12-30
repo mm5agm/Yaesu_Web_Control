@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-30 - v2.5.8-pre40 (pre-release)
+
+*The tuning step in a list, the place number while M▸SCAN runs, and a POWER button that doesn't say ON when nothing was sent. Everything in v2.5.8-pre39 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Radio and Radio-S pages**
+
+- **STEP** opens a list of the tuning steps, with the one in use ticked. Before, each press went on to the next step, so you had to click through them all. **−** and **+** still tune one step a click.
+- While **M▸SCAN** runs, and after it stops, the VFO box shows the memory's place in the list, such as **SCAN 3**. It is the same number you can type on the keypad with **CHANNEL** lit. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number).
+
+**POWER button**
+
+- Fixed: if YWC couldn't open the radio's port, the **POWER** button could turn green although nothing had been sent to the radio. It now stays red, and the log says why.
+
+Tested on Windows with a simulated radio, and the POWER fix also with a port that doesn't exist. **Not tested yet:** any of these on a real radio, macOS and Linux. Changes from v2.5.8-pre1 to pre39 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-30 - v2.5.8-pre39 (pre-release)
 
 *Radio-S, a new view with sliders instead of small knobs; on the FTdx101, receivers you can mute; and a warning when the squelch is up. Everything in v2.5.8-pre38 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
