@@ -12,6 +12,28 @@ a different and much older format.
 
 ---
 
+## 2026-12-30 - v2.5.8-pre39 (pre-release)
+
+*Radio-S, a new view with sliders instead of small knobs; on the FTdx101, receivers you can mute; and a warning when the squelch is up. Everything in v2.5.8-pre38 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**New view: Radio-S**
+
+- **Radio-S** is under **VIEWS**. It is the Radio page with a slider in place of each small knob, for anyone who finds the two-part knobs awkward. The Radio page is still there.
+- Drag a slider, use its **−** and **+** keys, the mouse wheel, or the arrow keys. Pressing on a track without dragging changes nothing.
+- On the FT-817, FT-818, FT-847, FT-857 and FT-897 it is the same as Radio, because those radios don't have these settings over CAT. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/reference/radio-panel.html#radio-s-sliders-instead-of-small-knobs).
+
+**Hearing the right receiver (FTdx101MP and FTdx101D)**
+
+- **RX** switches each receiver on or mutes it, as the RX keys on the radio do. A muted receiver shows an amber **MUTED** badge. It is on the Radio, Radio-S, Classic and Experimental pages, and doesn't transmit.
+- **Sound follows the selected VFO** is a new setting, off by default. Selecting the other VFO moves the controls but not the sound: you go on hearing both receivers. With the setting on, the receiver you select is switched on and the other is muted.
+
+**Also**
+
+- While the squelch is above zero, an amber **SQL** badge shows above the receiver controls on Radio and Radio-S. Weak signals and band noise are then silent, which can look like a fault. Radio-S also has a **SQUELCH** slider.
+- While **M▸SCAN** is in use, a number typed on the Radio page's keypad with **CHANNEL** lit is now that memory's place in the list being scanned. Before, it went to the radio's own channel of that number. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number).
+
+Tested on Windows with a simulated FTdx101MP, and tried briefly on a real FTdx101MP. **Not tested yet:** other radios, a number typed during M▸SCAN on a real radio, macOS and Linux. Changes from v2.5.8-pre1 to pre38 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-29 - v2.5.8-pre38 (pre-release)
 
 *Type a memory channel's number to go to it, and keypads that say when a frequency isn't set. Everything in v2.5.8-pre37 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
