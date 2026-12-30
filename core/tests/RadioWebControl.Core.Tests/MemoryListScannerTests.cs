@@ -34,6 +34,13 @@ namespace RadioWebControl.Core.Tests
             public Task<bool?> ReadSquelchOpenAsync(CancellationToken ct) => Task.FromResult(SquelchAt(FrequencyHz));
             public List<long> Tuned { get; } = new();
             public Action<FakeRadio>? AfterTune { get; set; }
+            public string? Refuses { get; set; }
+            public async Task<string?> GoToAsync(AppMemory memory, CancellationToken ct)
+            {
+                if (Refuses != null) return Refuses;
+                await TuneAsync(memory, ct);
+                return null;
+            }
             public Task TuneAsync(AppMemory memory, CancellationToken ct)
             {
                 Tuned.Add(memory.FrequencyHz);
@@ -318,6 +325,103 @@ namespace RadioWebControl.Core.Tests
 
         private static MemoryListScanner Scanner(MemoryService m, FakeRadio r, MemoryBankService b) =>
             new(m, r, b) { Delay = async (_, ct) => { ct.ThrowIfCancellationRequested(); await Task.Yield(); } };
+
+        // Going to a memory by its place in the list being scanned (Toine, IWC D#318).
+        [Fact]
+        public async Task GoesToANumberCountingOnlyFilledMemoriesAndCarriesOnAfterIt()
+        {
+            var m = await Memories(7_100_000, 0, 14_200_000, 21_300_000);
+            var r = new FakeRadio { SMeterAt = f => f == 7_100_000 ? 200 : 0 };
+            var s = Scanner(m, r);
+            Assert.False(s.Place.InUse);
+            Assert.Null(s.Start(100));
+            await Finished(s);
+            Assert.Equal(new ListScanPlace(true, 1, 3), s.Place);
+
+            Assert.Null(await s.GoToAsync(2));
+            Assert.Equal(14_200_000, r.FrequencyHz);
+            Assert.Equal(new ListScanPlace(true, 2, 3), s.Place);
+            Assert.Equal("M14200000", s.Status.Label);
+
+            r.Tuned.Clear();
+            Assert.Null(s.Start(100));
+            await Finished(s);
+            Assert.Equal(new long[] { 21_300_000, 7_100_000 }, r.Tuned);
+        }
+
+        [Fact]
+        public async Task GoingToANumberStopsARunningScanAndStaysThere()
+        {
+            var m = await Memories(7_100_000, 14_200_000, 21_300_000);
+            var r = new FakeRadio();
+            var s = Scanner(m, r);
+            Assert.Null(s.Start(100));
+            Assert.True(s.Place.InUse);
+            Assert.Null(await s.GoToAsync(3));
+            int tuned = r.Tuned.Count;
+            await Finished(s);
+            await Task.Delay(30);
+            Assert.False(s.Status.Scanning);
+            Assert.Equal(tuned, r.Tuned.Count);
+            Assert.Equal(21_300_000, r.FrequencyHz);
+        }
+
+        [Fact]
+        public async Task ANumberNotInTheListLeavesTheScanRunning()
+        {
+            var s = Scanner(await Memories(7_100_000, 14_200_000), new FakeRadio());
+            Assert.Null(s.Start(100));
+            Assert.Contains("2 memories", await s.GoToAsync(3));
+            Assert.NotNull(await s.GoToAsync(0));
+            Assert.True(s.Status.Scanning);
+            s.Stop();
+            await Finished(s);
+        }
+
+        [Fact]
+        public async Task WontGoWhileTransmittingOrWhereTheRadioRefuses()
+        {
+            var r = new FakeRadio { SMeterAt = _ => 200 };
+            var s = Scanner(await Memories(7_100_000, 14_200_000), r);
+            Assert.Null(s.Start(100));
+            await Finished(s);
+            r.IsTransmitting = true;
+            Assert.NotNull(await s.GoToAsync(2));
+            r.IsTransmitting = false;
+            r.Refuses = "No.";
+            Assert.Equal("No.", await s.GoToAsync(2));
+            Assert.Equal(7_100_000, r.FrequencyHz);
+            Assert.Equal(1, s.Place.Number);
+        }
+
+        [Fact]
+        public async Task TheListIsNoLongerInUseOnceTunedAwayOrOnTheRadiosOwnChannels()
+        {
+            var r = new FakeRadio { SMeterAt = _ => 200 };
+            var s = Scanner(await Memories(7_100_000, 14_200_000), r);
+            Assert.Null(s.Start(100));
+            await Finished(s);
+            r.FrequencyHz = 7_105_000;
+            Assert.False(s.Place.InUse);
+            r.FrequencyHz = 7_100_000;
+            Assert.True(s.Place.InUse);
+            s.Leave();
+            Assert.False(s.Place.InUse);
+        }
+
+        [Fact]
+        public async Task CountsInTheBankBeingScanned()
+        {
+            var m = await Memories(7_100_000, 14_200_000);
+            var b = await BankOf(m, "Scan 6m", 50_100_000, 50_200_000, 50_300_000);
+            var r = new FakeRadio { SMeterAt = _ => 200 };
+            var s = Scanner(m, r, b);
+            Assert.Null(s.Start(100, "Scan 6m"));
+            await Finished(s);
+            Assert.Null(await s.GoToAsync(3));
+            Assert.Equal(50_300_000, r.FrequencyHz);
+            Assert.Equal(new ListScanPlace(true, 3, 3), s.Place);
+        }
 
         [Fact]
         public async Task ScansABankWithoutLoadingIt()

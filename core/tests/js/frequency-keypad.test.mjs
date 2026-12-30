@@ -169,3 +169,36 @@ test('a radio that has to be asked: the answer moves an untouched keypad only', 
     await settle();
     assert.deepEqual(k.lit(), ['FREQ']);
 });
+
+test('M▸SCAN in use: the number is a place in its list', async () => {
+    const went = [], scan = { name: 'bank Scan 6m', count: 120 };
+    let reply;
+    const c = { state: () => ({ on: false, bank: 'B', later: new Promise(r => { reply = r; }) }),
+        go: async (...a) => { went.push(a); return { ok: true }; } };
+    const k = keypad(async () => ({ ok: true }), c);
+    k.w.open('A');
+    reply({ on: true, now: '3 · GB3XX', scan });
+    await settle();
+    assert.deepEqual(k.lit(), ['CHANNEL']);
+    assert.equal(k.shown(), '3 · GB3XX');
+    assert.equal(k.note(), 'M▸SCAN is using bank Scan 6m. Type a place in it, 1 to 120.');
+    k.type('121'); k.press('ENTER');
+    assert.equal(went.length, 0);
+    k.press('CLR'); k.type('5'); k.press('ENTER');
+    await settle();
+    assert.deepEqual(went, [['A', 5, scan]]);
+});
+
+test('M▸SCAN not in use, or the answer too late: the radio\'s own channels', async () => {
+    let reply;
+    const c = { ...channels(), state: () => ({ on: true, bank: 'B', later: new Promise(r => { reply = r; }) }) };
+    const k = keypad(undefined, c);
+    k.w.open('A');
+    reply(null);
+    await settle();
+    assert.equal(k.note(), 'Type a memory channel in bank B, 1 to 99.');
+    k.w.open('A'); k.type('5');
+    reply({ on: true, now: '', scan: { name: 'your memory list', count: 9 } });
+    await settle();
+    assert.equal(k.note(), 'Type a memory channel in bank B, 1 to 99.');
+});

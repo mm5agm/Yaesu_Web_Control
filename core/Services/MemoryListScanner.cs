@@ -24,6 +24,13 @@ namespace RadioWebControl.Core.Services
         /// those two: antennas, filters and the rest are left alone, so relays
         /// don't click on every step. Must never transmit.</summary>
         Task TuneAsync(AppMemory memory, CancellationToken ct);
+        /// <summary>As TuneAsync, for a memory the operator asked for by
+        /// number: null, or why the radio didn't take it.</summary>
+        async Task<string?> GoToAsync(AppMemory memory, CancellationToken ct)
+        {
+            await TuneAsync(memory, ct);
+            return null;
+        }
     }
 
     /// <summary>Why the scan isn't running, for the page to say.</summary>
@@ -39,6 +46,14 @@ namespace RadioWebControl.Core.Services
     public sealed record ListScanStatus(
         bool Scanning, ListScanStop StoppedBy, int? MemoryId, string? Label, long FrequencyHz,
         string? Bank = null, bool Waiting = false);
+
+    /// <summary>Where the radio is in the list being scanned.</summary>
+    /// <param name="InUse">The list scan is running, or the radio is still on
+    /// the memory it stopped on.</param>
+    /// <param name="Number">The memory's place, from 1, counting only those the
+    /// scan visits; 0 if it isn't on one.</param>
+    /// <param name="Count">How many memories the scan visits.</param>
+    public sealed record ListScanPlace(bool InUse, int Number, int Count);
 
     /// <summary>
     /// Scans the app's own memory list (the list on the Memories page) instead
@@ -80,6 +95,7 @@ namespace RadioWebControl.Core.Services
         private int? _resumeAfterId;
         private string? _resumeBank;   // the source _resumeAfterId belongs to
         private string? _bank;         // null: the memory list
+        private volatile bool _left;   // the operator has gone to the radio's own channels
 
         /// <summary>Delay used by the loop; tests replace it to run without waiting.</summary>
         public Func<int, CancellationToken, Task> Delay { get; set; } = (ms, ct) => Task.Delay(ms, ct);
@@ -162,6 +178,7 @@ namespace RadioWebControl.Core.Services
                 if (_status.Scanning) return null;
                 _cts = new CancellationTokenSource();
                 _bank = bank;
+                _left = false;
                 // The place to carry on from is only good for the source it came from.
                 if (_resumeBank != bank) _resumeAfterId = null;
                 _status = _status with { Scanning = true, StoppedBy = ListScanStop.None, Bank = bank };
@@ -173,6 +190,55 @@ namespace RadioWebControl.Core.Services
         }
 
         public void Stop() => Finish(ListScanStop.Operator);
+
+        /// <summary>Where the radio is in the list being scanned.</summary>
+        public ListScanPlace Place
+        {
+            get
+            {
+                var s = _status;
+                bool on = s.MemoryId != null && !_left
+                    && Math.Abs(_radio.FrequencyHz - s.FrequencyHz) <= TuneToleranceHz;
+                if (!s.Scanning && !on) return new(false, 0, 0);
+                var list = Scannable(s.Bank);
+                return new(list.Count > 0, list.FindIndex(m => m.Id == s.MemoryId) + 1, list.Count);
+            }
+        }
+
+        /// <summary>The operator went to one of the radio's own channels, so a
+        /// number is the radio's again, even on the same frequency.</summary>
+        public void Leave() => _left = true;
+
+        /// <summary>Goes to memory number n, from 1, of the list or bank last
+        /// scanned, counting only the memories the scan visits (Toine, IWC
+        /// D#318). Stops the scan; Start then carries on from the memory after
+        /// it. Returns null, or why it didn't go, with the scan left as it was
+        /// if the number was no good.</summary>
+        public async Task<string?> GoToAsync(int number, CancellationToken ct = default)
+        {
+            var bank = _status.Bank;
+            var list = Scannable(bank);
+            if (list.Count == 0)
+                return bank == null ? "There are no memories in the list." : $"There are no memories in the bank {bank}.";
+            if (number < 1 || number > list.Count)
+                return $"There {(list.Count == 1 ? "is 1 memory" : $"are {list.Count} memories")} in {(bank == null ? "the list" : $"the bank {bank}")}.";
+            if (!_radio.IsConnected) return "The radio isn't connected.";
+            if (_radio.IsTransmitting) return "The radio is transmitting.";
+            Finish(ListScanStop.Operator);
+            await _loop;      // so its last step can't tune the radio after this
+            var m = list[number - 1];
+            if (await _radio.GoToAsync(m, ct) is string why) return why;
+            lock (_gate)
+            {
+                if (_status.Scanning) return null;     // started again meanwhile
+                _status = new ListScanStatus(false, ListScanStop.Operator, m.Id, m.Label, m.FrequencyHz, bank);
+                _resumeAfterId = m.Id;
+                _resumeBank = bank;
+                _left = false;
+            }
+            Log?.Invoke($"List scan: went to memory {number} of {list.Count}, {m.Label} ({m.FrequencyHz} Hz)");
+            return null;
+        }
 
         private List<AppMemory> Scannable(string? bank) =>
             (bank == null ? _memories.GetAll() : _banks?.GetBank(bank) ?? [])

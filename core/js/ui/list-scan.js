@@ -369,6 +369,18 @@ export async function scanStatus() {
     } catch { return null; }
 }
 
+// For the keypad's CHANNEL choice: the list or bank M▸SCAN is using, while it
+// scans and until the radio leaves the memory it stopped on. Null otherwise.
+export async function scanPlace() {
+    const st = await scanStatus();
+    if (st?.source !== 'list' || !st.inUse || !(st.count > 0)) return null;
+    return { on: true, scanning: !!st.scanning, now: !st.scanning && st.number > 0 ? `${st.number} · ${st.label || mhz(st.frequencyHz)}` : '',
+        scan: { name: st.bank ? `bank ${st.bank}` : 'your memory list', count: st.count } };
+}
+
+// Puts the radio on memory n of that list; the server's response.
+export const goToPlace = n => fetch(`/api/memory/scan/go/${n}`, { method: 'POST' });
+
 function mhz(hz) {
     return hz ? (hz / 1e6).toFixed(hz % 1000 ? 6 : 3).replace(/0+$/, '').replace(/\.$/, '') + ' MHz' : '';
 }
