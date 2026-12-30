@@ -1113,7 +1113,7 @@ test('/RadioWindow?g=meters: S-METER HISTORY moves on with a steady signal, and 
 
 test('/radio-s: has every control /radio has, none hidden or cut off', async () => {
     const controls = async path => {
-        const page = await radioPage(RADIO_CHANNELS, path);
+        const page = await open(path, { settleMs: 1500 });
         try {
             await sleep(800);
             return await page.eval(`(() => {
