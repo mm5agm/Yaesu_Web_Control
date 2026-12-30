@@ -1116,7 +1116,7 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
         for (const [p, v] of [['ModeA', 'USB'], ['AfGainA', 100], ['RfGainA', 200], ['IfShiftA', 0], ['IfWidthA', '10'], ['ManualNotchFreqA', 1000], ['ContourFreqA', 1000],
-            ['MicGain', 50], ['ProcLevel', 30], ['ProcOnA', true], ['PowerA', 50], ['MonitorLevelA', 20], ['CwSpeed', 20], ['CwPitch', 30]])
+            ['MicGain', 50], ['ProcLevel', 30], ['ProcType', 0], ['ProcEnabled', true], ['AmcLevel', 40], ['Power', 50], ['MonitorLevelA', 20], ['CwSpeed', 20], ['CwPitch', 30], ['ClarifierOffsetA', 0]])
             await page.state(p, v);
         expect(await page.eval(`document.querySelectorAll('.rp-cknob').length`) === 0, 'the two-part knobs are still there');
         await sleep(800);
@@ -1144,6 +1144,9 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
         await up('CW SPEED', '/api/cat/cw/speed {"speed":21}');
         await up('CW PITCH', '/api/cat/cwpitch {"code":31}');
         await up('CLARIFIER', '/api/cat/clarifier {"vfo":"A","rxOn":false,"txOn":false,"offsetHz":10}');
+        // With the processor off, that slider is the AMC level, as the radio's knob is.
+        await page.state('ProcEnabled', false);
+        await up('AMC LEVEL', '/api/cat/amclevel {"value":41}');
         // AM has no widths: the slider dims and sends nothing.
         await sleep(800);
         await page.state('ModeA', 'AM');
