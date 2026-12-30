@@ -2082,6 +2082,18 @@
                                 The radio is always switched on when Yaesu Web Control starts.
                             </div>
                         </div>
+                        <div class="mb-3 form-check form-switch" id="soundFollowsVfoRow"
+                             style="display:@(Yaesu_Web_Control.Services.RadioCapabilities.CanMuteReceivers(Model.Settings.RadioModel) ? "block" : "none")">
+                            <input class="form-check-input" type="checkbox" asp-for="Settings.SoundFollowsVfo" />
+                            <label class="form-check-label" asp-for="Settings.SoundFollowsVfo">
+                                Sound follows the selected VFO
+                            </label>
+                            <div class="form-text">
+                                Off by default: both receivers can be heard, whichever is selected. When on, selecting VFO B
+                                mutes MAIN and switches SUB on, and selecting VFO A does the opposite, here or on the radio.
+                                The volume and squelch of each receiver stay as they are. To hear both again, press RX on the muted one.
+                            </div>
+                        </div>
                         <div class="mb-3">
                             <label asp-for="Settings.MeterPollIntervalMs" class="form-label">Meter Poll Interval (ms)</label>
                             <input asp-for="Settings.MeterPollIntervalMs" class="form-control" type="number" min="50" max="1000" />
@@ -5619,6 +5631,7 @@ Matching files in your user-data folder will be overwritten. Each replaced file 
         (function () {
             const modelSelect     = document.getElementById('Settings_RadioModel');
             const mpNote          = document.getElementById('filtersMpNote');
+            const soundFollowsRow = document.getElementById('soundFollowsVfoRow');
             const dSection        = document.getElementById('filtersDSection');
             const ftdx10Section   = document.getElementById('filtersFtdx10Section');
             const ft710Section    = document.getElementById('filtersFt710Section');
@@ -5635,6 +5648,8 @@ Matching files in your user-data folder will be overwritten. Each replaced file 
             modelSelect.addEventListener('change', function () {
                 const v = this.value;
                 show(mpNote,          v === 'FTdx101MP');
+                // Hidden only, not disabled: its value must still post.
+                if (soundFollowsRow) soundFollowsRow.style.display = v.startsWith('FTdx101') ? 'block' : 'none';
                 show(dSection,        v === 'FTdx101D');
                 show(ftdx10Section,   v === 'FTdx10');
                 show(ft710Section,    v === 'FT-710');

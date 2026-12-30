@@ -15,6 +15,7 @@ window.RWC_SETTINGS_KEYWORDS = {
     'serial-port': 'com usb cat rig connection',
     'baud-rate': 'speed serial',
     'power-off-at-exit': 'shutdown switch off',
+    'sound-follows-vfo': 'mute receiver audio rx main sub hear',
     'meter-poll-interval-ms': 's-meter smeter swr refresh update rate',
     'band-plan': 'itu usa',
     'auto-mode-change-on-tune': 'usb lsb sideband',

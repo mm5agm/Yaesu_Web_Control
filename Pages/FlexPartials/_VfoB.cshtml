@@ -30,6 +30,10 @@
                         <span id="receiverBHeading" class="visually-hidden">VFO B</span>
                         <div class="d-flex align-items-center gap-1 flex-wrap">
                             <span id="splitTxBadgeB" class="badge bg-danger" style="display:none;" aria-live="polite">SPLIT TX</span>
+                            @if (Yaesu_Web_Control.Services.RadioCapabilities.CanMuteReceivers(Model.RadioModel))
+                            {
+                                <partial name="_ReceiverOnButton" model='"B"' />
+                            }
                             @if (hasVcTuneSub) {
                             <button type="button" id="vcTuneToggleBtnB" class="btn btn-outline-light btn-sm"
                                     style="display:none"

@@ -32,6 +32,7 @@ Selecting a narrower roofing filter can change the IF Width as well. If IF Width
 | Notch Hz | Slider 10–3200 Hz (only relevant when Man Notch is ON) |
 | RF Gain | Slider 0–255. Controls the RF preamplifier gain. At 255 (maximum) sensitivity is highest; reducing RF Gain is useful when a strong nearby signal is causing overload that AGC and IPO cannot handle. |
 | Squelch | Slider, shown in every mode *(new in v2.5.8-pre32; before that, only in the FM modes)*. It goes to 100 on the FTdx101, FTdx10, FT-710 and FT-991A, and to 255 on the FTDX3000, FTDX1200, FTDX5000 and FTX-1. 0 = squelch fully open (hear everything); higher values cut off weaker signals. |
+| RX (FTdx101MP and FTdx101D only) | Button in each receiver's heading. Switches that receiver on or mutes it, as the RX keys on the radio do. It does not transmit. A muted receiver shows an amber **MUTED** badge. *New in v2.5.8-pre39.* |
 
 All of these settings are read from the radio when the app connects.
 

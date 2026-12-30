@@ -202,6 +202,8 @@ export function startYaesuRadioPanel(root, cfg) {
                 { id: 'notch', label: 'NOTCH', title: 'Manual notch on / off; the NOTCH / CONT knob sets its frequency' },
                 { id: 'contour', label: 'CONT', title: 'Contour on / off; the NOTCH / CONT outer ring sets its frequency' },
                 { id: 'apf', label: 'APF', title: 'CW audio peak filter on / off' },
+                // The FTdx101's RX keys. Never on the FTX-1: see RadioCapabilities.CanMuteReceivers.
+                ...(cfg.canMute ? [{ id: 'rx', label: 'RX', title: 'This receiver on / off, as the RX key on the radio: off mutes it. It does not transmit' }] : []),
             ],
         },
         sharedKnobs: [
@@ -322,6 +324,7 @@ export function startYaesuRadioPanel(root, cfg) {
         agc: { A: '', B: '' }, agcCode: { A: '', B: '' }, rxClar: false, txClar: false, clarHz: { A: 0, B: 0 },
         contourHz: { A: 800, B: 800 }, apfHz: { A: 0, B: 0 }, notchHz: { A: null, B: null },
         af: { A: null, B: null }, rf: { A: null, B: null }, sql: { A: null, B: null },
+        rxOn: { A: true, B: true },
         mic: null, procl: null, amc: null, procType: null, power: null, mon: null, speed: null, pitchKnown: false,
         tx: false, txMeterRaw: {}, poHist: [], swrHist: [], sel: 'A', split: 0, txVfo: 0, proc: false, moni: false, catOn: false,
     };
@@ -499,7 +502,10 @@ export function startYaesuRadioPanel(root, cfg) {
         const g = groupFor(vfo);
         if (!g) return;
         const { af, rf, sql } = { af: r.af[vfo], rf: r.rf[vfo], sql: r.sql[vfo] };
-        panel.setGroupNote(g, sql > 0 ? 'SQL ' + sql : '', 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything');
+        const muted = !r.rxOn[vfo];
+        panel.setGroupNote(g, [muted ? 'MUTED' : '', sql > 0 ? 'SQL ' + sql : ''].filter(Boolean).join(' · '),
+            [muted ? 'This receiver is muted: press RX to hear it.' : '',
+                sql > 0 ? 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything' : ''].filter(Boolean).join(' '));
         panel.setGroupKnob(g, 'afrf', {
             inner: frac(af, 255), outer: frac(rf, 255), text: val(af) + ' · ' + val(rf),
             title: `AF ${val(af)} (inner) · RF ${val(rf)} (outer) · SQL ${val(sql)}` + U,
@@ -599,6 +605,7 @@ export function startYaesuRadioPanel(root, cfg) {
             panel.setKey('notch', { on: on(r.notch[v]) }, g);
             panel.setKey('contour', { on: !!r.contour[v] }, g);
             panel.setKey('apf', { on: !!r.apf[v] }, g);
+            if (cfg.canMute) panel.setKey('rx', { on: r.rxOn[v], sub: r.rxOn[v] ? 'ON' : 'MUTED' }, g);
         }
         panel.setKey('mainsub', { on: true, sub: dual ? (r.sel === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + r.sel });
         refreshTxVfo();
@@ -777,6 +784,7 @@ export function startYaesuRadioPanel(root, cfg) {
                     case 'notch': return post(`/api/cat/manualnotch/${rx}`, { enabled: flip(r.notch[v]) });
                     case 'contour': return post(`/api/cat/contour/${rx}`, { on: !r.contour[v], freqHz: r.contourHz[v] || 800 });
                     case 'apf': return post(`/api/cat/apf/${rx}`, { on: !r.apf[v], freqHz: r.apfHz[v] });
+                    case 'rx': return post(`/api/cat/receiver/${rx}`, { on: !r.rxOn[v] });
                     case 'proc': return post('/api/cat/proc', { enabled: !r.proc });
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
                     case 'tune': return win.atuTune();
@@ -1189,6 +1197,8 @@ export function startYaesuRadioPanel(root, cfg) {
         RfGainB: v => { r.rf.B = num(v); refreshRxKnobs('B'); },
         SquelchA: v => { r.sql.A = num(v); refreshRxKnobs('A'); },
         SquelchB: v => { r.sql.B = num(v); refreshRxKnobs('B'); },
+        ReceiverOnA: v => { r.rxOn.A = on(v); refreshKeys(); refreshRxKnobs('A'); },
+        ReceiverOnB: v => { r.rxOn.B = on(v); refreshKeys(); refreshRxKnobs('B'); },
         CwPitch: v => { r.pitchCode = num(v); r.pitchKnown = true; refreshSharedKnobs(); },
         DataOffsetHz: v => { const hz = num(v); if (Number.isFinite(hz)) r.dataOffsetHz = hz; },
         DataShiftHz: v => { const hz = num(v); if (Number.isFinite(hz)) { r.dataShiftHz = hz; panel.setDataShift?.(hz); } },

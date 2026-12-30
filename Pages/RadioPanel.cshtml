@@ -103,6 +103,7 @@
             maxPowerW: @Model.MaxPower,
             maxHz: @Model.MaxHz,
             squelchMax: @Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel),
+            canMute: @(Yaesu_Web_Control.Services.RadioCapabilities.CanMuteReceivers(Model.RadioModel) ? "true" : "false"),
             limitedCat: @(Model.LimitedCat ? "true" : "false"),
             channelVfos: '@Yaesu_Web_Control.Services.RadioCapabilities.ChannelNumberVfos(Model.RadioModel)',
             vfoSelect: @(Model.CanSelectRxVfo ? "true" : "false"),

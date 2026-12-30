@@ -67,7 +67,7 @@ namespace Yaesu_Web_Control.Services
             Never:
             [
                 nameof(S.SerialPort), nameof(S.BaudRate), nameof(S.MeterPollIntervalMs), nameof(S.WebAddress),
-                nameof(S.WebAddressMigrated), nameof(S.PowerOffAtExit), nameof(S.TxAlertEnabled), nameof(S.SwrStopEnabled),
+                nameof(S.WebAddressMigrated), nameof(S.PowerOffAtExit), nameof(S.SoundFollowsVfo), nameof(S.TxAlertEnabled), nameof(S.SwrStopEnabled),
                 nameof(S.N1mmCatServerAllowNetwork), nameof(S.RigctldAllowNetwork), nameof(S.HrdServerAllowNetwork),
                 nameof(S.ReleaseSdrWhenBrowsersClose), nameof(S.RadioModel), nameof(S.DetailedLogging), nameof(S.LastRadioState),
                 nameof(S.SdrDeviceKeyA), nameof(S.SdrDeviceKeyB), nameof(S.SdrDeviceKey), nameof(S.SdrSampleRateHzA),

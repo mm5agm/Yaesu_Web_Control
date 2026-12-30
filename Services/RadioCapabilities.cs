@@ -403,6 +403,15 @@ public static class RadioCapabilities
     };
 
     /// <summary>
+    /// True when each receiver can be switched on or muted with FR P1 P2 (its
+    /// RX keys). The FTdx101 only. FR means other things elsewhere: on the
+    /// FTDX3000 it picks the receive VFO, and on the FTX-1 FR01 is single
+    /// receive, where a change of side has been reported to key the radio.
+    /// </summary>
+    public static bool CanMuteReceivers(string? radioModel) =>
+        radioModel is "FTdx101MP" or "FTdx101D";
+
+    /// <summary>
     /// True when the radio has a MAIN VC Tune preselector that can be
     /// controlled via the VT CAT command. Currently limited to the FTdx101
     /// family; all other supported models lack this hardware.

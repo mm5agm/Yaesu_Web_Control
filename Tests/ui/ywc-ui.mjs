@@ -1135,6 +1135,47 @@ test('/radio-s: has every control /radio has, none hidden or cut off', async () 
     expect(missing.length === 0, `not on /radio-s: ${missing.join(', ')}`);
 });
 
+for (const path of ['/radio', '/radio-s']) test(`${path}: the RX key mutes one receiver, and says so (FTdx101)`, async () => {
+    const page = await open(path, { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        for (const [p, v] of [['SquelchA', 0], ['SquelchB', 0], ['ReceiverOnA', true], ['ReceiverOnB', true]]) await page.state(p, v);
+        const key = g => `[...document.querySelectorAll('.rp-group-${g} button')].find(b => b.querySelector('.rp-skey-label')?.textContent === 'RX')`;
+        const note = g => page.eval(`document.querySelector('.rp-group-${g} .rp-group-note').textContent`);
+        await page.waitFor(`!!${key('A')} && !!${key('B')}`, { what: 'an RX key for each receiver' });
+        expect(await note('A') === '' && await note('B') === '', 'a badge shows with both receivers on');
+        await page.clearWrites();
+        await page.eval(`${key('B')}.click()`);
+        await sleep(150);
+        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
+        await page.state('ReceiverOnB', false);
+        expect(await note('B') === 'MUTED' && await note('A') === '', `the badges say "${await note('A')}" and "${await note('B')}"`);
+        await page.state('SquelchB', 8);
+        expect(await note('B') === 'MUTED · SQL 8', `muted with squelch, the badge says ${await note('B')}`);
+        await page.state('ReceiverOnB', true);
+        expect(await note('B') === 'SQL 8', `on again, the badge says ${await note('B')}`);
+    } finally { await page.close(); }
+});
+
+test('Classic: the page has an RX button and MUTED badge for each receiver (FTdx101)', async () => {
+    const page = await open('/', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        const badge = v => page.eval(`document.getElementById('rxMutedBadge${v}').textContent`);
+        await page.state('ReceiverOnA', true);
+        await page.state('ReceiverOnB', true);
+        expect(await badge('A') === '' && await badge('B') === '', 'a badge shows with both receivers on');
+        await page.clearWrites();
+        await page.eval(`document.getElementById('rxOnBtnB').click()`);
+        await sleep(150);
+        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
+        await page.state('ReceiverOnB', false);
+        expect(await badge('B') === 'MUTED' && await badge('A') === '', `the badges say "${await badge('A')}" and "${await badge('B')}"`);
+    } finally { await page.close(); }
+});
+
 test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
     const page = await open('/radio-s', { settleMs: 1500 });
     try {
