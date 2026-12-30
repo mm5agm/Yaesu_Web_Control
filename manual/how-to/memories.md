@@ -226,6 +226,7 @@ Everything else works as for the memory list: the stop level, two readings in a 
 - **What the number counts.** It is the memory's place in your memory list, or in the bank being scanned, counting only memories that have a frequency. So 5 is the fifth one the scan visits.
 - **The scan stops there.** Press **M▸SCAN** to carry on from the memory after it.
 - **When it applies.** It works while the scan is running, and after it stops until you tune away or press **V/M**. After that, a number is one of [the radio's own channels](../reference/radio-panel.md#channel-on-the-ent-keypad) again.
+- **Step through the list.** **◂M.CH** and **M.CH▸** go to the memory before or after the one you are on, and round again at the ends. The scan stops there. To step through the radio's own channels again, press **V/M**, or tune away. *New in v2.5.8-pre41: before that, these keys always went to the radio's own channels.*
 - **See the number.** While the scan runs, and after it stops, the VFO box shows the place it is on, such as **SCAN 3**. It is the same number you can type *(new in v2.5.8-pre40)*.
 - To type a frequency instead, press **FREQ** first.
 - It works on the radios whose keypad has the **CHANNEL** key.

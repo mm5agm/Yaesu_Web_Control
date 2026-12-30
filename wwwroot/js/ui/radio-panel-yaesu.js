@@ -39,7 +39,7 @@ import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
 import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
-import { scanPlace, goToPlace, samePlace } from '/js/ui/list-scan.js';
+import { scanPlace, goToPlace, stepPlace, samePlace } from '/js/ui/list-scan.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
 import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
@@ -243,8 +243,8 @@ export function startYaesuRadioPanel(root, cfg) {
             // Like turning the radio's M-CH knob (CH;). In VFO mode the selected
             // receiver tunes to the channel; after V/M the radio itself steps.
             ...(limitedCat ? [] : [
-                { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
-                { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it" },
+                { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it. While M▸SCAN's list is in use, the memory before this one in the list" },
+                { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next memory channel. In VFO mode the selected receiver tunes to it; in memory mode (V/M) the radio steps to it. While M▸SCAN's list is in use, the memory after this one in the list" },
             ]),
             // M▸SCAN (YWC's memories or a bank) and RADIO SCAN (the radio's own scans), shared with IWC.
             ...scanKeyDefs({ radioScan: !!cfg.hasRadioScan }),
@@ -702,12 +702,32 @@ export function startYaesuRadioPanel(root, cfg) {
     const scan = scanKeys(panel, { onPlace: p => { listPlace = p; refreshPlace(); } });
 
     // ◂M.CH / M.CH▸: the radio steps its channel (CH;); the key shows where it went.
-    let mchTimer = 0;
+    // While M▸SCAN's list is in use they step through that instead, unless V/M
+    // has put the radio on its own memory channels (IWC D#318).
+    let mchTimer = 0, mchBusy = false;
+    async function listStep(rx, dir) {
+        if (dual && rx.toUpperCase() !== r.sel) return null;
+        const place = await scanPlace();
+        if (!place) return null;
+        if (!place.scanning && cfg.channelVfos) {
+            const res = await fetch('/api/cat/memchannel').catch(() => null);
+            if (res?.ok && (await res.json().catch(() => null))?.memoryMode) return null;
+        }
+        return stepPlace(dir === 'up' ? 1 : -1);
+    }
     async function memoryStep(rx, dir) {
+        if (mchBusy) return;
+        mchBusy = true;
+        try { await stepMemory(rx, dir); } finally { mchBusy = false; }
+    }
+    async function stepMemory(rx, dir) {
         const id = dir === 'up' ? 'mchup' : 'mchdn';
-        const res = await post(`/api/cat/memstep/${dir}-${dual ? rx : 'a'}`);
+        const step = await listStep(rx, dir);
+        const res = step ? step.res : await post(`/api/cat/memstep/${dir}-${dual ? rx : 'a'}`);
         let text = 'FAILED';
-        if (res?.ok) {
+        if (step) {
+            if (res.ok) { text = 'SCAN ' + step.n; scan.look(); }
+        } else if (res?.ok) {
             const d = await res.json().catch(() => null);
             const ch = String(d?.channel ?? '');
             text = /^\d{3}$/.test(ch) && Number(ch) <= 99 ? 'M-' + ch.slice(1) : (ch || 'OK');

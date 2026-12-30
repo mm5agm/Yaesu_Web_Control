@@ -11,7 +11,7 @@ HRD Logbook doesn't talk to the radio itself: it asks **HRD Rig Control**, throu
 **What HRD Logbook can do through this port:**
 
 - Read the radio's name, VFO A and B frequencies and mode.
-- Set the frequency (a clicked spot) and the mode.
+- Set the frequency and the mode, including for a spot you double-click in the DX cluster pane *(spots from HRD Logbook v6: new in v2.5.8-pre41)*.
 
 That's all. The port has no buttons, sliders or transmit: if HRD asks to press a button (TX, Tune or anything else), it's refused and the log says so. Anything else it asks that Yaesu Web Control doesn't know gets an empty answer, and the log lists each one once. If something you expect doesn't work, send the log so the missing command can be added.
 
