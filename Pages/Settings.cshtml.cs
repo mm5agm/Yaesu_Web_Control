@@ -338,6 +338,7 @@ namespace Yaesu_Web_Control.Pages
                 current.SerialPort        = Settings.SerialPort;
                 current.BaudRate          = Settings.BaudRate;
                 current.PowerOffAtExit    = Settings.PowerOffAtExit;
+                current.SoundFollowsVfo   = Settings.SoundFollowsVfo;
                 current.TxAlertEnabled    = Settings.TxAlertEnabled;
                 current.TxAlertSwrLimit   = TxAlertLimits.ClampSwr(Settings.TxAlertSwrLimit);
                 current.TxAlertAlcEnabled = Settings.TxAlertAlcEnabled;

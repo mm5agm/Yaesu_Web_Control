@@ -683,6 +683,12 @@ namespace Yaesu_Web_Control.Services
         private int _squelchB = 0;
         public int SquelchB { get => _squelchB; set => SetField(ref _squelchB, value); }
 
+        // Receiver on, or muted (FR command, FTdx101 only: RadioCapabilities.CanMuteReceivers)
+        private bool _receiverOnA = true;
+        public bool ReceiverOnA { get => _receiverOnA; set => SetField(ref _receiverOnA, value); }
+        private bool _receiverOnB = true;
+        public bool ReceiverOnB { get => _receiverOnB; set => SetField(ref _receiverOnB, value); }
+
         // Monitor/sidetone on/off and level (ML command)
         private bool _monitorOn = false;
         public bool MonitorOn { get => _monitorOn; set => SetField(ref _monitorOn, value); }
@@ -824,6 +830,8 @@ namespace Yaesu_Web_Control.Services
                 new("RfGainB", RfGainB),
                 new("SquelchA", SquelchA),
                 new("SquelchB", SquelchB),
+                new("ReceiverOnA", ReceiverOnA),
+                new("ReceiverOnB", ReceiverOnB),
                 new("ProcEnabled", ProcEnabled),
                 new("ProcLevel", ProcLevel),
                 // Missing until 2026-10-15: MicGain only reached a page when it

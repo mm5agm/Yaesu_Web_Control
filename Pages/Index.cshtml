@@ -1242,6 +1242,10 @@
                         </h5>
                         <div class="d-flex align-items-center gap-1 flex-wrap">
                             <span id="splitTxBadgeA" class="badge bg-danger" style="display:none;" aria-live="polite">SPLIT TX</span>
+                            @if (Yaesu_Web_Control.Services.RadioCapabilities.CanMuteReceivers(Model.RadioModel))
+                            {
+                                <partial name="_ReceiverOnButton" model='"A"' />
+                            }
                             <button type="button" id="zinBtnA" class="btn btn-outline-light btn-sm"
                                     onclick="cwZeroIn('A')"
                                     aria-label="VFO A CW Auto Zero In"
@@ -1700,6 +1704,10 @@
                         </h5>
                         <div class="d-flex align-items-center gap-1 flex-wrap">
                             <span id="splitTxBadgeB" class="badge bg-danger" style="display:none;" aria-live="polite">SPLIT TX</span>
+                            @if (Yaesu_Web_Control.Services.RadioCapabilities.CanMuteReceivers(Model.RadioModel))
+                            {
+                                <partial name="_ReceiverOnButton" model='"B"' />
+                            }
                             <button type="button" id="zinBtnB" class="btn btn-outline-light btn-sm"
                                     onclick="cwZeroIn('B')"
                                     aria-label="VFO B CW Auto Zero In"

@@ -381,6 +381,12 @@
             return body.Length >= 22 && body.StartsWith("OI") ? body[^6] : null;
         }
 
+        /// <summary>
+        /// FTdx101 FUNCTION RX: which receivers sound. P1 is MAIN and P2 SUB,
+        /// 0 = on, 1 = muted. See RadioCapabilities.CanMuteReceivers.
+        /// </summary>
+        public static string ReceiversOn(bool main, bool sub) => $"FR{(main ? 0 : 1)}{(sub ? 0 : 1)};";
+
         // Initialization commands for the transceiver
         public static readonly string[] InitializationCommands = new[]
         {

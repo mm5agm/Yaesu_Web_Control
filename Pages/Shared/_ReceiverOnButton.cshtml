@@ -1,0 +1,10 @@
+@* RX on / off for one receiver, with an amber MUTED badge while it is off.
+   Model is "A" (MAIN) or "B" (SUB). FTdx101MP and D only: the caller checks
+   RadioCapabilities.CanMuteReceivers. js/ui/receiver-mute.js runs it. *@
+@model string
+@{ var side = Model == "B" ? "SUB" : "MAIN"; }
+<span id="rxMutedBadge@(Model)" class="badge bg-warning" style="color:#000 !important" role="status" title="@side receiver is muted: press RX to hear it"></span>
+<button type="button" id="rxOnBtn@(Model)" class="btn btn-light btn-sm" aria-pressed="true"
+        onclick="window.receiverMute.toggle('@Model')"
+        aria-label="@side receiver on"
+        title="@side receiver on / off, as the radio's own RX key: off mutes it. It does not transmit">RX</button>

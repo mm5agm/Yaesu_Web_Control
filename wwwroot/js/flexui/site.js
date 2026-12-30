@@ -2016,6 +2016,8 @@ connection.on("RadioStateUpdate", function (update) {
     }
 
     // --- SQUELCH ---
+    if (update.property === "ReceiverOnA") window.receiverMute?.show('A', update.value);
+    if (update.property === "ReceiverOnB") window.receiverMute?.show('B', update.value);
     if (update.property === "SquelchA") {
         const s = document.getElementById('squelchSliderA'); const l = document.getElementById('squelchValueA');
         if (s) s.value = update.value; if (l) l.textContent = update.value;

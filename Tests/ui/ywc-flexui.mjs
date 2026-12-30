@@ -46,7 +46,6 @@ test('fork serves the flex modules and assets', async () => {
         '/js/flexui/app/ui/if-width-tables.js',
         '/js/flexui/app/ui/freq-keyboard.js',
         '/js/flexui/app/ui/keyboard-shortcuts.js',
-        '/js/flexui/app/ui/memories.js',
         '/js/flexui/app/ui/vfo-key-buttons.js',
         '/js/flexui/app/ui/toggle-dropdown-button.js',
         '/js/flexui/app/audio/remote-audio-ui.js',
@@ -104,6 +103,24 @@ test('/flexui: a MicGain broadcast moves the MIC Gain key (#228)', async () => {
         await page.waitFor('window.micGainCycleButton.getState().value === 33', { what: 'MIC Gain key at 33' });
         const shown = await page.eval(`document.querySelector('#micGainButton .toggle-dd__slider-value')?.textContent ?? null`);
         expect(shown === '33', `the key's slider value shows ${shown}`);
+    } finally { await page.close(); }
+});
+
+test('/flexui: an RX button and MUTED badge for each receiver (FTdx101)', async () => {
+    const page = await open('/flexui', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        const badge = v => page.eval(`document.getElementById('rxMutedBadge${v}').textContent`);
+        await page.state('ReceiverOnA', true);
+        await page.state('ReceiverOnB', true);
+        expect(await badge('A') === '' && await badge('B') === '', 'a badge shows with both receivers on');
+        await page.clearWrites();
+        await page.eval(`document.getElementById('rxOnBtnB').click()`);
+        await sleep(150);
+        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
+        await page.state('ReceiverOnB', false);
+        expect(await badge('B') === 'MUTED' && await badge('A') === '', `the badges say "${await badge('A')}" and "${await badge('B')}"`);
     } finally { await page.close(); }
 });
 

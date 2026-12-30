@@ -174,6 +174,12 @@
         /// </summary>
         public bool OpenBrowserOnStartup { get; set; } = true;
 
+        /// <summary>
+        /// FTdx101 only: selecting the other VFO also mutes the receiver that was
+        /// left and switches on the one selected (SoundFollowsVfoService).
+        /// </summary>
+        public bool SoundFollowsVfo { get; set; } = false;
+
         // The view last opened (an AppViews key: "classic", "experimental",
         // "radio" or "rtty-contest"). Written when one of those pages loads;
         // read by /start, which the app opens at start-up and from the tray,

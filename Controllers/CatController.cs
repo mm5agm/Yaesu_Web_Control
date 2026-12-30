@@ -3186,6 +3186,41 @@ namespace Yaesu_Web_Control.Controllers
             finally { _requestSemaphore.Release(); }
         }
 
+        // --- RECEIVER ON / MUTED (the FTdx101's RX keys) ---
+        public class ReceiverOnRequest { public bool On { get; set; } }
+
+        [HttpPost("receiver/{receiver}")]
+        public async Task<IActionResult> SetReceiverOn(string receiver, [FromBody] ReceiverOnRequest request)
+        {
+            if (receiver.ToUpperInvariant() is not ("A" or "B"))
+                return BadRequest(new { error = "Receiver must be A or B" });
+            if (!RadioCapabilities.CanMuteReceivers(_radioStateService.RadioModel))
+                return StatusCode(409, new { error = "Only the FTdx101MP and FTdx101D can mute one receiver over CAT." });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                await EnsureConnectedAsync();
+                var b = receiver.ToUpperInvariant() == "B";
+                var main = b ? _radioStateService.ReceiverOnA : request.On;
+                var sub = b ? request.On : _radioStateService.ReceiverOnB;
+                await _catClient.SendSetAsync(CatCommands.ReceiversOn(main, sub), "WebUI", CancellationToken.None);
+                _radioStateService.ReceiverOnA = main;
+                _radioStateService.ReceiverOnB = sub;
+                return Ok();
+            }
+            catch (CatRejectedException ex)
+            {
+                return RadioRefused(ex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error switching a receiver on or off");
+                return StatusCode(500, new { error = "Failed to switch the receiver" });
+            }
+            finally { _requestSemaphore.Release(); }
+        }
+
         // --- MONITOR ON/OFF ---
         public class MonitorOnRequest { public bool On { get; set; } }
 

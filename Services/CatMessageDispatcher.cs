@@ -635,6 +635,16 @@
                             });
                         }
                         break;
+                    case "FR":
+                        // FR{MAIN}{SUB}; — FTdx101 receivers: 0 = on, 1 = muted.
+                        // Other radios use FR for something else.
+                        if (message.Length >= 4 && RadioCapabilities.CanMuteReceivers(_stateService.RadioModel)
+                            && message[2] is '0' or '1' && message[3] is '0' or '1')
+                        {
+                            _stateService.ReceiverOnA = message[2] == '0';
+                            _stateService.ReceiverOnB = message[3] == '0';
+                        }
+                        break;
                     case "SQ":
                         // SQ{V}{NNN}; — Squelch per VFO (V=0=Main, V=1=Sub), 000-100 or
                         // 000-255 by model (RadioCapabilities.SquelchMax)

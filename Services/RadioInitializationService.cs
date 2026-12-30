@@ -585,6 +585,10 @@ namespace Yaesu_Web_Control.Services
                 foreach (var q in CatCommands.ForModel(readQueries, settings.RadioModel))
                     await multiplexer.SendCommandAndDispatchAsync(q, "Initialization", stoppingToken);
 
+                // Which receivers are on or muted.
+                if (RadioCapabilities.CanMuteReceivers(settings.RadioModel))
+                    await multiplexer.SendCommandAndDispatchAsync("FR;", "Initialization", stoppingToken);
+
                 // CW BK-IN TYPE (Semi/Full) is a menu item, not part of BI.
                 // Read after BI; so the dispatcher can combine the two. Only
                 // where the address is confirmed - see CwBreakInCodes.
