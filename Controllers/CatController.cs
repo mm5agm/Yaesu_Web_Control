@@ -265,13 +265,29 @@ namespace Yaesu_Web_Control.Controllers
                     await _catClient.SendCommandAsync("PS1;", "WebUI", CancellationToken.None);
                     await Task.Delay(1500);
                     await _catClient.SendCommandAsync("PS1;", "WebUI", CancellationToken.None);
-                    _radioStateService.RadioPowerOn = true;
-                    _logger.LogInformation("Radio power ON command sent");
-                    await Task.Delay(3000);
+                    // With the port shut nothing was sent, so don't say ON (IWC D#318).
+                    if (_catClient.IsConnected)
+                    {
+                        _radioStateService.RadioPowerOn = true;
+                        _logger.LogInformation("Radio power ON command sent");
+                        await Task.Delay(3000);
+                    }
                     _logger.LogInformation("Re-initializing radio after power on...");
                     await _radioInitService.InitializeRadioAsync();
-                    _logger.LogInformation("[API] SetRadioPower completed: powerOn=true");
-                    return Ok(new { message = "Radio powered ON and initialized", powerOn = true });
+                    if (!_catClient.IsConnected)
+                    {
+                        _radioStateService.RadioPowerOn = false;
+                        var why = string.IsNullOrWhiteSpace(AppStatus.InitializationMessage)
+                            ? "The radio's port is not open. Check it in Settings."
+                            : AppStatus.InitializationMessage;
+                        _logger.LogWarning("[API] SetRadioPower: power ON not sent: {Why}", why);
+                        return StatusCode(503, new { error = why });
+                    }
+                    // Initialization sets it false when the radio does not answer;
+                    // the hub says so if it comes up later.
+                    var isOn = _radioStateService.RadioPowerOn;
+                    _logger.LogInformation("[API] SetRadioPower completed: powerOn={PowerOn}", isOn);
+                    return Ok(new { message = isOn ? "Radio powered ON and initialized" : "Power ON sent, but the radio has not answered yet", powerOn = isOn });
                 }
                 else
                 {

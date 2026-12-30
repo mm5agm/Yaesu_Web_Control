@@ -39,7 +39,7 @@ import { copyBins, decodeBins } from '/js/sdr/spectrum-bins.js';
 import { shown, subscribeSpectrum } from '/js/sdr/spectrum-subscribe.js';
 import { ifWidthHzFor, ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
-import { scanPlace, goToPlace } from '/js/ui/list-scan.js';
+import { scanPlace, goToPlace, samePlace } from '/js/ui/list-scan.js';
 import { RadioScopeControl } from '/js/ui/radio-scope.js';
 import { addRefineTo, limitSpansToSource, renameForSource } from '/js/radio-panel/spectrum-refine.js';
 import { addReceiverTo } from '/js/sdr/sdr-receiver-controls.js';
@@ -356,7 +356,12 @@ export function startYaesuRadioPanel(root, cfg) {
                 if (place && !d?.memoryMode) return place;
                 return { on: v === 'A' && !!d?.memoryMode, now: /^\d{3}$/.test(d?.channel ?? '') && Number(d.channel) <= 99 ? 'M-' + d.channel.slice(1) : '' };
             },
-            go: (v, n, scan) => scan ? goToPlace(n) : post(`/api/cat/memchannel/${v.toLowerCase()}/${n}`),
+            go: async (v, n, inList) => {
+                if (!inList) return post(`/api/cat/memchannel/${v.toLowerCase()}/${n}`);
+                const res = await goToPlace(n);
+                if (res.ok) scan.look();
+                return res;
+            },
         } : undefined,
     });
 
@@ -565,8 +570,20 @@ export function startYaesuRadioPanel(root, cfg) {
         });
     }
 
+    // SCAN n in the box of the VFO on that place's frequency: the selected one if both are.
+    let listPlace = null, placeShown = '';
+    const placeVfo = () => [r.sel, r.sel === 'A' ? 'B' : 'A'].find(v => samePlace(listPlace, r.freq[v]));
+    function refreshPlace() {
+        const v = placeVfo(), now = v ? v + listPlace.text : '';
+        if (now === placeShown) return;
+        placeShown = now;
+        refreshFlags('A');
+        refreshFlags('B');
+    }
+
     function refreshFlags(vfo) {
         const f = [];
+        if (listPlace && placeVfo() === vfo) f.push(listPlace.text);
         const flag = (id, label) => f.push(boxLive(vfo) ? { id, label } : label);
         if (r.ipo[vfo] && r.ipo[vfo] !== '0') flag('ipo', IPO[r.ipo[vfo]] ?? 'AMP');
         if (on(r.att[vfo])) flag('att', model === 'FTX-1' ? 'ATT' : 'ATT ' + parseInt(r.att[vfo], 10));
@@ -682,7 +699,7 @@ export function startYaesuRadioPanel(root, cfg) {
         panel.setKey('mstore', { on: !!text, sub: text || 'bank' }, 'mem');
         if (text) mstoreTimer = setTimeout(() => mstoreSays(''), 4000);
     }
-    const scan = scanKeys(panel);
+    const scan = scanKeys(panel, { onPlace: p => { listPlace = p; refreshPlace(); } });
 
     // ◂M.CH / M.CH▸: the radio steps its channel (CH;); the key shows where it went.
     let mchTimer = 0;
@@ -939,6 +956,7 @@ export function startYaesuRadioPanel(root, cfg) {
     // Classic's test: outside every band edge of the configured region
     // (the band plan JSON can move them, so it is looked up each time).
     function checkBand(v) {
+        refreshPlace();
         const hz = r.freq[v];
         if (!hz) return;
         const edges = BAND_EDGES[cfg.bandPlan] || BAND_EDGES.Region1;
@@ -1152,7 +1170,7 @@ export function startYaesuRadioPanel(root, cfg) {
         AntennaB: v => setAnt('B', v),
         RoofingFilterA: v => setRoof('A', v),
         RoofingFilterB: v => setRoof('B', v),
-        ActiveVfo: v => { r.sel = num(v) === 1 ? 'B' : 'A'; panel.setSelected(r.sel); panel.setBand(r.band[r.sel]); refreshKeys(); refreshClar(); if (!dual) { refreshFlags('A'); refreshFlags('B'); refreshRxKnobs(r.sel); } },
+        ActiveVfo: v => { r.sel = num(v) === 1 ? 'B' : 'A'; panel.setSelected(r.sel); panel.setBand(r.band[r.sel]); refreshKeys(); refreshClar(); refreshPlace(); if (!dual) { refreshFlags('A'); refreshFlags('B'); refreshRxKnobs(r.sel); } },
         IpoA: v => { r.ipo.A = String(v); refreshFlags('A'); },
         IpoB: v => { r.ipo.B = String(v); refreshFlags('B'); },
         AttA: v => { r.att.A = String(v); refreshFlags('A'); },
