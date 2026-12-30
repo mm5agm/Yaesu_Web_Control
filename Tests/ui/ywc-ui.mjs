@@ -1305,6 +1305,33 @@ test('/radio: the VFO box shows which place M▸SCAN is on, until the VFO leaves
     } finally { await page.close(); }
 });
 
+// Toine, IWC D#318: a touchpad user had to press through every size.
+for (const path of ['/radio', '/radio-s']) test(`${path}: STEP opens a list of the steps, and + tunes by the one chosen`, async () => {
+    const page = await open(path, { settleMs: 1500 });
+    const items = `[...document.querySelectorAll('.rp-keylist:not([hidden]) .rp-menu-item')]`;
+    const stepKey = `document.querySelectorAll('.rp-step .rp-key')[1]`;
+    try {
+        await page.state('ActiveVfo', 0);
+        await page.state('FrequencyA', 14_074_000);
+        await page.eval(`${stepKey}.scrollIntoView({ block: 'nearest' })`);
+        await page.eval(`${stepKey}.click()`);
+        await page.waitFor(`${items}.length === 7`, { what: 'the seven steps' });
+        const seen = await page.eval(`${items}.map(b => { const c = b.getBoundingClientRect(); return b.textContent + (document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b ? '' : ' (covered)'); }).join('|')`);
+        expect(seen.replace('✓ ', '') === '10 Hz|50 Hz|100 Hz|500 Hz|1 kHz|5 kHz|10 kHz', `the list is ${seen}`);
+        await page.clearWrites();
+        await page.eval(`${items}.find(b => b.textContent.endsWith('50 Hz')).click()`);
+        await page.waitFor(`${items}.length === 0 && /50 Hz/.test(${stepKey}.textContent)`, { what: '50 Hz on the key and the list closed' });
+        await page.eval(`document.querySelectorAll('.rp-step .rp-key')[2].click()`);
+        await page.waitFor(`__rwcTest.writes.some(w => /frequency/.test(w.path))`, { what: 'the frequency' });
+        const w = (await page.writes()).filter(x => /frequency/.test(x.path));
+        expect(w.length === 1 && w[0].body.frequencyHz === 14_074_050, `+ sent ${JSON.stringify(w)}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally {
+        await page.eval(`localStorage.removeItem('ywc.radioPanel.stepHz')`);
+        await page.close();
+    }
+});
+
 test('/radio: the mode keys include RTTY-U and DATA-L, and write MD 9 and 8', async () => {
     const page = await open('/radio', { settleMs: 1500 });
     try {

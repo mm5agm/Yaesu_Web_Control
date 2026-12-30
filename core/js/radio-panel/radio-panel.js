@@ -874,10 +874,11 @@ export function mountRadioPanel(root, opts = {}) {
     const stepRow = h('div', 'rp-step');
     const down = button('rp-key', 'step', 'down'); down.append(h('span', 'big', '−'));
     const stepKey = button('rp-key', 'step', 'cycle'); const stepTxt = h('span', 'rp-sub', '');
-    stepKey.append(h('span', null, 'STEP'), stepTxt);
+    stepKey.append(h('span', null, 'STEP ▾'), stepTxt);
+    keyEls.step = { b: stepKey, led: null, sub: null };   // openKeyList('step', ...) opens under it
     const up = button('rp-key', 'step', 'up'); up.append(h('span', 'big', '+'));
     down.title = 'Tune down one step';
-    stepKey.title = 'Change the tuning step';
+    stepKey.title = 'Choose the tuning step';
     up.title = 'Tune up one step';
     stepRow.append(down, stepKey, up);
     const vfoKeys = h('div', 'rp-vfokeys');
