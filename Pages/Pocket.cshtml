@@ -1,0 +1,37 @@
+@page "/pocket"
+@model Yaesu_Web_Control.Pages.PocketModel
+@{
+    Layout = null;
+    var range = Yaesu_Web_Control.Services.RadioCapabilities.FrequencyRangeHz(Model.RadioModel);
+}
+<!DOCTYPE html>
+<html lang="en" data-app="ywc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17191b">
+    <title>Pocket - @(Yaesu_Web_Control.Services.AppFolder.Title)</title>
+    <link rel="icon" href="~/favicon.ico" />
+    <style>html, body { margin: 0; background: #17191b; color-scheme: dark; }</style>
+    <script src="~/js/ui/other-radios.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</head>
+<body>
+    <div id="pocket"></div>
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { startYaesuPocket } from '/js/ui/pocket-yaesu.js?v=@Yaesu_Web_Control.AppVersion.Current';
+        startYaesuPocket(document.getElementById('pocket'), {
+            conn: window.rwcHubConnection('/radioHub'),
+            model: '@Model.RadioModel',
+            dual: @(Yaesu_Web_Control.Services.RadioCapabilities.IsDualReceiver(Model.RadioModel) ? "true" : "false"),
+            limitedCat: @(Model.LimitedCat ? "true" : "false"),
+            canSelect: @(!Model.LimitedCat || Model.CanSelectRxVfo ? "true" : "false"),
+            minHz: @range.MinHz,
+            maxHz: @range.MaxHz,
+            squelchMax: @Yaesu_Web_Control.Services.RadioCapabilities.SquelchMax(Model.RadioModel),
+        });
+    </script>
+</body>
+</html>
