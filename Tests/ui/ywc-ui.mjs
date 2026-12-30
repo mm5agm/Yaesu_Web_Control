@@ -1286,6 +1286,25 @@ test('/radio: while M▸SCAN is in use the ENT keypad counts in its list', async
     } finally { await page.close(); }
 });
 
+test('/radio: the VFO box shows which place M▸SCAN is on, until the VFO leaves it', async () => {
+    const page = await open('/radio', { settleMs: 1500 });
+    const at = (hz, n) => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: true, stoppedBy: 'none', label: 'GB3XX', frequencyHz: hz, bank: 'Bank A', inUse: true, number: n, count: 7 })}`);
+    const shown = vfo => `(document.querySelectorAll('.rp-chips')[${vfo}].textContent.match(/SCAN \\d+/) ?? [''])[0]`;
+    try {
+        await page.state('ActiveVfo', 0);
+        await page.state('FrequencyA', 14_074_000);
+        await page.state('FrequencyB', 7_074_000);
+        await at(14_074_000, 3);
+        await page.eval(`[...document.querySelectorAll('.rp-mem-keys button')].find(b => b.textContent.startsWith('M▸SCAN')).click()`);
+        await page.waitFor(`${shown(0)} === 'SCAN 3' && ${shown(1)} === ''`, { what: 'SCAN 3 in the box of VFO-A only' });
+        await at(7_074_000, 4);
+        await page.waitFor(`${shown(0)} === '' && ${shown(1)} === 'SCAN 4'`, { what: 'SCAN 4 in the box of VFO-B, where the scan is now' });
+        await page.state('FrequencyB', 7_100_000);
+        await page.waitFor(`${shown(0)} === '' && ${shown(1)} === ''`, { what: 'the number to go when the VFO is retuned' });
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: the mode keys include RTTY-U and DATA-L, and write MD 9 and 8', async () => {
     const page = await open('/radio', { settleMs: 1500 });
     try {
