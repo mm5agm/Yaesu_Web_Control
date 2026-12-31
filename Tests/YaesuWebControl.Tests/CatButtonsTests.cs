@@ -44,10 +44,34 @@ public sealed class CatButtonsTests
     }
 
     [Fact]
-    public void NoMoreThan24()
+    public void NoMoreThan34()
     {
-        var many = Enumerable.Range(1, 25).Select(i => new CatButton { Name = "B" + i, Commands = "NR01;" }).ToList();
-        Assert.Contains(CatButtonsController.Problems(many), e => e.Contains("at most 24"));
+        var many = Enumerable.Range(1, 35).Select(i => new CatButton { Name = "B" + i, Commands = "NR01;" }).ToList();
+        Assert.Contains(CatButtonsController.Problems(many), e => e.Contains("at most 34"));
+    }
+
+    [Fact]
+    public async Task AButtonCanBeInSeveralBanks_AndABankHasOneSpelling()
+    {
+        var (c, _, _, settings) = New(14_080_000);
+        Assert.IsType<OkObjectResult>(await c.Save([
+            new() { Name = "A", Commands = "NR01;", Banks = [" SSB ", "WSJT-X", "ssb", ""] },
+            new() { Name = "B", Commands = "RF02;", Banks = ["Ssb"] },
+            new() { Name = "C", Commands = "RF01;", Banks = null! }]));
+        Assert.Equal(["SSB", "WSJT-X"], settings.CatButtons[0].Banks);
+        Assert.Equal(["SSB"], settings.CatButtons[1].Banks);
+        Assert.Empty(settings.CatButtons[2].Banks);
+        Assert.Equal(["SSB", "WSJT-X"], CatButtonsController.BankNames(settings.CatButtons));
+    }
+
+    [Fact]
+    public void ABankCannotBeCalledAll_NorHaveALongName_AndThereAreAtMost20()
+    {
+        static CatButton In(params string[] banks) => new() { Name = "A", Commands = "NR01;", Banks = [.. banks] };
+        Assert.Contains("All", Assert.Single(CatButtonsController.Problems([In("all")])));
+        Assert.Contains("at most 24", Assert.Single(CatButtonsController.Problems([In(new string('x', 25))])));
+        Assert.Contains("at most 20 banks", Assert.Single(CatButtonsController.Problems([In([.. Enumerable.Range(1, 21).Select(i => "Bank " + i)])])));
+        Assert.Empty(CatButtonsController.Problems([In("SSB", "RTTY")]));
     }
 
     [Fact]

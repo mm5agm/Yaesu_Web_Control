@@ -8,9 +8,10 @@ namespace Yaesu_Web_Control.Controllers
 {
     /// <summary>
     /// The operator's CAT buttons (Bruce VK2RT, 2026-12-22, who had them in
-    /// Flrig): up to 24, each a name and CAT commands in the RTTY setup's
+    /// Flrig): up to 34, each a name and CAT commands in the RTTY setup's
     /// format, and optional second commands (Flrig's Shift+click), checked in
-    /// the same way. A button only sends its commands. Anything that could transmit
+    /// the same way. A button can be in any number of named banks, which only
+    /// choose what a window shows (D#759). A button only sends its commands. Anything that could transmit
     /// or write a memory is refused when the buttons are saved, and again when
     /// one is pressed (<see cref="RttySetupCat.Refused"/>).
     /// </summary>
@@ -18,9 +19,11 @@ namespace Yaesu_Web_Control.Controllers
     [Route("api/cat-buttons")]
     public class CatButtonsController : ControllerBase
     {
-        public const int MaxButtons = 24;
+        public const int MaxButtons = 34;
         public const int MaxName = 24;
         public const int MaxCommands = 2000;
+        public const int MaxBanks = 20;
+        public const int MaxBankName = 24;
 
         private readonly ISettingsService _settings;
         private readonly RadioStateService _state;
@@ -51,12 +54,14 @@ namespace Yaesu_Web_Control.Controllers
             {
                 band,
                 max = MaxButtons,
+                banks = BankNames(list),
                 buttons = list.Select((b, i) => new
                 {
                     n = i + 1,
                     name = b.Name,
                     commands = b.Commands,
                     second = b.Second,
+                    banks = b.Banks ?? new(),
                     hasSecond = !string.IsNullOrWhiteSpace(b.Second),
                     forBand = band is not null && HasBandLine(b.Commands, band),
                     sendable = RttySetupCat.For(b.Commands, band).Commands.Count > 0,
@@ -68,6 +73,30 @@ namespace Yaesu_Web_Control.Controllers
         public static bool HasBandLine(string? text, string band) =>
             RttySetupCat.For(text, band).Commands.Count > RttySetupCat.For(text, null).Commands.Count;
 
+        /// <summary>Every bank a button is in, once each, in alphabetical order.</summary>
+        public static List<string> BankNames(IEnumerable<CatButton> buttons) =>
+            buttons.SelectMany(b => b.Banks ?? new())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+        /// <summary>
+        /// Bank names trimmed, blanks and repeats dropped, and one spelling for
+        /// each bank: "ssb" on one button and "SSB" on another are one bank.
+        /// </summary>
+        private static List<string> TidyBanks(IEnumerable<string?>? banks, Dictionary<string, string> spelling)
+        {
+            var kept = new List<string>();
+            foreach (var raw in banks ?? [])
+            {
+                string name = (raw ?? "").Trim();
+                if (name.Length == 0) continue;
+                if (!spelling.TryGetValue(name, out var known)) spelling[name] = known = name;
+                if (!kept.Contains(known)) kept.Add(known);
+            }
+            return kept;
+        }
+
         /// <summary>
         /// What is wrong with a set of buttons, each naming its button; empty
         /// when they can be saved. Blank rows are dropped before this.
@@ -76,6 +105,13 @@ namespace Yaesu_Web_Control.Controllers
         {
             var errors = new List<string>();
             if (buttons.Count > MaxButtons) errors.Add($"There can be at most {MaxButtons} CAT buttons.");
+            var banks = BankNames(buttons);
+            if (banks.Count > MaxBanks) errors.Add($"There can be at most {MaxBanks} banks.");
+            foreach (var bank in banks)
+            {
+                if (bank.Length > MaxBankName) errors.Add($"Bank {bank}: the name can be at most {MaxBankName} characters.");
+                if (bank.Equals("All", StringComparison.OrdinalIgnoreCase)) errors.Add("A bank can't be called All: that is the choice that shows every button.");
+            }
             for (int i = 0; i < buttons.Count; i++)
             {
                 var b = buttons[i];
@@ -102,8 +138,9 @@ namespace Yaesu_Web_Control.Controllers
         [HttpPut]
         public async Task<IActionResult> Save([FromBody] List<CatButton>? body)
         {
+            var spelling = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var buttons = (body ?? new())
-                .Select(b => new CatButton { Name = (b?.Name ?? "").Trim(), Commands = Tidy(b?.Commands), Second = Tidy(b?.Second) })
+                .Select(b => new CatButton { Name = (b?.Name ?? "").Trim(), Commands = Tidy(b?.Commands), Second = Tidy(b?.Second), Banks = TidyBanks(b?.Banks, spelling) })
                 .Where(b => b.Name.Length > 0 || b.Commands.Length > 0 || b.Second.Length > 0)
                 .ToList();
             var errors = Problems(buttons);
