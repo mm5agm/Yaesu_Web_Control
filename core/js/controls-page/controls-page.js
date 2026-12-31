@@ -47,6 +47,7 @@ function loadChoices() {
  * @param {boolean} cfg.hasLevels
  * @param {boolean} cfg.oneSetOfLevels   volume, squelch and RF gain serve both VFOs, reported as A
  * @param {number} cfg.squelchMax
+ * @param {{label,levelLabel,min,max,step,fmt}} cfg.nr   noise reduction: what the radio calls it, and its level's range
  * @param {(mode:string) => {value,label}[]|null} cfg.widths     narrowest first; null where the mode has none
  * @param {(list, value) => number} cfg.widthIndex               where the reported width is in it, -1 if not
  * @param {(rx:string, value) => {url, body}} cfg.widthWrite
@@ -55,7 +56,7 @@ export function startControls(root, cfg) {
     const mine = loadChoices();
     const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch { /* storage is off */ } };
     const pair = x => ({ A: x, B: x });
-    const r = { sel: 'A', freq: pair(0), mode: pair(''), band: pair(''), af: pair(null), rf: pair(null), sql: pair(null), width: pair(null) };
+    const r = { sel: 'A', freq: pair(0), mode: pair(''), band: pair(''), af: pair(null), rf: pair(null), sql: pair(null), nr: pair(null), nrLevel: pair(null), width: pair(null) };
     const shown = pair(0);        // the frequency on screen, ahead of r.freq while the dial turns
     let hubUp = false, radioUp = false, locked = false, emptyChannel = false, said = '', saidTimer = 0;
 
@@ -68,6 +69,7 @@ export function startControls(root, cfg) {
             { id: 'sql', label: 'Squelch', min: 0, max: cfg.squelchMax, step: cfg.squelchMax > 100 ? 5 : 1, fmt: percent(cfg.squelchMax), title: 'Squelch: 0 is open' },
             { id: 'rf', label: 'RF gain', min: 0, max: 255, step: 5, fmt: percent(255) },
             { id: 'width', label: 'Width', min: 0, max: 1, step: 1, fmt: i => cfg.widths(r.mode[r.sel])?.[i]?.label ?? '--' },
+            { id: 'nrLevel', label: cfg.nr.levelLabel, min: cfg.nr.min, max: cfg.nr.max, step: cfg.nr.step, fmt: cfg.nr.fmt, toggle: { id: 'nr', label: cfg.nr.label } },
         ],
         on: {
             turn: n => { for (let i = Math.abs(n); i > 0; i--) stepper.turn(r.sel, Math.sign(n)); },
@@ -77,6 +79,7 @@ export function startControls(root, cfg) {
             step: id => { mine.step = id; keep(); view.lightStep(id); },
             speed: id => { mine.speed = id; keep(); view.lightSpeed(id); },
             level: setLevel,
+            toggle: () => send(`/api/cat/nr/${rx()}`, { code: levelOf('nr') ? '0' : '1' }),
             lock: () => { locked = !locked; view.setLocked(locked); },
             swap: () => { mine.left = !mine.left; keep(); view.setLeft(mine.left); },
         },
@@ -148,8 +151,9 @@ export function startControls(root, cfg) {
             const { url, body } = cfg.widthWrite(to, w.value);
             return fold('width' + vfo, null, () => send(url, body));
         }
-        const path = { af: 'afgain', rf: 'rfgain', sql: 'squelch' }[id];
-        return fold(id + vfo, value, x => send(`/api/cat/${path}/${to}`, id === 'af' ? x : { value: x }));
+        const path = { af: 'afgain', rf: 'rfgain', sql: 'squelch', nrLevel: 'nrlevel' }[id];
+        const body = { af: x => x, nrLevel: x => ({ level: x }) }[id] ?? (x => ({ value: x }));
+        return fold(id + vfo, value, x => send(`/api/cat/${path}/${to}`, body(x)));
     }
 
     // ---- from the radio
@@ -161,7 +165,8 @@ export function startControls(root, cfg) {
     }
     const levelOf = id => r[id][cfg.oneSetOfLevels ? 'A' : r.sel];
     function showLevels() {
-        for (const id of ['af', 'sql', 'rf']) view.setLevel(id, levelOf(id));
+        for (const id of ['af', 'sql', 'rf', 'nrLevel']) view.setLevel(id, levelOf(id));
+        view.setToggle('nr', levelOf('nr'));
         showWidth();
     }
     function showWidth() {
@@ -196,6 +201,8 @@ export function startControls(root, cfg) {
         AfGain: (vfo, v) => { r.af[vfo] = num(v); view.setLevel('af', levelOf('af')); },
         RfGain: (vfo, v) => { r.rf[vfo] = num(v); view.setLevel('rf', levelOf('rf')); },
         Squelch: (vfo, v) => { r.sql[vfo] = num(v); view.setLevel('sql', levelOf('sql')); },
+        Nr: (vfo, v) => { r.nr[vfo] = num(v) > 0; view.setToggle('nr', levelOf('nr')); },
+        NrLevel: (vfo, v) => { r.nrLevel[vfo] = num(v); view.setLevel('nrLevel', levelOf('nrLevel')); },
         IfWidth: (vfo, v) => { r.width[vfo] = v; if (vfo === r.sel) showWidth(); },
     };
     const hears = {

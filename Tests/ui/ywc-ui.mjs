@@ -2452,7 +2452,8 @@ test('Home and the Radio page: Listen only is in Mic & Gain, and AUDIO has its h
 // ---------------------------------------------------------------- the Controls page
 // core/js/controls-page, shared with IWC: a dial for a phone or tablet.
 const CONTROLS_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
-    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '10'], ['IfWidthB', '10']];
+    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '10'], ['IfWidthB', '10'],
+    ['NrA', '0'], ['NrB', '1'], ['NrLevelA', 5], ['NrLevelB', 9]];
 async function openControls() {
     const page = await open('/controls', { settleMs: 1500 });
     await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
@@ -2521,9 +2522,19 @@ test('/controls: VFO, band, mode and levels send their own setting, and nothing 
         await check('RF gain', level('rf', 'ArrowLeft'), '/api/cat/rfgain/a {"value":195}');
         await check('Squelch', level('sql', 'ArrowRight'), '/api/cat/squelch/a {"value":' + (await page.eval(`document.querySelector('.rp-slider[data-id="sql"] .rp-sl-track').getAttribute('aria-valuemax')`) === '100' ? 1 : 5) + '}');
         await check('Width', level('width', 'ArrowRight'), '/api/cat/ifwidth/a {"code":"11"}');
+        const nrLit = () => page.eval(`document.querySelector('.pk-side [data-id="nr"]').getAttribute('aria-pressed')`);
+        expect(await nrLit() === 'false', 'DNR lit while off');
+        await check('DNR on', key('nr'), '/api/cat/nr/a {"code":"1"}');
+        await page.state('NrA', '1');
+        expect(await nrLit() === 'true', 'DNR not lit while on');
+        await check('DNR off', key('nr'), '/api/cat/nr/a {"code":"0"}');
+        await check('DNR level', level('nrLevel', 'ArrowRight'), '/api/cat/nrlevel/a {"level":6}');
+        await page.state('NrA', '0');
         await check('VFO B', () => page.click('#pkVfoB'), '/api/cat/active-vfo/b null');
         // B's own volume at once, not A's still waiting.
         await check('B volume', level('af', 'ArrowRight'), '/api/cat/afgain/b 55');
+        expect(await nrLit() === 'true', "B's DNR is not shown");
+        await check('B DNR level', level('nrLevel', 'ArrowLeft'), '/api/cat/nrlevel/b {"level":8}');
         // A press on a volume track must not jump to where it was pressed.
         await sleep(800);
         await page.clearWrites();

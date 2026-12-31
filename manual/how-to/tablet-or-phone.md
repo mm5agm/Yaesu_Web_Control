@@ -19,6 +19,9 @@ A small page with big controls for a finger: a tuning dial, and the settings you
 2. Turn the dial with one finger, anywhere on it. **−** and **+** under it move one step.
 3. Tap a frequency at the top to choose VFO A or B (Main or Sub on a radio with two receivers).
 4. Choose the tuning step, band and mode, and set the volume, squelch, RF gain and filter width.
+5. **DNR** turns digital noise reduction on and off; it is lit when on. The slider under it sets the level, 1 to 15 (**DNR No.** on the FTdx10 and FT-710).
+
+The older radios that YWC reaches with frequency and mode only (FT-817, FT-818, FT-847, FT-857 and FT-897) don't have the levels or DNR here.
 
 **Lock** stops the dial and the **−** and **+** buttons, so a stray finger can't change the frequency.
 
