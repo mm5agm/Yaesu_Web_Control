@@ -12,6 +12,27 @@ a different and much older format.
 
 ---
 
+## 2026-12-31 - v2.5.8-pre42 (pre-release)
+
+*Two new pages for a tablet, a phone or a second monitor: Controls, with a big tuning dial, and Gauges, with large meters. Everything in v2.5.8-pre41 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Controls page**
+
+- New: a page made for fingers. It has a big tuning dial, **−**, **+** and **Lock** under it, and large controls for the tuning step, band, mode, volume, squelch, RF gain and filter width. It has no transmit controls. Open it on the tablet or phone by putting `/controls` on the end of the address. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+
+**Gauges page**
+
+- New: one to six large gauges, round or linear, with a dark or lit face. Tap a gauge to choose what it shows. Choose **Gauges** in the menu, or put `/gauges` on the end of the address on a tablet. It only shows readings and changes nothing on the radio.
+- The power gauge also shows the power you have set, ALC shows the mic gain, and compression shows the processor level, or the AMC level on the FTdx101 while the processor is off.
+- **Open in its own window** puts gauges on a second monitor, and **Full screen** hides everything else. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/tablet-or-phone.html#the-gauges-page).
+
+**Other changes**
+
+- Fixed: the bars in the audio filter display dropped when Remote Audio started, although the sound had not changed. (Reported by a user.)
+- YWC now reads whether the speech processor is on when it starts, except on the FTDX5000.
+
+Tested on Windows. Colin tried both new pages on a real radio and they worked well. The rest was tested with a simulated radio and automatic tests only. **Not tested yet:** the new pages on other radio models, on a phone and on a second monitor, the audio filter display on a real radio, macOS and Linux. Changes from v2.5.8-pre1 to pre41 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-30 - v2.5.8-pre41 (pre-release)
 
 *Spots clicked in Ham Radio Deluxe Logbook tune the radio, and the M.CH keys step through the M▸SCAN list. Everything in v2.5.8-pre40 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
