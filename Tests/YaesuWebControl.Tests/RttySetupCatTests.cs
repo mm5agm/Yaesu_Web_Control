@@ -186,6 +186,7 @@ namespace YaesuWebControl.Tests
             Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.RadioWindowModel)));
             Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.RttyContestWindowModel)));
             Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.ControlsModel)));
+            Assert.Null(KeyOf(typeof(Yaesu_Web_Control.Pages.GaugesModel)));
         }
 
         [Fact]
@@ -193,7 +194,7 @@ namespace YaesuWebControl.Tests
         {
             // A new pop-out built on IndexModel must override ViewKey, or opening
             // it would make the next start-up open the pop-out's parent view.
-            var known = new[] { "IndexModel", "FlexUiModel", "RadioPanelModel", "RttyContestModel", "RadioSpectrumModel", "RadioWindowModel", "RttyContestWindowModel", "ControlsModel" };
+            var known = new[] { "IndexModel", "FlexUiModel", "RadioPanelModel", "RttyContestModel", "RadioSpectrumModel", "RadioWindowModel", "RttyContestWindowModel", "ControlsModel", "GaugesModel" };
             var all = typeof(Yaesu_Web_Control.Pages.IndexModel).Assembly.GetTypes()
                 .Where(t => typeof(Yaesu_Web_Control.Pages.IndexModel).IsAssignableFrom(t) && !t.IsAbstract)
                 .Select(t => t.Name).OrderBy(n => n).ToArray();
