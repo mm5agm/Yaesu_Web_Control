@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -123,13 +122,11 @@ namespace RadioWebControl.Core.Services.Profiles
             }
         }
 
-        /// <summary>The app's own rule: the port in the settings, or the first free one of the nine after it.</summary>
+        /// <summary>The app's own rule: the port in the settings, or the first free one after it.</summary>
         private static int FirstFreePort(int wanted)
         {
-            var used = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port).ToHashSet();
-            for (int port = wanted; port < wanted + 10 && port <= 65535; port++)
-                if (!used.Contains(port)) return port;
-            return wanted;
+            var used = TcpPorts.InUse();
+            return TcpPorts.FirstFree(wanted, p => !used.Contains(p)) ?? wanted;
         }
 
         private int HttpPort()
