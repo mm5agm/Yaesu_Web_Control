@@ -33,7 +33,8 @@ export const CONTROLS_CSS = `
 .pk h2{font-size:15px;font-weight:500;color:var(--dim);margin:0 0 6px}
 .pk section{background:var(--panel);border-radius:12px;padding:12px;width:100%}
 .pk-side{display:grid;gap:12px;align-content:start}
-.pk .rp-slider+.rp-slider{margin-top:8px}
+.pk .rp-slider+.rp-slider,.pk .pk-toggle+.rp-slider{margin-top:8px}
+.pk .pk-toggle{display:block;width:100%;margin-top:14px}
 .pk .rp-slider.idle{opacity:.45}
 .pk .rp-sl-head{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .pk .rp-sl-line{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:22px;align-items:center}

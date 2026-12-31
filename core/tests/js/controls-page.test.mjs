@@ -74,9 +74,9 @@ test('frequencies read as on the radio', () => {
 test('the page can only reach the settings it shows, none of which transmit', () => {
     const dir = new URL('../../js/controls-page/', import.meta.url);
     const src = readdirSync(dir).map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
-    const allowed = ['band', 'mode', 'frequency', 'active-vfo', '${path}'];
+    const allowed = ['band', 'mode', 'frequency', 'active-vfo', 'nr', '${path}'];
     const used = [...src.matchAll(/\/api\/cat\/([^/`']+)/g)].map(m => m[1]);
     assert.ok(used.length >= allowed.length);
     for (const u of used) assert.ok(allowed.includes(u), `/api/cat/${u} is not on the list`);
-    assert.match(src, /\{ af: 'afgain', rf: 'rfgain', sql: 'squelch' \}/);
+    assert.match(src, /\{ af: 'afgain', rf: 'rfgain', sql: 'squelch', nrLevel: 'nrlevel' \}/);
 });

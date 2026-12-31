@@ -26,6 +26,7 @@ export function startYaesuControls(root, cfg) {
         hasLevels: !cfg.limitedCat,
         oneSetOfLevels: false,
         squelchMax: cfg.squelchMax,
+        nr: { label: 'DNR', levelLabel: ['FTdx10', 'FT-710'].includes(cfg.model) ? 'DNR No.' : 'DNR level', min: 1, max: 15, step: 1, fmt: String },
         widths: mode => ifWidthOptionsFor(cfg.model, mode)?.map(o => ({ value: o.code, label: o.label })) ?? null,
         widthIndex: (list, code) => list.findIndex(o => parseInt(o.value, 10) === parseInt(code, 10)),
         widthWrite: (rx, code) => ({ url: `/api/cat/ifwidth/${rx}`, body: { code: String(code) } }),
