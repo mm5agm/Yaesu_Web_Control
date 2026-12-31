@@ -24,7 +24,7 @@ public sealed class ModeReceivingVfoOnlyTests
     {
         var queries = new[] { "FA;", "MD0;", "MD1;", "SH0;" };
         Assert.Equal(new[] { "FA;", "MD0;", "OI;", "SH0;" }, CatCommands.ForModel(queries, "FTDX3000"));
-        Assert.Same(queries, CatCommands.ForModel(queries, "FTdx10"));
+        Assert.Equal(queries, CatCommands.ForModel(queries, "FTdx10"));
     }
 
     [Theory]
@@ -72,4 +72,17 @@ public sealed class ModeReceivingVfoOnlyTests
         Assert.Equal("DATA-U", state.ModeA);
         Assert.Equal("CW-U", state.ModeB);
     }
+
+    [Theory]
+    [InlineData("FTdx101MP", "PR0;")]
+    [InlineData("FTdx10", "PR0;")]
+    [InlineData("FT-710", "PR0;")]
+    [InlineData("FT-991A", "PR0;")]
+    [InlineData("FTX-1", "PR0;")]
+    [InlineData("FTDX3000", "PR0;")]
+    [InlineData("FTDX5000MP", "PR;")]   // PR0; would turn its processor off
+    [InlineData("FTDX5000D", "PR;")]
+    [InlineData(null, "PR;")]
+    public void The_processor_is_read_the_way_the_model_wants(string? model, string expected)
+        => Assert.Equal(new[] { expected, "PL;" }, CatCommands.ForModel(new[] { "PR;", "PL;" }, model));
 }

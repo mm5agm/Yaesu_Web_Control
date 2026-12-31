@@ -21,7 +21,7 @@ const PAGES = [
     '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration', '/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
-    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual', '/radio-s',
+    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual', '/radio-s', '/controls', '/gauges',
     '/rtty-contest/window?p=both', '/rtty-contest/window?p=waterfall', '/rtty-contest/window?p=wheel', '/RttyTuner?contest=true', '/RttyTuner?contest=true&decode=true',
 ];
 
@@ -1147,7 +1147,7 @@ for (const path of ['/radio', '/radio-s']) test(`${path}: the RX key mutes one r
         await page.clearWrites();
         await page.eval(`${key('B')}.click()`);
         await sleep(150);
-        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
         expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
         await page.state('ReceiverOnB', false);
         expect(await note('B') === 'MUTED' && await note('A') === '', `the badges say "${await note('A')}" and "${await note('B')}"`);
@@ -1169,7 +1169,7 @@ test('Classic: the page has an RX button and MUTED badge for each receiver (FTdx
         await page.clearWrites();
         await page.eval(`document.getElementById('rxOnBtnB').click()`);
         await sleep(150);
-        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+        const sent = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
         expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
         await page.state('ReceiverOnB', false);
         expect(await badge('B') === 'MUTED' && await badge('A') === '', `the badges say "${await badge('A')}" and "${await badge('B')}"`);
@@ -1190,7 +1190,7 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
             await page.clearWrites();
             await page.eval(`${track(name)}.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }))`);
             await sleep(120);
-            return (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+            return (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
         };
         const up = async (name, sent) => {
             const got = await press(name, 'ArrowRight');
@@ -2372,6 +2372,250 @@ test('Home and the Radio page: Listen only is in Mic & Gain, and AUDIO has its h
         await radio.waitFor(`!!document.querySelector('.rp-pop-keys [data-group="audio"] svg path')`, { what: 'the headphones on the AUDIO key' });
         expect((await text(radio, '.rp-pop-keys [data-group="audio"]')).includes('AUDIO'), 'the key lost its name');
     } finally { await radio.close(); }
+});
+
+// ---------------------------------------------------------------- the Controls page
+// core/js/controls-page, shared with IWC: a dial for a phone or tablet.
+const CONTROLS_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
+    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '10'], ['IfWidthB', '10']];
+async function openControls() {
+    const page = await open('/controls', { settleMs: 1500 });
+    await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
+    for (const [p, v] of CONTROLS_STATE) await page.state(p, v);
+    await page.clearWrites();
+    return page;
+}
+const sent = async page => (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
+const vfoText = (page, v) => text(page, `#pkVfo${v} span`);
+/** Turn the dial with a held pointer: `turns` of a full turn, + is clockwise. */
+async function spinDial(page, turns, steps = 24) {
+    const c = await page.pointOf('#pkDial'), rad = 70;
+    const at = i => { const a = turns * 2 * Math.PI * i / steps; return [c.x + rad * Math.cos(a), c.y + rad * Math.sin(a)]; };
+    await page.mouse('mouseMoved', ...at(0));
+    await page.mouse('mousePressed', ...at(0));
+    for (let i = 1; i <= steps; i++) await page.mouse('mouseMoved', ...at(i));
+    await page.mouse('mouseReleased', ...at(steps));
+    await sleep(200);
+}
+
+test('/controls: the dial tunes the selected VFO, and Lock and a lost radio stop it', async () => {
+    const page = await openControls();
+    try {
+        expect(await vfoText(page, 'A') === '14.200.000', `A shows ${await vfoText(page, 'A')}`);
+        await spinDial(page, 1);
+        expect(await vfoText(page, 'A') === '14.200.600', `a full turn went to ${await vfoText(page, 'A')}`);
+        let w = await page.writes();
+        expect(w.length > 0 && w.every(x => x.path === '/api/cat/frequency/a'), `wrote ${JSON.stringify(w)}`);
+        expect(w.at(-1).body.frequencyHz === 14200600, `last sent ${w.at(-1).body.frequencyHz}`);
+        // The stubbed radio never moved, so once let go the page says where it still is.
+        await sleep(1200);
+        expect(await vfoText(page, 'A') === '14.200.000', `after a refused change it shows ${await vfoText(page, 'A')}`);
+        await page.clearWrites();
+        await page.click('#pkLock');
+        await spinDial(page, 1);
+        await page.click('#pkUp');
+        expect((await page.writes()).length === 0, 'it tuned while locked');
+        await page.click('#pkLock');
+        await page.state('IsConnected', false);
+        await spinDial(page, 1);
+        expect((await page.writes()).length === 0, 'it tuned with no radio');
+        await page.state('IsConnected', true);
+        await page.state('ActiveVfo', 1);
+        await page.click('#pkDown');
+        const got = await sent(page);
+        expect(got.length === 1 && got[0] === '/api/cat/frequency/b {"frequencyHz":7099990}', `B sent ${got}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/controls: VFO, band, mode and levels send their own setting, and nothing transmits', async () => {
+    const page = await openControls();
+    try {
+        const check = async (what, act, want) => {
+            await page.clearWrites();
+            await act();
+            await sleep(150);
+            const got = await sent(page);
+            expect(got.length === 1 && got[0] === want, `${what} sent ${JSON.stringify(got)}, expected ${want}`);
+        };
+        const key = id => () => page.click(`.pk-side [data-id="${id}"]`);
+        const level = (id, k) => () => page.eval(`document.querySelector('.rp-slider[data-id="${id}"] .rp-sl-track').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`);
+        await check('40m', key('40m'), '/api/cat/band/a {"band":"40m"}');
+        await check('CW-U', key('CW-U'), '/api/cat/mode/a {"mode":"3"}');
+        await check('Volume', level('af', 'ArrowRight'), '/api/cat/afgain/a 105');
+        await check('RF gain', level('rf', 'ArrowLeft'), '/api/cat/rfgain/a {"value":195}');
+        await check('Squelch', level('sql', 'ArrowRight'), '/api/cat/squelch/a {"value":' + (await page.eval(`document.querySelector('.rp-slider[data-id="sql"] .rp-sl-track').getAttribute('aria-valuemax')`) === '100' ? 1 : 5) + '}');
+        await check('Width', level('width', 'ArrowRight'), '/api/cat/ifwidth/a {"code":"11"}');
+        await check('VFO B', () => page.click('#pkVfoB'), '/api/cat/active-vfo/b null');
+        // B's own volume at once, not A's still waiting.
+        await check('B volume', level('af', 'ArrowRight'), '/api/cat/afgain/b 55');
+        // A press on a volume track must not jump to where it was pressed.
+        await sleep(800);
+        await page.clearWrites();
+        await page.click('.rp-slider[data-id="af"] .rp-sl-track');
+        expect((await page.writes()).length === 0, 'a press on the volume changed it');
+        // AM has no widths.
+        await page.state('ModeB', 'AM');
+        await page.clearWrites();
+        await level('width', 'ArrowRight')();
+        expect((await page.writes()).length === 0, 'Width sent something in AM');
+        const words = await page.eval(`[...document.querySelectorAll('.pk button')].map(b => (b.getAttribute('aria-label') ?? b.textContent).trim())`);
+        expect(!words.some(x => /^(tx|tune|mox|ptt|vox|atu|send)$/i.test(x)), `a transmit key: ${words}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/controls: fits a phone and a tablet, either way up', async () => {
+    const page = await openControls();
+    try {
+        await page.state('IsTransmitting', true);   // the fullest heading
+        for (const [w, h] of [[360, 740], [390, 844], [800, 1340], [1340, 800], [780, 360]]) {
+            await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+            await sleep(200);
+            const s = await page.eval(`(() => { const d = document.getElementById('pkDial').getBoundingClientRect();
+                const cut = [...document.querySelectorAll('.pk button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent);
+                const head = [...document.querySelectorAll('.pk-head > *')].map(x => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); });
+                const lap = head.some((x, i) => head.some((y, j) => j > i && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom));
+                return { lap, over: document.documentElement.scrollWidth - innerWidth, bottom: d.bottom, size: d.width, round: Math.abs(d.width - d.height), cut }; })()`);
+            expect(s.over <= 0, `${w}x${h}: ${s.over}px too wide`);
+            expect(s.bottom <= h, `${w}x${h}: the dial ends at ${s.bottom}`);
+            expect(s.size >= 200 && s.round < 1, `${w}x${h}: the dial is ${s.size}px, ${s.round}px out of round`);
+            expect(!s.cut.length, `${w}x${h}: words cut off on ${s.cut}`);
+            expect(!s.lap, `${w}x${h}: words overlap in the heading`);
+        }
+    } finally { await page.close(); }
+});
+
+// ---------------------------------------------------------------- the Gauges page
+// core/js/gauges-page, shared with IWC: the radio's meters, large.
+const gaugeText = (page, id) => page.eval(`document.querySelector('.gp-set [data-gauge="${id}"] .gp-value')?.textContent`);
+const gaugesOn = page => page.eval(`[...document.querySelectorAll('.gp-set [data-gauge]')].map(b => b.dataset.gauge)`);
+async function openGauges(path = '/gauges') {
+    const page = await open(path, { settleMs: 1500 });
+    await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
+    for (const [p, v] of [['IsConnected', true], ['RadioPowerOn', true], ['IsTransmitting', false], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['ModeA', 'USB']]) await page.state(p, v);
+    await page.clearWrites();
+    return page;
+}
+
+test('/gauges: five gauges follow the radio, and a lost radio shows no readings', async () => {
+    const page = await openGauges();
+    try {
+        expect(JSON.stringify(await gaugesOn(page)) === '["s","po","swr","alc","temp"]', `shows ${await gaugesOn(page)}`);
+        await page.state('SMeterA', 0);
+        await sleep(400);
+        expect(await gaugeText(page, 's') === 'S0', `S-meter ${await gaugeText(page, 's')}`);
+        await page.state('SMeterA', 200);
+        await sleep(400);
+        expect(/^S9\+\d+/.test(await gaugeText(page, 's')), `S-meter ${await gaugeText(page, 's')}`);
+        expect(await gaugeText(page, 'swr') === '--', 'SWR on receive');
+        expect((await text(page, '.gp-freq')).trim() === '14.200.000', `frequency ${await text(page, '.gp-freq')}`);
+        await page.state('IsTransmitting', true);
+        await page.state('PowerMeter', { value: 150, isTransmitting: true });
+        await page.state('SWRMeter', 60);
+        await sleep(900);
+        expect(parseFloat(await gaugeText(page, 'po')) > 10, `power ${await gaugeText(page, 'po')}`);
+        expect(parseFloat(await gaugeText(page, 'swr')) > 1, `SWR ${await gaugeText(page, 'swr')}`);
+        expect(await page.eval(`document.querySelector('.gp').classList.contains('tx')`), 'no transmit border');
+        await page.state('IsTransmitting', false);
+        await sleep(400);
+        expect(await gaugeText(page, 'po') === '0 W' && await gaugeText(page, 'swr') === '--', 'transmit gauges did not rest');
+        await page.state('IsConnected', false);
+        await sleep(300);
+        expect(await gaugeText(page, 's') === '--', 'an old S-meter reading with no radio');
+        expect(await text(page, '.gp-link') === 'Radio not connected', await text(page, '.gp-link'));
+        expect((await page.writes()).length === 0, `it sent ${JSON.stringify(await page.writes())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/gauges: choices change the gauges, are kept for each screen, and send nothing', async () => {
+    const page = await openGauges();
+    const press = sel => page.eval(`document.querySelector(${JSON.stringify(sel)}).click()`);
+    try {
+        await press('.gp-set [data-gauge="s"]');
+        await press('#gpPick [data-v="comp"]');
+        expect((await gaugesOn(page))[0] === 'comp', `first is ${await gaugesOn(page)}`);
+        expect(!await page.eval(`document.getElementById('gpPick').open`), 'the list stayed open');
+        await press('#gpSetup');
+        for (const v of ['linear', 'lit', 'slow', '3']) await press(`#gpOpts [data-v="${v}"]:not([aria-label="Settings for"] *)`);
+        expect((await gaugesOn(page)).length === 3, `${await gaugesOn(page)}`);
+        expect(await page.eval(`document.querySelector('.gp').classList.contains('lit')`), 'not lit');
+        await press('[aria-label="Settings for"] [data-v="2"]');
+        expect((await gaugesOn(page)).length === 5, 'screen 2 took the settings of screen 1');
+        expect(await page.eval('location.hash') === '#screen-2', await page.eval('location.hash'));
+        expect((await page.eval(`document.getElementById('gpOwn').getAttribute('href')`)).endsWith('#screen-3'), 'own window');
+        await press('[aria-label="Settings for"] [data-v="1"]');
+        expect(JSON.stringify(await gaugesOn(page)) === '["comp","po","swr"]', `back on screen 1: ${await gaugesOn(page)}`);
+        await press('#gpOptsDone');
+        // Full screen: the buttons go, and the first press only brings them back.
+        await page.click('#gpFull');
+        await sleep(3500);
+        expect(await page.eval(`document.querySelector('.gp').classList.contains('away')`), 'the buttons stayed');
+        const at = await page.pointOf('.gp-set [data-gauge="comp"]');
+        const tap = async () => { await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] }); await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300); };
+        await tap();
+        expect(!await page.eval(`document.querySelector('.gp').classList.contains('away')`), 'the buttons did not come back');
+        expect(!await page.eval(`document.getElementById('gpPick').open`), 'the first press changed a gauge');
+        await tap();
+        expect(await page.eval(`document.getElementById('gpPick').open`), 'the second press did not open the list');
+        expect((await page.writes()).length === 0, `it sent ${JSON.stringify(await page.writes())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.eval(`localStorage.removeItem('ywc.gauges')`); await page.close(); }
+});
+
+test('/gauges: each gauge shows the setting that goes with it', async () => {
+    const page = await openGauges();
+    const note = id => page.eval(`document.querySelector('.gp-set [data-gauge="${id}"] .gp-note')?.textContent`);
+    try {
+        await page.eval(`document.querySelector('.gp-set [data-gauge="s"]').click(); document.querySelector('#gpPick [data-v="comp"]').click()`);
+        for (const [p, v] of [['Power', 50], ['MicGain', 37], ['ProcEnabled', true], ['ProcLevel', 19]]) await page.state(p, v);
+        await sleep(300);
+        expect(await note('po') === 'Set 50 W' && await note('alc') === 'MIC 37' && await note('comp') === 'PROC 19', `${await note('po')}, ${await note('alc')}, ${await note('comp')}`);
+        expect(await note('swr') === '', `SWR ${await note('swr')}`);
+        for (const style of ['round', 'linear']) {
+            await page.eval(`document.querySelector('#gpOpts [data-v="${style}"]').click()`);
+            await page.state('IsTransmitting', true);
+            await page.state('PowerMeter', { value: 255, isTransmitting: true });
+            await page.state('Power', 200);
+            await page.state('ProcLevel', 100);
+            await sleep(900);
+            const lap = await page.eval(`[...document.querySelectorAll('.gp-set button')].filter(b => { const t = [...b.querySelectorAll('text')].filter(x => x.textContent).map(x => x.getBoundingClientRect()), n = b.querySelector('.gp-note').getBoundingClientRect();
+                return n.width && t.filter(x => x.left < n.right - 1 && n.left < x.right - 1 && x.top < n.bottom - n.height / 2 && n.top < x.bottom - n.height / 2).length > 1; }).map(b => b.dataset.gauge)`);
+            expect(lap.length === 0, `${style}: the setting runs into other words on ${lap}`);
+        }
+        await page.state('ProcEnabled', false);
+        await sleep(300);
+        expect(await note('comp') === 'PROC off', `off: ${await note('comp')}`);
+        await page.state('ProcType', 0);
+        await page.state('AmcLevel', 42);
+        await sleep(300);
+        expect(await note('comp') === 'AMC 42', `AMC ${await note('comp')}`);
+        await page.state('AmcLevel', null);
+        await page.state('ModeA', 'CW-U');
+        await sleep(300);
+        expect(await note('alc') === '' && await note('comp') === '' && await note('po') === 'Set 200 W', `CW: ${await note('alc')}, ${await note('comp')}`);
+        await page.state('IsConnected', false);
+        await sleep(300);
+        expect(await note('po') === '', 'an old setting with no radio');
+        expect((await page.writes()).length === 0, `it sent ${JSON.stringify(await page.writes())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.eval(`localStorage.removeItem('ywc.gauges')`); await page.close(); }
+});
+
+test('/gauges: fits a phone, a tablet and a monitor', async () => {
+    const page = await openGauges();
+    try {
+        for (const [w, h] of [[360, 740], [800, 1340], [1340, 800], [780, 360], [1920, 1080], [1000, 640]]) {
+            await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1400 });
+            await sleep(250);
+            const s = await page.eval(`(() => { const b = [...document.querySelectorAll('.gp-set button')].map(x => x.getBoundingClientRect());
+                return { over: document.documentElement.scrollWidth - innerWidth, down: document.documentElement.scrollHeight - innerHeight, small: Math.min(...b.map(x => Math.min(x.width, x.height))),
+                    lap: b.some((x, i) => b.some((y, j) => j > i && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)) }; })()`);
+            expect(s.over <= 0 && s.down <= 0, `${w}x${h}: too big by ${s.over}, ${s.down}`);
+            expect(s.small >= 70 && !s.lap, `${w}x${h}: smallest side ${s.small}px, overlapping ${s.lap}`);
+        }
+    } finally { await page.close(); }
 });
 
 // ----------------------------------------------------------------

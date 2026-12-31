@@ -765,11 +765,11 @@ namespace Yaesu_Web_Control.Services
         // late-joining clients. Property names must match the handlers in
         // wwwroot/js/ui/site.js. Meters are included so a late-joining client
         // receives the last-known values immediately rather than waiting for the
-        // next ~10 Hz poll cycle. Temperature is intentionally excluded (see
-        // the matching comment in site.js).
+        // next ~10 Hz poll cycle. Temperature goes only once it has been read:
+        // it may then not change for minutes, and 0 is not a reading.
         public IReadOnlyList<KeyValuePair<string, object>> GetClientStateSnapshot()
         {
-            return new List<KeyValuePair<string, object>>
+            var snapshot = new List<KeyValuePair<string, object>>
             {
                 new("IsConnected", IsConnected),
                 new("RadioPowerOn", RadioPowerOn),
@@ -865,6 +865,8 @@ namespace Yaesu_Web_Control.Services
                 new("IDDMeter", IDDMeter ?? 0),
                 new("VDDMeter", VDDMeter ?? 0),
             };
+            if (Temperature is > 0) snapshot.Add(new("Temperature", Temperature.Value));
+            return snapshot;
         }
 
         public RadioState GetState()
