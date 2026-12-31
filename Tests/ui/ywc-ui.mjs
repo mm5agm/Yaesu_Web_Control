@@ -689,6 +689,81 @@ test('/rtty-contest: CAT has EDIT and ⇱ WINDOW, and REATTACH brings it back', 
     } finally { await page.close(); }
 });
 
+// GET /api/cat-buttons answers with these; everything else goes on as usual.
+const catButtonsStub = `
+    window.__cat = { band: '20m', max: 34, banks: ['RTTY', 'SSB'], buttons: [
+        { n: 1, name: 'Wide', commands: 'NR00;', second: '', banks: ['SSB'], hasSecond: false, forBand: false, sendable: true },
+        { n: 2, name: 'Narrow', commands: 'NR01;', second: 'NR00;', banks: ['RTTY', 'SSB'], hasSecond: true, forBand: false, sendable: true },
+        { n: 3, name: 'Loose', commands: 'RF01;', second: '', banks: [], hasSecond: false, forBand: false, sendable: true }] };
+    window.__puts = [];
+    const catWas = window.fetch;
+    window.fetch = (input, init = {}) => {
+        const url = String(input?.url ?? input);
+        if (url !== '/api/cat-buttons') return catWas(input, init);
+        if (init.method === 'PUT') {
+            const sent = JSON.parse(init.body);
+            window.__puts.push(sent);
+            const kept = sent.filter(b => b.name).map((b, i) => ({ ...b, n: i + 1 }));
+            window.__cat = { ...window.__cat, buttons: kept, banks: [...new Set(kept.flatMap(b => b.banks))].sort() };
+        }
+        return Promise.resolve(new Response(JSON.stringify(window.__cat), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };`;
+
+test('CAT buttons: BANK shows one bank, and is remembered', async () => {
+    const page = await open('/RadioWindow?g=catb', { settleMs: 1500, before: catButtonsStub });
+    try {
+        const names = () => page.eval(`JSON.stringify([...document.querySelectorAll('button')].map(b => b.firstChild?.textContent).filter(t => ['Wide', 'Narrow', 'Loose'].includes(t)))`);
+        await page.waitFor(`!!document.querySelector('.rwc-cat-bank select option[value="SSB"]')`, { what: 'the BANK list' });
+        expect(await visible(page, '.rwc-cat-bank'), 'BANK is not shown');
+        expect(await names() === '["Wide","Narrow","Loose"]', `All shows ${await names()}`);
+        const pick = v => page.eval(`(() => { const s = document.querySelector('.rwc-cat-bank select'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change')); })()`);
+        await pick('RTTY');
+        expect(await names() === '["Narrow"]', `RTTY shows ${await names()}`);
+        expect(await page.eval(`localStorage.getItem('rwc.catButtons.bank')`) === 'RTTY', 'the bank was not kept');
+        await pick('');
+        expect(await names() === '["Wide","Narrow","Loose"]', `All again shows ${await names()}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/Settings: CAT button banks are made, renamed, deleted and saved', async () => {
+    const page = await open('/Settings#catButtonsCard', { settleMs: 1500, before: catButtonsStub });
+    try {
+        await page.eval(`localStorage.setItem('rwc.catButtons.bank', 'SSB')`);
+        const click = id => page.eval(`document.getElementById('${id}').click()`);
+        const type = v => page.eval(`document.getElementById('catButtonsBankName').value = ${JSON.stringify(v)}`);
+        const pick = v => page.eval(`(() => { const s = document.getElementById('catButtonsBank'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change')); })()`);
+        const ticks = () => page.eval(`[...document.querySelectorAll('#catButtonsRows input[type=checkbox]')].slice(0, 4).map(c => c.checked ? 1 : 0).join('')`);
+        const tickShown = () => visible(page, '#catButtonsRows input[type=checkbox]');
+        const rowCount = await page.eval(`document.querySelectorAll('#catButtonsRows > .row').length`);
+        expect(rowCount === 34, `${rowCount} rows`);
+        expect(!(await tickShown()), 'ticks show with no bank chosen');
+        await pick('SSB');
+        expect(await tickShown(), 'no ticks with a bank chosen');
+        expect(await ticks() === '1100', `SSB ticks ${await ticks()}`);
+        await type('Phone');
+        await click('catButtonsBankRename');
+        await type('rtty');
+        await click('catButtonsBankNew');
+        expect(await page.eval(`document.getElementById('catButtonsBank').options.length`) === 3, 'a second bank called RTTY was made');
+        await type('VarAC');
+        await click('catButtonsBankNew');
+        await page.eval(`document.querySelectorAll('#catButtonsRows input[type=checkbox]')[2].click()`);
+        await type('Empty');
+        await click('catButtonsBankNew');
+        await pick('RTTY');
+        await click('catButtonsBankDelete');
+        await click('catButtonsSave');
+        await sleep(300);
+        const sent = await page.eval(`JSON.stringify(window.__puts.map(p => p.slice(0, 3).map(b => b.banks)))`);
+        expect(sent === '[[["Phone"],["Phone"],["VarAC"]]]', `saved ${sent}`);
+        const said = await text(page, '#catButtonsStatus');
+        expect(/saved/.test(said) && /Empty/.test(said), `said ${said}`);
+        expect(await page.eval(`localStorage.getItem('rwc.catButtons.bank')`) === 'Phone', 'the window did not follow the new name');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/RadioSpectrum: the mouse wheel steps the dial by the board STEP', async () => {
     const page = await open('/RadioSpectrum', { settleMs: 1500 });
     try {

@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleButtons, wirePresses, FIRST, HOLD_MS } from '../../js/radio-panel/cat-buttons.js';
+import { visibleButtons, bankButtons, bankShown, wirePresses, FIRST, HOLD_MS } from '../../js/radio-panel/cat-buttons.js';
 
 const many = n => Array.from({ length: n }, (_, i) => ({ n: i + 1, name: 'B' + (i + 1), forBand: false }));
 
@@ -22,6 +22,29 @@ test("a later button for the radio's band shows without MORE", () => {
     const shown = visibleButtons(list, false);
     assert.equal(shown.length, 13);
     assert.equal(shown.at(-1).name, 'B17');
+});
+
+test('a bank shows only its own buttons, and All shows every one', () => {
+    const list = many(4);
+    list[0].banks = ['SSB', 'RTTY'];
+    list[2].banks = ['RTTY'];
+    assert.deepEqual(bankButtons(list, 'RTTY').map(b => b.n), [1, 3]);
+    assert.deepEqual(bankButtons(list, 'SSB').map(b => b.n), [1]);
+    assert.equal(bankButtons(list, '').length, 4);
+    assert.deepEqual(bankButtons(null, 'SSB'), []);
+});
+
+test('MORE counts the bank, not the whole list', () => {
+    const list = many(34);
+    for (const b of list.slice(20)) b.banks = ['VarAC'];
+    assert.equal(visibleButtons(bankButtons(list, 'VarAC'), false).length, 12);
+    assert.equal(visibleButtons(bankButtons(list, 'VarAC'), true).length, 14);
+});
+
+test('a bank that has gone shows All', () => {
+    assert.equal(bankShown(['SSB'], 'SSB'), 'SSB');
+    assert.equal(bankShown(['SSB'], 'RTTY'), '');
+    assert.equal(bankShown(null, 'SSB'), '');
 });
 
 // One wired button; fire('click', {...}) sends it an event.

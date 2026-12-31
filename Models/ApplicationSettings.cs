@@ -557,7 +557,7 @@
         // Whether a band key on RTTY Contest sends the setup for that band too.
         public bool RttySetupOnBand { get; set; } = false;
 
-        // The operator's CAT buttons: up to 24, each a name and CAT commands in
+        // The operator's CAT buttons: up to 34, each a name and CAT commands in
         // the RTTY setup's format (a line starting "20m:" is for that band only),
         // and, if wanted, second commands for Shift+click.
         // A button only sends its commands; anything that could transmit or write
@@ -832,5 +832,7 @@
         public string Commands { get; set; } = "";
         /// <summary>Sent instead on Shift+click, right-click or a long press; empty for none.</summary>
         public string Second { get; set; } = "";
+        /// <summary>The banks this button is in, by name (Bruce VK2RT, D#759). It is always in All.</summary>
+        public List<string> Banks { get; set; } = new();
     }
 }
