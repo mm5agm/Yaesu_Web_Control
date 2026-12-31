@@ -363,11 +363,20 @@
         /// The query list as this model needs it: where MD reaches only the
         /// receiving VFO (<see cref="RadioCapabilities.ModeIsReceivingVfoOnly"/>)
         /// MD1; is refused, so the other VFO's mode is read with OI; instead.
+        /// PR; is the FTDX5000's read of the speech processor; the others want
+        /// PR0;, which on the FTDX5000 would turn the processor off.
         /// </summary>
         public static string[] ForModel(string[] queries, string? radioModel) =>
-            RadioCapabilities.ModeIsReceivingVfoOnly(radioModel)
-                ? Array.ConvertAll(queries, q => q == "MD1;" ? "OI;" : q)
-                : queries;
+            Array.ConvertAll(queries, q => q switch
+            {
+                "MD1;" when RadioCapabilities.ModeIsReceivingVfoOnly(radioModel) => "OI;",
+                "PR;" when ReadsProcessorWithPr0(radioModel) => "PR0;",
+                _ => q,
+            });
+
+        // By name, so that an unknown radio is never sent PR0;.
+        private static bool ReadsProcessorWithPr0(string? radioModel) =>
+            radioModel is "FTdx101MP" or "FTdx101D" or "FTdx10" or "FT-710" or "FT-991A" or "FTDX3000" or "FTDX1200" or "FTX-1";
 
         /// <summary>
         /// The mode in an OI (opposite band information) answer, the P6

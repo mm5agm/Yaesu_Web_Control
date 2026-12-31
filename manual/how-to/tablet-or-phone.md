@@ -35,6 +35,8 @@ The radio's meters, large, for a tablet beside the radio or a second monitor.
 
 The page also shows the frequency, the mode, the time in UTC, and a red border and **TX** sign while the radio is transmitting. A gauge shows `--` when there is no reading. Power, SWR, ALC and compression read only while transmitting.
 
+Three gauges also show the setting that goes with them: power shows the power you have set, ALC the mic gain, and compression the processor level. Mic gain shows only in voice modes, and the processor level only in SSB. On the FTdx101 the compression gauge shows the AMC level while the processor is off.
+
 **A second monitor:** **Open in its own window** opens another set of gauges in a new window, which you can drag to the other monitor. There are three sets, **Screen 1** to **Screen 3**, each with its own settings. The settings are kept in that browser.
 
 The page only shows readings. It changes nothing on the radio.

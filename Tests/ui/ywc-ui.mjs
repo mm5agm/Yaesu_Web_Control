@@ -2564,6 +2564,45 @@ test('/gauges: choices change the gauges, are kept for each screen, and send not
     } finally { await page.eval(`localStorage.removeItem('ywc.gauges')`); await page.close(); }
 });
 
+test('/gauges: each gauge shows the setting that goes with it', async () => {
+    const page = await openGauges();
+    const note = id => page.eval(`document.querySelector('.gp-set [data-gauge="${id}"] .gp-note')?.textContent`);
+    try {
+        await page.eval(`document.querySelector('.gp-set [data-gauge="s"]').click(); document.querySelector('#gpPick [data-v="comp"]').click()`);
+        for (const [p, v] of [['Power', 50], ['MicGain', 37], ['ProcEnabled', true], ['ProcLevel', 19]]) await page.state(p, v);
+        await sleep(300);
+        expect(await note('po') === 'Set 50 W' && await note('alc') === 'MIC 37' && await note('comp') === 'PROC 19', `${await note('po')}, ${await note('alc')}, ${await note('comp')}`);
+        expect(await note('swr') === '', `SWR ${await note('swr')}`);
+        for (const style of ['round', 'linear']) {
+            await page.eval(`document.querySelector('#gpOpts [data-v="${style}"]').click()`);
+            await page.state('IsTransmitting', true);
+            await page.state('PowerMeter', { value: 255, isTransmitting: true });
+            await page.state('Power', 200);
+            await page.state('ProcLevel', 100);
+            await sleep(900);
+            const lap = await page.eval(`[...document.querySelectorAll('.gp-set button')].filter(b => { const t = [...b.querySelectorAll('text')].filter(x => x.textContent).map(x => x.getBoundingClientRect()), n = b.querySelector('.gp-note').getBoundingClientRect();
+                return n.width && t.filter(x => x.left < n.right - 1 && n.left < x.right - 1 && x.top < n.bottom - 8 && n.top < x.bottom - 8).length > 1; }).map(b => b.dataset.gauge)`);
+            expect(lap.length === 0, `${style}: the setting runs into other words on ${lap}`);
+        }
+        await page.state('ProcEnabled', false);
+        await sleep(300);
+        expect(await note('comp') === 'PROC off', `off: ${await note('comp')}`);
+        await page.state('ProcType', 0);
+        await page.state('AmcLevel', 42);
+        await sleep(300);
+        expect(await note('comp') === 'AMC 42', `AMC ${await note('comp')}`);
+        await page.state('AmcLevel', null);
+        await page.state('ModeA', 'CW-U');
+        await sleep(300);
+        expect(await note('alc') === '' && await note('comp') === '' && await note('po') === 'Set 200 W', `CW: ${await note('alc')}, ${await note('comp')}`);
+        await page.state('IsConnected', false);
+        await sleep(300);
+        expect(await note('po') === '', 'an old setting with no radio');
+        expect((await page.writes()).length === 0, `it sent ${JSON.stringify(await page.writes())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.eval(`localStorage.removeItem('ywc.gauges')`); await page.close(); }
+});
+
 test('/gauges: fits a phone, a tablet and a monitor', async () => {
     const page = await openGauges();
     try {
