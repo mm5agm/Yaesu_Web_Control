@@ -11,11 +11,11 @@ The app is designed to work well on tablets and phones.
 
 On touch devices, tap a digit in the frequency display to select it (it highlights). Two buttons appear — **▲** (increase) and **▼** (decrease) — which you can tap to adjust that digit.
 
-## The Pocket page
+## The Controls page
 
 A small page with big controls for a finger: a tuning dial, and the settings you reach for most.
 
-1. On the tablet or phone, open the same address with `/pocket` on the end (e.g., `http://192.168.1.42:8080/pocket`).
+1. On the tablet or phone, open the same address with `/controls` on the end (e.g., `http://192.168.1.42:8080/controls`).
 2. Turn the dial with one finger, anywhere on it. **−** and **+** under it move one step.
 3. Tap a frequency at the top to choose VFO A or B (Main or Sub on a radio with two receivers).
 4. Choose the tuning step, band and mode, and set the volume, squelch, RF gain and filter width.

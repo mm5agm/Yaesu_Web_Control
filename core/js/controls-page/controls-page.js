@@ -1,6 +1,6 @@
-// pocket.js - the Pocket page: a phone or tablet on the home network used as a
+// controls-page.js - the Controls page: a phone or tablet on the home network used as a
 // tuning dial and a few levels for the radio. Shared by Yaesu Web Control and
-// Icom Web Control; each app's pocket-*.js says what its radio has.
+// Icom Web Control; each app's controls-*.js says what its radio has.
 //
 // What is on screen is what the radio last said, except for a moment after the
 // operator changes something. If the radio didn't take a change, the page goes
@@ -9,11 +9,11 @@
 import { dialStepper } from '../radio-panel/dial-stepper.js';
 import { announceInto, createRadioAnnouncer, liveRegion } from '../ui/sr-announce.js';
 import { foldedSend } from './folded-send.js';
-import { createPocketView } from './pocket-view.js';
+import { createControlsView } from './controls-view.js';
 
 const STEPS = [[1, '1 Hz'], [10, '10 Hz'], [100, '100 Hz'], [500, '500 Hz'], [1000, '1 kHz'], [5000, '5 kHz']];
 const SPEEDS = [[30, '30 slow'], [60, '60'], [120, '120 fast']];
-const KEEP = 'rwc.pocket';
+const KEEP = 'rwc.controls';
 const NOTE_MS = 5000;
 const RETRY_MS = 3000;
 
@@ -51,7 +51,7 @@ function loadChoices() {
  * @param {(list, value) => number} cfg.widthIndex               where the reported width is in it, -1 if not
  * @param {(rx:string, value) => {url, body}} cfg.widthWrite
  */
-export function startPocket(root, cfg) {
+export function startControls(root, cfg) {
     const mine = loadChoices();
     const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(mine)); } catch { /* storage is off */ } };
     const pair = x => ({ A: x, B: x });
@@ -59,7 +59,7 @@ export function startPocket(root, cfg) {
     const shown = pair(0);        // the frequency on screen, ahead of r.freq while the dial turns
     let hubUp = false, radioUp = false, locked = false, emptyChannel = false, said = '', saidTimer = 0;
 
-    const view = createPocketView(root, {
+    const view = createControlsView(root, {
         title: cfg.title, names: cfg.names, canSelect: cfg.canSelect, minHz: cfg.minHz, maxHz: cfg.maxHz,
         bands: cfg.bands, modes: cfg.modes, steps: items(STEPS), speeds: items(SPEEDS),
         perTurn: () => mine.speed,

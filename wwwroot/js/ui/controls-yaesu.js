@@ -1,7 +1,7 @@
-// pocket-yaesu.js - what a Yaesu has for the Pocket page (core/js/pocket):
+// controls-yaesu.js - what a Yaesu has for the Controls page (core/js/controls-page):
 // its bands, modes and filter widths, and how its endpoints take them.
 
-import { startPocket } from '/js/pocket/pocket.js';
+import { startControls } from '/js/controls-page/controls-page.js';
 import { MODE_CAT } from '/js/ui/spectrum-tune-yaesu.js';
 import { ifWidthOptionsFor } from '/js/ui/if-width-tables.js';
 
@@ -10,9 +10,9 @@ const VHF_MODELS = ['FT-991A', 'FTX-1', 'FT-847', 'FT-817', 'FT-818', 'FT-857', 
 const MODES = ['LSB', 'USB', 'CW-U', 'CW-L', 'AM', 'FM', 'RTTY-L', 'RTTY-U', 'DATA-L', 'DATA-U'];
 
 /** cfg: { conn, model, dual, limitedCat, canSelect, minHz, maxHz, squelchMax } */
-export function startYaesuPocket(root, cfg) {
+export function startYaesuControls(root, cfg) {
     const bands = VHF_MODELS.includes(cfg.model) ? [...BANDS, '2m', '70cm'] : BANDS;
-    startPocket(root, {
+    startControls(root, {
         conn: cfg.conn,
         title: cfg.model,
         names: cfg.dual ? { A: 'MAIN', B: 'SUB' } : { A: 'A', B: 'B' },

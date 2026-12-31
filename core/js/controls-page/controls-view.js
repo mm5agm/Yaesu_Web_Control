@@ -1,11 +1,11 @@
-// pocket-view.js - draws the Pocket page: a big tuning dial to turn with a
+// controls-view.js - draws the Controls page: a big tuning dial to turn with a
 // finger, and the few controls wanted beside it, for a phone or tablet. It
-// holds no radio state: pocket.js tells it what to show and is told what was
-// pressed. It has no transmit control, by design: it lives in a pocket.
+// holds no radio state: controls-page.js tells it what to show and is told what was
+// pressed. It has no transmit control, by design: a phone lives in a pocket.
 
 import { panelSlider } from '../radio-panel/slider.js';
 import { angleAt, dialTurn } from './dial-turn.js';
-import { POCKET_CSS } from './pocket-style.js';
+import { CONTROLS_CSS } from './controls-style.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const GRIPS = 60;
@@ -69,8 +69,8 @@ function keyRow(title, items, across, press) {
  * @param {() => number} o.perTurn          notches in a full turn of the dial
  * @param {object} o.on  { turn(notches), select(vfo), band(id), mode(id), step(id), speed(id), level(id, value), lock(), swap() }
  */
-export function createPocketView(root, o) {
-    const style = h('style', '', POCKET_CSS);
+export function createControlsView(root, o) {
+    const style = h('style', '', CONTROLS_CSS);
     const app = h('main', 'pk off');
 
     // ---- the top line

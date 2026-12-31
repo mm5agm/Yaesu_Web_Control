@@ -1,7 +1,7 @@
-// pocket-style.js - the look of the Pocket page (pocket-view.js). Fonts come
+// controls-style.js - the look of the Controls page (controls-view.js). Fonts come
 // from the device: the page must work on a home network with no internet.
 
-export const POCKET_CSS = `
+export const CONTROLS_CSS = `
 .pk{--bg:#17191b;--panel:#22262a;--key:#32383d;--line:#4a5258;--ink:#f3f4f2;--dim:#b4bbbf;--lit:#ff8a5c;--glass:#050708;
  max-width:1240px;margin:auto;padding:10px max(14px,env(safe-area-inset-right)) 24px max(14px,env(safe-area-inset-left));display:grid;gap:12px;grid-template-columns:minmax(0,1fr);
  color:var(--ink);font:500 16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}

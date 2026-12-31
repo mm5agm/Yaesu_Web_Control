@@ -1,4 +1,4 @@
-// The Pocket page's dial and its writes: a turn must end on the same number of
+// The Controls page's dial and its writes: a turn must end on the same number of
 // notches however fast the finger goes, a drag must not queue writes, and
 // nothing on the page may key the radio.
 //
@@ -7,9 +7,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { angleAt, dialTurn } from '../../js/pocket/dial-turn.js';
-import { foldedSend } from '../../js/pocket/folded-send.js';
-import { dialText } from '../../js/pocket/pocket-view.js';
+import { angleAt, dialTurn } from '../../js/controls-page/dial-turn.js';
+import { foldedSend } from '../../js/controls-page/folded-send.js';
+import { dialText } from '../../js/controls-page/controls-view.js';
 
 const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
 /** Go `total` degrees round in `by` degree moves; the notches that came out. */
@@ -72,7 +72,7 @@ test('frequencies read as on the radio', () => {
 });
 
 test('the page can only reach the settings it shows, none of which transmit', () => {
-    const dir = new URL('../../js/pocket/', import.meta.url);
+    const dir = new URL('../../js/controls-page/', import.meta.url);
     const src = readdirSync(dir).map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
     const allowed = ['band', 'mode', 'frequency', 'active-vfo', '${path}'];
     const used = [...src.matchAll(/\/api\/cat\/([^/`']+)/g)].map(m => m[1]);

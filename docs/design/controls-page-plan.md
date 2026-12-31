@@ -1,8 +1,8 @@
-# Pocket page: a dial for a phone or tablet (YWC and IWC)
+# Controls page: a dial for a phone or tablet (YWC and IWC)
 
 Colin chose this on 2026-12-30 over bought MIDI controllers and a home-made encoder box: it is free, and the mock-up felt responsive on a Samsung A7. Branch `feature/pocket-dial` in both apps.
 
-The complete app stays at the usual address. `/pocket` is a second, smaller page on the same address, with fewer and bigger controls. Both can be open together.
+The complete app stays at the usual address. `/controls` is a second, smaller page on the same address, with fewer and bigger controls. Both can be open together.
 
 ## Rules
 
@@ -14,9 +14,9 @@ The complete app stays at the usual address. `/pocket` is a second, smaller page
 
 ## Where the code is
 
-- `core/js/pocket/`: the page itself, shared by both apps.
-- `wwwroot/js/ui/pocket-yaesu.js` and `pocket-icom.js`: each radio's bands, modes and widths.
-- `Pages/Pocket.cshtml` in each app.
+- `core/js/controls-page/`: the page itself, shared by both apps.
+- `wwwroot/js/ui/controls-yaesu.js` and `controls-icom.js`: each radio's bands, modes and widths.
+- `Pages/Controls.cshtml` in each app.
 
 ## Stages
 

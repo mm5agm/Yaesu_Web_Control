@@ -21,7 +21,7 @@ const PAGES = [
     '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration', '/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
-    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual', '/radio-s', '/pocket',
+    '/Ports', '/RadioDisplay', '/RemoteAudio', '/RttyTuner', '/Settings', '/UserManual', '/radio-s', '/controls',
     '/rtty-contest/window?p=both', '/rtty-contest/window?p=waterfall', '/rtty-contest/window?p=wheel', '/RttyTuner?contest=true', '/RttyTuner?contest=true&decode=true',
 ];
 
@@ -2346,14 +2346,14 @@ test('Home and the Radio page: Listen only is in Mic & Gain, and AUDIO has its h
     } finally { await radio.close(); }
 });
 
-// ---------------------------------------------------------------- the Pocket page
-// core/js/pocket, shared with IWC: a dial for a phone or tablet.
-const POCKET_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
+// ---------------------------------------------------------------- the Controls page
+// core/js/controls-page, shared with IWC: a dial for a phone or tablet.
+const CONTROLS_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
     ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '10'], ['IfWidthB', '10']];
-async function openPocket() {
-    const page = await open('/pocket', { settleMs: 1500 });
+async function openControls() {
+    const page = await open('/controls', { settleMs: 1500 });
     await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
-    for (const [p, v] of POCKET_STATE) await page.state(p, v);
+    for (const [p, v] of CONTROLS_STATE) await page.state(p, v);
     await page.clearWrites();
     return page;
 }
@@ -2370,8 +2370,8 @@ async function spinDial(page, turns, steps = 24) {
     await sleep(200);
 }
 
-test('/pocket: the dial tunes the selected VFO, and Lock and a lost radio stop it', async () => {
-    const page = await openPocket();
+test('/controls: the dial tunes the selected VFO, and Lock and a lost radio stop it', async () => {
+    const page = await openControls();
     try {
         expect(await vfoText(page, 'A') === '14.200.000', `A shows ${await vfoText(page, 'A')}`);
         await spinDial(page, 1);
@@ -2400,8 +2400,8 @@ test('/pocket: the dial tunes the selected VFO, and Lock and a lost radio stop i
     } finally { await page.close(); }
 });
 
-test('/pocket: VFO, band, mode and levels send their own setting, and nothing transmits', async () => {
-    const page = await openPocket();
+test('/controls: VFO, band, mode and levels send their own setting, and nothing transmits', async () => {
+    const page = await openControls();
     try {
         const check = async (what, act, want) => {
             await page.clearWrites();
@@ -2437,8 +2437,8 @@ test('/pocket: VFO, band, mode and levels send their own setting, and nothing tr
     } finally { await page.close(); }
 });
 
-test('/pocket: fits a phone and a tablet, either way up', async () => {
-    const page = await openPocket();
+test('/controls: fits a phone and a tablet, either way up', async () => {
+    const page = await openControls();
     try {
         for (const [w, h] of [[360, 740], [390, 844], [800, 1340], [1340, 800], [780, 360]]) {
             await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });

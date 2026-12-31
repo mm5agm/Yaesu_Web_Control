@@ -1,5 +1,5 @@
 // dial-turn.js - turns a finger going round a dial into tuning notches. No DOM,
-// so tests/js/pocket.test.mjs can check it.
+// so tests/js/controls-page.test.mjs can check it.
 
 /** How near the centre (as a part of the dial's width) a finger has no useful angle. */
 export const DEAD_CENTRE = 0.08;
