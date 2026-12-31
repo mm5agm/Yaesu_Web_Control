@@ -32,6 +32,7 @@ function round(g, labels) {
 <g class="gp-needle"><path d="M${CX - 3.5} ${CY}L${CX - 1} ${CY - R + 4}h2L${CX + 3.5} ${CY}z" fill="var(--needle)"/></g>
 <circle cx="${CX}" cy="${CY}" r="13" fill="var(--soft)"/>
 <text x="24" y="230" font-size="22" font-weight="600" fill="var(--soft)">${esc(g.name)}</text>
+<text class="gp-note" x="376" y="194" text-anchor="end" font-size="19" font-weight="600" fill="var(--soft)"></text>
 <text class="gp-value" x="376" y="230" text-anchor="end" font-size="34" font-weight="700" fill="var(--mark)"></text></svg>`;
 }
 
@@ -46,6 +47,7 @@ function linear(g, labels) {
 <g class="gp-needle"><rect x="${-BW}" y="41" width="${BW}" height="26" fill="var(--face)" opacity=".78"/></g>${t}
 <g class="gp-peak">${g.peak ? `<path d="M${BX - 2} 38h4v32h-4z" fill="var(--mark)"/>` : ''}</g>
 <text x="24" y="30" font-size="20" font-weight="600" fill="var(--soft)">${esc(g.name)}</text>
+<text class="gp-note" x="208" y="30" text-anchor="middle" font-size="18" font-weight="600" fill="var(--soft)"></text>
 <text class="gp-value" x="376" y="32" text-anchor="end" font-size="30" font-weight="700" fill="var(--mark)"></text></svg>`;
 }
 

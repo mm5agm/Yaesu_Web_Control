@@ -64,13 +64,16 @@ function keyRow(title, items, press) {
  * @param {(mode:string) => string} cfg.modeLabel
  * @param {object[]} cfg.gauges  the radio's gauges, the usual ones first: gauge-readings.js's
  *                               fields, plus name, zones, peak and labels (a list, or a
- *                               function of { hz } for a scale that depends on the band)
+ *                               function of { hz } for a scale that depends on the band) and,
+ *                               if the operator has a control for it, note: ({ set, mode }) =>
+ *                               that control's setting ('MIC 50'), or '' where it does nothing
+ * @param {string[]} [cfg.settings]  the hub properties the notes read, as set.<property>
  */
 export function startGauges(root, cfg) {
     const byId = Object.fromEntries(cfg.gauges.map(g => [g.id, g]));
     const ids = cfg.gauges.map(g => g.id);
     const readings = createReadings(cfg.gauges);
-    const place = { hz: 0 };
+    const place = { hz: 0, mode: '', set: {} };
     const r = { sel: 'A', freq: { A: 0, B: 0 }, mode: { A: '', B: '' } };
     let hubUp = false, radioUp = false, powerOn = true;
 
@@ -145,7 +148,7 @@ export function startGauges(root, cfg) {
             const el = button('', null, () => { which = i; kinds.light(id); pick.showModal(); }), g = byId[id];
             el.dataset.gauge = id;
             el.innerHTML = gaugeSvg(mine.style, g, labelsOf(g));
-            return { id, g, el, needle: el.querySelector('.gp-needle'), peak: el.querySelector('.gp-peak'), value: el.querySelector('.gp-value'), f: 0, to: 0, drawn: null, said: -Infinity };
+            return { id, g, el, needle: el.querySelector('.gp-needle'), peak: el.querySelector('.gp-peak'), value: el.querySelector('.gp-value'), note: el.querySelector('.gp-note'), f: 0, to: 0, drawn: null, said: -Infinity };
         });
         set.replaceChildren(...parts.map(p => p.el));
         parts[was]?.el.focus();
@@ -172,11 +175,13 @@ export function startGauges(root, cfg) {
             const got = working() ? readings.get(p.id) : { f: 0, text: NO_READING, peak: 0 };
             p.to = got.f;
             if (p.value.textContent !== got.text) p.value.textContent = got.text;
+            const note = (working() && p.g.note?.(place)) || '';
+            if (p.note.textContent !== note) p.note.textContent = note;
             if (p.g.peak) p.peak.setAttribute('transform', peakAt(mine.style, got.peak));
             // The words a screen reader finds on the gauge, not changing under it.
             if (now - p.said > 1000) {
                 p.said = now;
-                const label = `${p.g.name}: ${got.text === NO_READING ? 'no reading' : got.text}. Change this gauge`;
+                const label = `${p.g.name}: ${got.text === NO_READING ? 'no reading' : got.text}${note && ', ' + note}. Change this gauge`;
                 if (p.el.getAttribute('aria-label') !== label) p.el.setAttribute('aria-label', label);
             }
         }
@@ -227,7 +232,8 @@ export function startGauges(root, cfg) {
     function showTuning() {
         place.hz = r.freq[r.sel];
         freq.textContent = dialText(place.hz);
-        mode.textContent = cfg.modeLabel(r.mode[r.sel]);
+        place.mode = r.mode[r.sel];
+        mode.textContent = cfg.modeLabel(place.mode);
         if (scalesNow() !== scales) build();
     }
     function showLink() {
@@ -249,6 +255,7 @@ export function startGauges(root, cfg) {
         hears['Mode' + vfo] = v => { r.mode[vfo] = String(v ?? ''); if (vfo === r.sel) showTuning(); sr.mode(vfo, r.mode[vfo]); };
     }
     const { conn } = cfg;
+    for (const name of cfg.settings ?? []) hears[name] = v => { place.set[name] = v; };
     conn.on('RadioStateUpdate', msg => { if (!readings.take(msg?.property, msg?.value)) hears[msg?.property]?.(msg.value); });
     conn.onreconnecting(() => { hubUp = false; showLink(); });
     conn.onreconnected(() => { hubUp = true; showLink(); });

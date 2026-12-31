@@ -127,7 +127,7 @@ test('the needle runs from one end of the scale to the other', () => {
     assert.match(needleAt('linear', 1), /scale\(0\.0000 1\)$/);
     for (const style of ['round', 'linear']) {
         const svg = gaugeSvg(style, { name: 'A & B', zones: [[0, 'g'], [0.5, 'r']], peak: true }, ['0', '1', '2']);
-        assert.ok(svg.includes('A &amp; B') && svg.includes('var(--g)') && svg.includes('var(--r)') && !svg.includes('NaN'));
+        assert.ok(svg.includes('A &amp; B') && svg.includes('var(--g)') && svg.includes('var(--r)') && svg.includes('class="gp-note"') && !svg.includes('NaN'));
     }
 });
 
