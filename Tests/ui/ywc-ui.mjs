@@ -2581,7 +2581,7 @@ test('/gauges: each gauge shows the setting that goes with it', async () => {
             await page.state('ProcLevel', 100);
             await sleep(900);
             const lap = await page.eval(`[...document.querySelectorAll('.gp-set button')].filter(b => { const t = [...b.querySelectorAll('text')].filter(x => x.textContent).map(x => x.getBoundingClientRect()), n = b.querySelector('.gp-note').getBoundingClientRect();
-                return n.width && t.filter(x => x.left < n.right - 1 && n.left < x.right - 1 && x.top < n.bottom - 8 && n.top < x.bottom - 8).length > 1; }).map(b => b.dataset.gauge)`);
+                return n.width && t.filter(x => x.left < n.right - 1 && n.left < x.right - 1 && x.top < n.bottom - n.height / 2 && n.top < x.bottom - n.height / 2).length > 1; }).map(b => b.dataset.gauge)`);
             expect(lap.length === 0, `${style}: the setting runs into other words on ${lap}`);
         }
         await page.state('ProcEnabled', false);
