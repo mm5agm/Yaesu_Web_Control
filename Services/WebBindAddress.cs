@@ -327,7 +327,7 @@ namespace Yaesu_Web_Control.Services
             return Address is not null && a.Equals(Address);
         }
 
-        /// <summary>Checks active OS TCP listeners for a conflict on this bind address and port.</summary>
+        /// <summary>False if a program is listening on this address and port, or the system won't let the port be opened.</summary>
         public bool IsPortFree(int port)
         {
             var listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
@@ -336,7 +336,7 @@ namespace Yaesu_Web_Control.Services
                 if (ConflictsWith(endpoint, port))
                     return false;
             }
-            return true;
+            return !RadioWebControl.Core.Services.TcpPorts.Refused(port);
         }
     }
 }

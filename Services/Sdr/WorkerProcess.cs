@@ -9,8 +9,9 @@
 // Lifetime is managed by SdrManager: one WorkerProcess per configured SDR.
 
 using System.Diagnostics;
-using System.Net.NetworkInformation;
+using System.Net;
 using System.Net.Sockets;
+using RadioWebControl.Core.Services;
 
 namespace Yaesu_Web_Control.Services.Sdr;
 
@@ -189,25 +190,36 @@ internal sealed class WorkerProcess : IDisposable
     //
     // Fix: a process-static rolling counter under a lock guarantees each
     // worker gets a distinct port number even when called concurrently.
-    // We still cross-check IPGlobalProperties to skip ports the OS already
-    // sees as in use (e.g. from a previous YWC run that exited uncleanly).
+    // We still skip ports the OS sees as in use (e.g. from a previous YWC run
+    // that exited uncleanly), and ports Windows has reserved. A reserved block
+    // can cover the whole range, so then the OS is asked for any port.
     private static int _portCursor = 17000;
+    private static int _lastAnyPort;
     private static readonly object _portCursorLock = new();
 
-    private static int PickFreePort()
+    internal static int PickFreePort(Func<int, bool>? refused = null)
     {
-        var inUse = new HashSet<int>(
-            IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port));
+        refused ??= TcpPorts.Refused;
+        var inUse = TcpPorts.InUse();
 
         lock (_portCursorLock)
         {
-            for (int attempt = 0; attempt < 200; attempt++)
+            for (int attempt = 0; attempt < 99; attempt++)
             {
                 _portCursor++;
                 if (_portCursor >= 17100) _portCursor = 17001;
-                if (!inUse.Contains(_portCursor)) return _portCursor;
+                if (!inUse.Contains(_portCursor) && !refused(_portCursor)) return _portCursor;
+            }
+
+            while (true)
+            {
+                var any = new TcpListener(IPAddress.Loopback, 0);
+                any.Start();
+                int port = ((IPEndPoint)any.LocalEndpoint).Port;
+                any.Stop();
+                if (port == _lastAnyPort) continue;   // the other worker may not have opened it yet
+                return _lastAnyPort = port;
             }
         }
-        throw new InvalidOperationException("No free TCP port found in 17001-17099 for SDR worker.");
     }
 }
