@@ -8,7 +8,7 @@ export const CONTROLS_CSS = `
 .pk *{box-sizing:border-box;min-width:0}
 .pk [hidden]{display:none!important}
 .pk-head{display:flex;align-items:center;gap:12px;min-height:44px}
-.pk-head h1{font-size:16px;font-weight:600;margin:0}
+.pk-head h1{font-size:16px;font-weight:600;margin:0;white-space:nowrap}
 .pk-link{color:var(--dim);font-size:15px;flex:1}
 .pk-link.bad{color:#ffb4a8;font-weight:600}
 .pk-head a{color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px 14px;display:inline-flex;align-items:center;text-decoration:none}
@@ -44,6 +44,7 @@ export const CONTROLS_CSS = `
 .pk .rp-sl-fill{background:var(--lit)}
 .pk .rp-sl-cap{position:absolute;top:7px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#e8eaea;pointer-events:none}
 .pk .held .rp-sl-cap{background:#fff;box-shadow:0 0 0 5px rgba(255,138,92,.5)}
+@media(max-width:559px){.pk-head{flex-wrap:wrap}.pk-link{flex:1 1 45%}.pk-head a,.pk-head button{flex:1 1 40%;justify-content:center}}
 @media(max-width:759px){.pk .pk-swap{display:none}.pk-side{order:3}}
 @media(min-width:760px){
  .pk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}

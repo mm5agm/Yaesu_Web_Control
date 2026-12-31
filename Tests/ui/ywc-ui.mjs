@@ -2468,16 +2468,20 @@ test('/controls: VFO, band, mode and levels send their own setting, and nothing 
 test('/controls: fits a phone and a tablet, either way up', async () => {
     const page = await openControls();
     try {
+        await page.state('IsTransmitting', true);   // the fullest heading
         for (const [w, h] of [[360, 740], [390, 844], [800, 1340], [1340, 800], [780, 360]]) {
             await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
             await sleep(200);
             const s = await page.eval(`(() => { const d = document.getElementById('pkDial').getBoundingClientRect();
                 const cut = [...document.querySelectorAll('.pk button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent);
-                return { over: document.documentElement.scrollWidth - innerWidth, bottom: d.bottom, size: d.width, round: Math.abs(d.width - d.height), cut }; })()`);
+                const head = [...document.querySelectorAll('.pk-head > *')].map(x => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); });
+                const lap = head.some((x, i) => head.some((y, j) => j > i && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom));
+                return { lap, over: document.documentElement.scrollWidth - innerWidth, bottom: d.bottom, size: d.width, round: Math.abs(d.width - d.height), cut }; })()`);
             expect(s.over <= 0, `${w}x${h}: ${s.over}px too wide`);
             expect(s.bottom <= h, `${w}x${h}: the dial ends at ${s.bottom}`);
             expect(s.size >= 200 && s.round < 1, `${w}x${h}: the dial is ${s.size}px, ${s.round}px out of round`);
             expect(!s.cut.length, `${w}x${h}: words cut off on ${s.cut}`);
+            expect(!s.lap, `${w}x${h}: words overlap in the heading`);
         }
     } finally { await page.close(); }
 });
