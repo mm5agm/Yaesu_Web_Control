@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+## 2026-12-31 - v2.5.8-pre43 (pre-release)
+
+*DNR on the Controls page, and named banks for your CAT buttons. Everything in v2.5.8-pre42 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Controls page**
+
+- New: a **DNR** button, lit when digital noise reduction is on, and a slider for its level, 1 to 15, that moves one step at a time. Both follow the radio. They are not shown for the FT-817, FT-818, FT-847, FT-857 and FT-897. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+
+**CAT buttons**
+
+- New: named banks, such as SSB, WSJT-X and VarAC, so you see only the buttons you want at the time. A button can be in more than one bank. Make the banks in **Settings**, **Radio** tab, **CAT Buttons**, then choose one in the **BANK** list above the buttons. YWC never changes the bank for you. (Asked for by a user.)
+- You can now have 34 CAT buttons, up from 24. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/cat-buttons.html#banks).
+
+DNR on the Controls page was tried from a tablet with an FTdx101MP. The button banks were tested on Windows with a simulated radio and automatic tests only. **Not tested yet:** the button banks on a real radio, DNR on the Controls page with other radios, macOS and Linux. Changes from v2.5.8-pre1 to pre42 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-31 - v2.5.8-pre42 (pre-release)
 
 *Two new pages for a tablet, a phone or a second monitor: Controls, with a big tuning dial, and Gauges, with large meters. Everything in v2.5.8-pre41 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
