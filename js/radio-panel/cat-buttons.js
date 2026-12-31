@@ -5,11 +5,14 @@
 // Edit it here, in the core, never in a wwwroot copy.
 //
 // It knows only two endpoints:
-//   GET  /api/cat-buttons          -> { band, buttons: [{ n, name, forBand, sendable, hasSecond }] }
+//   GET  /api/cat-buttons          -> { band, banks: [name], buttons: [{ n, name, banks, forBand, sendable, hasSecond }] }
 //   POST /api/cat-buttons/{n}/send -> { sent } or { error }; ?second=true sends
 //                                     the button's second commands instead
 // A button's second commands go with Shift+click, a right-click, or a long
 // press on a touch screen, as Flrig's Shift+click does.
+// A button can be in any number of named banks (Bruce VK2RT, YWC D#759). The
+// chooser over the buttons shows one bank, or All, and only the operator
+// changes it: never the mode or the band. It is not there without banks.
 // The server refuses anything that could transmit or write a memory, both
 // when the buttons are saved (Settings) and when one is pressed.
 
@@ -25,6 +28,23 @@ export const FIRST = 12;
  */
 export function visibleButtons(buttons, all) {
     return (buttons ?? []).filter((b, i) => all || i < FIRST || b.forBand);
+}
+
+/** Where the browser keeps the bank last chosen, for every window that opens. */
+export const BANK_KEY = 'rwc.catButtons.bank';
+
+/** The buttons in `bank`, or all of them for '' (All). */
+export function bankButtons(buttons, bank) {
+    return (buttons ?? []).filter(b => !bank || (b.banks ?? []).includes(bank));
+}
+
+/** The bank to show: the one asked for while it exists, else '' (All). */
+export function bankShown(banks, wanted) {
+    return (banks ?? []).includes(wanted) ? wanted : '';
+}
+
+function keptBank() {
+    try { return localStorage.getItem(BANK_KEY) ?? ''; } catch { return ''; }
 }
 
 /** How long a finger is held on a button for its second commands. */
@@ -94,8 +114,17 @@ export function catButtons(container, o = {}) {
     const tools = el('div', 'rp-wbtns rwc-cat-tools');
     const msg = el('div', noteClass + ' rwc-cat-msg', '');
     msg.setAttribute('aria-live', 'polite');
-    container.append(keys, tools, msg);
+    const bankRow = el('label', noteClass + ' rwc-cat-bank', 'BANK ');
+    const bankSel = el('select', 'rp-wselect');
+    bankSel.title = 'Which of your banks to show. Settings, CAT buttons, makes the banks';
+    bankSel.style.minHeight = '30px';
+    bankRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px';
+    bankRow.hidden = true;
+    bankRow.append(bankSel);
+    container.append(bankRow, keys, tools, msg);
 
+    // `wanted` is what the operator chose. A bank that has gone shows All.
+    let wanted = keptBank(), banks = [];
     let all = false, list = [], band = null, isShown = true, timer = 0, lastHz = 0;
 
     function key(label, title, onClick, extra = '') {
@@ -110,13 +139,38 @@ export function catButtons(container, o = {}) {
     // this band: the server says so if it is pressed.
     const pressable = b => b.sendable || !!b.hasSecond;
 
+    bankSel.addEventListener('change', () => {
+        wanted = bankSel.value;
+        all = false;
+        try { localStorage.setItem(BANK_KEY, wanted); } catch { /* storage blocked: kept while the window is open */ }
+        msg.dataset.sent = '';
+        msg.textContent = '';
+        draw();
+    });
+
+    /** The chooser, filled again only when the banks changed: it may be open. */
+    function drawBanks() {
+        const have = [...bankSel.options].slice(1).map(x => x.value);
+        if (!bankSel.options.length || have.join('\n') !== banks.join('\n'))
+            bankSel.replaceChildren(...['', ...banks].map(n => {
+                const x = el('option', '', n || 'All');
+                x.value = n;
+                return x;
+            }));
+        bankSel.value = bankShown(banks, wanted);
+        bankRow.style.display = banks.length ? 'flex' : 'none';
+        bankRow.hidden = !banks.length;
+    }
+
     function draw() {
+        drawBanks();
+        const here = bankButtons(list, bankShown(banks, wanted));
         keys.replaceChildren();
         tools.replaceChildren();
         if (!list.length) {
             msg.textContent = 'No CAT buttons yet.' + (o.editHref ? (o.editKey === false ? ' EDIT sets them up.' : ' EDIT… sets them up.') : ' Set them up in Settings, CAT buttons.');
         }
-        for (const b of visibleButtons(list, all)) {
+        for (const b of visibleButtons(here, all)) {
             const k = el('button', keyClass + (b.forBand ? ' on' : ''), b.name);
             k.type = 'button';
             k.title = b.sendable
@@ -140,8 +194,8 @@ export function catButtons(container, o = {}) {
             k.disabled = !pressable(b);
             keys.append(k);
         }
-        if (list.length > FIRST)
-            tools.append(key(all ? 'FEWER' : `MORE… (${list.length})`, all ? `Show the first ${FIRST} only` : 'Show every CAT button',
+        if (here.length > FIRST)
+            tools.append(key(all ? 'FEWER' : `MORE… (${here.length})`, all ? `Show the first ${FIRST} only` : bankShown(banks, wanted) ? 'Show every button in this bank' : 'Show every CAT button',
                 () => { all = !all; draw(); }));
         if (o.editHref && o.editKey !== false)
             tools.append(key('EDIT…', 'Name the buttons and set their commands, in Settings (a new tab)',
@@ -154,6 +208,7 @@ export function catButtons(container, o = {}) {
             if (!r.ok) throw new Error(String(r.status));
             const got = await r.json();
             list = got.buttons ?? [];
+            banks = got.banks ?? [];
             band = got.band ?? null;
         } catch {
             msg.textContent = 'Could not read the CAT buttons.';
@@ -174,7 +229,7 @@ export function catButtons(container, o = {}) {
             const r = await fetch(`/api/cat-buttons/${b.n}/send${second ? '?second=true' : ''}`, { method: 'POST' });
             ok = r.ok;
             body = await r.json().catch(() => ({}));
-        } catch { body = { error: 'YWC did not answer.' }; }
+        } catch { body = { error: 'No answer from the program.' }; }
         msg.textContent = ok ? `${name} sent (${body.sent} command${body.sent === 1 ? '' : 's'}).` : (body.error || `${name} was not sent.`);
         k.disabled = !pressable(b);
     }
@@ -198,7 +253,7 @@ export function catButtons(container, o = {}) {
         },
         shown(on) {
             isShown = !!on;
-            if (isShown) { msg.dataset.sent = ''; refresh(); }
+            if (isShown) { msg.dataset.sent = ''; wanted = keptBank(); refresh(); }
         },
     };
 }
