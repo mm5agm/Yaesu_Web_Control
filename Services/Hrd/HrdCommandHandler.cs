@@ -121,6 +121,19 @@ namespace Yaesu_Web_Control.Services.Hrd
                         if (args.Length < 1 || ParseHz(args[0]) is not { } hz) break;
                         OnSet?.Invoke(text);
                         return await _radio.SetFrequencyAsync(hz, false, ct) ? Ok : Error;
+                    case "spot-hz":
+                    {
+                        // set spot-hz <Hz> 0 <mode> normal: HRD Logbook v6, for a spot
+                        // clicked in its DX cluster pane (from a user's log, 2026-12-30).
+                        // What the 0 and "normal" mean isn't known, so they are ignored.
+                        // Frequency first: on a new band the radio may bring its own mode.
+                        if (args.Length < 1 || ParseHz(args[0]) is not { } spotHz) break;
+                        OnSet?.Invoke(text);
+                        if (!await _radio.SetFrequencyAsync(spotHz, false, ct)) return Error;
+                        if (args.Length > 2 && ToYaesuMode(args[2].Replace('~', ' ')) is { } spotMode)
+                            await _radio.SetModeAsync(spotMode, ct);
+                        return Ok;
+                    }
                     case "frequencies-hz":
                     {
                         if (args.Length < 2 || ParseHz(args[0]) is not { } fa || ParseHz(args[1]) is not { } fb) break;

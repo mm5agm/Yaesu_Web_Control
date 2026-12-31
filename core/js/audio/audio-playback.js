@@ -4,6 +4,20 @@ import {
   pcm16ToFloat, supportsWebCodecsOpus
 } from './audio-protocol.js?v=1';
 
+// The filter display draws the RX audio from the host's own analyser until
+// Remote Audio starts, then from this one, so the two must read alike or the
+// bars jump. The host (core/Services/Spectrum/AudioSpectrumAnalyser.cs) uses
+// 2048 points and draws -100 to -30 dB, where a full-scale tone is 0 dB. The
+// browser reads the same tone as 0.21 (-13.6 dB): its Blackman window averages
+// 0.42 and it keeps half the tone. So its range sits that much lower.
+const BROWSER_TONE_DB = 20 * Math.log10(0.42 / 2);
+export const RX_ANALYSER = Object.freeze({
+  fftSize: 2048,
+  smoothingTimeConstant: 0.7,
+  minDecibels: -100 + BROWSER_TONE_DB,
+  maxDecibels: -30 + BROWSER_TONE_DB
+});
+
 /**
  * Low-latency playback of RX Opus or PCM16 frames.
  *
@@ -141,10 +155,7 @@ export class AudioPlayback {
     this._worklet = new AudioWorkletNode(this._ctx, 'ywc-playback');
     // Analyser sits on the playback path so filter-scope can show real RX spectrum.
     this._analyser = this._ctx.createAnalyser();
-    this._analyser.fftSize = 512;
-    this._analyser.smoothingTimeConstant = 0.7;
-    this._analyser.minDecibels = -90;
-    this._analyser.maxDecibels = -20;
+    Object.assign(this._analyser, RX_ANALYSER);
     this._freqBuf = new Uint8Array(this._analyser.frequencyBinCount);
     this._worklet.connect(this._analyser);
     this._analyser.connect(this._ctx.destination);

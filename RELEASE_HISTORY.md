@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+## 2026-12-30 - v2.5.8-pre41 (pre-release)
+
+*Spots clicked in Ham Radio Deluxe Logbook tune the radio, and the M.CH keys step through the M▸SCAN list. Everything in v2.5.8-pre40 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+**Ham Radio Deluxe Logbook**
+
+- Fixed: clicking a spot did not tune the radio. HRD Logbook version 6 sends a command for spots that YWC did not know. YWC now sets the frequency and the mode from it. (Reported by a user.)
+
+**Radio and Radio-S pages**
+
+- While you are using the **M▸SCAN** list, **◂M.CH** and **M.CH▸** go to the memory before or after the one you are on. Before, they jumped to the radio's own memory channels. **V/M** or tuning away puts them back on the radio's own channels. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number).
+
+Tested on Windows with a simulated radio only. **Not tested yet:** either of these on a real radio, spots with HRD Logbook itself, macOS and Linux. Changes from v2.5.8-pre1 to pre40 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-30 - v2.5.8-pre40 (pre-release)
 
 *The tuning step in a list, the place number while M▸SCAN runs, and a POWER button that doesn't say ON when nothing was sent. Everything in v2.5.8-pre39 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*

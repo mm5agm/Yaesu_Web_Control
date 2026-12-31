@@ -165,6 +165,29 @@ public sealed class HrdServerTests
         Assert.Equal("set frequency-hz 7012500", logged);
     }
 
+    // A user's log, 2026-12-30: HRD Logbook v6 sends this for a clicked spot.
+    [Theory]
+    [InlineData("[1] set spot-hz 7155000 0 LSB normal", new[] { "A=7155000", "mode=LSB" })]
+    [InlineData("set spot-hz 14025000 0 CW normal", new[] { "A=14025000", "mode=CW-U" })]
+    [InlineData("set spot-hz 14025000 0 C4FM normal", new[] { "A=14025000" })]   // a mode it doesn't know
+    [InlineData("set spot-hz 14025000", new[] { "A=14025000" })]
+    public async Task A_clicked_spot_sets_frequency_then_mode(string command, string[] expected)
+    {
+        var radio = new FakeRadio();
+        var unknown = new List<string>();
+        Assert.Equal("OK", await Ask(new HrdCommandHandler(radio) { OnUnknown = unknown.Add }, command));
+        Assert.Equal(expected, radio.Calls);
+        Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public async Task A_spot_the_radio_cannot_tune_leaves_the_mode_alone()
+    {
+        var radio = new FakeRadio();
+        Assert.Equal("ERROR", await Ask(new HrdCommandHandler(radio), "set spot-hz 145500000 0 USB normal"));
+        Assert.Equal("DATA-U", radio.Mode);
+    }
+
     [Fact]
     public async Task A_frequency_the_radio_cannot_tune_is_an_error()
     {
