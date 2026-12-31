@@ -65,9 +65,9 @@ function keyRow(title, items, across, press) {
  * @param {{A:string,B:string}} o.names      what each VFO is called
  * @param {boolean} o.canSelect             the radio can be told which VFO to use
  * @param {{id,label}[]} o.bands  o.modes  o.steps  o.speeds
- * @param {object[]} o.levels               panelSlider definitions, each with an id
+ * @param {object[]} o.levels               panelSlider definitions, each with an id; toggle { id, label } puts an on/off key above it
  * @param {() => number} o.perTurn          notches in a full turn of the dial
- * @param {object} o.on  { turn(notches), select(vfo), band(id), mode(id), step(id), speed(id), level(id, value), lock(), swap() }
+ * @param {object} o.on  { turn(notches), select(vfo), band(id), mode(id), step(id), speed(id), level(id, value), toggle(id), lock(), swap() }
  */
 export function createControlsView(root, o) {
     const style = h('style', '', CONTROLS_CSS);
@@ -176,13 +176,21 @@ export function createControlsView(root, o) {
     const speeds = keyRow('Dial speed, in steps for each full turn', o.speeds, 3, id => o.on.speed(id));
     const levels = h('section');
     levels.hidden = !o.levels.length;
-    let slider = {};
+    let slider = {}, toggles = {};
     // Made afresh when the VFO changes, so a finger still on one, or a value
     // it was waiting for, can't carry over to the other receiver.
     function resetLevels() {
         slider = {};
+        toggles = {};
         levels.replaceChildren(h('h2', '', 'Levels'));
         for (const def of o.levels) {
+            if (def.toggle) {
+                const { id, label } = def.toggle, b = button('pk-toggle', label, () => o.on.toggle(id));
+                b.dataset.id = id;
+                b.setAttribute('aria-pressed', 'false');
+                toggles[id] = b;
+                levels.append(b);
+            }
             const s = panelSlider(def, x => o.on.level(def.id, x));
             s.el.dataset.id = def.id;
             slider[def.id] = s;
@@ -225,6 +233,7 @@ export function createControlsView(root, o) {
         },
         setLeft(on) { app.classList.toggle('left', on); },
         setLevel(id, value, extra) { slider[id]?.set(value, extra); },
+        setToggle(id, on) { toggles[id]?.setAttribute('aria-pressed', String(on === true)); },
         resetLevels,
     };
 }
