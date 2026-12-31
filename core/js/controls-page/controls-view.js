@@ -77,7 +77,9 @@ export function createControlsView(root, o) {
     const head = h('header', 'pk-head'), link = h('span', 'pk-link', 'Connecting'), tx = h('span', 'pk-tx', 'TX');
     link.setAttribute('role', 'status');
     tx.hidden = true;
-    head.append(h('h1', '', o.title), link, tx);
+    const gauges = h('a', '', 'Gauges');
+    gauges.href = '/gauges';
+    head.append(h('h1', '', o.title), link, tx, gauges);
     if (document.fullscreenEnabled) {
         head.append(button('pk-full', 'Full screen', () => {
             (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { });

@@ -1,0 +1,36 @@
+@page "/gauges"
+@model Yaesu_Web_Control.Pages.GaugesModel
+@{
+    Layout = null;
+    var vdd = Yaesu_Web_Control.Services.RadioCapabilities.VddGaugeRange(Model.RadioModel);
+}
+<!DOCTYPE html>
+<html lang="en" data-app="ywc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17191b">
+    <title>Gauges - @(Yaesu_Web_Control.Services.AppFolder.Title)</title>
+    <link rel="icon" href="~/favicon.ico" />
+    <style>html, body { margin: 0; background: #17191b; color-scheme: dark; }</style>
+    <script src="~/js/ui/other-radios.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</head>
+<body>
+    <div id="gauges"></div>
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { startYaesuGauges } from '/js/ui/gauges-yaesu.js?v=@Yaesu_Web_Control.AppVersion.Current';
+        startYaesuGauges(document.getElementById('gauges'), {
+            conn: window.rwcHubConnection('/radioHub'),
+            model: '@Model.RadioModel',
+            dual: @(Yaesu_Web_Control.Services.RadioCapabilities.IsDualReceiver(Model.RadioModel) ? "true" : "false"),
+            limitedCat: @(Model.LimitedCat ? "true" : "false"),
+            maxPowerW: @Yaesu_Web_Control.Services.RadioCapabilities.MaxPowerWatts(Model.RadioModel),
+            vdd: { min: @vdd.Min, max: @vdd.Max },
+            paTemp: @(Yaesu_Web_Control.Services.RadioCapabilities.HasPaTemperatureMeter(Model.RadioModel) ? "true" : "false"),
+        });
+    </script>
+</body>
+</html>

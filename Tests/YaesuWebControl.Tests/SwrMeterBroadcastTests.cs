@@ -33,6 +33,19 @@ public sealed class SwrMeterBroadcastTests
         Assert.Equal(2, changed.Count(p => p == nameof(state.SWRMeter)));
     }
 
+    // The Gauges page: a page that opens while the temperature is steady would
+    // otherwise show nothing until it next moved.
+    [Fact]
+    public void Snapshot_HasTheTemperatureOnceItHasBeenRead()
+    {
+        var (state, _) = NewState();
+        Assert.DoesNotContain(state.GetClientStateSnapshot(), p => p.Key == "Temperature");
+
+        state.Temperature = 41;
+
+        Assert.Equal(41, state.GetClientStateSnapshot().Single(p => p.Key == "Temperature").Value);
+    }
+
     [Fact]
     public void SWRMeter_KeepsFollowingTheRadioAfterAHighFirstReading()
     {

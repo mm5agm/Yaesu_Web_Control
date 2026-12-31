@@ -22,6 +22,21 @@ A small page with big controls for a finger: a tuning dial, and the settings you
 
 **Lock** stops the dial and the **−** and **+** buttons, so a stray finger can't change the frequency.
 
-The page has no transmit controls. It shows when the radio is transmitting.
+The page has no transmit controls. It shows when the radio is transmitting. **Gauges** at the top opens the page below.
+
+## The Gauges page
+
+The radio's meters, large, for a tablet beside the radio or a second monitor.
+
+1. On the tablet, open the same address with `/gauges` on the end (e.g., `http://192.168.1.42:8080/gauges`). On the PC, choose **Gauges** in the menu.
+2. Tap a gauge to change what it shows. You can choose from the meters your radio has.
+3. **Set up** chooses how many gauges, round or linear, a dark or lit face, and how quickly the needles move.
+4. **Full screen** shows the gauges alone. The buttons go after three seconds; a tap or a mouse move brings them back.
+
+The page also shows the frequency, the mode, the time in UTC, and a red border and **TX** sign while the radio is transmitting. A gauge shows `--` when there is no reading. Power, SWR, ALC and compression read only while transmitting.
+
+**A second monitor:** **Open in its own window** opens another set of gauges in a new window, which you can drag to the other monitor. There are three sets, **Screen 1** to **Screen 3**, each with its own settings. The settings are kept in that browser.
+
+The page only shows readings. It changes nothing on the radio.
 
 > Leave a page of the app open on the PC as well. The app closes by itself when no page is open, and a phone that has gone to sleep counts as closed.
