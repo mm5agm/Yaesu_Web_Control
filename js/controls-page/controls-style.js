@@ -11,6 +11,7 @@ export const CONTROLS_CSS = `
 .pk-head h1{font-size:16px;font-weight:600;margin:0}
 .pk-link{color:var(--dim);font-size:15px;flex:1}
 .pk-link.bad{color:#ffb4a8;font-weight:600}
+.pk-head a{color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px 14px;display:inline-flex;align-items:center;text-decoration:none}
 .pk-tx{background:#d3202b;color:#fff;font-weight:700;border-radius:6px;padding:4px 12px}
 .pk-note{margin:0;padding:10px 14px;border-radius:8px;background:#4a3410;color:#ffe2ae}
 .pk button{font:inherit;color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px 6px;touch-action:manipulation;cursor:pointer}
