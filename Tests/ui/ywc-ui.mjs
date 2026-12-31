@@ -2549,7 +2549,7 @@ test('/gauges: choices change the gauges, are kept for each screen, and send not
         await sleep(3500);
         expect(await page.eval(`document.querySelector('.gp').classList.contains('away')`), 'the buttons stayed');
         const at = await page.pointOf('.gp-set [data-gauge="comp"]');
-        const tap = async () => { await page.cdp.send('Input.synthesizeTapGesture', { x: at.x, y: at.y, gestureSourceType: 'touch' }); await sleep(200); };
+        const tap = async () => { await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] }); await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300); };
         await tap();
         expect(!await page.eval(`document.querySelector('.gp').classList.contains('away')`), 'the buttons did not come back');
         expect(!await page.eval(`document.getElementById('gpPick').open`), 'the first press changed a gauge');
