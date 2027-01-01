@@ -48,13 +48,14 @@ namespace Yaesu_Web_Control.Services.Cw
         private readonly IHostEnvironment _host;
         private readonly ILogger<CwReaderService> _logger;
 
+        private readonly ICwDeepDecoder? _deep;     // DEEP, where this app and system have it
+
         private readonly object _gate = new();
-        private readonly StringBuilder _text = new();
+        private readonly CwTextLog _text = new(MaxTextLength);
 
         private CwDecoderEngine? _engine;
         private CwTranscriptWriter? _transcript;
         private string _radioModel = "";
-        private long _totalChars;
 
         // What the engine was built with, so a state change can be compared
         // against it and the engine left alone when nothing that matters moved.
@@ -73,7 +74,8 @@ namespace Yaesu_Web_Control.Services.Cw
             RadioStateService state,
             ISettingsService settings,
             IHostEnvironment host,
-            ILogger<CwReaderService> logger)
+            ILogger<CwReaderService> logger,
+            ICwDeepDecoder? deep = null)
         {
             _source = source;
             _sessions = sessions;
@@ -81,6 +83,7 @@ namespace Yaesu_Web_Control.Services.Cw
             _settings = settings;
             _host = host;
             _logger = logger;
+            _deep = deep;
         }
 
         public bool IsRunning { get; private set; }
@@ -98,6 +101,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 StartTranscript();
                 _state.PropertyChanged += OnRadioStateChanged;
                 IsRunning = true;
+                _deep?.Start(_source, _pitchHz, TranscriptDirectory(), TranscriptHeader());
             }
 
             await _source.StartAsync(ct);
@@ -125,6 +129,9 @@ namespace Yaesu_Web_Control.Services.Cw
 
             await _source.StopAsync(ct);
 
+            // Not under _gate: it waits for its last letters.
+            _deep?.Stop();
+
             // Emit the part-built character, so the last letter of the last
             // over is not silently swallowed by stopping.
             lock (_gate)
@@ -145,13 +152,12 @@ namespace Yaesu_Web_Control.Services.Cw
         /// <summary>Discard the decoded text, leaving the decoder running.</summary>
         public void ClearText()
         {
-            lock (_gate)
-            {
-                _text.Clear();
-                // _totalChars is NOT reset: it is the client's cursor, and
-                // rewinding it would make an old cursor look current.
-            }
+            lock (_gate) _text.Clear();
+            _deep?.Clear();
         }
+
+        /// <summary>A page is reading, and which decoder it is showing.</summary>
+        public void NotePoll(bool deep) => _deep?.NotePoll(deep);
 
         /// <summary>
         /// Phasor points for the tuning aid, drained from the engine's ring.
@@ -232,17 +238,26 @@ namespace Yaesu_Web_Control.Services.Cw
         /// still held. A cursor older than the retained text returns what is
         /// left, not an error, along with Truncated so the caller can say so.
         /// </param>
-        public CwReaderSnapshot Snapshot(long since)
+        /// <param name="deep">DEEP's text rather than FAST's. Each has its own cursor.</param>
+        /// <param name="recentSeconds">
+        /// Ignore the cursor and give what was read in this many seconds, for a
+        /// page that has just switched decoder.
+        /// </param>
+        public CwReaderSnapshot Snapshot(long since, bool deep = false, double? recentSeconds = null)
         {
+            deep = deep && _deep != null;
+            string text = "";
+            long cursor = 0;
+            bool truncated = false;
+            if (deep) text = _deep!.Read(since, recentSeconds, out cursor, out truncated);
+
             lock (_gate)
             {
-                long oldest = _totalChars - _text.Length;
-                bool truncated = since < oldest;
-                long from = Math.Max(since, oldest);
-
-                string text = from >= _totalChars
-                    ? ""
-                    : _text.ToString((int)(from - oldest), (int)(_totalChars - from));
+                if (!deep)
+                {
+                    cursor = _text.Total;
+                    text = recentSeconds is double s ? _text.ReadRecent(s) : _text.Read(since, out truncated);
+                }
 
                 return new CwReaderSnapshot
                 {
@@ -251,7 +266,9 @@ namespace Yaesu_Web_Control.Services.Cw
                     AudioDevicesOpen   = _source.AudioDevicesOpen,
                     CaptureError       = _source.CaptureError,
                     Text             = text,
-                    Cursor           = _totalChars,
+                    Cursor           = cursor,
+                    Decoder          = deep ? "deep" : "fast",
+                    Deep             = _deep?.Status,
                     Truncated        = truncated,
                     PitchHz          = _pitchHz,
                     FilterWidthHz    = _filterWidthHz,
@@ -356,7 +373,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 var path = Path.Combine(CaptureDirectory(), SafeName(name) + ".wav");
                 _recorder = new CwWavRecorder(path, _source.SampleRate);
                 _captureStartedUtc = DateTime.UtcNow;
-                _captureStartChars = _totalChars;
+                _captureStartChars = _text.Total;
 
                 _source.FrameAvailable += OnCaptureFrame;
 
@@ -384,11 +401,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 _recorder = null;
                 startedUtc = _captureStartedUtc;
 
-                long oldest = _totalChars - _text.Length;
-                long from = Math.Max(_captureStartChars, oldest);
-                decoded = from >= _totalChars
-                    ? ""
-                    : _text.ToString((int)(from - oldest), (int)(_totalChars - from));
+                decoded = _text.Read(_captureStartChars, out _);
             }
 
             var seconds = recorder.DurationSeconds;
@@ -602,6 +615,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 // either improved or fell apart.
                 _transcript?.Break();
                 _transcript?.Note(TranscriptHeader());
+                _deep?.Reconfigure(_pitchHz, TranscriptHeader());
             }
         }
 
@@ -614,16 +628,12 @@ namespace Yaesu_Web_Control.Services.Cw
         private void AppendLocked(string text)
         {
             _text.Append(text);
-            _totalChars += text.Length;
 
             // The transcript is the copy that survives the operator not
             // pressing save, so it is written from here rather than from the
             // UI: everything the reader decodes passes through this line, and
             // nothing the UI does can cause a character to miss it.
             _transcript?.Append(text);
-
-            if (_text.Length > MaxTextLength)
-                _text.Remove(0, _text.Length - MaxTextLength);
         }
 
         public void Dispose()
@@ -685,6 +695,12 @@ namespace Yaesu_Web_Control.Services.Cw
 
         /// <summary>Pass back as "since" on the next poll.</summary>
         public long Cursor { get; init; }
+
+        /// <summary>Which decoder Text and Cursor belong to: fast or deep.</summary>
+        public string Decoder { get; init; } = "fast";
+
+        /// <summary>How DEEP is getting on, or null where there is no DEEP to choose.</summary>
+        public CwDeepStatus? Deep { get; init; }
 
         /// <summary>Text was dropped between the caller's cursor and this read.</summary>
         public bool Truncated { get; init; }

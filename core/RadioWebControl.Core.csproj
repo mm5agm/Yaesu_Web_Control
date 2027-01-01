@@ -55,6 +55,13 @@
     <None Remove="tools\**" />
     <EmbeddedResource Remove="tools\**" />
 
+    <!-- deepcw/ is the optional DeepCW decoder, its own .csproj because it
+         needs ONNX Runtime and this library takes no packages. -->
+    <Compile Remove="deepcw\**" />
+    <Content Remove="deepcw\**" />
+    <None Remove="deepcw\**" />
+    <EmbeddedResource Remove="deepcw\**" />
+
     <Compile Remove="tests\**" />
     <Content Remove="tests\**" />
     <None Remove="tests\**" />

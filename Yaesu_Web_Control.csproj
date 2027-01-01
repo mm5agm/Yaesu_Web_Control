@@ -99,6 +99,8 @@
        for the subtree commands. -->
   <ItemGroup>
     <ProjectReference Include="core\RadioWebControl.Core.csproj" />
+    <!-- The CW Reader's DEEP decoder. Brings ONNX Runtime and the model. -->
+    <ProjectReference Include="core\deepcw\RadioWebControl.DeepCw.csproj" />
     <EmbeddedResource Include="Services\Sdr\SpurProfiles\*.json" />
   </ItemGroup>
 

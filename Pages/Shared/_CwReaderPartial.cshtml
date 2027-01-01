@@ -46,6 +46,7 @@
     #cwReaderDialog .cw-tok-rst  { color:#c9a6ff; }
     #cwReaderDialog .cw-tok-call { color:#ffd24a; font-weight:600; }
     #cwReaderDialog .cw-tok-call1 { color:#a08a3c; }
+    #cwReaderDialog .cw-tok-marker { color:#7a8; }
     /* With the N1MM spot feed on (Settings, N1MM Logger+), a click on a call
        spots it for N1MM's band map. */
     #cwReaderDialog .cwr-spotfeed .cw-tok-call,
@@ -171,6 +172,15 @@
         <div id="cwReaderPaused" role="status" hidden>Not in CW mode, so the reader is paused.</div>
         <div class="cwr-main d-flex gap-2 align-items-start">
             <div class="cwr-textcol flex-grow-1" style="min-width:0;">
+                <div id="cwReaderDecoderRow" class="d-flex align-items-center gap-2 mb-1" hidden>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Decoder">
+                        <button id="cwReaderFastBtn" class="btn btn-info" type="button" aria-pressed="true"
+                                title="The ordinary decoder: text appears as it is sent">FAST</button>
+                        <button id="cwReaderDeepBtn" class="btn btn-outline-info" type="button" aria-pressed="false"
+                                title="DeepCW, a neural network: reads much weaker signals, 2 to 3 seconds behind">DEEP</button>
+                    </div>
+                    <span id="cwReaderDeepNote" class="cwr-legend" role="status"></span>
+                </div>
                 <div id="cwReaderOut" role="log" aria-live="polite" aria-label="Decoded CW text"></div>
                 <div class="cwr-legend mt-1">
                     Colour marks what <em>looks like</em> QSO traffic, and nothing is hidden or corrected:

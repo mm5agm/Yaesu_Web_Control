@@ -67,6 +67,11 @@ const CALL = new RegExp(String.raw`^(?:[A-Z0-9]{1,4}\/)?${BASE}(?:\/[A-Z0-9]{1,4
 // the ones actually heard; the general form covers 599, 579, 33N and so on.
 const RST = /^[1-5][1-9NAT][1-9NAT]?$/;
 
+/// The line the panel puts in when the operator changes decoder. Everything
+/// after it, up to the next one, came from the decoder it names.
+const MARKER = /── (?:FAST|DEEP) ──/g;
+export const decoderMarker = decoder => `── ${decoder === 'deep' ? 'DEEP' : 'FAST'} ──`;
+
 /// Classify one token. Returns 'call', 'rst', 'proc' or '' for unrecognised.
 ///
 /// Order matters: a report is checked before a callsign because 5NN would
@@ -106,18 +111,26 @@ export function markUp(text) {
     // Two passes, because a token's kind depends on the whole buffer. Counting
     // over what is on screen rather than over all time is the right window:
     // it is the same evidence the operator has in front of them.
+    //
+    // Each decoder's stretch is counted by itself and the best one kept. A
+    // change of decoder repeats the last half minute, and the same over read
+    // twice is not a call sent twice.
     const seen = new Map();
-    for (const t of text.toUpperCase().match(/\S+/g) || [])
-        if (classify(t) === 'call') seen.set(t, (seen.get(t) || 0) + 1);
+    for (const section of text.toUpperCase().split(MARKER)) {
+        const here = new Map();
+        for (const t of section.match(/\S+/g) || [])
+            if (classify(t) === 'call') here.set(t, (here.get(t) || 0) + 1);
+        for (const [t, n] of here) seen.set(t, Math.max(n, seen.get(t) || 0));
+    }
 
     const runs = [];
     // Whitespace is the only separator: the reader emits nothing else between
     // tokens, and slashes and digits belong inside callsigns and reports.
-    const re = /\S+/g;
+    const re = new RegExp(`${MARKER.source}|\\S+`, 'g');
     let at = 0, m;
 
     while ((m = re.exec(text)) !== null) {
-        let kind = classify(m[0]);
+        let kind = m[0].startsWith('── ') ? 'marker' : classify(m[0]);
         if (!kind) continue;
         if (kind === 'call' && (seen.get(m[0].toUpperCase()) || 0) < 2) kind = 'call1';
         if (m.index > at) runs.push({ text: text.slice(at, m.index), kind: '' });

@@ -17,6 +17,7 @@ YaesuCatNew/
 Workers/
 Grammars/
 *.md
+!core/deepcw/THIRD-PARTY-NOTICES.md
 agent-transcripts/
 data/
 docker-compose*.yml

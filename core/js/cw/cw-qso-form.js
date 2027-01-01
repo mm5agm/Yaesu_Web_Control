@@ -25,6 +25,8 @@
 // operator one click on a good decode and saves them a wrong log entry on a
 // bad one.
 
+import { chosenDecoder } from './cw-decoder-choice.js';
+
 const SUGGEST_URL = '/api/cw/qso/suggest';
 const SAVE_URL    = '/api/cw/qso';
 
@@ -77,7 +79,7 @@ export class CwQsoForm {
     async refresh() {
         this._setStatus('Reading the copy...');
         try {
-            const res = await fetch(SUGGEST_URL);
+            const res = await fetch(SUGGEST_URL + (chosenDecoder() === 'deep' ? '?decoder=deep' : ''));
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this._draft = await res.json();
             this._applyDraft();

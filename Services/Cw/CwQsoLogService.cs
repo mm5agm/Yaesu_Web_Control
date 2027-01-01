@@ -51,9 +51,10 @@ namespace Yaesu_Web_Control.Services.Cw
         /// the first over, so reading the whole retained buffer would offer
         /// candidates from the previous contact as readily as from this one.
         /// </param>
-        public async Task<CwQsoDraft> SuggestAsync(int lookBackChars = 600)
+        /// <param name="deep">Read DEEP's copy, the one on the operator's screen.</param>
+        public async Task<CwQsoDraft> SuggestAsync(int lookBackChars = 600, bool deep = false)
         {
-            var snap = _reader.Snapshot(0);
+            var snap = _reader.Snapshot(0, deep);
             string text = snap.Text.Length > lookBackChars
                 ? snap.Text[^lookBackChars..]
                 : snap.Text;
