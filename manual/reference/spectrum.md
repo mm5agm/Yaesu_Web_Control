@@ -17,6 +17,7 @@ This panel is drawn by YWC from your SDR. It is not the radio's own scope, and n
 **Click to tune** — Click anywhere on the spectrum **or the waterfall** to tune VFO A to that frequency. A click on a signal trail in the waterfall QSYs to the frequency of that column, which is the natural way to chase an interesting signal you can see slowly drifting down the screen. **The mode also changes automatically** to match the segment of the band you clicked into — CW below the digital sub-band, DATA-U around the FT8/FT4/RTTY watering holes, USB/LSB in the phone segment, FM at the top of 10m and on 2m/4m. If you click somewhere outside the recognised amateur bands the mode is left as-is. **You can turn the automatic mode change off** in **Settings → [Radio Connection](settings.md#radio-connection)** (*Change mode automatically when tuning from the band plan*) — see the note below. In CW the click puts the station on your CW pitch, ready for the CW reader ([CW Reader](cw-reader.md)) — see the note on where signals are drawn in [SDR Spectrum Display](#sdr-spectrum-display).
 
 > **Contest and off-band-plan operating — turning the mode change off.**
+> The quickest way is **Follow the band plan** in [Quick settings](settings.md#quick-settings).
 > The band plan is a convention, not a rule, and operators routinely work outside it:
 > RTTY contests run well above 14.100, which the plan calls USB, and 40m SSB is used
 > around 7.050, which the plan calls DATA-U. With the automatic change on, every click

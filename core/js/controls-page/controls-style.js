@@ -15,7 +15,7 @@ export const CONTROLS_CSS = `
 .pk-tx{background:#d3202b;color:#fff;font-weight:700;border-radius:6px;padding:4px 12px}
 .pk-note{margin:0;padding:10px 14px;border-radius:8px;background:#4a3410;color:#ffe2ae}
 .pk button{font:inherit;color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px 6px;touch-action:manipulation;cursor:pointer}
-.pk .pk-listen{padding:4px 14px}
+.pk .pk-listen,.pk .pk-quick{padding:4px 14px}
 .pk button[aria-pressed=true]{background:var(--lit);border-color:var(--lit);color:#1d0d05;font-weight:600}
 .pk :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .pk .pk-vfos{display:grid;gap:8px}

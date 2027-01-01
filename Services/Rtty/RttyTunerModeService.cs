@@ -589,6 +589,17 @@ namespace Yaesu_Web_Control.Services.Rtty
                 // undo the operator's own settings a moment after returning
                 // them.
                 if (_heldMode is not { } hold) return null;
+                // The setting switched off with the tuner open: the mode is the
+                // operator's again from now, so nothing is put back, not even
+                // when the tuner closes. Switched on again, it starts afresh.
+                if (!(await _settings.GetSettingsAsync()).RttyTunerSetMode)
+                {
+                    _saved = null;
+                    _sizedFor = null;
+                    _heldMode = null;
+                    _widthByHand = false;
+                    return null;
+                }
                 var now = _state.ModeA;
                 if (SameKind(now, hold)) return null;
                 if (!_cat.IsConnected) return null;

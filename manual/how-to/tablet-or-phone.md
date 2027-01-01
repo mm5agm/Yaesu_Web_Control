@@ -32,7 +32,7 @@ The older radios that YWC reaches with frequency and mode only (FT-817, FT-818, 
 
 Set how loud it is with the tablet's own volume buttons. It only listens: it never uses the microphone. One browser at a time can have the radio's sound, so stop it in the other one first. If it can't start, the page says why.
 
-The page has no transmit controls. It shows when the radio is transmitting. **Gauges** at the top opens the page below.
+The page has no transmit controls. It shows when the radio is transmitting. [**Quick settings**](../reference/settings.md#quick-settings) at the top lists the switches you may want to change while operating. **Gauges** opens the page below.
 
 ## The Gauges page
 

@@ -142,6 +142,11 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <button type="button" class="nav-link text-dark" id="quickSettingsBtn" data-quick-settings aria-haspopup="dialog" aria-expanded="false" title="Quick settings - switches you may want to change while operating, such as Follow the band plan">
+                                <i class="bi bi-toggles" aria-hidden="true"></i> Quick settings
+                            </button>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/Settings" data-settings-window title="Settings - opens in a window of its own">
                                 <i class="bi bi-gear-fill" aria-hidden="true"></i> Settings
                             </a>
@@ -200,6 +205,7 @@
     @* Every /radioHub connection is built here, so that one retry policy
        and one set of timeouts govern the lot. Must precede site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script src="~/js/ui/quick-settings.js" asp-append-version="true"></script>
     @* Turns transmit off on the server if this page goes away while keyed. Must precede site.js. *@
     <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/other-radios.js" asp-append-version="true"></script>
