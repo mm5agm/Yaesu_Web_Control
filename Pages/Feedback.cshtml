@@ -1,0 +1,69 @@
+@page "/feedback"
+@inject Yaesu_Web_Control.Services.ISettingsService SettingsService
+@{
+    ViewData["Title"] = "Tell us how it's going";
+    var feedbackSettings = await SettingsService.GetSettingsAsync();
+}
+
+@* Gets a GitHub discussion ready and opens it. Nothing is sent from here: see
+   core/js/feedback/feedback.js, which both apps share. *@
+<div class="container my-4" style="max-width: 760px;" id="feedbackRoot"
+     data-app-name="Yaesu Web Control"
+     data-version="v@(Yaesu_Web_Control.AppVersion.Display)"
+     data-radio="@feedbackSettings.RadioModel"
+     data-system="@System.Runtime.InteropServices.RuntimeInformation.OSDescription"
+     data-repo="mm5agm/Yaesu_Web_Control"
+     data-works-category="support"
+     data-problem-category="support">
+
+    <h1 class="h3 mb-2">Tell us how it's going</h1>
+    <p>
+        Hearing that it works on your radio is as useful to me as hearing that it doesn't.
+        This gets a post ready on GitHub, where I and other users will see it.
+    </p>
+
+    <fieldset class="mb-3">
+        <legend class="h6">What do you want to say?</legend>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="feedbackKind" id="feedbackWorks" value="works" checked>
+            <label class="form-check-label" for="feedbackWorks">It works</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="feedbackKind" id="feedbackProblem" value="problem">
+            <label class="form-check-label" for="feedbackProblem">I have a problem</label>
+        </div>
+    </fieldset>
+
+    <div class="mb-3">
+        <label class="form-label" for="feedbackText">In your own words (you can also do this on GitHub)</label>
+        <textarea class="form-control" id="feedbackText" rows="5" maxlength="4000"></textarea>
+    </div>
+
+    <p class="small mb-3" id="feedbackLog" hidden>
+        A log often shows what went wrong. <a href="/api/diagnostics/log?full=true" download>Download today's log</a>,
+        then drag the file into the post on GitHub.
+    </p>
+
+    <h2 class="h6">What will be in the post</h2>
+    <pre class="bg-light border rounded p-3" id="feedbackPreview" style="white-space: pre-wrap;" tabindex="0" aria-label="What will be in the post"></pre>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-primary" id="feedbackOpen">
+            <i class="bi bi-github" aria-hidden="true"></i> Open GitHub with this ready
+        </button>
+        <button type="button" class="btn btn-outline-secondary" id="feedbackCopy">Copy the text</button>
+    </div>
+    <p class="mt-2 mb-0" id="feedbackStatus" role="status"></p>
+
+    <p class="text-muted small mt-3">
+        Nothing is posted until you press <strong>Start discussion</strong> on GitHub, and you can change any of it
+        first. You need a free GitHub account; if you aren't signed in, GitHub asks you to. Posts there are public.
+    </p>
+</div>
+
+@section Scripts {
+<script type="module">
+    import { startFeedback } from '/js/feedback/feedback.js?v=1';
+    startFeedback(document.getElementById('feedbackRoot'));
+</script>
+}

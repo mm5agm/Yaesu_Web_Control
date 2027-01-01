@@ -63,7 +63,8 @@ namespace RadioWebControl.Core.Tests
 
         private static async Task Finished(MemoryListScanner s)
         {
-            var done = await Task.WhenAny(s.Loop, Task.Delay(5000));
+            // Long enough for a busy build machine; only a scan that is stuck waits it out.
+            var done = await Task.WhenAny(s.Loop, Task.Delay(30000));
             Assert.Same(s.Loop, done);
         }
 

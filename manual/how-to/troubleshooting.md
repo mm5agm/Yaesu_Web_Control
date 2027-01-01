@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## Tell us how it's going
+
+**Tell us how it's going** (**Feedback** in Classic's top bar, **HELP** in the other views' Menu, and on the About page) gets a GitHub post ready with your YWC version, radio and computer already in it. Choose **It works** or **I have a problem**, type a few words, and press **Open GitHub with this ready**. Nothing is posted until you press **Start discussion** on GitHub. You need a free GitHub account, and posts there are public.
+
+"It works" is worth telling me: most radios are only known to work because somebody said so.
+
+For a fault with steps to follow, the bug report below asks for more.
+
 ## Reporting a bug
 
 The fastest way to get a bug fixed is a good report. YWC has three features that work together to make this easy.

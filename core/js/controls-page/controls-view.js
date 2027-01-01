@@ -173,6 +173,7 @@ export function createControlsView(root, o) {
     const steps = keyRow('Tuning step', o.steps, 6, id => o.on.step(id));
     const bands = keyRow('Band', o.bands, 5, id => o.on.band(id));
     const modes = keyRow('Mode', o.modes, 4, id => o.on.mode(id));
+    modes.el.setAttribute('data-mode-keys', '');
     const speeds = keyRow('Dial speed, in steps for each full turn', o.speeds, 3, id => o.on.speed(id));
     const levels = h('section');
     levels.hidden = !o.levels.length;
