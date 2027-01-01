@@ -29,6 +29,7 @@ WORKDIR /src
 # as "NETSDK1004: Assets file '/src/core/obj/project.assets.json' not found".
 COPY Yaesu_Web_Control.csproj ./
 COPY core/RadioWebControl.Core.csproj core/
+COPY core/deepcw/RadioWebControl.DeepCw.csproj core/deepcw/
 RUN arch="$TARGETARCH"; \
     if [ "$arch" = "amd64" ]; then arch=x64; fi; \
     dotnet restore Yaesu_Web_Control.csproj -r "linux-$arch"
@@ -51,7 +52,9 @@ RUN arch="$TARGETARCH"; \
       /p:UseAppHost=true \
       "/p:YwcBuildTag=$YWC_BUILD_TAG" \
       /p:YWC_SKIP_MANUAL=true \
-    && test -f /app/publish/libOpenCvSharpExtern.so
+    && test -f /app/publish/libOpenCvSharpExtern.so \
+    && test -f /app/publish/libonnxruntime.so \
+    && test -f /app/publish/deepcw/model.onnx
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final

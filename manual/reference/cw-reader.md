@@ -51,6 +51,7 @@ Along the top of the panel are six buttons and two switches. The switches — **
 | **Reader Mode** | Sets the radio up for decoding, and puts your settings back afterwards — see [Reader Mode](#reader-mode). |
 | **Auto** | Finds the station being read, tunes it onto your CW pitch and sets the filter for its speed — see [Auto](#auto-tune-the-station-in-for-you) in [Reader Mode](#reader-mode). |
 | **Log QSO** | Opens the log form — see [Logging a QSO](#logging-a-qso). |
+| **FAST / DEEP** | Chooses which of two decoders you read — see [FAST and DEEP](#fast-and-deep). It sits just above the text. |
 | **Follow** *(switch, on by default)* | Keeps the newest text in view. See below. |
 | **Tune** *(switch, off by default)* | Shows the tuning display beside the text — see [The Tune display](#the-tune-display). |
 | **↗** | Opens the reader in a window of its own, for a second monitor — see [Pop-out windows](main-panel.md#pop-out-windows). In that window, **Reattach** puts it back in the main page. |
@@ -63,6 +64,28 @@ Leave it **on** and the text pane scrolls itself, so the character arriving righ
 Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Follow on, every new character yanks you back to the bottom and you never get to read it. With Follow off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Follow back on jumps you to the newest text again.
 
 So the habit is: Follow off to read back, Follow on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
+
+## FAST and DEEP
+
+YWC has two Morse decoders. Both run while the reader is running, and the **FAST / DEEP** key above the text chooses which one you see.
+
+| | **FAST** *(the normal choice)* | **DEEP** |
+|---|---|---|
+| What it is | The reader's own decoder | DeepCW, a neural network trained on Morse, by e04 |
+| When the text appears | As it is sent | 2 to 3 seconds later |
+| Weak signals | Needs a fair signal | Reads much weaker ones |
+| Empty or rough band | Prints little | Can print believable nonsense |
+
+Press the key at any time. The text already on the screen stays, a line such as `── DEEP ──` marks the change, and the new decoder starts about half a minute back, so you may see a callsign the other one missed. The choice is remembered in that browser.
+
+The speed, tone, **Auto** and the **Tune** display don't change with the key. They always come from FAST's side of the reader.
+
+Two things to know about DEEP:
+
+- **Slow Morse.** Below about 12 wpm DEEP tends to put spaces inside words. YWC takes most of them out, once it has heard a few letters. If the words still come out broken, use FAST.
+- **It doesn't know when it is wrong.** YWC hides DEEP's text when it is unsure of itself, which keeps an empty band quiet, but a rough, crowded band can still produce nonsense that looks like Morse.
+
+If the **DEEP** key is grey, the reason is written beside it. On Windows it is usually the Microsoft Visual C++ Redistributable, a free download from Microsoft. YWC goes on using FAST meanwhile.
 
 ## The Tune display
 
@@ -136,6 +159,8 @@ The text is written as it arrives rather than held until you close the reader, b
 
 If you are learning to copy by ear, the transcript is the most useful part of the whole panel. Run the reader while you practise, and afterwards you have both your copy and the machine's to compare. The machine's is not ground truth — see [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse) — but where the two agree you can be reasonably confident, and where they disagree is exactly where to listen again.
 
+The transcript always holds FAST's text. While you are reading DEEP, its text is kept as well, in a second file whose name starts `cw-deep-`.
+
 Transcripts are never deleted automatically. They are small — a long session is a few kilobytes — but they are yours to tidy up.
 
 ## Logging a QSO
@@ -179,6 +204,8 @@ If a suggestion box says *nothing in the copy*, that is a result rather than a f
 | Status shows `off pitch - tune ±N Hz` | The station is not on your CW pitch. Tune, or press **ZIN** ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). This is the commonest cause of a strong signal that will not read. |
 | Text is confident but wrong | That is the normal failure mode on a marginal signal. Narrow the filter (**Reader Mode**), and check the SNR and `wpm` readings before trusting a callsign. |
 | A human copies it easily and the reader cannot | Almost always a hand-sent fist the decoder cannot follow. Nothing to fix — see [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |
+| A weak station prints only scraps | Press **DEEP** ([FAST and DEEP](#fast-and-deep)). |
+| The **DEEP** key is grey | The reason is beside it ([FAST and DEEP](#fast-and-deep)). |
 | The text keeps jumping to the bottom while I am reading back | Turn **Follow** off ([The panel controls](#the-panel-controls)). |
 | `filter unknown` | The radio is in a mode with no IF width table — AM or FM. Go to CW. |
 | Widening the filter did not widen the search | It is clamped to ±500 Hz. See the `search` row in [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |

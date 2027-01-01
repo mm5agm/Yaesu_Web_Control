@@ -98,22 +98,11 @@ namespace RadioWebControl.DeepCw.Tests
             => Assert.InRange(Level(Run(pitch, 48000, pitch), 800), 0.95, 1.05);
     }
 
-    /// <summary>
-    /// Needs the model, which is not in the repository yet. Point DEEPCW_MODEL
-    /// at model.onnx to run these.
-    /// </summary>
+    /// <summary>With the real model, which the build puts beside the tests.</summary>
     public class DeepCwModelTests
     {
-        private sealed class ModelFactAttribute : FactAttribute
-        {
-            public ModelFactAttribute()
-            {
-                if (!File.Exists(Model)) Skip = "DEEPCW_MODEL does not point at the DeepCW model.";
-            }
-        }
-
-        private static string Model => Environment.GetEnvironmentVariable("DEEPCW_MODEL") ?? "";
-        private const string Sent = "CQ CQ DE AA9ZZZ AA9ZZZ K";
+        private static string Model => DeepCwReader.DefaultModelPath;
+        internal const string Sent = "CQ CQ DE AA9ZZZ AA9ZZZ K";
 
         private static (string Raw, string Shown) Read(float[] audio, int rate, double pitch)
         {
@@ -136,7 +125,7 @@ namespace RadioWebControl.DeepCw.Tests
             return (raw.ToString().Trim(), shown.ToString().Trim());
         }
 
-        private static float[] Morse(string text, double hz, int rate, double noise = 0.02, int wpm = 20)
+        internal static float[] Morse(string text, double hz, int rate, double noise = 0.02, int wpm = 20)
         {
             var codes = new Dictionary<char, string>
             {
@@ -160,14 +149,24 @@ namespace RadioWebControl.DeepCw.Tests
             }).ToArray();
         }
 
-        [ModelFact]
+        [Fact]
         public void Clean_morse_is_read() => Assert.Equal(Sent, Read(Morse(Sent, 700, 48000), 48000, 700).Shown);
 
-        [ModelFact]
+        // At this speed the model reads every letter but puts spaces inside the
+        // words; SlowSpacing takes them out, once it has six letters to judge by.
+        [Fact]
+        public void Slow_morse_is_read()
+        {
+            string shown = Read(Morse(Sent, 700, 8000, wpm: 8), 8000, 700).Shown;
+            Assert.Equal(Sent.Replace(" ", ""), shown.Replace(" ", ""));
+            Assert.EndsWith("DE AA9ZZZ AA9ZZZ K", shown);
+        }
+
+        [Fact]
         public void Morse_at_a_pitch_outside_the_models_range_is_read()
             => Assert.Equal(Sent, Read(Morse(Sent, 350, 48000), 48000, 350).Shown);
 
-        [ModelFact]
+        [Fact]
         public void It_starts_afresh_after_a_flush()
         {
             using var decoder = new DeepCwDecoder(Model, 8000, 700);
@@ -176,7 +175,7 @@ namespace RadioWebControl.DeepCw.Tests
             Assert.Equal(Sent, Read(decoder, audio, 8000).Shown);
         }
 
-        [ModelFact]
+        [Fact]
         public void Stopping_at_once_is_harmless()
         {
             using var decoder = new DeepCwDecoder(Model, 48000, 700);
@@ -185,7 +184,7 @@ namespace RadioWebControl.DeepCw.Tests
             Assert.Empty(decoder.Flush());
         }
 
-        [ModelFact]
+        [Fact]
         public void A_recording_of_an_empty_band_prints_nothing()
         {
             var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "empty-15m-8k.wav"));
@@ -194,7 +193,7 @@ namespace RadioWebControl.DeepCw.Tests
             Assert.Equal("", Read(audio, 8000, 700).Shown);
         }
 
-        [ModelFact]
+        [Fact]
         public void Hiss_prints_nothing()
         {
             var random = new Random(5);

@@ -1,8 +1,7 @@
 # Moving CW and RTTY decoding to better decoders
 
-A plan, 2027-01-01. None of it is built, and it is on hold while Colin thinks
-it over (his concern: DeepCW text appears about 2 seconds late). Colin's
-decisions: if someone has done it better and we may use it, use it and credit
+A plan, 2027-01-01. Stages 1 and 2 (CW) are built. Stages 3 to 5 (RTTY) are on
+hold until Colin says so. Colin's decisions: if someone has done it better and we may use it, use it and credit
 them; and the operator picks the decoder with a key on the page (section 5).
 
 | | Now | Move to | Licence |
@@ -24,8 +23,10 @@ Measured 2027-01-01 on the same audio (noise figures are in 2500 Hz):
 | RTTY, made-up contest overs, -6 dB, callsigns right | 61% | 82% |
 | RTTY, mark and space fading separately, callsigns right | 21-32% | 77-87% |
 
-Ours is still better in two places: CW word spacing at 5-10 wpm, and CW on an
-empty or rough band, where DeepCW invents plausible text.
+Ours is still better in two places: CW word spacing at 5-10 wpm (narrowed since,
+see section 4), and CW on an empty or rough band, where DeepCW invents plausible
+text. Colin compared the two on his own recordings and found DeepCW better on
+every one he looked at.
 
 **Not tested:** RTTY off the air (no recordings), either one live in our apps,
 a Raspberry Pi, a crowded contest band.
@@ -106,8 +107,26 @@ Rules for which text is shown:
 
 - The one the operator picked with the FAST / DEEP key (section 5). FAST, ours,
   is the normal choice.
-- On DEEP, ours is still used when the measured speed is about 12 wpm or less.
-  The page says so when this happens.
+- **Slow Morse: no automatic change to ours.** DeepCW reads slow letters as well
+  as fast ones, but puts spaces inside words. `SlowSpacing` works out the speed
+  and letter gap from the times of the last 20 letters and takes those out.
+  Whole words right, clean audio, 2027-01-01:
+
+  | | Ours | DeepCW | DeepCW, mended |
+  |---|---|---|---|
+  | ARRL 5 wpm | 97% | 16% | 92% |
+  | ARRL 10 wpm | 100% | 64% | 66% |
+  | Made up, 6 wpm | 98% | 49% | 81% |
+  | Made up, 8 wpm | 98% | 70% | 94% |
+  | Made up, 10 and 12 wpm | 100% | 87-92% | 100% |
+  | Uneven sending, 8-12 wpm | 94-100% | 66-96% | 66-98% |
+  | 13 wpm and up, steady | 99-100% | 100% | 100% |
+
+  One uneven 16 wpm file lost a little (100 to 96%), and the ARRL 18 wpm file,
+  which changes speed part way, gave 80% both ways and with ours. ARRL 10 wpm and letters sent
+  at 18 wpm spaced for 6 (26%, ours 100%) are not mended: there DeepCW also
+  leaves spaces out. In noise at 2 dB DeepCW kept more whole words than ours
+  even before mending.
 - If ONNX Runtime will not load, DEEP is greyed out and the page says why.
 - **Junk guard** (built and measured 2027-01-01): print DeepCW text only while
   the model is sure enough of its own last six letters. The first idea, asking
@@ -115,7 +134,7 @@ Rules for which text is shown:
   Morse that DeepCW still reads, so it would have hidden the weak signals this
   is for. Blank on hiss, speech, RTTY, FT8, carriers, static and two empty-band
   recordings. It does not stop wrong letters on a rough, crowded band.
-- Text appears about 2 seconds late. Say so on the page.
+- Text appears 2 to 3 seconds late. Say so on the page.
 - The tone must lie between 400 and 1200 Hz. Shift it if the pitch is outside.
 - Other DeepCW programs are AGPL. Copy nothing from them.
 
@@ -133,7 +152,7 @@ Agreed with Colin 2027-01-01. Not in Settings.
   once, which may hold a call that FAST missed.
 - A line in the text box marks each change of decoder.
 - Speed, pitch, zero-in, the tuning cross and the spectrum do not change with it.
-- The key's tooltip gives the delay: about 2 seconds for CW, half a second for
+- The key's tooltip gives the delay: 2 to 3 seconds for CW, half a second for
   RTTY.
 
 To settle while building:
@@ -150,12 +169,11 @@ To settle while building:
 Each stage is a separate PR, useful by itself, and can stop there.
 
 1. **CW engine.** The DeepCW project, the bench scoring both decoders, the junk
-   guard. No change on any page. **Built 2027-01-01** on branch
-   `feature/deepcw-engine` (`core/deepcw`, `tools/CwCompare`); Colin is judging it
-   before anything else is started. Not done: a Pi, live CW off a radio. The
-   model file is not in git yet.
+   guard. No change on any page. **Built 2027-01-01** (`core/deepcw`,
+   `tools/CwCompare`). Not done: a Pi.
 2. **CW in both apps.** The FAST / DEEP key, with both decoders running. FAST
-   stays the normal choice.
+   stays the normal choice. **Built 2027-01-01.** IWC has it on Windows only, as
+   its other builds have no CW audio.
 3. **RTTY engine and reader.** The C# translation, checked against `rttyskim`,
    then into the Decode box with the same FAST / DEEP key.
 4. **RTTY stations on the Contest spectrum.** Markers and list. Only if Colin

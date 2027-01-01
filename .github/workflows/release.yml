@@ -78,6 +78,11 @@ jobs:
         # the shared runners for timing reasons alone; they run locally instead.
         run: dotnet test Tests/YaesuWebControl.Tests/YaesuWebControl.Tests.csproj --configuration Release --verbosity normal --filter "Category!=SerialTiming"
 
+      # DEEP, the CW Reader's second decoder, with its model. On Linux, so this
+      # also shows that ONNX Runtime loads there.
+      - name: Run the DeepCW tests
+        run: dotnet test core/tests/RadioWebControl.DeepCw.Tests/RadioWebControl.DeepCw.Tests.csproj --configuration Release --verbosity normal
+
       # The shared core's JavaScript tests (core/tests/js), which no .NET test runs.
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -176,6 +181,16 @@ jobs:
             exit 1
           }
           Write-Host "Yaesu_Sdr_Worker.exe present in publish\"
+
+      # The same check for DEEP. Without these the key is greyed out and
+      # nothing else shows it.
+      - name: Verify the DeepCW files are in the publish output
+        shell: pwsh
+        run: |
+          $missing = @('onnxruntime.dll', 'deepcw/model.onnx', 'deepcw/THIRD-PARTY-NOTICES.md') |
+            Where-Object { -not (Test-Path (Join-Path publish $_)) }
+          if ($missing) { Write-Error "publish\ is missing $($missing -join ', ') - the CW Reader's DEEP key would not work."; exit 1 }
+          Write-Host "DeepCW files present in publish\"
 
       - name: Build NSIS installer
         run: |

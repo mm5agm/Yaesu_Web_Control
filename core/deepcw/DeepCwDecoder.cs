@@ -18,7 +18,7 @@ namespace RadioWebControl.DeepCw
     /// Not thread-safe. The call that completes a second of audio runs the
     /// model, so never call it on an audio callback.
     /// </summary>
-    public sealed class DeepCwDecoder : IDisposable
+    public sealed class DeepCwDecoder : IDeepCwDecoder
     {
         private const double NoiseMinRelativeToPeak = 1e-3;
         private const double NoiseMin = 1e-5;
@@ -28,11 +28,12 @@ namespace RadioWebControl.DeepCw
         private readonly DeepCwMetadata _meta;
         private readonly InferenceSession _session;
         private readonly int _inputRate;
-        private readonly double _pitchHz;
+        private double _pitchHz;
         private readonly float[] _cos, _sin;       // windowed, bins x fft length
 
         private AudioTo3200 _resampler;
         private PosteriorStitcher _stitcher;
+        private SlowSpacing _spacing = new();
         private readonly List<float> _audio = new();
         private int _audioBase, _nextLook = FirstLookSamples;
 
@@ -78,11 +79,15 @@ namespace RadioWebControl.DeepCw
                 int keepFrom = Math.Min(_stitcher.ContextStartFrame * _stitcher.Hop, _audioBase + _audio.Count);
                 if (keepFrom > _audioBase) { _audio.RemoveRange(0, keepFrom - _audioBase); _audioBase = keepFrom; }
             }
+            _spacing.Fix(output);
             return output;
         }
 
-        /// <summary>Hand back what is left and start afresh, when listening stops.</summary>
-        public IReadOnlyList<DeepCwCharacter> Flush()
+        /// <summary>
+        /// Hand back what is left and start afresh, when listening stops or the
+        /// operator's pitch changes.
+        /// </summary>
+        public IReadOnlyList<DeepCwCharacter> Flush(double? newPitchHz = null)
         {
             var output = new List<DeepCwCharacter>();
             for (bool final = false; !final;)
@@ -92,9 +97,12 @@ namespace RadioWebControl.DeepCw
                 final = end >= _audioBase + _audio.Count;
                 RunWindow(start, end, final, output);
             }
+            _spacing.Fix(output);
+            _spacing = new SlowSpacing();
             _audio.Clear();
             _audioBase = 0;
             _nextLook  = FirstLookSamples;
+            _pitchHz   = newPitchHz ?? _pitchHz;
             _resampler = new AudioTo3200(_inputRate, _pitchHz);
             _stitcher  = new PosteriorStitcher(_meta);
             return output;

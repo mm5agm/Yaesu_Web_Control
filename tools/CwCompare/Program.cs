@@ -137,10 +137,11 @@ int ScoreFiles(string[] list)
         c.Push(audio);
         c.Finish();
         string? sent = SentText(path);
-        string Mark(List<Piece> p) => sent == null ? $"{p.Sum(x => x.S.Count(ch => ch != ' ')),5} ch" : $"{Comparison.Score(sent, p),6:F1} %";
-        lines[i] = $"{Path.GetFileNameWithoutExtension(path),-38} {pitch,5:F0} Hz {Mark(c.Ours),9} {Mark(c.Deep),9} {Mark(c.DeepUnguarded),9}";
+        string Mark(List<Piece> p) => sent == null ? $"{p.Sum(x => x.S.Count(ch => ch != ' ')),5} ch" : $"{Comparison.Score(sent, p),5:F1} {Comparison.WordScore(sent, p),5:F1}";
+        lines[i] = $"{Path.GetFileNameWithoutExtension(path),-38} {pitch,5:F0} Hz {Mark(c.Ours),12} {Mark(c.Deep),12} {Mark(c.DeepUnguarded),12}";
     });
-    Console.WriteLine($"{"",-38} {"tone",8} {"ours",9} {"DeepCW",9} {"no guard",9}");
+    Console.WriteLine("Per cent right: letters, then whole words.");
+    Console.WriteLine($"{"",-38} {"tone",8} {"ours",12} {"DeepCW",12} {"no guard",12}");
     foreach (var l in lines) Console.WriteLine(l);
     return 0;
 }
@@ -149,7 +150,13 @@ static string? SentText(string wav)
 {
     string stem = Path.ChangeExtension(wav, null);
     foreach (string s in new[] { stem, stem.Replace("WPM", "") })
-        if (File.Exists(s + ".txt")) return File.ReadAllText(s + ".txt");
+        if (File.Exists(s + ".txt"))
+        {
+            // Beside most recordings is a page of notes, which names the wav.
+            // Only a file without that is the text that was sent.
+            string text = File.ReadAllText(s + ".txt");
+            return text.Contains(".wav", StringComparison.OrdinalIgnoreCase) ? null : text;
+        }
     return null;
 }
 

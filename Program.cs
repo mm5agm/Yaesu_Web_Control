@@ -552,6 +552,12 @@ builder.Services.AddSingleton<Yaesu_Web_Control.Services.Audio.AudioWaterfallSer
 // device itself, so it must be a singleton alongside it: one decoder, one
 // subscription, one piece of decoded text however many browser tabs are open.
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.BridgeCwAudioSource>();
+// DEEP, the reader's second decoder. It works out for itself whether it can run.
+builder.Services.AddSingleton<RadioWebControl.Core.Services.Cw.ICwDeepDecoder>(sp =>
+{
+    var log = sp.GetRequiredService<ILogger<RadioWebControl.DeepCw.DeepCwChannel>>();
+    return new RadioWebControl.DeepCw.DeepCwChannel((ex, message) => log.LogWarning(ex, "{Message}", message));
+});
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwReaderService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwQsoLogService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwReaderModeService>();

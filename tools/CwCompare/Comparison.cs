@@ -90,6 +90,24 @@ internal sealed class Comparison : IDisposable
         return Math.Max(0.0, 100.0 * (1.0 - row[b.Length] / (double)Math.Max(1, a.Length)));
     }
 
+    /// <summary>
+    /// Whole words right, as a percentage of those sent: every letter of the
+    /// word and the space at each end. This is what a callsign needs.
+    /// </summary>
+    public static double WordScore(string sent, IEnumerable<Piece> read)
+    {
+        string[] a = Words(sent), b = Words(string.Concat(read.Select(p => p.S)));
+        var best = new int[a.Length + 1, b.Length + 1];
+        for (int i = 1; i <= a.Length; i++)
+            for (int j = 1; j <= b.Length; j++)
+                best[i, j] = a[i - 1] == b[j - 1] ? best[i - 1, j - 1] + 1 : Math.Max(best[i - 1, j], best[i, j - 1]);
+        return 100.0 * best[a.Length, b.Length] / Math.Max(1, a.Length);
+    }
+
+    private static string[] Words(string s)
+        => Regex.Replace(Regex.Replace(s.ToUpperInvariant(), "<[^>]*>|\\b(BT|AR|SK)\\b", " "), "[^A-Z0-9/? \\s]", "")
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
     private static string Plain(string s)
     {
         s = Regex.Replace(s.ToUpperInvariant(), "<[^>]*>", " ");

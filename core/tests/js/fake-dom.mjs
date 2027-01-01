@@ -28,6 +28,7 @@ export class FakeElement {
         return {
             contains: has,
             add: (...cs) => { for (const c of cs) if (!has(c)) this.className = (this.className + ' ' + c).trim(); },
+            toggle: (c, on = !has(c)) => { this.className = this.className.split(' ').filter(x => x && x !== c).concat(on ? [c] : []).join(' '); return on; },
             remove: (...cs) => { this.className = this.className.split(' ').filter(c => !cs.includes(c)).join(' '); },
         };
     }
@@ -87,6 +88,7 @@ export class FakeDocument {
         this.currentScript = null;
         this.events = [];
     }
+    createTextNode(text) { return String(text); }
     createElement(tag) { return new FakeElement(tag, this); }
     getElementById(id) { return this.body.findById(id); }
     querySelector(sel) {

@@ -18,7 +18,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, markUp } from '../../js/cw/cw-tokens.js';
+import { classify, markUp, decoderMarker } from '../../js/cw/cw-tokens.js';
 
 // Real decoder output, verbatim, from bench/cq-then-qso.wav and
 // bench/mkii-dk9py.wav. Both are off-air recordings of ordinary QSOs at the
@@ -96,4 +96,20 @@ test('a call promotes as soon as it is heard again', () => {
     assert.deepEqual(kinds('CQ DE MM5AGM K'),        ['proc', 'proc', 'call1', 'proc']);
     assert.deepEqual(kinds('CQ DE MM5AGM MM5AGM K'),
                      ['proc', 'proc', 'call', 'call', 'proc']);
+});
+
+test('the line marking a change of decoder is its own piece, and the copy is unchanged', () => {
+    const text = `CQ DE\n${decoderMarker('deep')}\nCQ DE\n${decoderMarker('fast')}\nK`;
+    const parts = markUp(text);
+    assert.equal(parts.map(p => p.text).join(''), text);
+    assert.deepEqual(parts.filter(p => p.kind === 'marker').map(p => p.text), ['── DEEP ──', '── FAST ──']);
+});
+
+test('one sending read by both decoders does not confirm a call', () => {
+    const call = t => markUp(t).filter(p => p.text === 'AA9ZZZ').map(p => p.kind);
+    const once = call(`AA9ZZZ\n${decoderMarker('deep')}\nAA9ZZZ`);
+    assert.deepEqual(once, call('AA9ZZZ').concat(call('AA9ZZZ')));
+    const twice = call(`AA9ZZZ\n${decoderMarker('deep')}\nAA9ZZZ AA9ZZZ`);
+    assert.deepEqual(twice.slice(1), call('AA9ZZZ AA9ZZZ'));
+    assert.notDeepEqual(twice[0], once[0]);
 });
