@@ -12,6 +12,16 @@ a different and much older format.
 
 ---
 
+## 2027-01-01 - v2.5.8-pre45 (pre-release)
+
+*A second Morse decoder in the CW Reader, chosen with a FAST / DEEP key above the text. Everything in v2.5.8-pre44 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+- New: a **FAST / DEEP** key in the CW Reader. **FAST** is the decoder you already have, unchanged, and is still the normal choice. **DEEP** is [DeepCW](https://github.com/e04/deepcw-engine) by e04, a neural network that reads much weaker signals and prints far fewer stray letters. Its text comes 2 to 3 seconds later. Both run together, so you can change over at any time without losing anything, and the choice is remembered in your browser. The manual has [the details](https://mm5agm.co.uk/Yaesu_Web_Control/reference/cw-reader.html#fast-and-deep).
+- Below about 12 words per minute DEEP can put spaces inside words, and on a rough, crowded band it can print nonsense that looks like Morse. Use FAST if the text looks wrong.
+- On Windows, DEEP needs the Microsoft Visual C++ Redistributable, a free download from Microsoft. If it is missing, the DEEP key is grey and says so, and FAST works as before. DEEP adds about 30 MB to the installed program.
+
+Tested on Windows with an FTdx101MP, on several stations on 20 m CW at about 24 to 38 words per minute, and with recordings. **Not tested yet:** slow Morse off the air, DEEP on other radios, macOS, Linux and the Raspberry Pi. Changes from v2.5.8-pre1 to pre44 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2027-01-01 - v2.5.8-pre44 (pre-release)
 
 *Two fixes: spots from Ham Radio Deluxe Logbook land on the right frequency, and spectrum panels no longer stay blank because of ports Windows has reserved. Everything in v2.5.8-pre43 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
