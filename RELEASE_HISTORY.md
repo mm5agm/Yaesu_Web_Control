@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+## 2027-01-01 - v2.5.8-pre44 (pre-release)
+
+*Two fixes: spots from Ham Radio Deluxe Logbook land on the right frequency, and spectrum panels no longer stay blank because of ports Windows has reserved. Everything in v2.5.8-pre43 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+- Fixed: a spot clicked in HRD Logbook could leave the radio off frequency, by 1.4 kHz on one FTDX10, when the spot also changed the mode. YWC now sets the frequency again after the mode. (Reported by a user.)
+- Fixed: the SDR spectrum panels could stay blank for several minutes after YWC started. Windows sometimes reserves blocks of network ports for its own use, and YWC kept trying to use them. It now passes over them, for its own web page too.
+
+Tested on Windows with a simulated radio and automatic tests only. **Not tested yet:** the spot fix with HRD Logbook itself and on a real radio, macOS and Linux. Changes from v2.5.8-pre1 to pre43 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2026-12-31 - v2.5.8-pre43 (pre-release)
 
 *DNR on the Controls page, and named banks for your CAT buttons. Everything in v2.5.8-pre42 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
