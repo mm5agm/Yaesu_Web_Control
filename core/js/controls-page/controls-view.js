@@ -84,7 +84,12 @@ export function createControlsView(root, o) {
     listen.id = 'pkListen';
     listen.setAttribute('aria-pressed', 'false');
     listen.hidden = !o.listen;
-    head.append(h('h1', '', o.title), link, tx, listen, gauges);
+    const quick = button('pk-quick', 'Quick settings');
+    quick.id = 'quickSettingsBtn';
+    quick.setAttribute('data-quick-settings', '');
+    quick.setAttribute('aria-haspopup', 'dialog');
+    quick.setAttribute('aria-expanded', 'false');
+    head.append(h('h1', '', o.title), link, tx, listen, quick, gauges);
     if (document.fullscreenEnabled) {
         head.append(button('pk-full', 'Full screen', () => {
             (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { });

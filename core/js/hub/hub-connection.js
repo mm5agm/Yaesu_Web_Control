@@ -213,6 +213,9 @@
         conn.on("RadioStateUpdate", function (update) {
             if (update && update.property === "ServerShutdown") serverStopped(update);
             if (update && update.property === "ModeHeld") modeHeld(update.value);
+            // A Quick settings switch changed here or in another window (ui/quick-settings.js).
+            if (update && update.property === "QuickSetting")
+                window.dispatchEvent(new CustomEvent("rwc-quick-setting", { detail: update.value }));
         });
 
         // A frozen tab cannot run the reconnect timer either, so coming back

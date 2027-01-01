@@ -7,7 +7,7 @@
 1. **VIEWS**: Classic, Experimental, Radio, [Radio-S](#radio-s-sliders-instead-of-small-knobs), RTTY Contest and Tiles. **Tiles** opens a list of big tiles: FT8 Tiles, SSB Tiles and Main page. After you've used a tiles page, the Radio page shows a big **◀ Back to …** button at the top left that goes straight back to it.
 2. UTC clock and the **CAT**, **SDR**, **DX** and WSJT-X TX lamps, then any [logger buttons](settings.md#logger-buttons) you ticked: **N1MM**, **DXLab**, **HRD**, **N3FJP**. A logger's lamp is green while it runs, red when it doesn't, and dark when YWC can't find the program; click the name to open it.
 3. Theme and size.
-4. **MENU**: Settings and YWC's other pages, the User Manual, and Close YWC.
+4. **QUICK**: [Quick settings](settings.md#quick-settings), the switches you may want to change while operating. **MENU**: Settings and YWC's other pages, the User Manual, and Close YWC.
 5. The meter.
 6. What the meter shows on transmit: PO, SWR, ALC, COMP, IDD and the rest.
 7. **MAIN/SUB**, **PROC**, **VOX**, **TUNE**, **MONI** and **TX** keys.

@@ -2583,6 +2583,59 @@ test('/controls: fits a phone and a tablet, either way up', async () => {
     } finally { await page.close(); }
 });
 
+// ---------------------------------------------------------------- Quick settings
+// core/js/ui/quick-settings.js, shared with the other app. The list is faked, so no test
+// reads or writes the real settings.
+const QUICK = [
+    { id: 'auto-mode', label: 'Follow the band plan', hint: 'Why', on: true },
+    { id: 'tx-alerts', label: 'Show transmit alerts', hint: 'Why', on: true },
+];
+const openQuick = path => open(path, { settleMs: 1500, before: `__rwcTest.getOverrides['/api/quick-settings'] = ${JSON.stringify(QUICK)};` });
+
+for (const path of ['/', '/flexui', '/radio', '/radio-s', '/controls', '/rtty-contest'])
+    test(`${path}: Quick settings opens, saves one switch and closes`, async () => {
+        const page = await openQuick(path);
+        try {
+            await page.waitFor(`!!document.getElementById('quickSettingsBtn')`, { what: 'the key' });
+            await page.clearWrites();
+            await page.click('#quickSettingsBtn');
+            await page.waitFor(`!!document.getElementById('qs-tx-alerts')`, { what: 'the list' });
+            const contest = path === '/rtty-contest';
+            expect(await page.eval(`!!document.getElementById('qs-auto-mode')`) === !contest, 'the band plan switch is wrong for this page');
+            const r = await page.eval(`(() => { const r = document.getElementById('quickSettings').getBoundingClientRect(); return { l: r.left, t: r.top, r: innerWidth - r.right, b: innerHeight - r.bottom }; })()`);
+            expect(Math.min(r.l, r.t, r.r, r.b) >= 0, `the list runs off the page: ${JSON.stringify(r)}`);
+            const id = contest ? 'tx-alerts' : 'auto-mode';
+            await page.click('#qs-' + id);
+            await page.waitFor(`__rwcTest.writes.some(w => w.path === '/api/quick-settings')`, { what: 'the save' });
+            const w = await page.writes();
+            expect(w.length === 1 && JSON.stringify(w[0].body) === JSON.stringify({ id, on: false }), `wrote ${JSON.stringify(w)}`);
+            await page.waitFor(`!document.getElementById('qs-${id}').disabled`, { what: 'the switch coming back' });
+            expect(!(await page.eval(`document.getElementById('qs-${id}').checked`)), 'the switch went back on');
+            const flag = `window[document.documentElement.dataset.app + 'AutoModeChangeOnTune']`;
+            expect((await page.eval(flag)) === false, 'clicks on this page would still follow the band plan');
+            // Changed in another browser.
+            await page.state('QuickSetting', { id: 'auto-mode', on: true });
+            expect((await page.eval(flag)) === !contest, 'a change made elsewhere was not followed');
+            await page.click('#quickSettingsBtn');
+            expect(!(await page.eval(`!!document.getElementById('quickSettings')`)), 'the key did not close the list');
+            expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+        } finally { await page.close(); }
+    });
+
+test('Quick settings: the app answers with its real list, and Settings follows a change', async () => {
+    const page = await open('/Settings', { settleMs: 1500 });
+    try {
+        const list = await page.eval(`fetch('/api/quick-settings').then(r => r.json())`);
+        for (const id of ['auto-mode', 'rtty-mode', 'rtty-centre', 'cw-apf', 'tx-alerts']) expect(list.some(s => s.id === id), `${id} is not listed`);
+        expect(!list.some(s => /swr|inhibit/i.test(s.id)), 'a protection switch is in the list');
+        const box = { 'auto-mode': 'Settings_AutoModeChangeOnTune', 'rtty-mode': 'rttyTunerSetMode', 'rtty-centre': 'rttyAutoCentreMark', 'cw-apf': 'cwReaderUseApf', 'tx-alerts': 'Settings_TxAlertEnabled' };
+        for (const [id, el] of Object.entries(box)) for (const on of [false, true]) {
+            await page.state('QuickSetting', { id, on });
+            expect(await page.eval(`document.getElementById('${el}')?.checked`) === on, `${el} did not follow ${id}`);
+        }
+    } finally { await page.close(); }
+});
+
 // ---------------------------------------------------------------- the Gauges page
 // core/js/gauges-page, shared with IWC: the radio's meters, large.
 const gaugeText = (page, id) => page.eval(`document.querySelector('.gp-set [data-gauge="${id}"] .gp-value')?.textContent`);

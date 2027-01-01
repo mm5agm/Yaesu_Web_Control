@@ -9,6 +9,19 @@ function h(tag, cls, text) {
     return el;
 }
 
+/** QUICK: opens the Quick settings list (ui/quick-settings.js), beside MENU. */
+export function quickKey() {
+    const key = h('button', 'rp-viewbtn', 'QUICK');
+    key.type = 'button';
+    key.id = 'quickSettingsBtn';
+    key.title = 'Quick settings: switches you may want to change while operating';
+    key.setAttribute('aria-label', 'Quick settings');
+    key.setAttribute('data-quick-settings', '');
+    key.setAttribute('aria-haspopup', 'dialog');
+    key.setAttribute('aria-expanded', 'false');
+    return key;
+}
+
 /**
  * Closes on a pick, a click anywhere else, or Esc. `newTab` opens the links
  * in a new tab, so the page keeps running behind them.

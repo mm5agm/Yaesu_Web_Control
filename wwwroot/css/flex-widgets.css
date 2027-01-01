@@ -37,7 +37,11 @@
     gap: 0.75rem;
 }
 
-.ywc-flex-nav-links a {
+.ywc-flex-nav-links a,
+.ywc-flex-nav-links button {
+    padding: 0;
+    border: 0;
+    background: none;
     color: #cfe3ff;
     text-decoration: none;
     font-size: 0.9rem;

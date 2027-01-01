@@ -20,7 +20,7 @@
 // ring). The spectrum and meter drawings are hidden from screen readers.
 
 import { appVersion } from './app-version.js';
-import { dropKey } from './drop-key.js';
+import { dropKey, quickKey } from './drop-key.js';
 import { injectRadioPanelStyle } from './radio-panel-style.js';
 import { applyTheme, themeIds, resolveTheme, DEFAULT_THEME, SYSTEM_THEME } from './radio-panel-themes.js';
 import { SpectrumView } from './spectrum-view.js';
@@ -384,9 +384,12 @@ export function mountRadioPanel(root, opts = {}) {
     right.append(lamps, settings);
 
     // MENU: the app's other pages, one key wide.
-    if (opts.menu?.length)
-        right.append(dropKey('MENU', 'Settings, memories, the manual and the other pages, each in a new tab',
-            opts.menu, { newTab: true }));
+    if (opts.menu?.length) {
+        const menu = dropKey('MENU', 'Settings, memories, the manual and the other pages, each in a new tab',
+            opts.menu, { newTab: true });
+        menu.prepend(quickKey());
+        right.append(menu);
+    }
     top.append(brand, views, right);
 
     // ---- body ----------------------------------------------------------
