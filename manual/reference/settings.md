@@ -28,7 +28,7 @@ Clicking **Restart Now** stops YWC and (when running as the installed exe) autom
 
 ## Quick settings
 
-*New in v2.5.8.* Some switches are worth changing while you operate. **Quick settings** in the top bar lists them, so you don't have to open Settings. It is on Classic, the Experimental UI, RTTY Contest and the Controls page, and on Radio and Radio-S it is the **QUICK** key beside **MENU**. A change takes effect and is saved at once, with no **Save Settings** to press, and other open pages follow it.
+*New in v2.5.8.* Some switches are worth changing while you operate. **Quick settings** in the top bar lists them, each with an **ON** / **OFF** button, so you don't have to open Settings. It is on Classic, the Experimental UI, RTTY Contest and the Controls page, and on Radio and Radio-S it is the **QUICK** key beside **MENU**. A change takes effect and is saved at once, with no **Save Settings** to press, and other open pages follow it.
 
 - Follow the band plan: the same as **Change mode automatically when tuning from the band plan**.
 - Sound follows the selected VFO (FTdx101MP and FTdx101D).
