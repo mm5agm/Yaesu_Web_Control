@@ -23,8 +23,16 @@
     const CSS = `
 .rwc-qs{position:fixed;z-index:100000;box-sizing:border-box;width:min(24rem,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;padding:12px 14px;border:1px solid #59636b;border-radius:10px;background:#20262b;color:#f3f4f2;font:400 15px/1.4 system-ui,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;box-shadow:0 8px 28px rgba(0,0,0,.55);color-scheme:dark}
 .rwc-qs h2{font:600 16px/1.3 system-ui,sans-serif;margin:0 0 4px;color:inherit}
-.rwc-qs label{display:grid;grid-template-columns:22px 1fr;column-gap:10px;padding:8px 0;border-top:1px solid #39424a;cursor:pointer}
-.rwc-qs input{width:20px;height:20px;margin:1px 0 0;accent-color:#ff8a5c}
+.rwc-qs label{display:grid;grid-template-columns:56px 1fr;column-gap:12px;padding:8px 0;border-top:1px solid #39424a;cursor:pointer}
+.rwc-qs input,.rwc-qs .sw{grid-area:1/1/3/2;box-sizing:border-box;width:56px;height:32px;margin:1px 0 0}
+.rwc-qs input{opacity:0;z-index:1;cursor:pointer}
+.rwc-qs .sw{display:grid;place-items:center;border:1px solid #7b868e;border-radius:6px;background:#39424a;color:#f3f4f2;font-weight:700;font-size:14px}
+.rwc-qs .sw::after{content:'OFF'}
+.rwc-qs input:checked+.sw{background:#19753c;border-color:#4fc47f;color:#fff}
+.rwc-qs input:checked+.sw::after{content:'ON'}
+.rwc-qs input:hover+.sw{border-color:#fff}
+.rwc-qs input:disabled+.sw{opacity:.55}
+.rwc-qs input:focus-visible+.sw{outline:3px solid #fff;outline-offset:2px}
 .rwc-qs b{font-weight:600}
 .rwc-qs small{grid-column:2;font-size:13px;color:#b9c1c6}
 .rwc-qs p{margin:0;padding:6px 0;color:#ffe2ae}
@@ -95,8 +103,11 @@
         for (const old of panel.rows || []) old.remove();
         boxes = {};
         panel.rows = list.filter(s => !skipped(s.id)).map(s => {
-            const row = el('label'), box = el('input'), hint = el('small', s.hint);
+            const row = el('label'), box = el('input'), face = el('span'), hint = el('small', s.hint);
+            // A real checkbox, unseen, over the ON / OFF button drawn by the style.
             box.type = 'checkbox';
+            face.className = 'sw';
+            face.setAttribute('aria-hidden', 'true');
             box.id = 'qs-' + s.id;
             box.checked = s.on;
             hint.id = box.id + '-hint';
@@ -105,7 +116,7 @@
             box.setAttribute('aria-label', s.label);
             box.setAttribute('aria-describedby', hint.id);
             box.addEventListener('change', () => change(s, box));
-            row.append(box, el('b', s.label), hint);
+            row.append(box, face, el('b', s.label), hint);
             boxes[s.id] = box;
             panel.insertBefore(row, panel.end);
             return row;
