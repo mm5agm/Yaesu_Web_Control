@@ -25,6 +25,13 @@ The older radios that YWC reaches with frequency and mode only (FT-817, FT-818, 
 
 **Lock** stops the dial and the **−** and **+** buttons, so a stray finger can't change the frequency.
 
+**Listen** plays the radio's sound on the tablet or phone, so you can tune and listen with nothing else open. Press it again to stop. Before the first time:
+
+1. On the PC, turn on [Remote Audio](remote-audio.md) and HTTPS. Browsers only play the radio on a secure page.
+2. On the tablet, open the page at its `https://` address (e.g., `https://192.168.1.42:8443`), with `/controls` on the end.
+
+Set how loud it is with the tablet's own volume buttons. It only listens: it never uses the microphone. One browser at a time can have the radio's sound, so stop it in the other one first. If it can't start, the page says why.
+
 The page has no transmit controls. It shows when the radio is transmitting. **Gauges** at the top opens the page below.
 
 ## The Gauges page

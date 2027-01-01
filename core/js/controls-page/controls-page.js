@@ -4,12 +4,14 @@
 //
 // What is on screen is what the radio last said, except for a moment after the
 // operator changes something. If the radio didn't take a change, the page goes
-// back to the radio's own value. Nothing here can key the transmitter.
+// back to the radio's own value. Nothing here can key the transmitter, and the
+// Listen key only brings the radio's sound here: it never uses a microphone.
 
 import { dialStepper } from '../radio-panel/dial-stepper.js';
 import { announceInto, createRadioAnnouncer, liveRegion } from '../ui/sr-announce.js';
 import { foldedSend } from './folded-send.js';
 import { createControlsView } from './controls-view.js';
+import { soundKey } from './sound-key.js';
 
 const STEPS = [[1, '1 Hz'], [10, '10 Hz'], [100, '100 Hz'], [500, '500 Hz'], [1000, '1 kHz'], [5000, '5 kHz']];
 const SPEEDS = [[30, '30 slow'], [60, '60'], [120, '120 fast']];
@@ -46,6 +48,7 @@ function loadChoices() {
  * @param {(id:string) => object} cfg.modeBody    what the mode endpoint takes
  * @param {boolean} cfg.hasLevels
  * @param {boolean} cfg.oneSetOfLevels   volume, squelch and RF gain serve both VFOs, reported as A
+ * @param {{maxFrames,prefillFrames}} [cfg.jitter]   Remote Audio's starting buffer, where the app has its own
  * @param {number} cfg.squelchMax
  * @param {{label,levelLabel,min,max,step,fmt}} cfg.nr   noise reduction: what the radio calls it, and its level's range
  * @param {(mode:string) => {value,label}[]|null} cfg.widths     narrowest first; null where the mode has none
@@ -58,12 +61,13 @@ export function startControls(root, cfg) {
     const pair = x => ({ A: x, B: x });
     const r = { sel: 'A', freq: pair(0), mode: pair(''), band: pair(''), af: pair(null), rf: pair(null), sql: pair(null), nr: pair(null), nrLevel: pair(null), width: pair(null) };
     const shown = pair(0);        // the frequency on screen, ahead of r.freq while the dial turns
-    let hubUp = false, radioUp = false, locked = false, emptyChannel = false, said = '', saidTimer = 0;
+    let hubUp = false, radioUp = false, locked = false, emptyChannel = false, said = '', saidTimer = 0, soundProblem = '';
 
     const view = createControlsView(root, {
         title: cfg.title, names: cfg.names, canSelect: cfg.canSelect, minHz: cfg.minHz, maxHz: cfg.maxHz,
         bands: cfg.bands, modes: cfg.modes, steps: items(STEPS), speeds: items(SPEEDS),
         perTurn: () => mine.speed,
+        listen: true,
         levels: !cfg.hasLevels ? [] : [
             { id: 'af', label: 'Volume', min: 0, max: 255, step: 5, fmt: percent(255) },
             { id: 'sql', label: 'Squelch', min: 0, max: cfg.squelchMax, step: cfg.squelchMax > 100 ? 5 : 1, fmt: percent(cfg.squelchMax), title: 'Squelch: 0 is open' },
@@ -81,6 +85,7 @@ export function startControls(root, cfg) {
             level: setLevel,
             toggle: () => send(`/api/cat/nr/${rx()}`, { code: levelOf('nr') ? '0' : '1' }),
             lock: () => { locked = !locked; view.setLocked(locked); },
+            listen: () => sound.press(),
             swap: () => { mine.left = !mine.left; keep(); view.setLeft(mine.left); },
         },
     });
@@ -96,7 +101,7 @@ export function startControls(root, cfg) {
         showNote();
     }
     function showNote() {
-        view.setNote(said || (emptyChannel ? 'The radio is on an empty memory channel. Choose another channel, or put the radio in VFO mode.' : ''));
+        view.setNote(said || soundProblem || (emptyChannel ? 'The radio is on an empty memory channel. Choose another channel, or put the radio in VFO mode.' : ''));
     }
     /** POST, and say so if the radio didn't take it. Returns { ok, answer }. */
     async function send(url, body) {
@@ -114,6 +119,14 @@ export function startControls(root, cfg) {
             return { ok: false, answer: null };
         }
     }
+
+    // ---- the radio's sound, on this device
+    const sound = soundKey({
+        jitter: cfg.jitter,
+        show: (state, problem) => { view.setListen(state); soundProblem = problem; showNote(); },
+    });
+    window.addEventListener('pagehide', () => sound.stop());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sound.wake(); });
 
     const stepper = dialStepper({
         minHz: cfg.minHz, maxHz: cfg.maxHz,

@@ -67,6 +67,7 @@ function keyRow(title, items, across, press) {
  * @param {{id,label}[]} o.bands  o.modes  o.steps  o.speeds
  * @param {object[]} o.levels               panelSlider definitions, each with an id; toggle { id, label } puts an on/off key above it
  * @param {() => number} o.perTurn          notches in a full turn of the dial
+ * @param {boolean} [o.listen]              show the Listen key (on.listen)
  * @param {object} o.on  { turn(notches), select(vfo), band(id), mode(id), step(id), speed(id), level(id, value), toggle(id), lock(), swap() }
  */
 export function createControlsView(root, o) {
@@ -79,7 +80,11 @@ export function createControlsView(root, o) {
     tx.hidden = true;
     const gauges = h('a', '', 'Gauges');
     gauges.href = '/gauges';
-    head.append(h('h1', '', o.title), link, tx, gauges);
+    const listen = button('pk-listen', 'Listen', () => o.on.listen());
+    listen.id = 'pkListen';
+    listen.setAttribute('aria-pressed', 'false');
+    listen.hidden = !o.listen;
+    head.append(h('h1', '', o.title), link, tx, listen, gauges);
     if (document.fullscreenEnabled) {
         head.append(button('pk-full', 'Full screen', () => {
             (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { });
@@ -215,6 +220,11 @@ export function createControlsView(root, o) {
             dial.setAttribute('aria-disabled', String(held()));
         },
         setTx(on) { tx.hidden = !on; },
+        /** 'off', 'starting' or 'on' */
+        setListen(state) {
+            listen.textContent = { off: 'Listen', starting: 'Starting', on: 'Listening' }[state];
+            listen.setAttribute('aria-pressed', String(state === 'on'));
+        },
         setNote(text) { note.textContent = text ?? ''; note.hidden = !text; },
         setFrequency(v, hz) { box[v].hz.textContent = dialText(hz); },
         /** What the dial itself says to a screen reader: the selected VFO's frequency. */

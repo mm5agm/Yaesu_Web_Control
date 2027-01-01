@@ -2504,6 +2504,17 @@ test('/controls: the dial tunes the selected VFO, and Lock and a lost radio stop
     } finally { await page.close(); }
 });
 
+test('/controls: Listen says why when Remote Audio is off, and sends the radio nothing', async () => {
+    const page = await openControls();
+    try {
+        await page.click('#pkListen');
+        await page.waitFor(`/Remote Audio is off/.test(document.querySelector('.pk-note').textContent)`, { what: 'the reason' });
+        expect(await page.eval(`document.getElementById('pkListen').getAttribute('aria-pressed')`) === 'false', 'Listen stayed lit');
+        expect((await page.writes()).length === 0, `wrote ${JSON.stringify(await page.writes())}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/controls: VFO, band, mode and levels send their own setting, and nothing transmits', async () => {
     const page = await openControls();
     try {
