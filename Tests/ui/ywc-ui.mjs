@@ -2597,6 +2597,9 @@ for (const path of ['/', '/flexui', '/radio', '/radio-s', '/controls', '/rtty-co
         const page = await openQuick(path);
         try {
             await page.waitFor(`!!document.getElementById('quickSettingsBtn')`, { what: 'the key' });
+            // Classic and Experimental start behind a cover that would take the click.
+            await page.waitFor(`(o => !o || getComputedStyle(o).display === 'none')(document.getElementById('initOverlay'))`,
+                { timeoutMs: 16000, what: 'start-up overlay gone' });
             await page.clearWrites();
             await page.click('#quickSettingsBtn');
             await page.waitFor(`!!document.getElementById('qs-tx-alerts')`, { what: 'the list' });
