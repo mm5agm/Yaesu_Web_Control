@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CW decoders side by side</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 16px 20px; background: #12161b; color: #e4e8ec; font: 16px/1.45 "Segoe UI", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0 0 6px; display: flex; justify-content: space-between; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .bar b { width: 90px; }
+  select, input, button { font: inherit; color: inherit; background: #1f262e; border: 1px solid #46525e; border-radius: 5px; padding: 5px 9px; }
+  select { max-width: 420px; } input[type=number] { width: 80px; }
+  button { cursor: pointer; } button:hover { background: #2b3540; } button:disabled { opacity: .5; cursor: default; }
+  audio { height: 36px; width: min(520px, 100%); }
+  #status { min-height: 24px; color: #a9b4bf; margin-bottom: 10px; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .panes { grid-template-columns: 1fr; } }
+  .pane { background: #0b0e11; border: 1px solid #333d47; border-radius: 6px; padding: 10px 12px; }
+  .text { height: 36vh; overflow-y: auto; font: 19px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .short { height: 15vh; font-size: 16px; color: #b9c3cc; }
+  .score { color: #8fd19e; font-weight: 600; }
+  label { display: flex; gap: 6px; align-items: center; }
+</style>
+<h1>CW decoders side by side</h1>
+<div class="bar"><b>Recording</b>
+  <select id="file" aria-label="Recording"></select>
+  <label>Add hiss <select id="noise"><option value="">none</option><option value="6">a little (6 dB)</option><option value="0">weak (0 dB)</option><option value="-2">weaker (-2 dB)</option><option value="-4">very weak (-4 dB)</option><option value="-6">buried (-6 dB)</option></select></label>
+  <button id="open">Play</button><button id="all">Show all the text now</button>
+  <audio id="audio" controls></audio></div>
+<div class="bar"><b>Radio, live</b>
+  <select id="device" aria-label="Sound input"></select>
+  <label>CW pitch <input id="pitch" type="number" value="600" min="300" max="1200" step="10"> Hz</label>
+  <button id="start">Start</button><button id="stop" disabled>Stop</button></div>
+<div id="status"></div>
+<div class="panes">
+  <div class="pane"><h2>The decoder you have now <span class="score" id="oursScore"></span></h2><div class="text" id="ours"></div></div>
+  <div class="pane"><h2>DeepCW <span class="score" id="deepScore"></span></h2><div class="text" id="deep"></div></div>
+  <div class="pane"><h2>What was sent, if known</h2><div class="text short" id="sent"></div></div>
+  <div class="pane"><h2>DeepCW without the junk guard</h2><div class="text short" id="raw"></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), panes = ['ours', 'deep', 'raw'];
+let result = null, showAll = false, timer = 0, counts = null;
+const say = t => $('status').textContent = t;
+function put(id, t) { const e = $(id); if (e.textContent !== t) { e.textContent = t; e.scrollTop = e.scrollHeight; } }
+function clearAll() { panes.concat('sent', 'oursScore', 'deepScore').forEach(id => put(id, '')); }
+function draw() {
+  if (!result) return;
+  const now = showAll || $('audio').ended ? Infinity : $('audio').currentTime;
+  for (const p of panes) put(p, result[p].filter(x => x.t <= now).map(x => x.s).join('').trimStart());
+}
+async function stopLive() {
+  clearInterval(timer); timer = 0; $('stop').disabled = true; $('start').disabled = false;
+  await fetch('/live/stop', { method: 'POST' });
+}
+async function openFile(all) {
+  await stopLive(); $('audio').pause(); result = null; clearAll(); showAll = all;
+  $('open').disabled = $('all').disabled = true; say('Decoding the recording. A long one can take half a minute...');
+  try {
+    const q = new URLSearchParams({ name: $('file').value }); if ($('noise').value) q.set('noise', $('noise').value);
+    const r = await fetch('/file?' + q); if (!r.ok) throw new Error('The recording could not be read.');
+    result = await r.json();
+    say(`Tone found at ${result.pitch} Hz. The text appears when it would on air.`);
+    put('sent', result.sent ?? 'Not known for this recording.'); $('sent').scrollTop = 0;
+    if (result.sent) { $('oursScore').textContent = result.oursScore.toFixed(0) + '% right'; $('deepScore').textContent = result.deepScore.toFixed(0) + '% right'; }
+    $('audio').src = '/audio?' + Date.now(); if (!all) $('audio').play().catch(() => say('Press play on the player to start.'));
+    draw();
+  } catch (e) { say(e.message); }
+  $('open').disabled = $('all').disabled = false;
+}
+$('open').onclick = () => openFile(false);
+$('all').onclick = () => { if (result && !showAll) { showAll = true; draw(); } else openFile(true); };
+$('audio').ontimeupdate = $('audio').onended = draw;
+$('start').onclick = async () => {
+  $('audio').pause(); result = null; clearAll(); counts = { ours: 0, deep: 0, raw: 0 };
+  const r = await (await fetch(`/live/start?device=${$('device').value}&pitch=${$('pitch').value || 600}`, { method: 'POST' })).json();
+  if (r.error) { say('That sound input would not open: ' + r.error); return; }
+  $('start').disabled = true; $('stop').disabled = false; clearInterval(timer);
+  timer = setInterval(async () => {
+    const d = await (await fetch('/live?' + new URLSearchParams(counts))).json(); if (!timer) return;
+    say(d.error ? 'Stopped: ' + d.error : `Listening. Level ${d.level} dB.` + (d.level < -70 ? ' That is almost silent: is it the right input?' : ''));
+    if (d.text) for (const p of panes) if (d.text[p].length) { counts[p] += d.text[p].length; put(p, ($(p).textContent + d.text[p].map(x => x.s).join('')).trimStart()); }
+  }, 300);
+};
+$('stop').onclick = async () => { await stopLive(); say('Stopped.'); };
+(async () => {
+  const c = await (await fetch('/choices')).json();
+  for (const f of c.files) $('file').add(new Option(f.replace('.wav', ''), f));
+  c.devices.forEach((d, i) => { $('device').add(new Option(d, i)); if (/USB Audio CODEC|USB AUDIO/i.test(d) && !$('device').dataset.set) { $('device').value = i; $('device').dataset.set = 1; } });
+})();
+</script>
+</html>

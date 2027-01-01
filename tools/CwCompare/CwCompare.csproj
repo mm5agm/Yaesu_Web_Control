@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- Bench tool, never shipped: shows the CW Reader's decoder and DeepCW
+         side by side on recordings or a sound device. It only listens; nothing
+         in it can talk to a radio. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CwCompare</RootNamespace>
+    <AssemblyName>CwCompare</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\core\deepcw\RadioWebControl.DeepCw.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="page.html" LogicalName="page.html" />
+  </ItemGroup>
+
+</Project>
