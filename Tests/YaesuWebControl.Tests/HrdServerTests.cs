@@ -21,6 +21,8 @@ public sealed class HrdServerTests
         public long B { get; set; } = 7_074_000;
         public string Mode { get; set; } = "DATA-U";
         public List<string> Calls { get; } = new();
+        /// <summary>How far a change of mode moves VFO A, as some radios do.</summary>
+        public long ModeMovesBy { get; set; }
 
         public Task<long> GetFrequencyAsync(bool vfoB, CancellationToken ct) => Task.FromResult(vfoB ? B : A);
         public Task<string> GetModeAsync(CancellationToken ct) => Task.FromResult(Mode);
@@ -36,6 +38,7 @@ public sealed class HrdServerTests
         public Task SetModeAsync(string yaesuMode, CancellationToken ct)
         {
             Calls.Add("mode=" + yaesuMode);
+            if (yaesuMode != Mode) A += ModeMovesBy;
             Mode = yaesuMode;
             return Task.CompletedTask;
         }
@@ -167,17 +170,27 @@ public sealed class HrdServerTests
 
     // A user's log, 2026-12-30: HRD Logbook v6 sends this for a clicked spot.
     [Theory]
-    [InlineData("[1] set spot-hz 7155000 0 LSB normal", new[] { "A=7155000", "mode=LSB" })]
-    [InlineData("set spot-hz 14025000 0 CW normal", new[] { "A=14025000", "mode=CW-U" })]
+    [InlineData("[1] set spot-hz 7155000 0 LSB normal", new[] { "A=7155000", "mode=LSB", "A=7155000" })]
+    [InlineData("set spot-hz 14025000 0 CW normal", new[] { "A=14025000", "mode=CW-U", "A=14025000" })]
     [InlineData("set spot-hz 14025000 0 C4FM normal", new[] { "A=14025000" })]   // a mode it doesn't know
     [InlineData("set spot-hz 14025000", new[] { "A=14025000" })]
-    public async Task A_clicked_spot_sets_frequency_then_mode(string command, string[] expected)
+    public async Task A_clicked_spot_sets_frequency_then_mode_then_frequency_again(string command, string[] expected)
     {
         var radio = new FakeRadio();
         var unknown = new List<string>();
         Assert.Equal("OK", await Ask(new HrdCommandHandler(radio) { OnUnknown = unknown.Add }, command));
         Assert.Equal(expected, radio.Calls);
         Assert.Empty(unknown);
+    }
+
+    // A user's FTDX10, 2026-12-31: 1.4 kHz off the spot when the sideband changed.
+    [Fact]
+    public async Task A_clicked_spot_ends_on_its_frequency_when_the_mode_change_moves_the_radio()
+    {
+        var radio = new FakeRadio { A = 7_155_000, Mode = "LSB", ModeMovesBy = -1_400 };
+        Assert.Equal("OK", await Ask(new HrdCommandHandler(radio), "set spot-hz 14250000 0 USB normal"));
+        Assert.Equal(14_250_000, radio.A);
+        Assert.Equal("USB", radio.Mode);
     }
 
     [Fact]

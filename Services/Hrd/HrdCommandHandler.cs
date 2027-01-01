@@ -127,11 +127,16 @@ namespace Yaesu_Web_Control.Services.Hrd
                         // clicked in its DX cluster pane (from a user's log, 2026-12-30).
                         // What the 0 and "normal" mean isn't known, so they are ignored.
                         // Frequency first: on a new band the radio may bring its own mode.
+                        // Then again after the mode: a change of sideband moved a user's
+                        // FTDX10 1.4 kHz off the spot (2026-12-31).
                         if (args.Length < 1 || ParseHz(args[0]) is not { } spotHz) break;
                         OnSet?.Invoke(text);
                         if (!await _radio.SetFrequencyAsync(spotHz, false, ct)) return Error;
                         if (args.Length > 2 && ToYaesuMode(args[2].Replace('~', ' ')) is { } spotMode)
+                        {
                             await _radio.SetModeAsync(spotMode, ct);
+                            if (!await _radio.SetFrequencyAsync(spotHz, false, ct)) return Error;
+                        }
                         return Ok;
                     }
                     case "frequencies-hz":
