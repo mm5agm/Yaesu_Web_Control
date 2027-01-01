@@ -151,6 +151,49 @@
         else if (update.closePage && onThisPc()) window.close();
     }
 
+    // ---- The RTTY tuner is holding the mode --------------------------------
+    //
+    // While the tuner is open it puts the radio back in RTTY whenever the mode
+    // is changed. Only the tuner's own window said so, and it can be on another
+    // screen, so to anyone pressing a mode key the key looked broken. Said here,
+    // beside the mode control, on every page that has one.
+
+    var MODE_CONTROLS = "#modeSelectA, #modeButtonA, .rp-modes, .rc-mode, [data-mode-keys]";
+    var HELD_MS = 12000;
+    var heldBox = null, heldTimer = 0;
+
+    function modeControl() {
+        var all = document.querySelectorAll(MODE_CONTROLS);
+        for (var i = 0; i < all.length; i++) {
+            var at = all[i].getBoundingClientRect();
+            if (at.width && at.height) return at;
+        }
+        return null;
+    }
+
+    function modeHeld(mode) {
+        var at = modeControl();
+        if (!at || !mode) return;
+        if (!heldBox) {
+            heldBox = document.createElement("div");
+            heldBox.id = "rwcModeHeld";
+            heldBox.setAttribute("role", "status");
+            document.body.appendChild(heldBox);
+        }
+        heldBox.textContent = "The RTTY tuner is open, so the mode stays in " + mode +
+            ". Close the tuner to change mode.";
+        // Clicks go through it, so it can't be in the way of a key. Above the
+        // mode control when there is no room below.
+        var below = at.bottom + 70 < window.innerHeight;
+        heldBox.style.cssText = "position:fixed;z-index:99998;max-width:min(420px,calc(100vw - 16px));box-sizing:border-box;" +
+            "padding:8px 14px;border-radius:8px;background:#ffc107;color:#000;font:600 15px/1.35 system-ui,sans-serif;" +
+            "box-shadow:0 4px 18px rgba(0,0,0,.6);pointer-events:none;" +
+            "left:" + Math.max(8, Math.min(at.left, window.innerWidth - 428)) + "px;" +
+            (below ? "top:" + (at.bottom + 6) + "px" : "bottom:" + (window.innerHeight - at.top + 6) + "px");
+        clearTimeout(heldTimer);
+        heldTimer = setTimeout(function () { heldBox.remove(); heldBox = null; }, HELD_MS);
+    }
+
     /**
      * Build a hub connection that will not quietly give up.
      *
@@ -169,6 +212,7 @@
         connections.push(conn);
         conn.on("RadioStateUpdate", function (update) {
             if (update && update.property === "ServerShutdown") serverStopped(update);
+            if (update && update.property === "ModeHeld") modeHeld(update.value);
         });
 
         // A frozen tab cannot run the reconnect timer either, so coming back

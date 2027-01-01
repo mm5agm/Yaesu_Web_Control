@@ -417,6 +417,9 @@ namespace Yaesu_Web_Control.Services.Rtty
             {
                 var note = await _mode.ReassertAsync();
                 if (note is null) return;
+                // Every page with a mode control says why the mode went back:
+                // this window may not be the one in front of the operator.
+                _state.BroadcastTransient("ModeHeld", _mode.HeldMode ?? "");
                 lock (_gate)
                 {
                     if (_scope != null) _modeNote = note;

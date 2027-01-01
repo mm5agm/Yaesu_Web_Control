@@ -59,6 +59,8 @@ Audio on the Index page stops when you leave Home (for example to open **Setting
 4. **Stop** on Home stops the pop-out session. **Close** in the pop-out (or closing the window) ends audio and returns control to Home.
 5. If the browser blocks the window, allow pop-ups for the YWC site and try again.
 
+**The delay looks after itself.** The browser holds a little sound back so that an uneven network isn't heard: about 40 ms to begin with. If Wi-Fi pauses for longer than that, you hear one gap, and from then on it holds enough to cover a pause of that length, up to half a second. When the network has been steady for a while the delay comes back down, a little at a time. There is nothing to set.
+
 ## Troubleshooting
 
 | Symptom | What to try |
@@ -68,7 +70,7 @@ Audio on the Index page stops when you leave Home (for example to open **Setting
 | No RX sound | Check Radio RX device; confirm radio AF gain / USB volume; look at the RX meter while Start audio is active. |
 | TX keys but no modulation | Confirm MOD SOURCE / USB; check Radio TX device is the radio USB **Speakers**/playback endpoint (not PC speakers); unmute mic; watch the TX meter while speaking. |
 | TX keys and you hear yourself in the PC speakers | Radio TX device is wrong (or was left blank on an older build). Set it to the radio USB playback / Speakers endpoint and Save. |
-| Choppy audio | Prefer wired Ethernet/VPN; reduce other load; stay on LAN/VPN (no TURN/WebRTC in v1). Use **Opus** instead of PCM16 on limited links (see [Audio codecs (Opus vs PCM16)](#audio-codecs-opus-vs-pcm16)). |
+| Choppy audio | A gap now and then in the first minutes is the delay finding its size. If it goes on, prefer wired Ethernet/VPN; reduce other load; stay on LAN/VPN (no TURN/WebRTC in v1). Use **Opus** instead of PCM16 on limited links (see [Audio codecs (Opus vs PCM16)](#audio-codecs-opus-vs-pcm16)). |
 | “Audio session busy” | Stop audio in the other tab/browser (or pop-out window) first. |
 | Audio dies when opening Settings | Use **Pop out** before leaving Home so the session lives in the separate window. |
 | Pop-out blocked | Allow pop-ups for the YWC origin; click **Pop out** / **Open pop-out** again. |
