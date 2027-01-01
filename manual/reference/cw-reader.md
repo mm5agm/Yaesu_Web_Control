@@ -71,7 +71,7 @@ YWC has two Morse decoders. Both run while the reader is running, and the **FAST
 
 | | **FAST** *(the normal choice)* | **DEEP** |
 |---|---|---|
-| What it is | The reader's own decoder | DeepCW, a neural network trained on Morse, by e04 |
+| What it is | The reader's own decoder | [DeepCW](https://github.com/e04/deepcw-engine), a neural network trained on Morse, by GitHub user e04 |
 | When the text appears | As it is sent | 2 to 3 seconds later |
 | Weak signals | Needs a fair signal | Reads much weaker ones |
 | Empty or rough band | Prints little | Can print believable nonsense |
