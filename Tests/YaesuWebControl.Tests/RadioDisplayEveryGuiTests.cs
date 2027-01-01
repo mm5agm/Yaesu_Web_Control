@@ -19,6 +19,7 @@ public class RadioDisplayEveryGuiTests
 
     [Theory]
     [InlineData("Index.cshtml")]
+    [InlineData("_IndexScripts.cshtml")]
     [InlineData("RadioDisplay.cshtml")]
     [InlineData("FlexPartials", "_RadioDisplay.cshtml")]
     public void Panels_have_no_device_list_because_Settings_chooses_it(params string[] page)
