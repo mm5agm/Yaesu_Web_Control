@@ -624,9 +624,11 @@ export function startYaesuRadioPanel(root, cfg) {
             panel.setKey('apf', { on: !!r.apf[v] }, g);
             if (cfg.canMute) panel.setKey('rx', { on: r.rxOn[v], sub: r.rxOn[v] ? 'ON' : 'MUTED' }, g);
         }
-        panel.setKey('mainsub', { on: true, sub: dual ? (r.sel === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + r.sel });
+        showVfoKey();
         refreshTxVfo();
     }
+    // Lit only while connected: a lit lamp says the radio is there.
+    function showVfoKey() { panel.setKey('mainsub', { on: r.catOn, sub: dual ? (r.sel === 'A' ? 'MAIN' : 'SUB') : 'VFO-' + r.sel }); }
 
     // ---- writes ----------------------------------------------------------
     // Every receiver write names the selected receiver in lower case, as
@@ -1177,7 +1179,7 @@ export function startYaesuRadioPanel(root, cfg) {
 
     // ---- one hub, one router ---------------------------------------------
     const handlers = {
-        IsConnected: v => { r.catOn = on(v); panel.setLamp('cat', r.catOn ? 'on' : 'bad'); },
+        IsConnected: v => { r.catOn = on(v); panel.setLamp('cat', r.catOn ? 'on' : 'bad'); showVfoKey(); },
         FrequencyA: v => { if (wheelHolds('A')) return; r.freq.A = num(v); panel.setFrequency('A', r.freq.A); checkBand('A'); refreshSeg('A'); },
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); },
