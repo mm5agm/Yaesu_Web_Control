@@ -146,9 +146,12 @@ export class JitterBuffer {
  * a time) passes its own starting sizes.
  */
 export class AudioPlayback {
-  /** @param {{ maxFrames?: number, prefillFrames?: number }} [jitter] starting sizes, in 10 ms frames */
-  constructor({ maxFrames = 6, prefillFrames = 4 } = {}) {
-    this._ctx = null;
+  /**
+   * @param {{ maxFrames?: number, prefillFrames?: number }} [jitter] starting sizes, in 10 ms frames
+   * @param {AudioContext} [context] a 48 kHz output the page made when it was tapped; stop() closes it
+   */
+  constructor({ maxFrames = 6, prefillFrames = 4 } = {}, context = null) {
+    this._ctx = context;
     this._worklet = null;
     this._analyser = null;
     this._freqBuf = null;
@@ -185,7 +188,7 @@ export class AudioPlayback {
   async start(codec) {
     this._codec = codec || 'pcm16';
     // Prefer low output latency when the browser supports it.
-    this._ctx = new AudioContext({
+    this._ctx ??= new AudioContext({
       sampleRate: SAMPLE_RATE,
       latencyHint: 'interactive'
     });

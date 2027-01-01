@@ -15,6 +15,7 @@ export const CONTROLS_CSS = `
 .pk-tx{background:#d3202b;color:#fff;font-weight:700;border-radius:6px;padding:4px 12px}
 .pk-note{margin:0;padding:10px 14px;border-radius:8px;background:#4a3410;color:#ffe2ae}
 .pk button{font:inherit;color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:4px 6px;touch-action:manipulation;cursor:pointer}
+.pk .pk-listen{padding:4px 14px}
 .pk button[aria-pressed=true]{background:var(--lit);border-color:var(--lit);color:#1d0d05;font-weight:600}
 .pk :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .pk .pk-vfos{display:grid;gap:8px}
@@ -45,7 +46,7 @@ export const CONTROLS_CSS = `
 .pk .rp-sl-fill{background:var(--lit)}
 .pk .rp-sl-cap{position:absolute;top:7px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#e8eaea;pointer-events:none}
 .pk .held .rp-sl-cap{background:#fff;box-shadow:0 0 0 5px rgba(255,138,92,.5)}
-@media(max-width:559px){.pk-head{flex-wrap:wrap}.pk-link{flex:1 1 45%}.pk-head a,.pk-head button{flex:1 1 40%;justify-content:center}}
+@media(max-width:559px){.pk-head{flex-wrap:wrap}.pk-link{flex:1 1 45%}.pk-head a,.pk-head button{flex:1 1 26%;justify-content:center;padding:4px 6px}}
 @media(max-width:759px){.pk .pk-swap{display:none}.pk-side{order:3}}
 @media(min-width:760px){
  .pk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
