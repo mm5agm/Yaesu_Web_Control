@@ -1210,6 +1210,19 @@ test('/radio-s: has every control /radio has, none hidden or cut off', async () 
     expect(missing.length === 0, `not on /radio-s: ${missing.join(', ')}`);
 });
 
+for (const path of ['/radio', '/radio-s']) test(`${path}: the MAIN / SUB (VFO A / B) lamp is lit only while connected`, async () => {
+    const page = await open(path, { settleMs: 1500 });
+    try {
+        const lit = () => page.eval(`[...document.querySelectorAll('button')].find(b => /^(MAIN \\/ SUB|VFO A \\/ B)/.test(b.textContent.trim()))?.getAttribute('aria-pressed') === 'true'`);
+        for (const want of [true, false, true]) {
+            await page.state('IsConnected', want);
+            await sleep(200);
+            expect(await lit() === want, `connected ${want}: the lamp is ${await lit()}`);
+        }
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 for (const path of ['/radio', '/radio-s']) test(`${path}: the RX key mutes one receiver, and says so (FTdx101)`, async () => {
     const page = await open(path, { settleMs: 1500 });
     try {
