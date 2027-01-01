@@ -65,7 +65,7 @@ namespace YaesuWebControl.Tests
         [Fact]
         public void IndexRendersTheFlagForTheBrowser()
         {
-            string page = File.ReadAllText(LocateRepoPath("Pages/Index.cshtml"));
+            string page = File.ReadAllText(LocateRepoPath("Pages/_IndexScripts.cshtml"));
             Assert.Contains("window.ywcAutoModeChangeOnTune", page, StringComparison.Ordinal);
 
             string model = File.ReadAllText(LocateRepoPath("Pages/Index.cshtml.cs"));
@@ -117,7 +117,7 @@ namespace YaesuWebControl.Tests
             // a spot click only if the page hands it autoModeForHz. Handing it
             // nothing silently drops the mode follow; handing it modeForHz
             // would bypass the setting.
-            string page = File.ReadAllText(LocateRepoPath("Pages/Index.cshtml"));
+            string page = File.ReadAllText(LocateRepoPath("Pages/_IndexScripts.cshtml"));
 
             Assert.Matches(@"new DxSpotsPanel\(\s*\{[^}]*\bautoModeForHz\b[^}]*\}\s*\)", page);
             Assert.Matches(@"import\s*\{[^}]*\bautoModeForHz\b[^}]*\}\s*from\s*""/js/ui/band-plan\.js", page);
