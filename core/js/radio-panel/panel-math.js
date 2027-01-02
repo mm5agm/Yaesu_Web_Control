@@ -425,3 +425,20 @@ export function layoutSpotLabels(spots, posOf, widthPx, rows = 4) {
 export function spotLabelRows(heightPx) {
     return heightPx > 0 ? Math.max(4, Math.min(8, Math.floor((heightPx - 40) / 28))) : 4;
 }
+
+// The amber badge over a receiver's knobs, for settings that can be mistaken
+// for a deaf radio: muted, RF gain below half, squelch on. rf is 0-255, sqlText
+// is how the app writes the squelch; null or '' is not known or not on.
+// Returns { text, title }, both '' when there is nothing to say.
+export const RF_LOW = 128;
+export function receiverNote({ muted = false, rf = null, sqlText = '' } = {}) {
+    const low = rf != null && rf < RF_LOW;
+    return {
+        text: [muted && 'MUTED', low && `RF ${Math.round(rf * 100 / 255)}%`, sqlText && `SQL ${sqlText}`].filter(Boolean).join(' \u00b7 '),
+        title: [
+            muted && 'This receiver is muted: press RX to hear it.',
+            low && 'The RF gain is turned down: weak signals are not heard. Turn it up to 100% for full sensitivity.',
+            sqlText && 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything.',
+        ].filter(Boolean).join(' '),
+    };
+}

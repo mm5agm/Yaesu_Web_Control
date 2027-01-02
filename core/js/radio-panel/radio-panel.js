@@ -144,7 +144,10 @@ function knob2Svg(size) {
  *                                          and a SHARED group between them. A group key
  *                                          acts as act('key', id, vfo) - vfo undefined on
  *                                          a single-receiver radio, where the one group
- *                                          follows the selected VFO
+ *                                          follows the selected VFO. A knob with
+ *                                          `single: true` has one pointer, and turns as
+ *                                          act('knob', id, vfo, dir); { sliders: [...] }
+ *                                          among the knobs is a column of sliders (slider.js)
  *   sharedKnobs: [{ id, label }]           the SHARED group's concentric knobs
  *   sharedName                             its heading (default 'SHARED · TX')
  *   screenViews: [{ id, label }]         optional: what the centre screen can show
@@ -196,7 +199,7 @@ function knob2Svg(size) {
  *                                          | 'dial' (id 'up' | 'down'; vfo names the
  *                                            ring or knob of a dual dial, or the
  *                                            spectrum pane the wheel was over)
- *                                          | 'knob' (a turned knob, id 'afrf:inner' etc.
+ *                                          | 'knob' (a turned knob, id 'pbt:inner' etc.
  *                                            or 'clar'; a fourth argument, +1 or -1, is
  *                                            the direction; only knobs given `turn: true`,
  *                                            and the clarifier with opts.clarTurn). `vfo` is set when the
@@ -999,7 +1002,7 @@ export function mountRadioPanel(root, opts = {}) {
     // 17 of the 32 units of radius.
     function concentric(row, k, vfo) {
         const wrap = h('div', 'rp-cknob');
-        const kn = knob2Svg(80);
+        const kn = k.single ? knobSvg(80) : knob2Svg(80);
         const val = h('span', 'rp-lcd', '--');
         wrap.append(h('span', 'rp-legend', k.label), kn.svg, val);
         if (k.title) wrap.title = k.title;
@@ -1007,8 +1010,8 @@ export function mountRadioPanel(root, opts = {}) {
         kn.svg.setAttribute('aria-hidden', 'true');
         if (act && k.turn)
             keyTurn(wrap, {
-                label: k.label + (k.title ? '. ' + k.title.split('. Mouse')[0] : '') + '. Arrows turn the inner knob, Shift and arrows the outer',
-                step: (dir, shift) => act('knob', k.id + ':' + (shift ? 'outer' : 'inner'), vfo, dir),
+                label: k.label + (k.title ? '. ' + k.title.split('. Mouse')[0] : '') + (k.single ? '' : '. Arrows turn the inner knob, Shift and arrows the outer'),
+                step: (dir, shift) => act('knob', k.single ? k.id : k.id + ':' + (shift ? 'outer' : 'inner'), vfo, dir),
             });
         else {
             wrap.setAttribute('role', 'img');
@@ -1016,13 +1019,13 @@ export function mountRadioPanel(root, opts = {}) {
         }
         if (act && k.turn)
             turnable(kn.svg, {
-                partAt: (x, y) => {
+                partAt: k.single ? undefined : (x, y) => {
                     const rc = kn.svg.getBoundingClientRect();
                     return Math.hypot(x - (rc.left + rc.width / 2), y - (rc.top + rc.height / 2)) <= rc.width * 17 / 64 ? 'inner' : 'outer';
                 },
-                onStep: (part, dir) => act('knob', k.id + ':' + part, vfo, dir),
+                onStep: (part, dir) => act('knob', k.single ? k.id : k.id + ':' + part, vfo, dir),
             });
-        return { wrap, outer: kn.outer, inner: kn.inner, val };
+        return { wrap, outer: kn.outer, inner: kn.inner ?? kn.g, val };
     }
     function rxGroup(vfo) {
         const box = h('div', 'rp-group rp-group-' + vfo);
@@ -1035,7 +1038,13 @@ export function mountRadioPanel(root, opts = {}) {
         const row = h('div', 'rp-group-row');
         const g = { box, name, tag, note, knobs: {} };
         if (opts.rxGroups.sliders) row.append(sliderSet(vfo, opts.rxGroups.sliders, dual ? vfo : undefined));
-        else for (const k of opts.rxGroups.knobs ?? []) g.knobs[k.id] = concentric(row, k, dual ? vfo : undefined);
+        else for (const k of opts.rxGroups.knobs ?? []) {
+            if (k.sliders) {
+                const set = sliderSet(vfo, k.sliders, dual ? vfo : undefined);
+                set.classList.add('rp-levels');
+                row.append(set);
+            } else g.knobs[k.id] = concentric(row, k, dual ? vfo : undefined);
+        }
         const grid = h('div', 'rp-gkeys');
         for (const k of opts.rxGroups.keys ?? []) {
             const b = h('button', 'rp-skey');
@@ -1621,6 +1630,7 @@ export function mountRadioPanel(root, opts = {}) {
             const k = groupEls[group]?.knobs[id];
             if (!k) return;
             for (const [g, f] of [[k.outer, outer], [k.inner, inner]]) {
+                if (!g) continue;       // a single knob has only the inner pointer
                 const known = f != null && Number.isFinite(Number(f));
                 g.classList.toggle('idle', !known);
                 g.setAttribute('transform', `rotate(${knobAngle(known ? f : 0)} 32 32)`);

@@ -30,7 +30,7 @@
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { YAESU_WINDOWS, voiceWindow, startYaesuWindows } from '/js/ui/radio-panel-yaesu-windows.js';
-import { alignBins, txMeterFraction, rangeLegends } from '/js/radio-panel/panel-math.js';
+import { alignBins, txMeterFraction, rangeLegends, receiverNote } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { MODE_CAT, spectrumTuner } from '/js/ui/spectrum-tune-yaesu.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
@@ -137,11 +137,15 @@ export function startYaesuRadioPanel(root, cfg) {
     const squelchMax = num(cfg.squelchMax) || 255;      // 100 or 255, by model
     const pcText = x => Math.round(x * 100 / 255) + '%', hzText = x => x + ' Hz';
     const signedHz = x => (x >= 0 ? '+' : '') + x + ' Hz';
+    // Radio has the last two beside the volume knob.
+    const levels = [
+        { id: 'rf', label: 'RF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
+        { id: 'sql', label: 'SQUELCH', third: true, min: 0, max: squelchMax, step: squelchMax > 100 ? 5 : 1, fmt: String, title: 'Squelch: 0 is open. Any higher silences the receiver until a signal is strong enough' },
+    ];
     const sliders = !cfg.sliders || limitedCat ? null : {
         rx: [
-            { id: 'afrf:inner', label: 'AF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
-            { id: 'afrf:outer', label: 'RF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
-            { id: 'sql', label: 'SQUELCH', third: true, min: 0, max: squelchMax, step: squelchMax > 100 ? 5 : 1, fmt: String, title: 'Squelch: 0 is open. Any higher silences the receiver until a signal is strong enough' },
+            { id: 'af', label: 'AF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
+            ...levels,
             { id: 'shiftwidth:inner', label: 'IF SHIFT', min: -1000, max: 1000, step: 20, mid: 0, fmt: signedHz, title: 'IF shift. The centre is no shift' },
             { id: 'shiftwidth:outer', label: 'IF WIDTH', min: 0, max: 20, step: 1, fmt: (i, v) => ifWidthOptionsFor(model, r.mode[v ?? r.sel])?.[i]?.label ?? '--', title: 'IF width: the widths the radio has in this mode. Not used in AM or FM' },
             { id: 'notchcont:inner', label: 'NOTCH', min: 10, max: 3200, step: 10, fmt: hzText, title: 'Manual notch frequency; the NOTCH key switches the notch on' },
@@ -188,7 +192,8 @@ export function startYaesuRadioPanel(root, cfg) {
         rxGroups: limitedCat ? undefined : {
             sliders: sliders?.rx,
             knobs: [
-                { id: 'afrf', label: 'AF / RF·SQL', turn: true, title: 'Inner: AF gain (volume). Outer: RF gain' + U },
+                { id: 'af', label: 'AF GAIN', single: true, turn: true, title: 'AF gain (volume)' + U },
+                { sliders: levels },
                 { id: 'shiftwidth', label: 'SHIFT / WIDTH', turn: true, title: 'Inner: IF shift. Outer: IF width' + U },
                 { id: 'notchcont', label: 'NOTCH / CONT', turn: true, title: 'Inner: manual notch frequency. Outer: contour frequency' + U },
             ],
@@ -496,8 +501,8 @@ export function startYaesuRadioPanel(root, cfg) {
     }
 
     // ---- the concentric knobs: values (turned in knobTurn) -----------------
-    // Inner knob first in each label's order the radio's panel uses: AF inside
-    // RF/SQL, SHIFT inside WIDTH, NOTCH inside CONTOUR.
+    // Inner knob first in each label's order the radio's panel uses: SHIFT
+    // inside WIDTH, NOTCH inside CONTOUR.
     const val = x => (x == null ? '--' : String(x));
     const frac = (x, max) => (x == null ? null : Math.max(0, Math.min(1, x / max)));
     const signed = x => (x >= 0 ? '+' : '') + x;
@@ -508,13 +513,10 @@ export function startYaesuRadioPanel(root, cfg) {
         if (!g) return;
         const { af, rf, sql } = { af: r.af[vfo], rf: r.rf[vfo], sql: r.sql[vfo] };
         const muted = !r.rxOn[vfo];
-        panel.setGroupNote(g, [muted ? 'MUTED' : '', sql > 0 ? 'SQL ' + sql : ''].filter(Boolean).join(' · '),
-            [muted ? 'This receiver is muted: press RX to hear it.' : '',
-                sql > 0 ? 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything' : ''].filter(Boolean).join(' '));
-        panel.setGroupKnob(g, 'afrf', {
-            inner: frac(af, 255), outer: frac(rf, 255), text: val(af) + ' · ' + val(rf),
-            title: `AF ${val(af)} (inner) · RF ${val(rf)} (outer) · SQL ${val(sql)}` + U,
-        });
+        const note = receiverNote({ muted, rf, sqlText: sql > 0 ? String(sql) : '' });
+        panel.setGroupNote(g, note.text, note.title);
+        const afText = af == null ? '--' : pcText(af);
+        panel.setGroupKnob(g, 'af', { inner: frac(af, 255), text: afText, title: `AF gain (volume) ${afText}` + U });
         const hz = widthHz(vfo);
         const opts = ifWidthOptionsFor(model, r.mode[vfo]);
         const code = parseInt(r.widthCode[vfo], 10);
@@ -524,8 +526,8 @@ export function startYaesuRadioPanel(root, cfg) {
             wFrac = opts.length > 1 ? i / (opts.length - 1) : 0;
             panel.setSlider(g, 'shiftwidth:outer', i, { max: Math.max(1, opts.length - 1) });
         } else panel.setSlider(g, 'shiftwidth:outer', null);
-        // Radio-S shows the same values; no-ops on Radio.
-        for (const [id, x] of Object.entries({ 'afrf:inner': af, 'afrf:outer': rf, sql, 'shiftwidth:inner': r.shift[vfo],
+        // The sliders: all of them on Radio-S, RF gain and squelch on Radio.
+        for (const [id, x] of Object.entries({ af, rf, sql, 'shiftwidth:inner': r.shift[vfo],
             'notchcont:inner': r.notchHz[vfo], 'notchcont:outer': r.contourHz[vfo] })) panel.setSlider(g, id, x);
         const wTxt = hz ? (hz >= 1000 ? (hz / 1000).toFixed(hz % 100 ? 2 : 1) + 'k' : hz + '') : '--';
         panel.setGroupKnob(g, 'shiftwidth', {
@@ -907,10 +909,10 @@ export function startYaesuRadioPanel(root, cfg) {
             return knobSend(key, to, send);
         };
         switch (id) {
-            case 'afrf:inner':
+            case 'af':
                 return turn('af' + v, r.af[v], 5, 0, 255, x => { r.af[v] = x; refreshRxKnobs(v); },
                     x => post(`/api/cat/afgain/${rx}`, x));
-            case 'afrf:outer':
+            case 'rf':
                 return turn('rf' + v, r.rf[v], 5, 0, 255, x => { r.rf[v] = x; refreshRxKnobs(v); },
                     x => post(`/api/cat/rfgain/${rx}`, { value: x }));
             case 'sql':
