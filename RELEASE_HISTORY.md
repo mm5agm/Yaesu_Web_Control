@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+## 2027-01-02 - v2.5.8-pre46 (pre-release)
+
+*Every Morse station in the passband on one list, a Listen key on the Controls page, and Quick settings. Everything in v2.5.8-pre45 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
+
+- New: **every Morse station in the passband at once**. With **DEEP** chosen in the CW Reader, press **All stations**. YWC opens the filter to about 3 kHz and shows one line for each station: its frequency, strength, speed and newest text. Stations sending now are bright and quiet ones are dimmed. Lines with nothing that looks like a contact are left out. The list starts filling before you open it. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/cw-reader.html#all-stations).
+- New: **click a station to tune to it**. YWC tunes to it with a narrow filter and opens CW Send beside the text. Clicking never transmits. **Back to all stations** opens the filter again and goes back to where you were.
+- New: **M1 to M5 in CW Send**. Your saved messages, a click away while you type. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/cw-send.html).
+- New: **a Listen key on the Controls page**. It plays the radio's sound on a tablet or phone, beside the tuning dial. It only listens and never uses the microphone. It needs Remote Audio and HTTPS turned on first, and if it can't start, the page says why. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+- New: **Quick settings**. A list of the switches you may want to change while operating, each with an ON / OFF button, so you don't have to open Settings. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/settings.html#quick-settings).
+- New: **YWC says why the mode won't change**. While the RTTY tuner is open it holds the radio in RTTY. A box beside the mode buttons now tells you so. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/rtty.html).
+- New: **Remote Audio adjusts its own delay**. After a pause on the network it holds back a little more sound, so the next pause isn't heard, and the delay comes down again when the network is steady. The idea is from ShackCat by Martin Bradford. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/remote-audio.html).
+- New: **Tell us how it's going**. A page that gets a GitHub post ready with your YWC version, radio and computer filled in. Nothing is posted until you press the button on GitHub. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/how-to/troubleshooting.html#tell-us-how-its-going).
+- Changed: **RF gain and squelch have a slider each** on the Radio page, as on Radio-S. An amber **RF** badge shows when the RF gain is below half, which makes the radio sound deaf. [Manual](https://mm5agm.co.uk/Yaesu_Web_Control/reference/radio-panel.html).
+- Changed: the CW Reader's **Follow** switch is now called **Scroll**. It works as before: it keeps the newest text in view.
+- Fixed: the selected VFO's lamp on the Radio page stayed lit when the radio was not connected.
+
+Clicking a station to tune to it was tested on a real Yaesu. Everything else was tested with simulated radios and automatic tests only. **Not tested yet:** sending M1 to M5 on a real radio, the Listen key on a real tablet or phone, Remote Audio on a network that really does pause, and the station list on macOS, Linux and the Raspberry Pi. Changes from v2.5.8-pre1 to pre45 still need testing too: see the [release history](https://github.com/mm5agm/Yaesu_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
 ## 2027-01-01 - v2.5.8-pre45 (pre-release)
 
 *A second Morse decoder in the CW Reader, chosen with a FAST / DEEP key above the text. Everything in v2.5.8-pre44 is included. Install it over v2.5.7 or any pre-release; your settings are kept.*
