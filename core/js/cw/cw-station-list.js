@@ -9,6 +9,9 @@
 // line replaced between mouse down and mouse up would lose the click, and one
 // with the keyboard on it would lose its place. While a button is held down
 // nothing moves at all.
+//
+// A station sending now is bright, with a lit dot; one that has stopped is
+// dimmer, and one not heard for a while dimmer still.
 
 import { renderInto } from './cw-tokens.js';
 
@@ -16,6 +19,9 @@ const SHOWN = 160;      // characters of the end of a line worth drawing
 
 /** 14025310 as "14025.31": kHz, as a CW operator reads a dial. */
 export const kHz = hz => (hz / 1000).toFixed(2);
+
+/** How full the strength bar is, in percent. 25 dB is a very strong station. */
+export const strength = snrDb => Math.round(Math.min(Math.max(snrDb, 0), 25) * 4);
 
 /** The list as text, for Save. */
 export const listText = stations => stations
@@ -30,7 +36,7 @@ export class CwStationList {
     constructor(el, onSelect) {
         this._el     = el;
         this._select = onSelect;
-        this._rows   = new Map();   // id -> { btn, freq, wpm, text, shown }
+        this._rows   = new Map();   // id -> { btn, now, freq, snr, wpm, tail, text, shown }
         this._order  = '';
         this._held   = false;
         this.stations = [];
@@ -80,7 +86,9 @@ export class CwStationList {
             btn.append(span);
             return span;
         };
-        const row = { btn, freq: part('freq'), wpm: part('wpm'), tail: part('tail'), shown: null };
+        const row = { btn, now: part('now'), freq: part('freq'), snr: part('snr'), wpm: part('wpm'), tail: part('tail'), shown: null };
+        row.now.setAttribute('aria-hidden', 'true');
+        row.snr.title = 'How strong it is: decibels above the noise';
         row.text = document.createElement('span');
         row.tail.append(row.text);
         this._rows.set(id, row);
@@ -91,6 +99,9 @@ export class CwStationList {
         const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
         set(row.freq, kHz(s.freqHz));
         set(row.wpm, s.wpm ? `${s.wpm} wpm` : '');
+        set(row.snr, `${s.snrDb} dB`);
+        row.snr.style.setProperty('--strength', `${strength(s.snrDb)}%`);
+        row.btn.classList.toggle('cwr-stn-sending', !!s.sending);
         row.btn.classList.toggle('cwr-stn-quiet', !!s.quiet);
         if (row.shown === s.text) return;
         row.shown = s.text;

@@ -24,6 +24,7 @@ namespace Yaesu_Web_Control.Services.Cw
             : null;
 
         public string? Mode => state.ModeA;
+        public bool LowerSideband => CwReaderService.IsLowerSideband(state.ModeA);
         public bool Transmitting => state.IsTransmitting;
         public bool ReaderRunning => reader.IsRunning;
         public double PitchHz => reader.PitchHz;

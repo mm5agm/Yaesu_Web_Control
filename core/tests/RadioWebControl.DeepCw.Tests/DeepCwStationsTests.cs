@@ -4,7 +4,7 @@ namespace RadioWebControl.DeepCw.Tests
     internal sealed class FakeStations : IDeepCwStations
     {
         public Action? OnProcess;
-        public int Seconds, Restarts;
+        public int Seconds, Restarts, Disposed;
         public int Count = 1;
         private int _first = 1;
         public int Max { get; set; } = 24;
@@ -14,10 +14,10 @@ namespace RadioWebControl.DeepCw.Tests
         {
             OnProcess?.Invoke();
             int s = Interlocked.Increment(ref Seconds);
-            return Stations.Select(t => new StationLetter(t.Station, new DeepCwCharacter('E', false, s, s + 0.1, 0.99))).ToArray();
+            return Stations.Select(t => new StationLetter(t.Station, new DeepCwCharacter("CQ"[s % 2], false, s, s + 0.1, 0.99))).ToArray();
         }
         public void Restart() { _first += 100; Interlocked.Increment(ref Restarts); }
-        public void Dispose() { }
+        public void Dispose() => Interlocked.Increment(ref Disposed);
     }
 
     public class CwStationLinesTests
@@ -58,11 +58,52 @@ namespace RadioWebControl.DeepCw.Tests
         }
 
         [Fact]
-        public void One_or_two_letters_are_not_shown()
+        public void A_line_is_kept_back_until_it_makes_sense_and_then_stays()
         {
-            _lines.Update(Sent(1, "EE"), At((1, 700)), 0);
+            _lines.Update(Sent(1, "EE TSE I"), At((1, 700)), 0);
             Assert.Empty(_lines.List());
+            _lines.Update(Sent(1, " AA9ZZZ", 20), At((1, 700)), 1000);
+            Assert.Equal("EE TSE I AA9ZZZ", _lines.List().Single().Text);
+            for (int i = 0; i < 80; i++) _lines.Update(Sent(1, "EEEE", 40 + i * 10), At((1, 700)), 2000);
+            Assert.DoesNotContain("AA9ZZZ", _lines.List().Single().Text);
         }
+
+        [Fact]
+        public void Sending_is_from_the_last_letter_and_the_strength_is_held_after_it()
+        {
+            _lines.Update(Sent(1, "CQ"), [new(1, 700, 15)], 0);
+            _lines.Update([], [new(1, 700, 16)], 3000);
+            Assert.Equal((true, 16), (_lines.List().Single().Sending, _lines.List().Single().SnrDb));
+            _lines.Update([], [new(1, 700, 4)], 5000);
+            Assert.Equal((false, false, 16), (_lines.List().Single().Sending, _lines.List().Single().Quiet, _lines.List().Single().SnrDb));
+        }
+
+        [Fact]
+        public void An_old_line_is_not_shown_however_long_since_the_last_update()
+        {
+            _lines.Update(Sent(1, "CQ DE AA9ZZZ"), At((1, 700)), 0);
+            _lines.AllQuiet();
+            Assert.Single(_lines.List(60_000));
+            Assert.Empty(_lines.List(120_000));
+        }
+
+        // The first three are real lines from 20 m, 2027-01-02: the edges of
+        // strong signals. The rest are what a station sends.
+        [Theory]
+        [InlineData("SSWRIIN TU KRR SL TN DE EE S", false)]
+        [InlineData("/ CT IHS DS C 5CRB S IHS E 7 TSSTHN ST H 5NND EE/ED H H D R WI E5HI I ESS E", false)]
+        [InlineData("E B HRI ES SLEE EF H", false)]
+        [InlineData("T E5HI", false)]
+        [InlineData("E5HI TU E5HI", true)]
+        [InlineData("NAME NAME", false)]
+        [InlineData("UR NAME ES QTH", true)]
+        [InlineData("S CQCQ", true)]
+        [InlineData("TEST", true)]
+        [InlineData("5NN132", true)]
+        [InlineData("DA7GVR A7", true)]
+        [InlineData("2E0AAA", true)]
+        [InlineData("E EA8/AA9ZZZ/P", true)]
+        public void What_makes_sense(string text, bool sense) => Assert.Equal(sense, CwSense.Any(text));
 
         [Fact]
         public void A_station_that_comes_back_carries_on_its_line()
@@ -108,8 +149,8 @@ namespace RadioWebControl.DeepCw.Tests
         private readonly FakeStations _decoder = new();
         private double _ms;
 
-        private DeepCwStationsReader Reader(Func<IDeepCwStations>? open = null)
-            => new(_source, open ?? (() => _decoder), () => Volatile.Read(ref _ms));
+        private DeepCwStationsReader Reader(Func<IDeepCwStations>? open = null, StationsWork work = StationsWork.Open)
+            => new(_source, work, open ?? (() => _decoder), () => Volatile.Read(ref _ms));
 
         private static void Until(Func<bool> done) => Assert.True(SpinWait.SpinUntil(done, 10_000), "timed out");
 
@@ -172,6 +213,23 @@ namespace RadioWebControl.DeepCw.Tests
             for (int i = 0; i < 60; i++) { reader.NotePoll(); Seconds(1); }
             Assert.InRange(_decoder.Max, 8, 14);
             Until(() => reader.List.Limited);
+            reader.Stop();
+        }
+
+        [Fact]
+        public void In_the_background_it_takes_less_and_stops_if_even_that_is_too_much_until_opened()
+        {
+            _decoder.Count = 20;
+            _decoder.OnProcess = () => Volatile.Write(ref _ms, _ms + 500);          // half a core, whatever it does
+            var reader = Reader(work: StationsWork.Background);
+            reader.Start();
+            Assert.False(SpinWait.SpinUntil(() => { reader.NotePoll(); _source.Send(new float[1000]); Thread.Sleep(1); return _decoder.Seconds > 150; }, 3000));
+            int stopped = _decoder.Seconds;
+            Assert.Equal(2, _decoder.Max);
+            reader.Work(StationsWork.Open);
+            Seconds(1);
+            Assert.Equal(24, _decoder.Max);
+            Assert.True(_decoder.Seconds > stopped);
             reader.Stop();
         }
 

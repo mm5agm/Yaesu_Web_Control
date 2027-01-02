@@ -40,7 +40,7 @@ namespace RadioWebControl.DeepCw
         private double _lastPoll, _lastDeepPoll = double.NegativeInfinity, _lastDrop = double.NegativeInfinity;
 
         private volatile string? _problem;
-        private volatile bool _heavy;
+        private volatile bool _heavy, _settled;
 
         /// <summary>Settled text, on the decoder's own thread.</summary>
         public event Action<string>? TextDecoded;
@@ -52,6 +52,9 @@ namespace RadioWebControl.DeepCw
         /// True when this computer is too slow to run it unless it is chosen.
         /// </summary>
         public bool OnlyWhenChosen => _heavy;
+
+        /// <summary>It has run long enough for <see cref="OnlyWhenChosen"/> to be known.</summary>
+        public bool Settled => _settled;
 
         /// <summary>False when it has recently had to skip audio.</summary>
         public bool KeepingUp { get { lock (_lock) return _clockMs() - _lastDrop > 30_000; } }
@@ -221,6 +224,7 @@ namespace RadioWebControl.DeepCw
                     {
                         load += 0.2 * (busyMs / (second * 1000.0) - load);
                         if (looks > 15 && load > TooMuch) _heavy = true;
+                        if (looks > 15) _settled = true;
                     }
                     busyMs = second = 0;
                 }

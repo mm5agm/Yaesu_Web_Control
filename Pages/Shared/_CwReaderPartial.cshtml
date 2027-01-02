@@ -58,7 +58,17 @@
     #cwReaderStations .cwr-stn-wpm  { flex: 0 0 auto; min-width: 3.2rem; text-align: right; color: #9ab; font-size: 0.8rem; }
     #cwReaderStations .cwr-stn-tail { flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; justify-content: flex-end; }
     #cwReaderStations .cwr-stn-tail > span { flex: 0 0 auto; margin-right: auto; }
-    #cwReaderStations .cwr-stn-quiet { opacity: 0.55; }
+    /* Sending now: bright, with a lit dot. Strength: a bar under the figure. */
+    #cwReaderStations .cwr-stn-now { flex: 0 0 auto; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1px solid #456; }
+    #cwReaderStations .cwr-stn-sending .cwr-stn-now { background: #3ddc6a; border-color: #3ddc6a; box-shadow: 0 0 5px #3ddc6a; }
+    #cwReaderStations .cwr-stn-sending { background: #17302a; }
+    #cwReaderStations .cwr-stn-snr {
+        flex: 0 0 auto; min-width: 3.2rem; text-align: right; color: #9ab; font-size: 0.8rem; padding-bottom: 2px;
+        background: linear-gradient(#5fb37a, #5fb37a) left bottom / var(--strength, 0%) 3px no-repeat;
+    }
+    #cwReaderStations .cwr-stn:not(.cwr-stn-sending) { opacity: 0.75; }
+    #cwReaderStations .cwr-stn.cwr-stn-quiet { opacity: 0.5; }
+    @@media (max-width: 480px) { #cwReaderStations .cwr-stn-wpm { display: none; } }
     #cwReaderOut:focus { outline: none; }
     /* Tokens that have the shape of QSO traffic. Colour is the only change -
        nothing is added, removed or reordered - and it means "this looks like
@@ -207,7 +217,7 @@
                 </div>
                 @* Not a live region: twenty lines changing at once would never stop talking. *@
                 <div id="cwReaderStations" role="group" aria-label="Stations in the passband, lowest frequency first" hidden>
-                    <div id="cwReaderStationsNone" class="cwr-legend p-2">Listening. A station appears once a few letters have been read.</div>
+                    <div id="cwReaderStationsNone" class="cwr-legend p-2">Listening. A station appears once a callsign, a CQ or a report has been read.</div>
                     <div id="cwReaderStationLines"></div>
                 </div>
                 <div id="cwReaderOut" tabindex="-1" role="log" aria-live="polite" aria-label="Decoded CW text"></div>
