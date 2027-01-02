@@ -65,7 +65,8 @@ namespace Yaesu_Web_Control.Services.Cw
         }
 
         /// <summary>What the radio was set to before Reader Mode touched it.</summary>
-        private sealed record Saved(string? Mode, string? IfWidthCode, bool ApfOn, int ApfFreqHz);
+        /// <param name="Roofing">The roofing filter's read code, only when the station list had to open it.</param>
+        private sealed record Saved(string? Mode, string? IfWidthCode, bool ApfOn, int ApfFreqHz, string? Roofing = null);
 
         public bool IsOn => _saved is not null;
 
@@ -124,6 +125,7 @@ namespace Yaesu_Web_Control.Services.Cw
                 await EnsureConnectedAsync(settings);
 
                 if (_saved is null) await SaveCurrentAsync(settings, ct);
+                await RestoreRoofingAsync(ct);
 
                 await ApplyAsync(settings,
                                  mode:      null,
@@ -143,6 +145,99 @@ namespace Yaesu_Web_Control.Services.Cw
                 return Describe("Reader Mode on.", settings);
             }
             finally { _gate.Release(); }
+        }
+
+        /// <summary>
+        /// The other way about, for the list of all stations: the filter open
+        /// to <paramref name="widthHz"/> and APF off, in the mode the radio is
+        /// already in. Saved and put back exactly as
+        /// <see cref="ApplyForAutoAsync"/> does.
+        ///
+        /// On the FTdx10 and FTdx101 a narrow roofing filter would still shut
+        /// most of the band out, so it is opened to 3 kHz as well.
+        /// </summary>
+        public async Task<CwReaderModeStatus> OpenForAllStationsAsync(int widthHz, CancellationToken ct = default)
+        {
+            await _gate.WaitAsync(ct);
+            try
+            {
+                var settings = await _settings.GetSettingsAsync();
+                await EnsureConnectedAsync(settings);
+
+                if (_saved is null) await SaveCurrentAsync(settings, ct);
+
+                // Before the width: changing the roofing filter makes the
+                // radio reset the width.
+                if (settings.RadioModel?.StartsWith("FTdx10", StringComparison.Ordinal) == true
+                    && await ReadRoofingAsync(ct) is { } roofing && IsNarrowRoofing(roofing))
+                {
+                    _saved = _saved! with { Roofing = _saved.Roofing ?? roofing };
+                    await SetRoofingAsync(Roofing3kHz, ct);
+                }
+
+                await ApplyAsync(settings,
+                                 mode:      null,
+                                 widthHz:   widthHz,
+                                 widthCode: null,
+                                 apfOn:     false,
+                                 apfHz:     _saved!.ApfFreqHz,
+                                 modeForWidth: _state.ModeA,
+                                 ct: ct);
+
+                string p1 = RadioCapabilities.VfoP1(_state.IsSingleReceiver, "A");
+                await _mux.SendCommandAndDispatchAsync($"SH{p1};", "CwReader", ct);
+
+                return Describe("Reader Mode on.", settings);
+            }
+            finally { _gate.Release(); }
+        }
+
+        // ---- roofing filter (FTdx10 and FTdx101) ---------------------------
+
+        private const string Roofing3kHz = "7";
+
+        /// <summary>RF answers in one set of codes and is set with another.</summary>
+        internal static string? RoofingSetCode(string readCode) => readCode switch
+        {
+            "6" => "1",     // 12 kHz
+            "7" => "2",     // 3 kHz
+            "8" => "3",     // 1.2 kHz
+            "9" => "4",     // 600 Hz, or 500 Hz on the FTdx10
+            "A" => "5",     // 300 Hz
+            _   => null,
+        };
+
+        internal static bool IsNarrowRoofing(string readCode) => readCode is "8" or "9" or "A";
+
+        /// <summary>From the reply itself: on a one-receiver radio the cached value arrives a moment later.</summary>
+        private async Task<string?> ReadRoofingAsync(CancellationToken ct)
+        {
+            string? reply = await _cat.SendCommandAsync("RF0;", "CwReader", ct);
+            return reply is { Length: >= 4 } && reply.StartsWith("RF", StringComparison.Ordinal) ? reply[3].ToString() : null;
+        }
+
+        private async Task SetRoofingAsync(string readCode, CancellationToken ct)
+        {
+            if (RoofingSetCode(readCode) is not { } code) return;
+            try
+            {
+                await _cat.SendSetAsync($"RF0{code};", "CwReader", ct);
+                _state.RoofingFilterA = readCode;
+                await Task.Delay(100, ct);
+            }
+            catch (CatRejectedException ex)
+            {
+                // The list is still worth having through a narrow one.
+                _logger.LogWarning(ex, "Reader Mode: the radio refused roofing filter {Code}", readCode);
+            }
+        }
+
+        /// <summary>Put the roofing filter back, if the station list opened it. Caller holds _gate, and sets the width next.</summary>
+        private async Task RestoreRoofingAsync(CancellationToken ct)
+        {
+            if (_saved?.Roofing is not { } roofing) return;
+            await SetRoofingAsync(roofing, ct);
+            _saved = _saved with { Roofing = null };
         }
 
         /// <summary>
@@ -181,6 +276,7 @@ namespace Yaesu_Web_Control.Services.Cw
 
                 var settings = await _settings.GetSettingsAsync();
                 await EnsureConnectedAsync(settings);
+                await RestoreRoofingAsync(ct);
 
                 await ApplyAsync(settings,
                                  mode:      saved.Mode,

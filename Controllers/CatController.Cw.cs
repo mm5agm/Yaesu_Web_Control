@@ -665,6 +665,15 @@ namespace Yaesu_Web_Control.Controllers
             return Ok(settings.CwMessages);
         }
 
+        // The messages with the callsign {CALL} stands for, for the CW Send
+        // panel's M1 to M5 keys, which fill it in before sending.
+        [HttpGet("cw/memories")]
+        public async Task<IActionResult> GetCwMemories()
+        {
+            var settings = await _settingsService.GetSettingsAsync();
+            return Ok(new { messages = settings.CwMessages, callsign = (settings.DxClusterLoginCallsign ?? "").Trim() });
+        }
+
         [HttpPost("cw/messages")]
         public async Task<IActionResult> SaveCwMessages([FromBody] List<string> messages)
         {

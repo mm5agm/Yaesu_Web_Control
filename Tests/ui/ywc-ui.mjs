@@ -328,6 +328,98 @@ test('RTTY Tuner pop-out stays running in every mode it belongs to', async () =>
 
 // ---------------------------------------------------------------- main page dialogs
 
+// DEEP's list of every station in the passband. The server is faked, so this
+// is about the page: a line is asked for by its id, the list gives way to the
+// text, and CW Send opens beside it without taking the keyboard or sending.
+const fakeStations = state => `(() => {
+    const line = (id, freqHz, text) => ({ id, freqHz, toneHz: 600, snrDb: 12, wpm: 22, text, quiet: false });
+    __rwcTest.getOverrides['/api/cw/poll'] = {
+        running: true, audioDevicesOpen: true, cursor: 0, text: '', pitchHz: 600, filterWidthHz: 3000, mode: 'CW-U',
+        decoder: 'deep', deep: { problem: null, keepingUp: true },
+        allStations: { state: '${state}', limited: false, stations: '${state}' !== 'list' ? [] : [
+            line(7, 14024100, 'CQ CQ DE AA9ZZZ AA9ZZZ K '.repeat(12)), line(3, 14025310, 'TU 5NN')] } };
+})()`;
+
+test('Index: a station chosen from the CW reader\'s list opens CW Send beside it, and sends nothing', async () => {
+    const page = await open('/', { settleMs: 2500 });
+    try {
+        await modeA(page, 'CW-U');
+        await sleep(SETTLE);
+        await page.eval(fakeStations('list'));
+        await page.eval(`document.getElementById('cwReaderDialog').open || window.cwReaderPanel.toggle()`);
+        await page.eval(`document.getElementById('cwReaderDeepBtn').click()`);
+        await page.waitFor(`document.querySelectorAll('#cwReaderStationLines .cwr-stn').length === 2`, { what: 'two station lines' });
+        const box = await page.eval(`(() => {
+            const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, h: b.height }; };
+            const stn = '#cwReaderStationLines .cwr-stn';
+            return { long: r(stn + ':nth-child(1)'), short: r(stn + ':nth-child(2)'), tail: r(stn + ':nth-child(1) .cwr-stn-tail'),
+                     longText: r(stn + ':nth-child(1) .cwr-stn-tail > span'), shortTail: r(stn + ':nth-child(2) .cwr-stn-tail'),
+                     shortText: r(stn + ':nth-child(2) .cwr-stn-tail > span') };
+        })()`);
+        expect(Math.abs(box.long.h - box.short.h) < 1, `a long line is taller: ${JSON.stringify(box)}`);
+        expect(Math.abs(box.longText.r - box.tail.r) < 2, `the newest text is out of sight: ${JSON.stringify(box)}`);
+        expect(Math.abs(box.shortText.l - box.shortTail.l) < 2, `short text is not at the left: ${JSON.stringify(box)}`);
+
+        // The harness answers a write with {}; this one needs the server's yes.
+        await page.eval(`(() => { const f = window.fetch; window.fetch = async (u, i) => {
+            const r = await f(u, i);
+            return String(u).startsWith('/api/cw/allstations/select') ? new Response(JSON.stringify({ ok: true, message: 'Tuned.',
+                allStations: { state: 'one', limited: false, stations: [] } })) : r; }; })()`);
+        await page.clearWrites();
+        await page.eval(fakeStations('one'));
+        await page.eval(`(() => { const b = document.querySelectorAll('#cwReaderStationLines .cwr-stn')[1]; b.focus(); b.click(); })()`);
+        await page.waitFor(`document.getElementById('cwReaderStations').hidden && !document.getElementById('cwReaderOut').hidden`, { what: 'the text back' });
+        await page.waitFor(`document.getElementById('cwReaderAllBtn').textContent === 'Back to all stations'`, { what: 'the way back' });
+        const asked = (await page.writes()).filter(w => w.path.startsWith('/api/cw/allstations/')).map(w => w.path);
+        expect(asked.join() === '/api/cw/allstations/select?id=3', `asked: ${asked}`);
+        const send = `document.getElementById('cwSendDialog')`;
+        await page.waitFor(`${send}.open`, { what: 'CW Send open' });
+        expect(await page.eval(`document.activeElement.id`) === 'cwReaderOut', 'the keyboard is not on the text');
+        // Beside it, not over it: both have to be read at once.
+        const at = await page.eval(`['cwReaderDialog', 'cwSendDialog'].map(id => { const b = document.getElementById(id).getBoundingClientRect();
+            return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }).concat({ w: innerWidth, h: innerHeight })`);
+        const [rd, sd, win] = at;
+        expect(sd.l >= rd.r || sd.r <= rd.l || sd.t >= rd.b || sd.b <= rd.t, `CW Send covers the reader: ${JSON.stringify(at)}`);
+        expect(await page.eval(`(() => { const d = document.getElementById('cwReaderDialog'); return d.scrollWidth <= d.clientWidth; })()`), 'the reader is wider than its box');
+        expect([rd, sd].every(b => b.l >= 0 && b.t >= 0 && b.r <= win.w), `a box is off the window: ${JSON.stringify(at)}`);
+
+        // The same from the reader's own window, which tells this page.
+        await page.eval(`${send}.close()`);
+        await page.eval(`new BroadcastChannel('ywc-cw-station').postMessage({})`);
+        await page.waitFor(`${send}.open`, { what: 'CW Send open for the pop-out' });
+        const sent = (await page.writes()).filter(w => /\/cw\/send|\/tx|ptt|keyer/i.test(w.path));
+        expect(sent.length === 0, `something was sent: ${JSON.stringify(sent)}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('Index: M1 to M5 in CW Send send their text once, with the callsign filled in', async () => {
+    const page = await open('/', { settleMs: 2500 });
+    try {
+        await modeA(page, 'CW-U');
+        await sleep(SETTLE);
+        await page.eval(`__rwcTest.getOverrides['/api/cat/cw/memories'] = { messages: ['CQ DE {CALL} K', 'TU 73', '', 'UR 5NN', 'DE {CALL}'], callsign: 'AA9ZZZ' }`);
+        await page.eval(`window.cwSendPanel.show()`);
+        await page.waitFor(`document.getElementById('cwSendMem1').textContent === 'M1 CQ DE AA9ZZZ K'`, { what: 'M1 with its text' });
+        expect(await page.eval(`document.getElementById('cwSendMem3').disabled`), 'an empty message can be pressed');
+        const wide = await page.eval(`(() => { const d = document.getElementById('cwSendDialog').getBoundingClientRect();
+            return [1, 2, 3, 4, 5].every(n => { const b = document.getElementById('cwSendMem' + n).getBoundingClientRect(); return b.width > 60 && b.right <= d.right; }); })()`);
+        expect(wide, 'the five keys do not fit the panel');
+        await page.clearWrites();
+        // Every write is held back by the harness: nothing reaches a radio.
+        await page.eval(`document.getElementById('cwSendMem5').click()`);
+        await page.waitFor(`document.querySelectorAll('#cwSendLog .cws-line').length === 1`, { what: 'the line in the log' });
+        await page.waitFor(`__rwcTest.writes.some(w => w.path === '/api/cat/cw/send')`, { what: 'the text handed to the server' });
+        const text = await page.eval(`document.querySelector('#cwSendLog .cws-text').textContent`);
+        expect(text === 'DE AA9ZZZ', `sent: ${text}`);
+        const writes = await page.writes();
+        expect(writes.some(w => JSON.stringify(w).includes('AA9ZZZ')), `nothing asked to be sent: ${JSON.stringify(writes)}`);
+        expect(!JSON.stringify(writes).includes('CALL'), `the placeholder went out: ${JSON.stringify(writes)}`);
+        await page.eval(`window.cwSendPanel.stop()`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('Index: CW reader dialog closes when the mode settles outside CW, not on a blip', async () => {
     const page = await open('/', { settleMs: 2500 });
     try {

@@ -65,6 +65,65 @@ export function firstPlace(width, view) {
 }
 
 /**
+ * Where to put a dialog so it does not cover another that is read with it:
+ * to the right, else to the left, else, in a window wide enough for the two,
+ * side by side with the other moved as well, else below, else above. Below
+ * comes late because the other may grow downwards as it fills with text.
+ * Pure, so it can be tested.
+ *
+ * @param {{left:number,top:number,width:number,height:number}} r      the dialog's box now
+ * @param {{left:number,top:number,width:number,height:number}} other  the one to keep clear of
+ * @param {{width:number,height:number}} view  the window's page area
+ * @returns {{left:number,top:number,otherLeft?:number}|null}  null where they
+ *          are already clear of each other, or there is no room for both
+ */
+export function besidePlace(r, other, view) {
+    const clear = r.left >= other.left + other.width || r.left + r.width <= other.left
+               || r.top >= other.top + other.height || r.top + r.height <= other.top;
+    if (clear) return null;
+    const top  = Math.max(0, Math.min(other.top, view.height - r.height - EDGE));
+    const left = Math.max(0, Math.min(other.left, view.width - r.width - EDGE));
+    const right = other.left + other.width + EDGE;
+    if (right + r.width <= view.width) return { left: right, top };
+    if (other.left - EDGE - r.width >= 0) return { left: other.left - EDGE - r.width, top };
+    const spare = view.width - other.width - r.width - EDGE;
+    if (spare >= 0) return { left: spare / 2 + other.width + EDGE, top, otherLeft: spare / 2 };
+    const below = other.top + other.height + EDGE;
+    if (below + r.height <= view.height) return { left, top: below };
+    if (other.top - EDGE - r.height >= 0) return { left, top: other.top - EDGE - r.height };
+    return null;
+}
+
+function pin(dialog, left, top) {
+    dialog.style.position  = 'fixed';
+    dialog.style.margin    = '0';
+    dialog.style.transform = 'none';
+    dialog.style.left = `${left}px`;
+    dialog.style.top  = `${top}px`;
+}
+
+/**
+ * Put an open dialog beside another open one, so both can be read. One that
+ * is already clear of it stays where the operator put it.
+ *
+ * @param {HTMLDialogElement} dialog
+ * @param {HTMLDialogElement} other
+ */
+export function placeBeside(dialog, other) {
+    if (!dialog?.open || !other?.open) return;
+    // One not placed yet may still sit far down the page, clear of the other
+    // only until it is brought into view.
+    keepInView(other, { placeFirst: true });
+    keepInView(dialog, { placeFirst: true });
+    const o = other.getBoundingClientRect();
+    const p = besidePlace(dialog.getBoundingClientRect(), o,
+                          { width: window.innerWidth, height: window.innerHeight });
+    if (!p) return;
+    if (p.otherLeft !== undefined) pin(other, p.otherLeft, o.top);
+    pin(dialog, p.left, p.top);
+}
+
+/**
  * Put an open dialog where it can be seen.
  *
  * @param {HTMLDialogElement} dialog

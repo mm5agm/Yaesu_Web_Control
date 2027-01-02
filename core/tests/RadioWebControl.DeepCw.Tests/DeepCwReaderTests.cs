@@ -185,11 +185,13 @@ namespace RadioWebControl.DeepCw.Tests
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "deepcw-" + Guid.NewGuid().ToString("N"));
         private readonly FakeSource _source = new(1000);
         private readonly FakeDecoder _decoder = new();
+        private readonly FakeStations _stations = new();
 
         public void Dispose() { if (Directory.Exists(_folder)) Directory.Delete(_folder, true); }
 
         private DeepCwChannel Channel(Func<double, IDeepCwDecoder>? open = null)
-            => new((source, pitch) => new DeepCwReader(source, pitch, open ?? (_ => _decoder), () => 0), null);
+            => new((source, pitch) => new DeepCwReader(source, pitch, open ?? (_ => _decoder), () => 0),
+                   source => new DeepCwStationsReader(source, () => _stations, () => 0), null);
 
         private void Letters(DeepCwChannel channel, int n)
         {
@@ -251,6 +253,47 @@ namespace RadioWebControl.DeepCw.Tests
             broken = false;
             channel.Start(_source, 700, _folder, "");
             Assert.Null(channel.Status.Problem);
+            channel.Stop();
+        }
+
+        [Fact]
+        public void The_list_takes_the_place_of_the_one_station_and_gives_it_back()
+        {
+            var channel = Channel();
+            channel.Start(_source, 700, _folder, "7.030 MHz");
+            Letters(channel, 2);
+
+            channel.SetAllStations(true);
+            channel.SetAllStations(true);              // twice is once
+            Assert.True(channel.AllStations);
+            channel.Read(0, null, out long before, out _);
+            for (int i = 0; i < 4; i++) _source.Send(new float[1000]);
+            Assert.True(SpinWait.SpinUntil(() => channel.Stations.Stations.Count == 1, 10_000));
+            channel.Read(0, null, out long during, out _);
+            Assert.Equal(before, during);              // the one station is not being read
+
+            channel.SetAllStations(false, "CQ DE AA9ZZZ");
+            Assert.False(channel.AllStations);
+            Assert.Empty(channel.Stations.Stations);
+            Letters(channel, 1);
+            channel.Stop();
+            Assert.Equal(" EE\nCQ DE AA9ZZZ E", channel.Read(0, null, out _, out _));
+            Assert.False(_source.Listening);
+        }
+
+        [Fact]
+        public void The_list_needs_a_running_reader_and_stops_with_it()
+        {
+            var channel = Channel();
+            channel.SetAllStations(true);
+            Assert.False(channel.AllStations);
+            channel.Start(_source, 700, _folder, "");
+            channel.SetAllStations(true);
+            channel.Stop();
+            Assert.False(channel.AllStations);
+            Assert.False(_source.Listening);
+            channel.Start(_source, 700, _folder, "");
+            Letters(channel, 1);                       // one station again
             channel.Stop();
         }
     }
