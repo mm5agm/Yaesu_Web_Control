@@ -41,7 +41,7 @@ The reader decodes at the pitch you are using, because that is the tone you have
 
 ## The panel controls
 
-Along the top of the panel are six buttons and two switches. The switches — **Follow** and **Tune** — are easy to miss because they do not look like the buttons beside them, and both are worth knowing about.
+Along the top of the panel are six buttons and two switches. The switches — **Scroll** and **Tune** — are easy to miss because they do not look like the buttons beside them, and both are worth knowing about.
 
 | Control | What it does |
 |---|---|
@@ -53,18 +53,18 @@ Along the top of the panel are six buttons and two switches. The switches — **
 | **Log QSO** | Opens the log form — see [Logging a QSO](#logging-a-qso). |
 | **FAST / DEEP** | Chooses which of two decoders you read — see [FAST and DEEP](#fast-and-deep). It sits just above the text. |
 | **All stations** | Shown with **DEEP**. Reads every station in the passband, one line each — see [All stations](#all-stations). |
-| **Follow** *(switch, on by default)* | Keeps the newest text in view. See below. |
+| **Scroll** *(switch, on by default)* | Keeps the newest text in view. See below. |
 | **Tune** *(switch, off by default)* | Shows the tuning display beside the text — see [The Tune display](#the-tune-display). |
 | **↗** | Opens the reader in a window of its own, for a second monitor — see [Pop-out windows](main-panel.md#pop-out-windows). In that window, **Reattach** puts it back in the main page. |
 | **×** | Closes the panel. It does **not** stop the reader — see [Reader Mode](#reader-mode). |
 
-**Follow** is the one to understand first, because the situation it exists for comes up in your first hour.
+**Scroll** is the one to understand first, because the situation it exists for comes up in your first hour.
 
 Leave it **on** and the text pane scrolls itself, so the character arriving right now is always the one at the bottom of the box. That is what you want nearly all the time, which is why it starts on.
 
-Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Follow on, every new character yanks you back to the bottom and you never get to read it. With Follow off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Follow back on jumps you to the newest text again.
+Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Scroll on, every new character yanks you back to the bottom and you never get to read it. With Follow off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Scroll back on jumps you to the newest text again.
 
-So the habit is: Follow off to read back, Follow on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
+So the habit is: Scroll off to read back, Scroll on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
 
 ## FAST and DEEP
 
@@ -227,7 +227,7 @@ If a suggestion box says *nothing in the copy*, that is a result rather than a f
 | A human copies it easily and the reader cannot | Almost always a hand-sent fist the decoder cannot follow. Nothing to fix — see [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |
 | A weak station prints only scraps | Press **DEEP** ([FAST and DEEP](#fast-and-deep)). |
 | The **DEEP** key is grey | The reason is beside it ([FAST and DEEP](#fast-and-deep)). |
-| The text keeps jumping to the bottom while I am reading back | Turn **Follow** off ([The panel controls](#the-panel-controls)). |
+| The text keeps jumping to the bottom while I am reading back | Turn **Scroll** off ([The panel controls](#the-panel-controls)). |
 | `filter unknown` | The radio is in a mode with no IF width table — AM or FM. Go to CW. |
 | Widening the filter did not widen the search | It is clamped to ±500 Hz. See the `search` row in [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |
 | `N frames dropped` | The host could not keep up with the audio. On a Pi-class machine, close other panels — particularly the spectrum display and Radio Display. |
