@@ -62,7 +62,7 @@ Along the top of the panel are six buttons and two switches. The switches — **
 
 Leave it **on** and the text pane scrolls itself, so the character arriving right now is always the one at the bottom of the box. That is what you want nearly all the time, which is why it starts on.
 
-Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Scroll on, every new character yanks you back to the bottom and you never get to read it. With Follow off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Scroll back on jumps you to the newest text again.
+Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Scroll on, every new character yanks you back to the bottom and you never get to read it. With Scroll off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Scroll back on jumps you to the newest text again.
 
 So the habit is: Scroll off to read back, Scroll on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
 
