@@ -8,7 +8,7 @@ If you move MAIN out of CW (to RTTY or SSB, say) and it stays there for two seco
 
 The **↗** button in the panel's title bar opens the reader in a window of its own, which you can put on a second monitor ([Pop-out windows](main-panel.md#pop-out-windows)). That window doesn't close when the mode changes. Instead it says *Not in CW mode, so the reader is paused*, and carries on as soon as MAIN is back in CW. **Log QSO** stays on the main page and isn't in the pop-out window.
 
-![The CW Reader panel — decoded text at the top, the status line beneath it, and the Reader Mode, transcript and log controls](../pictures/CW-Reader.png)
+![The CW Reader panel: the buttons and the Scroll and Tune switches along the top; the FAST / DEEP and All stations keys above the decoded text, with callsigns, CQ and 5NN picked out in colour; the tuning displays on the right; and the signal line beneath](../pictures/CW-Reader.png)
 
 If CW is new to you, read [If CW is new to you](../explanation/machine-morse.md#if-cw-is-new-to-you) and [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse) first. They are short, and between them they save most of the disappointment people have with machine copy.
 
@@ -96,7 +96,9 @@ A station appears once YWC has read something an operator sends: a callsign, CQ,
 
 While **DEEP** is lit and the reader is running, YWC also listens for stations before you open the list, so the list may already have some in it. It can hear only what your filter lets through, so with a narrow filter that may be just one or two. Tuning the radio starts it again. On a slow computer it does not do this.
 
-To work one of them:
+![Six Morse stations listed, one on each line, with the frequency, strength, speed and newest text of each](../pictures/CW-All-Stations.png)
+
+To work one of them (the whole contact is in [Work CW from start to finish](../how-to/working-cw.md)):
 
 1. **Click its line.** YWC tunes to that station and narrows the filter onto it, so you read it on its own. Nothing is sent.
 2. **CW Send** opens beside the text, ready for the keyboard and the **M1** to **M5** messages ([CW Send](cw-send.md)). YWC sends only when you tell it to.
