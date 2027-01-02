@@ -57,6 +57,8 @@
     #cwSendLog .cws-line[data-state="paddle-dry"] .cws-tag { color:#778; }
     #cwSendLog .cws-ch.cws-done { color:#eee; }
     #cwSendLog .cws-ch.cws-cur  { background:#ffd24a; color:#111; border-radius:2px; }
+    #cwSendMemories { display:flex; gap:0.35rem; }
+    #cwSendMemories .cws-mem { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
     #cwSendStatus { font-size: 0.8rem; color:#9ab; min-height:1.2em; }
     #cwSendStatus.cws-problem { color:#ffd23f; font-weight:600; }
     /* d-flex would override [hidden] */
@@ -118,6 +120,8 @@
             <button id="cwSendClearInputBtn" class="btn btn-outline-light" type="button"
                     title="Empty the text box without sending it" aria-label="Clear the text box">Clear</button>
         </div>
+        @* M1 to M5, drawn by cw-memory-keys.js. *@
+        <div id="cwSendMemories" role="group" aria-label="CW messages M1 to M5"></div>
         <div class="d-flex align-items-center gap-2">
             <label class="mb-0 text-nowrap" for="cwSendSpeedSlider">Speed WPM: <span id="cwSendSpeedValue">@Model.CwSpeed</span></label>
             <input type="range" id="cwSendSpeedSlider" min="4" max="60" step="1" value="@Model.CwSpeed"

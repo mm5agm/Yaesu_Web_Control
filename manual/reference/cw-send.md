@@ -22,6 +22,12 @@ On the **FTDX3000, FTDX1200 and FT-991A**, CAT can only change the mode of the V
 
 Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in v2.5.8-pre33.* **Full** is refused on a radio YWC can't set it on.
 
+## M1 to M5
+
+The five keys under the typing box are your saved messages, the same five as on the CW Keyer panel. A press sends the message exactly as if you had typed it and pressed Enter, so the mode check, the log, the queue and **Stop** all work the same. Each key shows the start of its text; hold the mouse over it to see all of it. `{CALL}` in a message is replaced by the callsign on the **Settings** page. A key is grey when its message is empty, or when it needs a callsign and none is set. *New in v2.5.8-pre46.*
+
+With [All stations](cw-reader.md#all-stations) this is enough for a whole contact: click a station, press a key or type, and read the answer beside it.
+
 ## Practising without transmitting
 
 That last paragraph is the beginner's whole first evening, so it deserves saying plainly:

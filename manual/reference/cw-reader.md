@@ -46,12 +46,13 @@ Along the top of the panel are six buttons and two switches. The switches — **
 | Control | What it does |
 |---|---|
 | **Start / Stop** | Runs the decoder. Stop also restores your radio settings if Reader Mode is on. |
-| **Clear** | Empties the on-screen text. The transcript file on disk is not touched, so this is safe to press when you move to a new station. |
-| **Save** | Saves the text in the panel to a `.txt` file, headed with the UTC time. In Chrome and Edge on the PC running YWC it opens a Save dialog in the folder you saved to last time; in other browsers, or from another PC, the file goes to your browser's download folder. The panel keeps the last 20,000 characters, so for a whole session use the transcript ([Transcripts](#transcripts)), which YWC writes for you. |
+| **Clear** | Empties the on-screen text. The transcript file on disk is not touched, so this is safe to press when you move to a new station. With **All stations** showing, it starts the list again. |
+| **Save** | Saves the text in the panel, or the list of stations if that is showing, to a `.txt` file, headed with the UTC time. In Chrome and Edge on the PC running YWC it opens a Save dialog in the folder you saved to last time; in other browsers, or from another PC, the file goes to your browser's download folder. The panel keeps the last 20,000 characters, so for a whole session use the transcript ([Transcripts](#transcripts)), which YWC writes for you. |
 | **Reader Mode** | Sets the radio up for decoding, and puts your settings back afterwards — see [Reader Mode](#reader-mode). |
 | **Auto** | Finds the station being read, tunes it onto your CW pitch and sets the filter for its speed — see [Auto](#auto-tune-the-station-in-for-you) in [Reader Mode](#reader-mode). |
 | **Log QSO** | Opens the log form — see [Logging a QSO](#logging-a-qso). |
 | **FAST / DEEP** | Chooses which of two decoders you read — see [FAST and DEEP](#fast-and-deep). It sits just above the text. |
+| **All stations** | Shown with **DEEP**. Reads every station in the passband, one line each — see [All stations](#all-stations). |
 | **Follow** *(switch, on by default)* | Keeps the newest text in view. See below. |
 | **Tune** *(switch, off by default)* | Shows the tuning display beside the text — see [The Tune display](#the-tune-display). |
 | **↗** | Opens the reader in a window of its own, for a second monitor — see [Pop-out windows](main-panel.md#pop-out-windows). In that window, **Reattach** puts it back in the main page. |
@@ -86,6 +87,22 @@ Two things to know about DEEP:
 - **It doesn't know when it is wrong.** YWC hides DEEP's text when it is unsure of itself, which keeps an empty band quiet, but a rough, crowded band can still produce nonsense that looks like Morse.
 
 If the **DEEP** key is grey, the reason is written beside it. On Windows it is usually the Microsoft Visual C++ Redistributable, a free download from Microsoft. YWC goes on using FAST meanwhile.
+
+### All stations
+
+*New in v2.5.8-pre46.* With **DEEP** lit, press **All stations** to read every Morse station in the passband at once. YWC opens the filter as wide as it can, up to about 3 kHz, and shows one line for each station, lowest frequency first: the frequency in kHz, the speed, and the newest text. A station appears once a few letters have been read, and a dimmed line is one that has gone quiet.
+
+To work one of them:
+
+1. **Click its line.** YWC tunes to that station and narrows the filter onto it, so you read it on its own. Nothing is sent.
+2. **CW Send** opens beside the text, ready for the keyboard and the **M1** to **M5** messages ([CW Send](cw-send.md)). YWC sends only when you tell it to.
+3. Press **Back to all stations** to open the filter again and go back to where the list was.
+
+Press **All stations** again, or **FAST**, to close the list and put your filter back.
+
+- Stations very close together may be read as one, or spoil each other's text.
+- While the list is showing, **Reader Mode**, **Auto** and **ZIN** are grey, because they set the radio up for one station.
+- A small computer such as a Raspberry Pi may manage only a few stations. When YWC has to leave some out, it says so beside the key.
 
 ## The Tune display
 

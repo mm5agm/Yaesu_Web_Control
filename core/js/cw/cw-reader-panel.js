@@ -31,6 +31,7 @@ const SWITCH_SECS  = 30;      // how much to show again after a change of decode
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
 import { renderInto, decoderMarker } from './cw-tokens.js';
+import { CwStationList, listText } from './cw-station-list.js';
 import { chosenDecoder, CW_SETTINGS_KEY as LS_KEY } from './cw-decoder-choice.js';
 import { sendCallToLogger, loggerCallsignTargets } from '../loggers/logger-callsign.js';
 
@@ -59,6 +60,13 @@ export class CwReaderPanel {
         this._spotFeedOn = false;   // N1MM spot feed or Log4OM callsign is on: callsigns are clickable
         this._n1mmOn = false;       // the host app's N1MM spot feed is on
         this._log4omOn = false;     // the host app sends clicked calls to Log4OM or N3FJP
+        this._all = null;           // the server's { state, limited, stations }; state is off, list or one
+        this._allBusy = false;      // a press is on its way; replies to older polls do not count
+        this._allEpoch = 0;
+        this._listShown = false;
+
+        /** The host page may set this: a station on the list was chosen and tuned to. */
+        this.onStationChosen = null;
     }
 
     // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -94,6 +102,13 @@ export class CwReaderPanel {
         this._deepBtn  = document.getElementById('cwReaderDeepBtn');
         this._deepRow  = document.getElementById('cwReaderDecoderRow');
         this._deepNote = document.getElementById('cwReaderDeepNote');
+
+        this._allBtn   = document.getElementById('cwReaderAllBtn');
+        this._allBox   = document.getElementById('cwReaderStations');
+        this._allNone  = document.getElementById('cwReaderStationsNone');
+        const lines    = document.getElementById('cwReaderStationLines');
+        this._list     = lines ? new CwStationList(lines, id => this._selectStation(id)) : null;
+        this._allBtn?.addEventListener('click', () => this._allStations(this._listing ? 'off' : 'on'));
 
         this._loadSettings();
         this._chosen = this._decoder = this._deepBtn ? chosenDecoder() : 'fast';
@@ -234,6 +249,8 @@ export class CwReaderPanel {
         if (decoder === this._chosen) return;
         this._chosen = decoder;
         this._saveSettings();
+        // The list is DEEP's, and it has the filter wide open, which is no use to FAST.
+        if (decoder === 'fast' && (this._all?.state ?? 'off') !== 'off') this._allStations('off');
         this._switchTo(decoder);
         if (this._timer) this._poll();
     }
@@ -249,6 +266,7 @@ export class CwReaderPanel {
                 this._text = this._text.replace(/\n── (?:FAST|DEEP) ──\n$/, '') + `\n${decoderMarker(decoder)}\n`;
                 this._renderText();
             }
+            this._applyAll(this._all);      // the list is only DEEP's
         }
         this._showDecoderKey();
     }
@@ -276,9 +294,83 @@ export class CwReaderPanel {
 
         const note = !deep ? '' : problem ? problem
             : this._decoder !== 'deep' ? ''
+            : this._listing ? (this._all.limited
+                ? 'This computer cannot follow them all, so the weakest are left out.'
+                : 'Click a station to tune to it.')
             : !deep.keepingUp ? 'This computer is too slow to keep up, so some of the signal is being missed. FAST will not miss it.'
             : 'The text is 2 to 3 seconds behind the signal.';
         if (this._deepNote && this._deepNote.textContent !== note) this._deepNote.textContent = note;
+    }
+
+    // ── All stations ────────────────────────────────────────────────────────
+    //
+    // DEEP reading every station in the passband, a line each. The server
+    // holds the state, the frequency to go back to and the operator's filter,
+    // so the dialog, the pop-out and a reloaded page agree. Nothing here
+    // transmits.
+
+    get _listing() { return this._decoder === 'deep' && this._all?.state === 'list'; }
+
+    _selectStation(id) { return this._allStations(`select?id=${id}`); }
+
+    async _allStations(what) {
+        if (!this._allBtn || this._allBusy) return;
+        this._allBusy = true;
+        this._allEpoch++;
+        this._allBtn.disabled = true;
+        try {
+            const res = await fetch(`/api/cw/allstations/${what}`, { method: 'POST' });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) { this._showError(body.error || `HTTP ${res.status}`); return; }
+            if (body.readerMode) this._applyReaderMode(body.readerMode);
+            this._applyAll(body.allStations);
+            if (body.message) {
+                this._autoNote = { text: body.message, problem: !!body.problem, until: Date.now() + 12000 };
+                this._setStatus(body.message, null, body.problem ? 'problem' : null);
+            }
+            this._startPolling();   // All stations starts the reader if it was stopped
+            if (body.ok && what.startsWith('select')) this.onStationChosen?.();
+        } catch (e) {
+            this._showError(e.message);
+        } finally {
+            this._allBusy = false;
+            this._allEpoch++;
+            this._allBtn.disabled = false;
+        }
+    }
+
+    _applyAll(all) {
+        if (!this._allBtn) return;
+        const was = this._listShown;
+        this._all = all ?? null;
+        const now = this._listShown = this._listing, one = this._all?.state === 'one';
+
+        this._allBtn.hidden = !all || this._decoder !== 'deep';
+        const label = one ? 'Back to all stations' : 'All stations';
+        if (this._allBtn.textContent !== label) this._allBtn.textContent = label;
+        this._allBtn.classList.toggle('btn-info', now);
+        this._allBtn.classList.toggle('btn-outline-info', !now);
+        this._allBtn.setAttribute('aria-pressed', String(now));
+        this._allBtn.title = now ? 'Close the list and put your filter back'
+            : one ? 'Open the filter again, go back to where the list was, and show every station'
+            : 'Open the filter and read every station in it, one line each. Click a line to tune to that station.';
+
+        if (now !== was) {
+            // The line with the keyboard on it is about to go. The text takes
+            // it, not the key: a held Enter there would go straight back.
+            const onLine = was && this._allBox?.contains?.(document.activeElement);
+            if (this._allBox) this._allBox.hidden = !now;
+            if (this._out) this._out.hidden = now;
+            if (onLine) this._out?.focus();
+            if (!now) this._list?.clear();
+        }
+        // These set the radio up for one station, which the list does not want.
+        if (now || was)
+            for (const btn of [this._modeBtn, this._autoBtn, document.getElementById('cwZinBtn')])
+                if (btn) btn.disabled = now;
+        if (!now) return;
+        this._list?.update(this._all.stations);
+        if (this._allNone) this._allNone.hidden = this._all.stations.length > 0;
     }
 
     /// Download what is in the pane as a .txt file. The file goes wherever
@@ -286,7 +378,7 @@ export class CwReaderPanel {
     /// not the radio's PC. It holds the pane's text, the last MAX_RENDERED
     /// characters, exactly as decoded: no colour, nothing corrected.
     async _save() {
-        const text = this._text.trim();
+        const text = (this._listing ? listText(this._all.stations) : this._text).trim();
         if (!text) {
             this._autoNote = { text: 'Nothing to save yet.', problem: false, until: Date.now() + 4000 };
             this._setStatus(this._autoNote.text, null, null);
@@ -532,7 +624,7 @@ export class CwReaderPanel {
 
     async _poll() {
         try {
-            const epoch = this._epoch, since = this._cursor, recent = this._recent;
+            const epoch = this._epoch, since = this._cursor, recent = this._recent, all = this._allEpoch;
             const res = await fetch(`/api/cw/poll?since=${since}&decoder=${this._decoder}`
                 + (recent ? `&recent=${SWITCH_SECS}` : ''));
             if (!res.ok) return;
@@ -541,6 +633,7 @@ export class CwReaderPanel {
             // already come with another poll's reply on a slow link.
             if (epoch !== this._epoch || since !== this._cursor || recent !== this._recent) return;
             if (recent) this._recent = false;
+            if (all !== this._allEpoch) snap.allStations = this._all;   // from before the press
             this._apply(snap);
         } catch {
             // A dropped poll is not worth reporting: the next one is 500 ms
@@ -571,6 +664,7 @@ export class CwReaderPanel {
             }
             this._renderText();
         }
+        this._applyAll(snap.allStations);      // before the decoder's note, which depends on it
         this._applyDeep(snap.deep);
 
         if (this._startBtn) {
@@ -661,6 +755,17 @@ export class CwReaderPanel {
             return;
         }
 
+        // FAST's figures are about one station on the pitch. Beside a list of
+        // twenty they would only say that more than one signal can be heard.
+        if (this._listing) {
+            const n = this._all.stations.length;
+            const bits = [`${n} station${n === 1 ? '' : 's'}`, `pitch ${Math.round(snap.pitchHz)} Hz`,
+                          snap.filterWidthHz ? `filter ${snap.filterWidthHz} Hz` : 'filter unknown'];
+            if (snap.droppedFrames) bits.push(`${snap.droppedFrames} frames dropped`);
+            this._showBits(bits);
+            return;
+        }
+
         const bits = [];
 
         // The decoder shows no text when the marks arriving cannot be Morse,
@@ -728,7 +833,10 @@ export class CwReaderPanel {
         if (snap.wordsPerMinute && snap.isLocked) bits.push(`${snap.wordsPerMinute.toFixed(0)} wpm`);
         if (Number.isFinite(snap.snrDb)) bits.push(`SNR ${snap.snrDb.toFixed(0)} dB`);
         if (snap.droppedFrames)  bits.push(`${snap.droppedFrames} frames dropped`);
+        this._showBits(bits);
+    }
 
+    _showBits(bits) {
         const auto = this._autoNote;
         if (auto && Date.now() < auto.until) {
             this._setStatus(`${auto.text}  |  ${bits.join('  |  ')}`, null, auto.problem ? 'problem' : null);

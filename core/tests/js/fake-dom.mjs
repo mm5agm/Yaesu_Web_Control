@@ -47,6 +47,7 @@ export class FakeElement {
     append(...items) {
         for (const it of items) {
             if (typeof it === 'string') { this.children.push(it); continue; }
+            it.remove();          // an element has one place: appending moves it
             it.parent = this;
             this.children.push(it);
         }

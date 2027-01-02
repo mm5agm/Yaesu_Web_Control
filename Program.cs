@@ -562,6 +562,10 @@ builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwReaderService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwQsoLogService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwReaderModeService>();
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwAutoService>();
+// DEEP's list of every station in the passband, and tuning to one of them.
+builder.Services.AddSingleton<RadioWebControl.Core.Services.Cw.CwAllStations>(sp => new(
+    ActivatorUtilities.CreateInstance<Yaesu_Web_Control.Services.Cw.CwAllStationsRadio>(sp),
+    sp.GetService<RadioWebControl.Core.Services.Cw.ICwDeepDecoder>()));
 // Paddle keying from a browser (dry run: logs only, never opens a port).
 builder.Services.AddSingleton<Yaesu_Web_Control.Services.Cw.CwKeyingService>();
 // RTTY tuning scope: takes its own capture hold on the bridge while its dialog is open.

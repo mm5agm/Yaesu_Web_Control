@@ -66,6 +66,12 @@
 
         const panel = new CwReaderPanel();
         panel.init({ standalone: true });
+        // A station chosen here opens CW Send on the main page. In the Radio
+        // screen's frame it is beside the reader already.
+        if (window.self === window.top && window.BroadcastChannel) {
+            const chosen = new BroadcastChannel('ywc-cw-station');
+            panel.onStationChosen = () => chosen.postMessage({});
+        }
 
         const belongs = m => typeof m === 'string' && m.startsWith('CW');
         // The main page closes its CW reader once the mode has settled

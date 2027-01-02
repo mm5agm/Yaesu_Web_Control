@@ -56,7 +56,7 @@
         import { RttyReader }           from "/js/rtty/rtty-reader.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { ModePanelGuard }       from "/js/modes/mode-panel-guard.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { attachPopout, screenShare } from "/js/popout/popout.js?v=@Yaesu_Web_Control.AppVersion.Current";
-        import { watchInView }          from "/js/dialogs/place-in-view.js?v=@Yaesu_Web_Control.AppVersion.Current";
+        import { watchInView, placeBeside }          from "/js/dialogs/place-in-view.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { CwSendPanel }          from "/js/ui/cw-send-panel.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { CwQsoForm }           from "/js/cw/cw-qso-form.js?v=@Yaesu_Web_Control.AppVersion.Current";
         import { initRemoteAudioUi }    from "/js/flexui/app/audio/remote-audio-ui.js?v=@Yaesu_Web_Control.AppVersion.Current";
@@ -733,7 +733,7 @@
                         ? 'Wait for the line to finish (or press Stop) before popping CW Send out'
                         : popoutTitle;
                 };
-                window.cwSendOpen = attachPopout({
+                const cwSend = attachPopout({
                     name: 'cw-send',
                     takeSize: true,
                     url: '/CwSend',
@@ -752,7 +752,21 @@
                         title: 'CW Send is in its own window - click to bring it to the front',
                         aria: 'CW send is in a pop-out window - bring it to the front',
                     },
-                }).open;
+                });
+                window.cwSendOpen = cwSend.open;
+                // A station chosen from the CW reader's list: CW Send opens
+                // beside the text, ready to answer, without taking the
+                // keyboard. From the dialog, or from the reader's own window.
+                const cwSendBeside = () => {
+                    if (cwSend.host.isOpen) return;
+                    const dlg = document.getElementById('cwSendDialog');
+                    if (dlg?.open) return;
+                    window.cwSendPanel.show({ focus: false });
+                    placeBeside(dlg, document.getElementById('cwReaderDialog'));
+                };
+                if (window.cwReaderPanel) window.cwReaderPanel.onStationChosen = cwSendBeside;
+                try { new BroadcastChannel('ywc-cw-station').addEventListener('message', cwSendBeside); }
+                catch { /* no BroadcastChannel: CW Send is opened by its own button */ }
                 try {
                     new BroadcastChannel('ywc-cw-send-busy').addEventListener('message', ev => {
                         // A line typed here marks the buttons itself; only
@@ -2910,6 +2924,7 @@
             }
             try {
                 await fetch('/api/cat/cw/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msgs) });
+                window.cwSendPanel?.loadMemories();
             } catch (e) { console.error('saveCwMessages error:', e); }
         }
 
