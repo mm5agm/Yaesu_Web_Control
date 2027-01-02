@@ -7,6 +7,13 @@ namespace RadioWebControl.Core.Services.Cw
         string? NotReady { get; }
 
         string? Mode { get; }
+
+        /// <summary>
+        /// The dial goes down to bring a high tone down. Not to be told from the
+        /// mode's name: "CW-U" is the lower side on an Icom and the upper on a Yaesu.
+        /// </summary>
+        bool LowerSideband { get; }
+
         bool Transmitting { get; }
         bool ReaderRunning { get; }
         double PitchHz { get; }
@@ -197,7 +204,7 @@ namespace RadioWebControl.Core.Services.Cw
 
         /// <summary>How far the dial must move to put this tone on the pitch.</summary>
         private long Offset(double toneHz)
-            => CwZeroIn.ComputeOffsetWholeHz(toneHz, _radio.PitchHz, _radio.Mode == "CW-L", maxOffsetHz: 5000) ?? 0;
+            => CwZeroIn.ComputeOffsetWholeHz(toneHz, _radio.PitchHz, _radio.LowerSideband, maxOffsetHz: 5000) ?? 0;
 
         private static bool IsCw(string? mode) => mode is "CW-U" or "CW-L";
 

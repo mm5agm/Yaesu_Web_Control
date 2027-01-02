@@ -9,6 +9,8 @@ namespace RadioWebControl.Core.Tests.Cw
             public readonly List<string> Did = [];
             public string? NotReady { get; set; }
             public string? Mode { get; set; } = "CW-U";
+            public bool Icom { get; set; }
+            public bool LowerSideband => Mode == (Icom ? "CW-U" : "CW-L");
             public bool Transmitting { get; set; }
             public bool ReaderRunning { get; set; } = true;
             public double PitchHz => 700;
@@ -64,6 +66,17 @@ namespace RadioWebControl.Core.Tests.Cw
             _radio.Mode = "CW-L";
             await _all.OnAsync();
             Assert.Equal([(2, 14_028_800L), (1, 14_030_200L)], _all.View().Stations.Select(s => (s.Id, s.FreqHz)));
+        }
+
+        [Fact]
+        public async Task On_an_Icom_ordinary_CW_is_the_lower_side()
+        {
+            // 2027-01-02, IC-7300MK2: a station clicked in the list was tuned away from.
+            _radio.Icom = true;
+            await _all.OnAsync();
+            Assert.Equal([(2, 14_028_800L), (1, 14_030_200L)], _all.View().Stations.Select(s => (s.Id, s.FreqHz)));
+            await _all.SelectAsync(2);
+            Assert.Contains("dial 14028800", _radio.Did);
         }
 
         [Fact]

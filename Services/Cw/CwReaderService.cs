@@ -570,7 +570,7 @@ namespace Yaesu_Web_Control.Services.Cw
         /// to be negated or it sends the operator the wrong way. CW-R is the
         /// same reversed sideband under another name.
         /// </summary>
-        private static bool IsLowerSideband(string? mode) =>
+        internal static bool IsLowerSideband(string? mode) =>
             mode is "CW-L" or "CW-R";
 
         /// <summary>
