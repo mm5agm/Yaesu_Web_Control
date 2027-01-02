@@ -105,7 +105,7 @@ Enter up to five CW message memories. These are available from the CW Keyer pane
 - Maximum 50 characters per message (the radio’s keyer-memory limit)
 - Messages are saved in application settings and persist between sessions
 - Use the M1–M5 buttons in the CW panel to send a message
-- `{CALL}` is replaced with your callsign — the same one the DX cluster login uses
+- `{CALL}` is replaced with your callsign. Set it in **Login callsign** under DX Cluster on this page
 - Sending a message **overwrites the matching keyer memory in the radio**, so the radio’s own M1–M5 end up holding whatever you type here (see [CW Keyer Panel](receive-transmit.md#cw-keyer-panel))
 - Keep them short. A message cannot be stopped once it is sending — the radio has no command for it
 - **CW Send** ([CW Send](cw-send.md)) uses slot 5 as its scratch memory: while a typed line is going out the radio’s M5 holds a piece of that line, and your M5 text is written back when it finishes
@@ -119,8 +119,6 @@ Enter up to five CW message memories. These are available from the CW Keyer pane
 | M3 | QRZ? |
 | M4 | UR 5NN |
 | M5 | DE {CALL} |
-
-Note: `{CALL}` is a reminder placeholder — the radio's KY command does not perform variable substitution. Replace `{CALL}` with your actual callsign.
 
 Those five defaults are close to a complete CW contact between them: M1 calls, M3 asks who is calling, M4 gives the report, M2 closes. Fill in your own callsign and you can work someone with four buttons and one typed line — see [What to actually send](cw-send.md#what-to-actually-send) for how a QSO fits together.
 

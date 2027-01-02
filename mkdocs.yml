@@ -113,7 +113,6 @@ nav:
           - how-to/calibrate-meters.md
           - how-to/rotator.md
           - how-to/voice-keyer.md
-          - how-to/cw-paddle.md
           - how-to/more-than-one-radio.md
           - how-to/ft8-tiles.md
           - how-to/ssb-tiles.md
@@ -127,6 +126,13 @@ nav:
           - how-to/troubleshooting.md
           - how-to/faq.md
           - how-to/send-a-log.md
+  - CW:
+      - how-to/working-cw.md
+      - reference/cw-reader.md
+      - reference/cw-send.md
+      - how-to/cw-paddle.md
+      - explanation/machine-morse.md
+      - explanation/cw-send-radio.md
   - Reference:
       - reference/index.md
       - Screens:
@@ -140,8 +146,6 @@ nav:
           - reference/keyboard-shortcuts.md
       - Tools:
           - reference/dx-spots.md
-          - reference/cw-reader.md
-          - reference/cw-send.md
           - reference/rtty.md
           - reference/spot-map.md
           - reference/propagation.md
@@ -153,8 +157,6 @@ nav:
   - Explanation:
       - explanation/index.md
       - explanation/how-ywc-works.md
-      - explanation/machine-morse.md
-      - explanation/cw-send-radio.md
       - explanation/preset.md
       - explanation/sdr-choices.md
       - explanation/voice-control-choices.md

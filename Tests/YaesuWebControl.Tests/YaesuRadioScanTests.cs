@@ -16,7 +16,9 @@ public class YaesuRadioScanTests
         public bool IgnoreScanWhenMicScanOff = true;
         public bool Connected = true;
         public bool Tx;
-        public readonly List<string> Sent = new();
+        // The scan goes on in the background, so the tests read a copy.
+        private readonly List<string> _sent = new();
+        public List<string> Sent { get { lock (_sent) return _sent.ToList(); } }
 
         public bool PmsFallsToMemories;
         public bool IsConnected => Connected;
@@ -24,7 +26,7 @@ public class YaesuRadioScanTests
 
         public Task<string?> ReadAsync(string command, CancellationToken ct)
         {
-            Sent.Add(command);
+            lock (_sent) _sent.Add(command);
             return Task.FromResult<string?>(command switch
             {
                 "EX030119;" => $"EX030119{MicScan};",
@@ -37,7 +39,7 @@ public class YaesuRadioScanTests
 
         public Task SetAsync(string command, CancellationToken ct)
         {
-            Sent.Add(command);
+            lock (_sent) _sent.Add(command);
             switch (command)
             {
                 case "EX0301191;": MicScan = "1"; break;
