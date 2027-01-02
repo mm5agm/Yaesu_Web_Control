@@ -25,12 +25,13 @@
 // gating the display on it would show the rubbish and hide the good copy.
 
 const POLL_MS      = 500;
-const LS_KEY       = 'cwReaderPanel';
 const MAX_RENDERED = 20000;   // characters kept in the pane
+const SWITCH_SECS  = 30;      // how much to show again after a change of decoder
 
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
-import { renderInto } from './cw-tokens.js';
+import { renderInto, decoderMarker } from './cw-tokens.js';
+import { chosenDecoder, CW_SETTINGS_KEY as LS_KEY } from './cw-decoder-choice.js';
 import { sendCallToLogger, loggerCallsignTargets } from '../loggers/logger-callsign.js';
 
 export class CwReaderPanel {
@@ -44,6 +45,10 @@ export class CwReaderPanel {
         this._autoScrl = null;
         this._timer    = null;
         this._cursor   = 0;
+        this._chosen   = 'fast';   // the FAST / DEEP key
+        this._decoder  = 'fast';   // whose text and cursor these are: FAST while DEEP cannot run
+        this._recent   = false;    // the next poll asks for the last half minute, not from the cursor
+        this._epoch    = 0;        // moves on at a change of decoder or a clear; replies from before it are dropped
         this._running  = false;
         this._text     = '';
         this._readerMode = false;
@@ -85,7 +90,16 @@ export class CwReaderPanel {
         this._phasorBox = document.getElementById('cwPhasorBox');
         this._phasorTgl = document.getElementById('cwPhasorToggle');
 
+        this._fastBtn  = document.getElementById('cwReaderFastBtn');
+        this._deepBtn  = document.getElementById('cwReaderDeepBtn');
+        this._deepRow  = document.getElementById('cwReaderDecoderRow');
+        this._deepNote = document.getElementById('cwReaderDeepNote');
+
         this._loadSettings();
+        this._chosen = this._decoder = this._deepBtn ? chosenDecoder() : 'fast';
+        this._showDecoderKey();
+        this._fastBtn?.addEventListener('click', () => this._choose('fast'));
+        this._deepBtn?.addEventListener('click', () => this._choose('deep'));
         if (this._autoScrl) {
             this._autoScrl.addEventListener('change', () => this._saveSettings());
         }
@@ -193,17 +207,78 @@ export class CwReaderPanel {
 
     async _sendRunning(what) {
         try {
-            const res = await fetch(`/api/cw/${what}`, { method: 'POST' });
+            const epoch = this._epoch;
+            const res = await fetch(`/api/cw/${what}?decoder=${this._decoder}`, { method: 'POST' });
             if (!res.ok) {
                 const body = await res.json().catch(() => ({}));
                 this._showError(body.error || `HTTP ${res.status}`);
                 return;
             }
-            this._apply(await res.json());
+            const snap = await res.json();
+            if (epoch === this._epoch) this._apply(snap, { statusOnly: true });
             this._startPolling();
+            this._poll();       // the text comes from here, and from nowhere else
         } catch (e) {
             this._showError(e.message);
         }
+    }
+
+    // ── FAST / DEEP ─────────────────────────────────────────────────────────
+    //
+    // Two decoders read the same audio on the server, each with its own text
+    // and its own cursor. The key only changes which one this page shows. The
+    // copy already on the screen stays; a line marks the change, and the new
+    // decoder starts half a minute back so the two can be compared.
+
+    _choose(decoder) {
+        if (decoder === this._chosen) return;
+        this._chosen = decoder;
+        this._saveSettings();
+        this._switchTo(decoder);
+        if (this._timer) this._poll();
+    }
+
+    _switchTo(decoder) {
+        if (decoder !== this._decoder) {
+            this._decoder = decoder;
+            this._epoch++;              // anything on its way is the other one's
+            this._recent  = !!this._text;
+            if (!this._text) this._cursor = 0;      // nothing shown yet: fetch all there is
+            else {
+                // Changed there and back with nothing read between: one line, not two.
+                this._text = this._text.replace(/\n── (?:FAST|DEEP) ──\n$/, '') + `\n${decoderMarker(decoder)}\n`;
+                this._renderText();
+            }
+        }
+        this._showDecoderKey();
+    }
+
+    _showDecoderKey(problem = null) {
+        for (const [btn, decoder] of [[this._fastBtn, 'fast'], [this._deepBtn, 'deep']]) {
+            if (!btn) continue;
+            const on = this._decoder === decoder;
+            btn.classList.toggle('btn-info', on);
+            btn.classList.toggle('btn-outline-info', !on);
+            btn.setAttribute('aria-pressed', String(on));
+        }
+        if (this._deepBtn) this._deepBtn.disabled = !!problem;
+    }
+
+    // What the server says about DEEP. If it cannot run, show FAST and say why,
+    // but keep the operator's choice: it comes back when DEEP does.
+    _applyDeep(deep) {
+        if (!this._deepBtn) return;
+        if (this._deepRow) this._deepRow.hidden = !deep;
+        const problem = deep ? deep.problem : 'not in this app';
+        const wanted  = problem ? 'fast' : this._chosen;
+        if (wanted !== this._decoder) this._switchTo(wanted);
+        this._showDecoderKey(problem);
+
+        const note = !deep ? '' : problem ? problem
+            : this._decoder !== 'deep' ? ''
+            : !deep.keepingUp ? 'This computer is too slow to keep up, so some of the signal is being missed. FAST will not miss it.'
+            : 'The text is 2 to 3 seconds behind the signal.';
+        if (this._deepNote && this._deepNote.textContent !== note) this._deepNote.textContent = note;
     }
 
     /// Download what is in the pane as a .txt file. The file goes wherever
@@ -261,13 +336,16 @@ export class CwReaderPanel {
         this._text = '';
         if (this._out) this._out.textContent = '';
         try {
-            const res = await fetch('/api/cw/clear', { method: 'POST' });
+            const epoch = ++this._epoch;
+            const res = await fetch(`/api/cw/clear?decoder=${this._decoder}`, { method: 'POST' });
             if (res.ok) {
                 const snap = await res.json();
+                if (epoch !== this._epoch) return;
+                this._recent = false;
                 // Take the server's cursor, so the next poll asks for what
                 // comes after the clear rather than replaying the buffer.
                 this._cursor = snap.cursor ?? 0;
-                this._apply(snap, { skipText: true });
+                this._apply(snap, { statusOnly: true });
             }
         } catch (e) {
             this._showError(e.message);
@@ -454,9 +532,16 @@ export class CwReaderPanel {
 
     async _poll() {
         try {
-            const res = await fetch(`/api/cw/poll?since=${this._cursor}`);
+            const epoch = this._epoch, since = this._cursor, recent = this._recent;
+            const res = await fetch(`/api/cw/poll?since=${since}&decoder=${this._decoder}`
+                + (recent ? `&recent=${SWITCH_SECS}` : ''));
             if (!res.ok) return;
-            this._apply(await res.json());
+            const snap = await res.json();
+            // From before a change of decoder or a clear, or its text has
+            // already come with another poll's reply on a slow link.
+            if (epoch !== this._epoch || since !== this._cursor || recent !== this._recent) return;
+            if (recent) this._recent = false;
+            this._apply(snap);
         } catch {
             // A dropped poll is not worth reporting: the next one is 500 ms
             // away and will either succeed or keep failing visibly in status.
@@ -469,9 +554,12 @@ export class CwReaderPanel {
         if (!snap) return;
 
         this._running = !!snap.running;
-        this._cursor  = snap.cursor ?? this._cursor;
 
-        if (!opts.skipText && snap.text) {
+        // The replies to Start and Stop leave the cursor alone, so the next
+        // poll fetches whatever was read while they were on their way.
+        if (!opts.statusOnly) this._cursor = snap.cursor ?? this._cursor;
+
+        if (!opts.statusOnly && snap.text) {
             if (snap.truncated) {
                 // The buffer rolled over between polls. Say so rather than
                 // silently splicing text that is not contiguous.
@@ -481,14 +569,9 @@ export class CwReaderPanel {
             if (this._text.length > MAX_RENDERED) {
                 this._text = this._text.slice(this._text.length - MAX_RENDERED);
             }
-            if (this._out) {
-                // Re-render the whole buffer rather than appending: which
-                // callsigns count as confirmed depends on how often they have
-                // appeared, so new copy can change the markup of old copy.
-                renderInto(this._out, this._text);
-                if (this._autoScrl?.checked) this._out.scrollTop = this._out.scrollHeight;
-            }
+            this._renderText();
         }
+        this._applyDeep(snap.deep);
 
         if (this._startBtn) {
             this._startBtn.textContent = this._running ? 'Stop' : 'Start';
@@ -497,6 +580,15 @@ export class CwReaderPanel {
         }
 
         this._renderStatus(snap);
+    }
+
+    _renderText() {
+        if (!this._out) return;
+        // Re-render the whole buffer rather than appending: which
+        // callsigns count as confirmed depends on how often they have
+        // appeared, so new copy can change the markup of old copy.
+        renderInto(this._out, this._text);
+        if (this._autoScrl?.checked) this._out.scrollTop = this._out.scrollHeight;
     }
 
     // A status line that names a missing prerequisite is much more use with a
@@ -685,6 +777,7 @@ export class CwReaderPanel {
             const s = {
                 autoScroll: this._autoScrl ? this._autoScrl.checked : true,
                 phasor:     this._phasorTgl ? this._phasorTgl.checked : false,
+                decoder:    this._chosen,
             };
             if (this._standalone) {
                 // A pop-out fills its window, so its rect is no place for the

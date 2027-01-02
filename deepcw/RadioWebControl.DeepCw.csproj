@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- A project of its own because the core has no package references, on
+         purpose, and this needs ONNX Runtime. An app that does not reference
+         this project carries none of it. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RadioWebControl.DeepCw</RootNamespace>
+    <AssemblyName>RadioWebControl.DeepCw</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Held at 1.23.2: later versions have no Intel Mac build. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.2" />
+  </ItemGroup>
+
+  <!-- Lands in deepcw/ beside any program that references this project, in a
+       build and in a publish. DeepCwReader.DefaultModelPath looks there, and the
+       licences have to travel with the model. -->
+  <ItemGroup>
+    <None Include="model\model.onnx;model\model.onnx.json;THIRD-PARTY-NOTICES.md"
+          Link="deepcw\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RadioWebControl.DeepCw.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RadioWebControl.Core.csproj" />
+  </ItemGroup>
+
+</Project>

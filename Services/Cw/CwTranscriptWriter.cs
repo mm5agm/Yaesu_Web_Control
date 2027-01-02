@@ -40,6 +40,7 @@ namespace RadioWebControl.Core.Services.Cw
         private readonly string _directory;
         private readonly DateTime _startedUtc;
         private readonly int _wrapColumns;
+        private readonly string _prefix;
         private readonly Func<DateTime> _clock;
         private readonly List<string> _pendingNotes = new();
 
@@ -67,10 +68,12 @@ namespace RadioWebControl.Core.Services.Cw
         /// UTC clock, injectable so the tests are not at the mercy of the time
         /// of day they happen to run at.
         /// </param>
+        /// <param name="prefix">What the file's name starts with.</param>
         public CwTranscriptWriter(string directory,
                                   DateTime? startedUtc = null,
                                   int wrapColumns = 72,
-                                  Func<DateTime>? clock = null)
+                                  Func<DateTime>? clock = null,
+                                  string prefix = "cw-")
         {
             if (string.IsNullOrWhiteSpace(directory))
                 throw new ArgumentException("A transcript needs a directory.", nameof(directory));
@@ -79,6 +82,7 @@ namespace RadioWebControl.Core.Services.Cw
             _clock       = clock ?? (() => DateTime.UtcNow);
             _startedUtc  = startedUtc ?? _clock();
             _wrapColumns = wrapColumns;
+            _prefix      = prefix;
         }
 
         /// <summary>
@@ -196,7 +200,7 @@ namespace RadioWebControl.Core.Services.Cw
             // Second granularity is enough - two reader sessions cannot start in
             // the same second - but a suffix costs nothing and turns a collision
             // from an exception into a second file.
-            string stem = "cw-" + _startedUtc.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            string stem = _prefix + _startedUtc.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             string path = System.IO.Path.Combine(_directory, stem + ".txt");
             for (int n = 2; File.Exists(path) && n < 100; n++)
                 path = System.IO.Path.Combine(_directory, stem + "-" + n + ".txt");
