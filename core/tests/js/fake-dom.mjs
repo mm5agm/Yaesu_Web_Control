@@ -8,7 +8,7 @@ export class FakeElement {
         this.ownerDocument = doc;
         this.children = [];
         this.parent = null;
-        this.style = {};
+        this.style = { setProperty(k, v) { this[k] = v; } };
         this.dataset = {};
         this.attributes = {};
         this.listeners = {};

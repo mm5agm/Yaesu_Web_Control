@@ -332,7 +332,7 @@ test('RTTY Tuner pop-out stays running in every mode it belongs to', async () =>
 // is about the page: a line is asked for by its id, the list gives way to the
 // text, and CW Send opens beside it without taking the keyboard or sending.
 const fakeStations = state => `(() => {
-    const line = (id, freqHz, text) => ({ id, freqHz, toneHz: 600, snrDb: 12, wpm: 22, text, quiet: false });
+    const line = (id, freqHz, text) => ({ id, freqHz, toneHz: 600, snrDb: 12, wpm: 22, text, quiet: false, sending: id === 7 });
     __rwcTest.getOverrides['/api/cw/poll'] = {
         running: true, audioDevicesOpen: true, cursor: 0, text: '', pitchHz: 600, filterWidthHz: 3000, mode: 'CW-U',
         decoder: 'deep', deep: { problem: null, keepingUp: true },
@@ -359,6 +359,13 @@ test('Index: a station chosen from the CW reader\'s list opens CW Send beside it
         expect(Math.abs(box.long.h - box.short.h) < 1, `a long line is taller: ${JSON.stringify(box)}`);
         expect(Math.abs(box.longText.r - box.tail.r) < 2, `the newest text is out of sight: ${JSON.stringify(box)}`);
         expect(Math.abs(box.shortText.l - box.shortTail.l) < 2, `short text is not at the left: ${JSON.stringify(box)}`);
+
+        const look = await page.eval(`[...document.querySelectorAll('#cwReaderStationLines .cwr-stn')].map(b => ({
+            dot: getComputedStyle(b.querySelector('.cwr-stn-now')).backgroundColor, dim: +getComputedStyle(b).opacity,
+            snr: b.querySelector('.cwr-stn-snr').textContent, bar: getComputedStyle(b.querySelector('.cwr-stn-snr')).backgroundSize }))`);
+        expect(look[0].dot === 'rgb(61, 220, 106)' && look[0].dim === 1 && look[1].dot !== look[0].dot && look[1].dim < 1,
+            `the station sending does not stand out: ${JSON.stringify(look)}`);
+        expect(look[0].snr === '12 dB' && look[0].bar.startsWith('48%'), `no strength: ${JSON.stringify(look)}`);
 
         // The harness answers a write with {}; this one needs the server's yes.
         await page.eval(`(() => { const f = window.fetch; window.fetch = async (u, i) => {

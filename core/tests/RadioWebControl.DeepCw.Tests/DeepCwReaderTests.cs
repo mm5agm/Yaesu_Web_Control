@@ -191,7 +191,7 @@ namespace RadioWebControl.DeepCw.Tests
 
         private DeepCwChannel Channel(Func<double, IDeepCwDecoder>? open = null)
             => new((source, pitch) => new DeepCwReader(source, pitch, open ?? (_ => _decoder), () => 0),
-                   source => new DeepCwStationsReader(source, () => _stations, () => 0), null);
+                   (source, work) => new DeepCwStationsReader(source, work, () => _stations, () => 0), null);
 
         private void Letters(DeepCwChannel channel, int n)
         {
@@ -279,6 +279,90 @@ namespace RadioWebControl.DeepCw.Tests
             channel.Stop();
             Assert.Equal(" EE\nCQ DE AA9ZZZ E", channel.Read(0, null, out _, out _));
             Assert.False(_source.Listening);
+        }
+
+        /// <summary>Enough seconds of audio for the channel to know that this computer is fast.</summary>
+        private DeepCwChannel Settled()
+        {
+            var channel = Channel();
+            channel.Start(_source, 700, _folder, "");
+            for (int i = 0; i < 6; i++) Letters(channel, 3);      // the queue holds ten
+            channel.NotePoll(true);
+            return channel;
+        }
+
+        private void Heard(int letters)
+        {
+            int before = Volatile.Read(ref _stations.Seconds);
+            for (int i = 0; i < letters; i++) _source.Send(new float[1000]);
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref _stations.Seconds) >= before + letters, 10_000));
+        }
+
+        [Fact]
+        public void With_DEEP_showing_the_list_is_listened_for_and_does_not_open_empty()
+        {
+            var channel = Settled();
+            Heard(6);
+            Assert.False(channel.AllStations);
+            Assert.Empty(channel.Stations.Stations);   // not asked for yet
+            channel.SetAllStations(true);
+            Assert.True(SpinWait.SpinUntil(() => channel.Stations.Stations.Count == 1, 10_000));
+            Assert.Equal(0, _stations.Restarts);
+
+            channel.SetAllStations(false);             // closed: still listening
+            Heard(1);
+            channel.Stop();
+            Assert.False(_source.Listening);
+        }
+
+        [Fact]
+        public void With_FAST_showing_nothing_listens_for_the_list()
+        {
+            var channel = Channel();
+            channel.Start(_source, 700, _folder, "");
+            for (int i = 0; i < 6; i++) Letters(channel, 3);      // the queue holds ten
+            channel.NotePoll(false);
+            Letters(channel, 2);
+            Assert.Equal(0, _stations.Seconds);
+            channel.Stop();
+        }
+
+        [Fact]
+        public void The_list_is_held_while_one_station_is_read_until_the_radio_moves()
+        {
+            var channel = Settled();
+            channel.SetAllStations(true);
+            Heard(6);
+            Assert.True(SpinWait.SpinUntil(() => channel.Stations.Stations.Count == 1, 10_000));
+            int id = channel.Stations.Stations[0].Id;
+
+            channel.SetAllStations(false, "CQ DE AA9ZZZ");
+            int seconds = _stations.Seconds;
+            Letters(channel, 2);
+            Assert.Equal(seconds, _stations.Seconds);
+            channel.SetAllStations(true);
+            Assert.Equal(id, channel.Stations.Stations.Single().Id);
+
+            channel.SetAllStations(false, "CQ DE AA9ZZZ");
+            channel.RestartStations();
+            Heard(1);
+            channel.Stop();
+        }
+
+        [Fact]
+        public void A_fault_while_only_listening_does_not_stop_DEEP()
+        {
+            _stations.OnProcess = () => throw new InvalidOperationException("broken");
+            var channel = Settled();
+            _source.Send(new float[1000]);
+            Letters(channel, 1);
+            Assert.Null(channel.Status.Problem);
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref _stations.Disposed) == 1, 10_000));
+            _stations.OnProcess = null;
+            channel.SetAllStations(true);              // tried afresh
+            Heard(1);
+            Assert.Null(channel.Status.Problem);
+            channel.Stop();
         }
 
         [Fact]

@@ -58,8 +58,9 @@ namespace RadioWebControl.Core.Services.Cw
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         private volatile State _state;
-        private long _listDial;        // where the radio was for the list
+        private long _listDial;        // where the radio was for the lines there are
         private string? _listMode;
+        private double _listPitch;
 
         public CwAllStations(ICwAllStationsRadio radio, ICwDeepDecoder? deep)
         {
@@ -81,8 +82,11 @@ namespace RadioWebControl.Core.Services.Cw
                 await _radio.SetDialAsync(dial = _listDial, ct);
 
             await _radio.OpenFilterAsync(OpenWidthHz, ct);
-            _listDial = dial > 0 ? dial : _radio.DialHz;
-            _listMode = _radio.Mode;
+
+            // Stations heard before the list was open are on it, if they were
+            // heard from here.
+            if (dial <= 0) dial = _radio.DialHz;
+            if (Elsewhere(dial)) BeginAgain(dial);
             _deep!.SetAllStations(true);
             _state = State.List;
             return new(true, "Listening for all stations. Click one to tune to it.");
@@ -94,6 +98,7 @@ namespace RadioWebControl.Core.Services.Cw
             var was = _state;
             _state = State.Off;
             _deep?.SetAllStations(false);
+            if (was == State.One) BeginAgain(_radio.DialHz);     // the list is not wanted back
             if (was != State.List) return new(true, "");
             await _radio.RestoreFilterAsync(ct);
             return new(true, "Your filter is back.");
@@ -138,7 +143,7 @@ namespace RadioWebControl.Core.Services.Cw
         /// <summary>For each poll. Also where a dial or mode changed on the radio itself is noticed.</summary>
         public CwAllStationsView View()
         {
-            if (_state != State.Off && _gate.Wait(0))
+            if (_deep != null && _gate.Wait(0))
             {
                 try { Follow(); }
                 finally { _gate.Release(); }
@@ -149,14 +154,14 @@ namespace RadioWebControl.Core.Services.Cw
             long dial = _radio.DialHz;
             return new("list", list.Limited, list.Stations
                 .Select(s => new CwAllStationsLine(s.Id, dial + Offset(s.ToneHz), (int)Math.Round(s.ToneHz),
-                                                   (int)Math.Round(s.SnrDb), s.Wpm, s.Text, s.Quiet))
+                                                   (int)Math.Round(s.SnrDb), s.Wpm, s.Text, s.Quiet, s.Sending))
                 .OrderBy(s => s.FreqHz).ToArray());
         }
 
         private void Follow()
         {
             if (!_radio.ReaderRunning) { _state = State.Off; return; }
-            if (!IsCw(_radio.Mode))
+            if (_state != State.Off && !IsCw(_radio.Mode))
             {
                 // The operator has left CW. Their filter is Reader Mode's to
                 // put back, on Stop: doing it here would fight the knob.
@@ -164,8 +169,13 @@ namespace RadioWebControl.Core.Services.Cw
                 _deep!.SetAllStations(false);
                 return;
             }
-            if (_state == State.List && (Moved(_radio.DialHz) || _radio.Mode != _listMode)) BeginAgain(_radio.DialHz);
+            // With the list closed too: the decoder may be listening for it.
+            if (_state != State.One && Elsewhere(_radio.DialHz)) BeginAgain(_radio.DialHz);
         }
+
+        /// <summary>The tones heard so far would now stand for other frequencies.</summary>
+        private bool Elsewhere(long dial)
+            => Moved(dial) || _radio.Mode != _listMode || Math.Abs(_radio.PitchHz - _listPitch) > 5;
 
         private bool Moved(long dial) => Math.Abs(dial - _listDial) > SameDialHz;
 
@@ -173,7 +183,8 @@ namespace RadioWebControl.Core.Services.Cw
         {
             _listDial = dial;
             _listMode = _radio.Mode;
-            _deep!.RestartStations();
+            _listPitch = _radio.PitchHz;
+            _deep?.RestartStations();
         }
 
         private string? Refusal()
@@ -207,5 +218,6 @@ namespace RadioWebControl.Core.Services.Cw
 
     /// <param name="FreqHz">Where the dial would be with this station on the pitch.</param>
     /// <param name="ToneHz">Where it is in the audio now.</param>
-    public sealed record CwAllStationsLine(int Id, long FreqHz, int ToneHz, int SnrDb, int? Wpm, string Text, bool Quiet);
+    public sealed record CwAllStationsLine(int Id, long FreqHz, int ToneHz, int SnrDb, int? Wpm, string Text, bool Quiet,
+                                           bool Sending = false);
 }

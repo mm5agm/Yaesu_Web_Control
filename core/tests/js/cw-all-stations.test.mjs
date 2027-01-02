@@ -11,9 +11,9 @@ import { FakeDocument, settle } from './fake-dom.mjs';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
 const { CwReaderPanel } = await import('../../js/cw/cw-reader-panel.js');
-const { kHz, listText } = await import('../../js/cw/cw-station-list.js');
+const { kHz, listText, strength } = await import('../../js/cw/cw-station-list.js');
 
-const station = (id, freqHz, text, more = {}) => ({ id, freqHz, toneHz: 600, snrDb: 12, wpm: 22, text, quiet: false, ...more });
+const station = (id, freqHz, text, more = {}) => ({ id, freqHz, toneHz: 600, snrDb: 12, wpm: 22, text, quiet: false, sending: false, ...more });
 const TWO = [station(7, 14024100, 'CQ DE AA9ZZZ K'), station(3, 14025310, 'AA9ZZZ 5NN TU')];
 
 function setUp({ decoder = 'deep', state = 'off', stations = TWO } = {}) {
@@ -71,7 +71,7 @@ test('pressing it shows a line for each station, in the server\'s order, in plac
     assert.equal(el('cwReaderStations').hidden, false);
     assert.equal(el('cwReaderOut').hidden, true);
     assert.equal(el('cwReaderStationsNone').hidden, true);
-    assert.deepEqual(lines().map(l => l.textContent), ['14024.1022 wpmCQ DE AA9ZZZ K', '14025.3122 wpmAA9ZZZ 5NN TU']);
+    assert.deepEqual(lines().map(l => l.textContent), ['14024.1012 dB22 wpmCQ DE AA9ZZZ K', '14025.3112 dB22 wpmAA9ZZZ 5NN TU']);
     for (const id of ['cwReaderModeBtn', 'cwReaderAutoBtn', 'cwZinBtn']) assert.equal(el(id).disabled, true, id);
     await panel._poll();
     assert.match(el('cwReaderStatus').textContent, /Done\..*2 stations.*filter 3000 Hz/);
@@ -121,6 +121,18 @@ test('lines are changed in place, go when their station goes, and keep the order
     assert.equal(lines().includes(first), false);
     assert.match(second.textContent, /TU K$/);
     assert.equal(second.classList.contains('cwr-stn-quiet'), true);
+});
+
+test('a station sending now stands out, and its strength is shown', async () => {
+    const { panel, server, lines } = setUp({ state: 'list', stations: [station(1, 14020000, 'CQ', { sending: true, snrDb: 20 }), station(2, 14021000, 'CQ')] });
+    await panel._poll();
+    const [on, off] = lines();
+    assert.deepEqual([on, off].map(l => l.classList.contains('cwr-stn-sending')), [true, false]);
+    assert.match(on.textContent, /20 dB/);
+    server.stations = [station(1, 14020000, 'CQ', { snrDb: 20 }), station(2, 14021000, 'CQ', { sending: true })];
+    await panel._poll();
+    assert.deepEqual([on, off].map(l => l.classList.contains('cwr-stn-sending')), [false, true]);
+    assert.deepEqual([-3, 0, 12, 25, 40].map(strength), [0, 0, 48, 100, 100]);
 });
 
 test('nothing moves while a mouse button is down on the list', async () => {

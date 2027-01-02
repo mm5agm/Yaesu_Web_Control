@@ -99,7 +99,7 @@ namespace RadioWebControl.Core.Tests.Cw
             await _all.OnAsync();
             Assert.Equal(["dial 14030000", "open 3000"], _radio.Did);
             Assert.Equal("list", _all.View().State);
-            Assert.Equal(0, _deep.Restarts);
+            Assert.Equal(1, _deep.Restarts);     // only for the first time it opened: these lines are kept
         }
 
         [Fact]
@@ -162,6 +162,7 @@ namespace RadioWebControl.Core.Tests.Cw
         public async Task Tuning_the_radio_begins_the_list_again_and_a_late_click_is_refused()
         {
             await _all.OnAsync();
+            _deep.Restarts = 0;
             _radio.DialHz += 15;
             _all.View();
             Assert.Equal(0, _deep.Restarts);     // a touch on the knob is followed
@@ -173,6 +174,36 @@ namespace RadioWebControl.Core.Tests.Cw
             _radio.Did.Clear();
             Assert.Contains("begun again", (await _all.SelectAsync(1)).Message);
             Assert.Empty(_radio.Did);
+        }
+
+        [Fact]
+        public async Task What_was_heard_before_opening_is_kept_unless_the_radio_has_moved()
+        {
+            _all.View();
+            Assert.Equal(1, _deep.Restarts);     // the first sight of the dial
+            _all.View();
+            await _all.OnAsync();
+            await _all.OffAsync();
+            Assert.Equal(1, _deep.Restarts);
+
+            _radio.DialHz += 100;
+            await _all.OnAsync();
+            Assert.Equal(2, _deep.Restarts);
+            await _all.OffAsync();
+            _radio.Mode = "CW-L";
+            _all.View(); _all.View();
+            Assert.Equal(3, _deep.Restarts);
+        }
+
+        [Fact]
+        public async Task Closing_from_one_station_lets_the_list_go()
+        {
+            await _all.OnAsync();
+            await _all.SelectAsync(1);
+            _all.View();
+            Assert.Equal(1, _deep.Restarts);     // held, though the radio has moved
+            await _all.OffAsync();
+            Assert.Equal(2, _deep.Restarts);
         }
 
         [Fact]
