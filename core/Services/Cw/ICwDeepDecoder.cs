@@ -28,6 +28,37 @@ namespace RadioWebControl.Core.Services.Cw
         string Read(long since, double? recentSeconds, out long cursor, out bool truncated);
 
         CwDeepStatus Status { get; }
+
+        /// <summary>True while every station in the passband is being read, not one.</summary>
+        bool AllStations { get; }
+
+        /// <summary>
+        /// Read every station in the passband, each on a line of its own, in
+        /// place of the one at the pitch; or go back to the one. Does nothing
+        /// when the decoder is not running. May wait for its thread, so call it
+        /// outside any lock.
+        /// </summary>
+        /// <param name="earlier">On the way back: what the station now being read has sent so far, to begin the text with.</param>
+        void SetAllStations(bool on, string? earlier = null);
+
+        /// <summary>The radio has moved: begin the list again.</summary>
+        void RestartStations();
+
+        /// <summary>The stations that have sent something readable, lowest tone first.</summary>
+        CwStationList Stations { get; }
+    }
+
+    /// <param name="Id">Stays with a station for as long as it is on the list.</param>
+    /// <param name="ToneHz">Where it is in the receiver's audio.</param>
+    /// <param name="Wpm">Its speed, or null until enough has been read to tell.</param>
+    /// <param name="Text">The last part of what it has sent.</param>
+    /// <param name="Quiet">Not heard at the moment: it may be listening.</param>
+    public sealed record CwStation(int Id, double ToneHz, double SnrDb, int? Wpm, string Text, bool Quiet);
+
+    /// <param name="Limited">This computer cannot follow all the stations there are, so the weakest are left out.</param>
+    public sealed record CwStationList(IReadOnlyList<CwStation> Stations, bool Limited)
+    {
+        public static readonly CwStationList Empty = new(Array.Empty<CwStation>(), false);
     }
 
     /// <param name="Problem">Why DEEP cannot be used, in words for the page, or null.</param>

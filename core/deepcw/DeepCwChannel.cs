@@ -11,11 +11,15 @@ namespace RadioWebControl.DeepCw
         private const int MaxTextLength = 8000;      // as the ordinary reader keeps
 
         private readonly Func<ICwAudioSource, double, DeepCwReader> _make;
+        private readonly Func<ICwAudioSource, DeepCwStationsReader> _makeStations;
         private readonly Action<Exception, string>? _log;
         private readonly object _lock = new();
         private readonly CwTextLog _text = new(MaxTextLength);
 
-        private DeepCwReader? _reader;
+        private ICwAudioSource? _source;             // null when stopped
+        private double _pitch;
+        private DeepCwReader? _reader;               // one of these two runs...
+        private DeepCwStationsReader? _stations;     // ...this one while the list is open
         private string? _problem;
         private CwTranscriptWriter? _transcript;
         private string _directory = "", _header = "";
@@ -24,11 +28,14 @@ namespace RadioWebControl.DeepCw
 
         /// <param name="log">Told of anything that goes wrong, for the app's log.</param>
         public DeepCwChannel(Action<Exception, string>? log = null)
-            : this((source, pitch) => new DeepCwReader(source, pitch, log), log) { }
+            : this((source, pitch) => new DeepCwReader(source, pitch, log),
+                   source => new DeepCwStationsReader(source, log), log) { }
 
-        internal DeepCwChannel(Func<ICwAudioSource, double, DeepCwReader> make, Action<Exception, string>? log)
+        internal DeepCwChannel(Func<ICwAudioSource, double, DeepCwReader> make,
+                               Func<ICwAudioSource, DeepCwStationsReader> makeStations, Action<Exception, string>? log)
         {
             _make = make;
+            _makeStations = makeStations;
             _log  = log;
         }
 
@@ -36,16 +43,24 @@ namespace RadioWebControl.DeepCw
         {
             lock (_lock)
             {
-                if (_reader != null) return;
+                if (_source != null) return;
+                _source    = source;
+                _pitch     = pitchHz;
                 _directory = transcriptDirectory;
                 _header    = transcriptHeader;
                 _runFrom   = _text.Total;
                 _problem   = null;
                 _transcriptFailed = false;
-                _reader    = _make(source, pitchHz);
-                _reader.TextDecoded += OnText;
-                _reader.Start();
+                StartReader();
             }
+        }
+
+        // Caller holds _lock.
+        private void StartReader()
+        {
+            _reader = _make(_source!, _pitch);
+            _reader.TextDecoded += OnText;
+            _reader.Start();
         }
 
         public void Reconfigure(double pitchHz, string transcriptHeader)
@@ -53,6 +68,7 @@ namespace RadioWebControl.DeepCw
             lock (_lock)
             {
                 _header = transcriptHeader;
+                _pitch  = pitchHz;
                 _reader?.SetPitch(pitchHz);
                 Write(() => { _transcript?.Break(); _transcript?.Note(transcriptHeader); });
             }
@@ -61,17 +77,69 @@ namespace RadioWebControl.DeepCw
         public void Stop()
         {
             DeepCwReader? reader;
-            lock (_lock) reader = _reader;
-            if (reader == null) return;
-            reader.Stop();                            // its last letters arrive in here
+            DeepCwStationsReader? stations;
             lock (_lock)
             {
-                reader.TextDecoded -= OnText;
-                _problem = reader.Problem;
-                _reader  = null;
+                if (_source == null) return;
+                _source  = null;
+                reader   = _reader;
+                stations = _stations;
+            }
+            stations?.Stop();
+            reader?.Stop();                           // its last letters arrive in here
+            lock (_lock)
+            {
+                if (reader != null) reader.TextDecoded -= OnText;
+                _problem  = reader?.Problem ?? stations?.Problem;
+                if (_reader == reader) _reader = null;
+                if (_stations == stations) _stations = null;
+                if (_source != null) return;          // started again meanwhile
                 Write(() => _transcript?.Dispose());
                 _transcript = null;
             }
+        }
+
+        public bool AllStations { get { lock (_lock) return _stations != null; } }
+
+        public CwStationList Stations
+        {
+            get
+            {
+                DeepCwStationsReader? stations;
+                lock (_lock) stations = _stations;
+                return stations?.List ?? CwStationList.Empty;
+            }
+        }
+
+        public void RestartStations() { lock (_lock) _stations?.Restart(); }
+
+        public void SetAllStations(bool on, string? earlier = null)
+        {
+            DeepCwReader? reader = null;
+            DeepCwStationsReader? stations = null;
+            lock (_lock)
+            {
+                if (_source == null || on == (_stations != null)) return;
+                if (on)
+                {
+                    reader    = _reader;
+                    _reader   = null;
+                    _stations = _makeStations(_source);
+                    _stations.Start();
+                }
+                else
+                {
+                    stations  = _stations;
+                    _stations = null;
+                    if (!string.IsNullOrWhiteSpace(earlier))
+                        Append("\n" + earlier.Trim());
+                    StartReader();
+                }
+            }
+            stations?.Stop();
+            if (reader == null) return;
+            reader.Stop();
+            reader.TextDecoded -= OnText;
         }
 
         public void Clear() { lock (_lock) _text.Clear(); }
@@ -81,6 +149,7 @@ namespace RadioWebControl.DeepCw
             lock (_lock)
             {
                 _reader?.NotePoll(deep);
+                _stations?.NotePoll();
 
                 // A transcript only for an operator who uses DEEP, but then from
                 // everything it has read this time, not from the key press on.
@@ -109,19 +178,22 @@ namespace RadioWebControl.DeepCw
             get
             {
                 lock (_lock)
-                    return new CwDeepStatus(_reader?.Problem ?? _problem,
-                                            _reader?.KeepingUp ?? true,
+                    return new CwDeepStatus(_reader?.Problem ?? _stations?.Problem ?? _problem,
+                                            _reader?.KeepingUp ?? _stations?.KeepingUp ?? true,
                                             _reader?.OnlyWhenChosen ?? false);
             }
         }
 
         private void OnText(string text)
         {
-            lock (_lock)
-            {
-                _text.Append(text);
-                Write(() => _transcript?.Append(text));
-            }
+            lock (_lock) Append(text);
+        }
+
+        // Caller holds _lock.
+        private void Append(string text)
+        {
+            _text.Append(text);
+            Write(() => _transcript?.Append(text));
         }
 
         // Losing the file must not stop the operator reading the screen. Not

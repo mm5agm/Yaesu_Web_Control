@@ -31,7 +31,8 @@ namespace RadioWebControl.DeepCw
         private static readonly double[] Dits = Enumerable.Range(0, 32).Select(i => 0.0424 * Math.Pow(1.06, i)).ToArray();
         private static readonly double[] GapsInDits = { 3, 3.6, 4.3, 5.2, 6.2, 7.5, 9, 11 };
 
-        private static readonly Dictionary<char, int> Lengths = new[]
+        /// <summary>How long each letter is in dits, without the gap after it.</summary>
+        internal static readonly Dictionary<char, int> Lengths = new[]
         {
             "A.-", "B-...", "C-.-.", "D-..", "E.", "F..-.", "G--.", "H....", "I..", "J.---", "K-.-", "L.-..", "M--",
             "N-.", "O---", "P.--.", "Q--.-", "R.-.", "S...", "T-", "U..-", "V...-", "W.--", "X-..-", "Y-.--", "Z--..",
