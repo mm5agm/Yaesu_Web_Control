@@ -10,14 +10,15 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../js/hub/hub-connection.js', import.meta.url), 'utf8');
 
-function page({ app = 'ywc', hostname = 'localhost' } = {}) {
-    const seen = { closed: 0, reloads: 0, boxes: [], ticks: [], fetch: () => Promise.resolve(), now: 0 };
+function page({ app = 'ywc', hostname = 'localhost', modeControls = [] } = {}) {
+    const seen = { closed: 0, reloads: 0, boxes: [], ticks: [], timers: [], fetch: () => Promise.resolve(), now: 0 };
     const element = tag => ({
         tag, style: {}, children: [], attrs: {}, listeners: {},
         setAttribute(k, v) { this.attrs[k] = v; },
         addEventListener(t, f) { this.listeners[t] = f; },
         appendChild(c) { this.children.push(c); },
         showModal() { this.modal = true; },
+        remove() { seen.boxes.splice(seen.boxes.indexOf(this), 1); },
     });
     const docListeners = {};
     const makeConn = () => ({
@@ -32,12 +33,13 @@ function page({ app = 'ywc', hostname = 'localhost' } = {}) {
         withAutomaticReconnect() { return this; }
         build() { return makeConn(); }
     }
-    const window = { close: () => { seen.closed++; } };
+    const window = { innerWidth: 1000, innerHeight: 800, close: () => { seen.closed++; } };
     vm.runInNewContext(source, {
         window, Promise,
         Date: { now: () => seen.now },
         location: { hostname, href: 'http://x/radio', reload: () => { seen.reloads++; } },
         signalR: { HubConnectionBuilder, HubConnectionState: { Disconnected: 'Disconnected' } },
+        setTimeout: f => seen.timers.push(f), clearTimeout: () => { },
         setInterval: f => { seen.ticks.push(f); },
         fetch: () => seen.fetch(),
         document: {
@@ -45,6 +47,7 @@ function page({ app = 'ywc', hostname = 'localhost' } = {}) {
             documentElement: { getAttribute: () => app },
             addEventListener: (t, f) => { (docListeners[t] ??= []).push(f); },
             createElement: element,
+            querySelectorAll: () => modeControls.map(at => ({ getBoundingClientRect: () => at })),
             body: { appendChild: b => seen.boxes.push(b) },
         },
     });
@@ -111,4 +114,30 @@ test('a restart reloads the page once the app has gone and come back', async () 
     p.seen.fetch = () => Promise.resolve();
     tick(); await settle();
     assert.equal(p.seen.reloads, 1);
+});
+
+test('the RTTY tuner holding the mode is said beside the mode control', () => {
+    const p = page({ modeControls: [{ width: 0, height: 0 }, { left: 40, top: 100, bottom: 130, width: 300, height: 30 }] });
+    const c = p.connect(), other = p.connect();
+    c.send({ property: 'ModeHeld', value: 'RTTY-L' });
+    other.send({ property: 'ModeHeld', value: 'RTTY-L' });
+    assert.equal(p.seen.boxes.length, 1, 'two connections on one page say it once');
+    const box = p.seen.boxes[0];
+    assert.match(box.textContent, /RTTY tuner is open.*RTTY-L.*Close the tuner/);
+    assert.match(box.style.cssText, /left:40px;top:136px/);
+    assert.match(box.style.cssText, /pointer-events:none/);
+    p.seen.timers.at(-1)();
+    assert.equal(p.seen.boxes.length, 0, 'it goes again by itself');
+});
+
+test('near the foot of the page it goes above the mode control', () => {
+    const p = page({ modeControls: [{ left: 900, top: 740, bottom: 780, width: 90, height: 40 }] });
+    p.connect().send({ property: 'ModeHeld', value: 'RTTY-U' });
+    assert.match(p.seen.boxes[0].style.cssText, /left:572px;bottom:66px/);
+});
+
+test('a page with no mode control says nothing about it', () => {
+    const p = page();
+    p.connect().send({ property: 'ModeHeld', value: 'RTTY-L' });
+    assert.equal(p.seen.boxes.length, 0);
 });

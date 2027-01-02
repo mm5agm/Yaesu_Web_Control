@@ -243,6 +243,10 @@ namespace RadioWebControl.DeepCw
         }
 
         private static IDeepCwDecoder Open(int rate, double pitch)
+            => new DeepCwDecoder(CheckedModelPath(), rate, pitch);
+
+        /// <summary>The model's path, or a <see cref="DeepCwUnavailableException"/> saying what is missing.</summary>
+        internal static string CheckedModelPath()
         {
             string model = DefaultModelPath;
             if (!File.Exists(model) || !File.Exists(model + ".json"))
@@ -263,7 +267,7 @@ namespace RadioWebControl.DeepCw
                         + arch + "), which is not on this PC. Install it from Microsoft, then start this program again.");
                 }
             }
-            return new DeepCwDecoder(model, rate, pitch);
+            return model;
         }
     }
 

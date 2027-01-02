@@ -337,6 +337,12 @@ button.rp-menu-item{background:none;border:0;text-align:left;cursor:pointer}
 .rp-cknob{width:92px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
 .rp-cknob .rp-legend{font-size:14px;letter-spacing:.1em;white-space:nowrap}
 .rp-cknob .rp-lcd{font-size:14px;padding:2px 6px;min-width:0}
+.rp-slset.rp-levels{flex:none;width:250px;grid-template-columns:minmax(0,1fr);gap:12px}
+.rp-slset.rp-levels .rp-slider.third{grid-column:auto}
+/* Two receivers leave no width to spare: the sliders go on a line under the knobs. */
+.rp-groups:not(.single):not(.slid){height:auto}
+.rp-groups:not(.single) .rp-group-row{flex-wrap:wrap}
+.rp-groups:not(.single) .rp-slset.rp-levels{order:1;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .rp-gkeys{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .rp-gkeys .rp-skey{height:42px}
 .rp-gkeys .rp-skey[disabled]{cursor:default}

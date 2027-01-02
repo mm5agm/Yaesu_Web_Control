@@ -14,6 +14,12 @@ two repositories.
   calibration whichever copy loaded it.
 - `cw/cw-reader-panel.js` — the CW reader panel, which polls an HTTP endpoint
   and renders what comes back. It knows nothing about how the text was decoded.
+- `cw/cw-memory-keys.js` — `CwMemoryKeys`: M1 to M5 in the CW Send panel. A
+  key hands its text, with `{CALL}` filled in, to the panel's own `send()`.
+  Tested in `tests/js/cw-memory-keys.test.mjs`.
+- `cw/cw-station-list.js` — DEEP's list of every station in the passband, one
+  button per station. It reports the line clicked and decides nothing. Tested in
+  `tests/js/cw-all-stations.test.mjs`.
 - `cw/cw-phasor.js` and `cw/cw-spectrum.js` — the two tuning aids under the
   panel's Tune switch: the phasor says whether you are on the tone, the spectrum
   says where the tone is. Both poll `/api/cw/...` and draw to a canvas.
@@ -102,6 +108,9 @@ two repositories.
   decimal point, 000, Enter). The radio's top frequency comes from YWC's
   `#vfoRow` `data-max-hz` or IWC's `window._radioMaxHz`; nine digits above
   99.999999 MHz. Tested in `tests/js/freq-keyboard.test.mjs`.
+- `ui/quick-settings.js` — a classic script: the Quick settings list, opened
+  by anything with `data-quick-settings`. The switches come from the app's
+  `/api/quick-settings` (`core/Services/QuickSettings`).
 - `ui/band-plan.js` — band edges and the band-plan mode lookup
   (`modeForHz`, `autoModeForHz`, `autoModeForSpot`). Auto mode change is
   off when `ywcAutoModeChangeOnTune` or `iwcAutoModeChangeOnTune` is false,

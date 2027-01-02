@@ -1,6 +1,19 @@
 # Reading more than one CW stream at once
 
-A plan, not a description: none of this is built yet. It lives beside
+**January 2027: built another way.** DEEP now reads every station in the
+passband, one line each (`core/Services/Cw/CwAllStations.cs`,
+`core/deepcw/DeepCwStations.cs`, `js/cw/cw-station-list.js`). It follows the
+fixed one-line rows and the frequency order below. It differs in three ways:
+there is no four-stream limit, no colour per stream, and clicking a line tunes
+the radio to that station and narrows the filter instead of only selecting it.
+On made-up audio it read 96% of callsigns with 20 stations between 2 and 25 dB,
+using 29% of one core of Colin's PC. It has not been compared with other
+decoders on the air. What follows is the earlier plan for FAST, which was not
+built.
+
+---
+
+A plan, not a description. It lives beside
 `cw-decoder.md`, which describes the single-stream reader as it stands, because
 nearly all the work is in the core - the app contributes an endpoint and a
 handful of markup.

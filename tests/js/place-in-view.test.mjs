@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pullIntoView, firstPlace, GRIP, EDGE } from '../../js/dialogs/place-in-view.js';
+import { pullIntoView, firstPlace, besidePlace, GRIP, EDGE } from '../../js/dialogs/place-in-view.js';
 
 const VIEW = { width: 1000, height: 800 };
 const box = (left, top, width = 300, height = 200) =>
@@ -46,4 +46,29 @@ test('a first place is centred across the top', () => {
     assert.deepEqual(firstPlace(300, VIEW), { left: 350, top: 80 });
     assert.deepEqual(firstPlace(300, { width: 1000, height: 400 }), { left: 350, top: 40 });
     assert.deepEqual(firstPlace(1200, VIEW), { left: 0, top: 80 });
+});
+
+const wide = { width: 1600, height: 900 };
+const at = (left, top, width, height) => ({ left, top, width, height });
+
+test('beside: a dialog already clear of the other stays put', () => {
+    assert.equal(besidePlace(at(700, 80, 560, 300), at(0, 80, 680, 500), wide), null);
+});
+
+test('beside: right, else left, else below, else above', () => {
+    assert.deepEqual(besidePlace(at(100, 50, 560, 300), at(0, 80, 680, 500), wide), { left: 688, top: 80 });
+    assert.deepEqual(besidePlace(at(900, 50, 560, 300), at(800, 80, 680, 500), wide), { left: 232, top: 80 });
+    const narrow = { width: 800, height: 900 };
+    assert.deepEqual(besidePlace(at(60, 80, 560, 300), at(50, 80, 680, 400), narrow), { left: 50, top: 488 });
+    assert.deepEqual(besidePlace(at(60, 500, 560, 300), at(50, 480, 680, 400), narrow), { left: 50, top: 172 });
+});
+
+test('beside: two centred dialogs are set side by side when the window is wide enough', () => {
+    const p = besidePlace(at(520, 80, 560, 300), at(460, 80, 680, 400), wide);
+    assert.deepEqual(p, { otherLeft: 176, left: 864, top: 80 });
+    assert.ok(p.left + 560 <= wide.width);
+});
+
+test('beside: no room for both leaves the dialog where it is', () => {
+    assert.equal(besidePlace(at(60, 80, 560, 600), at(50, 80, 680, 700), { width: 800, height: 800 }), null);
 });

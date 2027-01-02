@@ -53,7 +53,7 @@
 // Needs the radio panel's stylesheet (injected here) and its themes.
 
 import { appVersion } from '../radio-panel/app-version.js';
-import { dropKey } from '../radio-panel/drop-key.js';
+import { dropKey, quickKey } from '../radio-panel/drop-key.js';
 import { injectRadioPanelStyle } from '../radio-panel/radio-panel-style.js';
 import { applyTheme, DEFAULT_THEME, themeIds, resolveTheme } from '../radio-panel/radio-panel-themes.js';
 import { SpectrumPane } from '../radio-panel/spectrum-pane.js';
@@ -548,9 +548,12 @@ export function mountContestView(root, opts) {
     // MENU: the app's other pages, as on the radio panel, so Settings is one
     // click away (Bruce VK2RT, Discussion #257, 2026-10-29). Each opens in a
     // new tab, so the contest page keeps running behind it.
-    if (isMain && opts.menu?.length)
-        top.append(dropKey('MENU', 'Settings, memories, the manual and the other pages, each in a new tab',
-            opts.menu, { newTab: true }));
+    if (isMain && opts.menu?.length) {
+        const menu = dropKey('MENU', 'Settings, memories, the manual and the other pages, each in a new tab',
+            opts.menu, { newTab: true });
+        menu.prepend(quickKey());
+        top.append(menu);
+    }
 
     // The scope row. Each control acts on the receiver on screen.
     const scope = h('div', 'rc-scope');
