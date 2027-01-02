@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
     formatFrequency, sMeterFraction, sMeterText, passbandPercent, passbandHz, dialPercent, passbandCentrePercent,
     axisLabels, spectrumHzAt, spanText, widthText, knobAngle, binsToColumns, percentile,
-    meterGeometry, waterfallColour, pbtShiftHz, listSpanHz, FT710_ROW_OVER_SPAN,
+    meterGeometry, waterfallColour, pbtShiftHz, listSpanHz, FT710_ROW_OVER_SPAN, receiverNote,
 } from '../../js/radio-panel/panel-math.js';
 
 test('frequency splits into MHz.kHz and .Hz', () => {
@@ -18,6 +18,19 @@ test('frequency splits into MHz.kHz and .Hz', () => {
     assert.deepEqual(formatFrequency(475000), { big: '0.475', small: '.000' });
     assert.deepEqual(formatFrequency(50313005), { big: '50.313', small: '.005' });
     assert.deepEqual(formatFrequency(undefined), { big: '0.000', small: '.000' });
+});
+
+test('the amber badge names what makes a receiver sound deaf', () => {
+    const text = o => receiverNote(o).text;
+    assert.deepEqual(receiverNote(), { text: '', title: '' });
+    assert.equal(text({ rf: null }), '', 'a level not read yet is not a low one');
+    assert.equal(text({ rf: 255 }), '');
+    assert.equal(text({ rf: 128 }), '', 'half or more is left alone');
+    assert.equal(text({ rf: 127 }), 'RF 50%');
+    assert.equal(text({ rf: 0 }), 'RF 0%');
+    assert.equal(text({ rf: 255, sqlText: '8' }), 'SQL 8');
+    assert.equal(text({ muted: true, rf: 51, sqlText: '5%' }), 'MUTED · RF 20% · SQL 5%');
+    assert.match(receiverNote({ rf: 0 }).title, /RF gain is turned down/);
 });
 
 test('S9 sits where the red arc starts, S9+60 at full scale', () => {

@@ -1319,7 +1319,7 @@ for (const path of ['/radio', '/radio-s']) test(`${path}: the RX key mutes one r
     const page = await open(path, { settleMs: 1500 });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
-        for (const [p, v] of [['SquelchA', 0], ['SquelchB', 0], ['ReceiverOnA', true], ['ReceiverOnB', true]]) await page.state(p, v);
+        for (const [p, v] of [['RfGainA', 255], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['ReceiverOnA', true], ['ReceiverOnB', true]]) await page.state(p, v);
         const key = g => `[...document.querySelectorAll('.rp-group-${g} button')].find(b => b.querySelector('.rp-skey-label')?.textContent === 'RX')`;
         const note = g => page.eval(`document.querySelector('.rp-group-${g} .rp-group-note').textContent`);
         await page.waitFor(`!!${key('A')} && !!${key('B')}`, { what: 'an RX key for each receiver' });
@@ -1353,6 +1353,38 @@ test('Classic: the page has an RX button and MUTED badge for each receiver (FTdx
         expect(sent.length === 1 && sent[0] === '/api/cat/receiver/b {"on":false}', `RX sent ${JSON.stringify(sent)}`);
         await page.state('ReceiverOnB', false);
         expect(await badge('B') === 'MUTED' && await badge('A') === '', `the badges say "${await badge('A')}" and "${await badge('B')}"`);
+    } finally { await page.close(); }
+});
+
+test('/radio: volume, RF gain and squelch are separate, and low RF gain shows a badge', async () => {
+    const page = await open('/radio', { settleMs: 1500 });
+    try {
+        await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+        for (const [p, v] of [['AfGainA', 100], ['RfGainA', 255], ['SquelchA', 0]]) await page.state(p, v);
+        await sleep(800);
+        const names = await page.eval(`[...document.querySelectorAll('.rp-group-A .rp-sl-name')].map(e => e.textContent).join('|')`);
+        expect(names === 'RF GAIN|SQUELCH', `the sliders are ${names}`);
+        const note = () => page.eval(`document.querySelector('.rp-group-A .rp-group-note').textContent`);
+        expect(await note() === '', `RF gain full and squelch open, the badge says ${await note()}`);
+        const press = async (el, key, sent) => {
+            await page.clearWrites();
+            await page.eval(`${el}.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
+            await sleep(120);
+            const got = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
+            expect(got.length === 1 && got[0] === sent, `${el} sent ${JSON.stringify(got)}, expected ${sent}`);
+        };
+        const track = n => `document.querySelector('.rp-group-A .rp-sl-track[aria-label="${n}"]')`;
+        await press(`[...document.querySelectorAll('.rp-group-A .rp-cknob')].find(k => /AF GAIN/.test(k.textContent))`, 'ArrowUp', '/api/cat/afgain/a 105');
+        await press(track('RF GAIN'), 'ArrowLeft', '/api/cat/rfgain/a {"value":250}');
+        await press(track('SQUELCH'), 'ArrowRight', '/api/cat/squelch/a {"value":1}');
+        expect(await note() === 'SQL 1', `squelch on, the badge says ${await note()}`);
+        await sleep(800);
+        await page.state('SquelchA', 0);
+        await page.state('RfGainA', 51);
+        expect(await note() === 'RF 20%', `RF gain at 20%, the badge says ${await note()}`);
+        await page.state('RfGainA', 128);
+        expect(await note() === '', `RF gain at half, the badge says ${await note()}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
 });
 
@@ -1423,8 +1455,8 @@ test('/radio-s: a press on a track does nothing, and /radio keeps its knobs', as
     } finally { await page.close(); }
     const radio = await open('/radio', { settleMs: 1000 });
     try {
-        const n = await radio.eval(`[document.querySelectorAll('.rp-cknob').length, document.querySelectorAll('.rp-slider').length]`);
-        expect(n[0] > 0 && n[1] === 0, `/radio has ${n[0]} knobs and ${n[1]} sliders`);
+        const n = await radio.eval(`[document.querySelectorAll('.rp-cknob').length, document.querySelectorAll('.rp-slider').length, document.querySelectorAll('.rp-levels .rp-slider').length]`);
+        expect(n[0] > 0 && n[1] === n[2], `/radio has ${n[0]} knobs, and ${n[1]} sliders of which ${n[2]} are RF gain or squelch`);
     } finally { await radio.close(); }
 });
 
